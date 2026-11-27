@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="324" viewBox="0 0 760 324" role="img" aria-label="Compared with other Inventor readers, all 17,716 parts of the test corpus, checked 28 November 2026. Editable history: Inventor Import 0.1.0 64 %, Dutchman Convert 0.3.0 19 %, cadmpeg 0.6.12 none, inventor-kit 0.11.4 none. Exact shape: 99 %, 97 %, 98 %, 23 %.">
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="324" viewBox="0 0 760 324" role="img" aria-label="Compared with other Inventor readers, all 17,716 parts of the test corpus, checked 28 November 2026. Editable history: Inventor Import 0.1.0 64 %, Dutchman Convert 0.3.0 19 %, cadmpeg 0.6.12 none, inventor-kit 0.11.4 none. Exact shape: 99.5 %, 97.2 %, 97.7 %, 23.2 %.">
 <style>
 svg{--bg:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--line:rgba(11,11,11,.10);--good:#0ca30c;--good-t:#fff;--tint:rgba(12,163,12,.10);}
 @media (prefers-color-scheme:dark){svg{--bg:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--line:rgba(255,255,255,.10);--good:#0ca30c;--good-t:#fff;--tint:rgba(12,163,12,.16);}}
@@ -17,18 +17,18 @@ text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;fill:var(--ink)}
 <text x="24" y="123.0" font-size="15" font-weight="600">Inventor Import <tspan class="s" font-weight="400">0.1.0</tspan></text>
 <rect x="436" y="105.0" width="68" height="26" rx="4" fill="var(--good)"/>
 <text x="470" y="124.0" class="v" text-anchor="middle" style="fill:var(--good-t)">64 %</text>
-<rect x="606" y="105.0" width="68" height="26" rx="4" fill="var(--good)"/>
-<text x="640" y="124.0" class="v" text-anchor="middle" style="fill:var(--good-t)">99 %</text>
+<rect x="600" y="105.0" width="80" height="26" rx="4" fill="var(--good)"/>
+<text x="640" y="124.0" class="v" text-anchor="middle" style="fill:var(--good-t)">99.5 %</text>
 <line x1="24" y1="184.0" x2="736" y2="184.0" stroke="var(--line)"/>
 <text x="24" y="167.0" font-size="15" font-weight="600">Dutchman Convert <tspan class="s" font-weight="400">0.3.0</tspan></text>
 <text x="470" y="168.0" class="v" text-anchor="middle">19 %</text>
-<text x="640" y="168.0" class="v" text-anchor="middle">97 %</text>
+<text x="640" y="168.0" class="v" text-anchor="middle">97.2 %</text>
 <line x1="24" y1="228.0" x2="736" y2="228.0" stroke="var(--line)"/>
 <text x="24" y="211.0" font-size="15" font-weight="600">cadmpeg <tspan class="s" font-weight="400">0.6.12</tspan></text>
 <text x="470" y="211.0" class="s" text-anchor="middle">–</text>
-<text x="640" y="212.0" class="v" text-anchor="middle">98 %</text>
+<text x="640" y="212.0" class="v" text-anchor="middle">97.7 %</text>
 <text x="24" y="255.0" font-size="15" font-weight="600">inventor-kit <tspan class="s" font-weight="400">0.11.4</tspan></text>
 <text x="470" y="255.0" class="s" text-anchor="middle">–</text>
-<text x="640" y="256.0" class="v" text-anchor="middle">23 %</text>
+<text x="640" y="256.0" class="v" text-anchor="middle">23.2 %</text>
 <text x="24" y="304.0" class="s">All 17,716 parts of the test corpus, each compared with the solid stored in the file</text>
 </svg>

@@ -38,10 +38,10 @@ Every change is measured on more than 25,000 real Inventor files. The latest run
 </p>
 
 Against other Inventor readers: over 3× more parts open with editable history than with the next
-best, and 99 % with the exact shape.
+best, and 99.5 % with the exact shape.
 
 <p align="center">
-  <img src="docs/img/compare.svg" alt="Compared with other Inventor readers on all 17,716 parts of the test corpus, checked 28 November 2026. Editable history: Inventor Import 0.1.0 64 %, Dutchman Convert 0.3.0 19 %, cadmpeg 0.6.12 and inventor-kit 0.11.4 none. Exact shape: 99 %, 97 %, 98 %, 23 %." width="760">
+  <img src="docs/img/compare.svg" alt="Compared with other Inventor readers on all 17,716 parts of the test corpus, checked 28 November 2026. Editable history: Inventor Import 0.1.0 64 %, Dutchman Convert 0.3.0 19 %, cadmpeg 0.6.12 and inventor-kit 0.11.4 none. Exact shape: 99.5 %, 97.2 %, 97.7 %, 23.2 %." width="760">
 </p>
 
 ## Roadmap
