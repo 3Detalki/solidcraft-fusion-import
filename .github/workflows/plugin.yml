@@ -119,11 +119,42 @@ jobs:
           path: pack/${{ matrix.name }}.*
           if-no-files-found: error
 
+  # What a release carries, collected on every run, so that a tag is not the first to try it.
+  files:
+    needs: [build, batch, cli]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+
+      # The plugin zip is uploaded as it is (the artifact is the file users install), and the
+      # download unpacks it: pack it again.
+      - name: The seven files
+        run: |
+          cd files
+          if [ -d inventor-import ]; then zip -q -r -X inventor-import.zip inventor-import && rm -r inventor-import; fi
+          for f in inventor-import.zip inventor-import-mapping.html batch-import.cmd batch-import.sh \
+                   inventor2sc-linux-x86_64.tar.gz inventor2sc-macos-arm64.tar.gz inventor2sc-windows-x86_64.zip; do
+            [ -f "$f" ] || { echo "missing: $f"; ls -l; exit 1; }
+          done
+          [ "$(ls | wc -l)" -eq 7 ] || { echo "more than the seven files"; ls -l; exit 1; }
+          unzip -tq inventor-import.zip
+          ls -l
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: files/
+          if-no-files-found: error
+          overwrite: true
+
   # A version tag (made by tools/release.py publish on the commit that verified it) becomes the
   # GitHub release: its notes are docs/releases/vX.md, their first line the title.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, batch, cli]
+    needs: [files]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -143,8 +174,8 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: release-files
           path: files
-          merge-multiple: true
 
       - name: Release
         env:
