@@ -1,0 +1,220 @@
+# solidcraft-inventor-import
+
+Reads Autodesk Inventor parts (`.ipt`) and rebuilds their feature history as SolidCraft commands,
+and assemblies (`.iam`) as placed components with their constraints.
+Goal: every part imports with exact geometry and as much editable history as possible; every
+assembly with each part where the file places it.
+
+## Rules
+
+- Format knowledge goes into `docs/FORMAT.md` first, as facts about the bytes found by studying
+  sample files. Code in `crates/` is written from `docs/FORMAT.md` and `docs/MAPPING.md` only.
+  Never read, copy from or search for other programs that read this format.
+- Every release-dependent number lives in `crates/inventor-core/src/layouts.rs`.
+- Nothing is dropped silently: whatever is not carried over exactly is a loss item.
+- Third-party files (`corpus/files/`) are never committed. Run Python on them with `-I`
+  when it is not this project's own code.
+- Test only headless with `solidcraft-cli`. Do not open or change designs in the running app.
+- Commit at sensible points without asking: after a finished step with the fast tests passing,
+  one topic per commit, in the style already used (`feat(import): ...`,
+  `test(inventor-core): ...`, `docs(...): ...`). Never push or publish; that needs an explicit
+  request, except `tools/release.py publish` in the release round.
+- Only the newest SolidCraft release is supported (0.50.0 since 2026-11-27: design document
+  `solidcraft/69`, plugin interface `craft:plugin@0.2.0`, capabilities `formats@0.2` and
+  `evaluate@0.2`). `tools/release.py` reads the version and that list from this sentence. When
+  SolidCraft updates, move to the new version; keep no compatibility code for older ones.
+- **One release per SolidCraft version.** A session's start runs `tools/release.py status --hook`
+  (`.claude/settings.json`); a line from it starts the release round of `docs/RELEASING.md`
+  before other work. The agent decides itself when the round is finished and publishes without
+  asking; `verify`'s checks are the bar. `publish` holds while the repository is private or the
+  workflow `Plugin` is off.
+- **Docs stay lean** (owner, 2026-11-28). A doc holds what is in force and what the next task
+  needs, once, in the one doc it belongs to. No story of how it got there (task labels,
+  branches, run-by-run gains, superseded states: git keeps them); delete what stopped being
+  true or relevant when you touch a section. The exception is the reverse engineering of the
+  Inventor format: nothing goes that someone writing another importer for it, or going on with
+  the decoding, would want. `docs/FORMAT.md` keeps everything found about the bytes with its
+  evidence, and the open questions, the leads, what was looked at and ruled out, and the sample
+  files that show a case.
+
+## Installing must stay easy
+
+Users install one file: `inventor-import.zip` through Preferences > Plugins > Install plugin…, then
+File > Open. One zip, no build tools, no folder grants, no network, memory within SolidCraft's
+default ceiling (128 MiB). Anything that would add an approval step for the user is decided with
+the owner first. Decided so far:
+
+- The plugin asks for the `input_folder` permission (one approval at Install): assemblies,
+  drawings and the mapping file need it. An importer cannot find out whether it has the approval
+  (feature request 22), and a call for a file beside the part without it ends the import with
+  the host's message naming the permission. Left so until SolidCraft offers the query: Install
+  in the app always approves; only an install by hand, a revoked approval or a command-line
+  install without it gets there.
+- An assembly's files are read below the folder of the opened file only (the host's limit). A
+  file outside it is a named loss with advice; the command line and the batch scripts are the
+  way for such assemblies.
+- The iProperties mapping is a file `inventor-import.json` beside the parts (no file = default
+  mapping; the one beside the opened assembly holds for all its parts), edited with an offline
+  HTML page shipped in the release; not fields in the import form.
+- Batch import: SolidCraft imports one file per importer call and a plugin cannot list a folder.
+  So each release carries `batch/batch-import.cmd` (Windows) and `batch/batch-import.sh` (Linux,
+  macOS): `solidcraft-cli` with the installed plugin once per part, `NAME.sc` beside each
+  `NAME.ipt`, and `NAME (history).sc` (option `content` = `history`) when `NAME.sc` is the exact
+  solid. Nothing is overwritten. The two scripts must behave the same (`tests/test_batch.py`
+  against a stand-in for `solidcraft-cli`; CI runs it on all three systems). They go when
+  SolidCraft can import several files itself.
+
+## Plugin target
+
+- An importer plugin writes a design file, not commands: a plain `document.json`
+  (`solidcraft/69`), accepted without the derived fields (`edge_names`, `edge_refs`,
+  `param_names`, `body_names`, sketch `counters`); edges given as points resolve.
+- Build: Rust, `wasm32-unknown-unknown`, then `wasm-tools component new`. No WASI.
+- Test headless in a plugins folder of the test's own: `solidcraft-cli --plugins-dir DIR exec
+  plugin.install` (dry run first for the `approval` and `archive` hashes), then, with the same
+  `--plugins-dir`, a script with `file.import`. The user's plugin folder
+  (`~/.local/share/solidcraft/plugins`) is never used or changed. `solidcraft-cli plugin check
+  ZIP` says what Install would refuse.
+- `evaluate` works inside an importer: `stage` a design, then `document.inspect`,
+  `inspect.measure`, `model.edges`, `model.faces` and `timeline.roll_to`, nothing else
+  (feature request 25, #21712). The limits are in `docs/WORKING-NOTES.md`.
+- Assemblies (`inventor_core::assembly_import`, the same code in `inventor2sc X.iam
+  --as-plugin`; the rules are the sections "Assemblies: ..." of `docs/MAPPING.md`). In force:
+  - Each part file once, in one component; one occurrence per Inventor occurrence, nested
+    through sub-assemblies. Every occurrence is held by one rigid group (owner: all parts stay
+    fixed); constraints and joints sit beside it and act once the user releases a part.
+  - In the plugin a part keeps its feature history by the option `content` (`checked` the
+    default; owner: users generally want the history) when a part opened alone would keep it
+    and `budget::Assembly` pays for it; otherwise it is its stored solid, named. The command
+    line without `--as-plugin` and the corpus run keep the parts as solids.
+  - Constraints and joints are written only when they hold where the file places the parts,
+    proved by opening the design. Joints on both routes; constraints on the command line only
+    (`evaluate` cannot make them).
+  - Features made in an assembly are not imported as features; an occurrence they changed is
+    placed with the solid the assembly stores for it, weld beads as the one solid stored for
+    them. The assembly's own work planes, axes and points are construction geometry.
+  - What cannot be read, reached, paid for or measured is left out as a named loss.
+
+## The reference is the solid stored in the file
+
+Every Inventor file contains the exact final body (`PmBRepSegment`). The importer decodes it and
+writes it as STEP (`inventor_core::reference_step`). That one piece does three jobs:
+
+- **Reference for testing.** SolidCraft measures the STEP (volume, area, centre of mass, bodies);
+  the rebuilt history is compared with those numbers (`oracle::verdict`, the one comparison for
+  the CLI and the plugin). No exports from Inventor are needed or used.
+- **Safety net for users.** When the rebuilt history does not match, the design gets the exact
+  body as an import feature instead of a wrong model; parameters and sketches are kept, and the
+  import report says which of the two happened. The option `content` = `history` gives the
+  history all the same (not the default; report item `history-kept`).
+- **Self-check in the plugin** through `evaluate` (`inventor_core::selfcheck`, the same code in
+  `inventor2sc --as-plugin`; `docs/MAPPING.md` "The plugin's loop"): the user gets the history
+  only when it equals the stored solid (or matches it within its tolerance) and no lost feature
+  counts; otherwise the exact body. A lost feature counts unless the stored solid's own history
+  proves that it left every solid of the part as it was; such a feature is named
+  (`features-left-out`) and the history is kept. A feature SolidCraft cannot build is left out
+  and named, within a budget of time and fuel; the helps never cost the user the design. When
+  `evaluate` fails: a lost feature that counts → exact body, none → history. With no reference
+  the history is given unchecked and the report's first item (`history-unchecked`) says so.
+
+A part counts as done only when its rebuilt history equals the stored solid in body count, volume,
+area, bounding box and centre of mass. "Rebuilds without error" is not a result. When the stored
+solid holds approximated faces (`tolerance_mm` > 0) or SolidCraft reports its edges off their
+faces, WITHIN TOLERANCE with no losses is the best it can reach and counts as done; it is still
+reported apart from EXACT.
+
+A part whose stored solid cannot be carried over has only the bounding box of its stored vertices
+as a check. That check is weak and is labelled "bbox only" everywhere: never call a part correct
+on it. The solid reader itself is validated on parts whose history rebuilds with no losses (the
+two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `verbinder`
+312000 mm³, `Heat Ring` 161006.6 mm³).
+
+## How work is organised
+
+- `docs/STATUS.md`: where the project stands, what blocks the most files, what is open. Replace
+  it after each full corpus run.
+- `docs/WORKING-NOTES.md`: SolidCraft behaviour found by testing, process traps, method. Add a
+  line whenever an agent reports a new trap; delete one when it stops being true.
+- `docs/roadmap.json`: the plan, in milestones, each usable when done, delivered in order; a
+  done milestone stays closed (new work goes into a later one). When a step starts or
+  finishes: `python3 tools/progress.py --step TEXT started|done` (`--add-step MILESTONE TEXT`
+  for a new one), committed with the change it records. The README's roadmap and
+  `docs/ROADMAP.md` are written from it.
+- **One task, one blocker, one fresh agent** (`docs/TASK-BRIEF.md`). A task is "add holes" or
+  "decode cone faces", not "improve the importer". The agent writes its findings into the docs,
+  so the next one starts from them and not from a long conversation.
+- **Model choice.** Decoding a new record family from bytes and rules that span sketch, feature
+  and stored solid go to the largest model, one such task at a time. Opus gets smaller tasks
+  with one question, the evidence named and one set to measure: one extent kind, one flag, one
+  refusal, tools, tests, docs. Tasks run in sequence unless the owner asks for speed.
+- **A new session for every round of work** (tasks, merge, full run, `docs/STATUS.md` updated);
+  this file and `docs/` carry the context. Progress is read from `git log` and
+  `docs/results.json`, not asked of a running session.
+- **Small tests on every change:** `cargo test` and `python3 -m unittest discover tests` (seconds).
+- **Stop when the task's goal is met** and report. Do not widen the scope or re-verify what the
+  tests already cover.
+
+### The full corpus run is a measurement, not a test
+
+- `python3 tools/corpus.py run --jobs 6` (6 of the 8 cores, never more), in the background, after
+  a task is finished, not after each edit. Never wait for it inside an agent turn; `python3
+  tools/progress.py` says how far it is. Read only the summary at the top of
+  `out/check-report.md`.
+- It checks the parts, then every assembly; the two kinds are counted and reported apart, never
+  in one total. `--no-assemblies` leaves them out; `--plugin` adds what the plugin would give
+  for assemblies (costly, not part of the full run).
+- A quick look: `--sample N`, or `--percent P` after a small change (the same files every time,
+  10 holds every file of 5; `--seed S` is another draw). Neither is ever recorded; give
+  `--out DIR` to keep the last full report.
+- Each file has `--timeout` seconds (default 300); a slower one is TIMEOUT. After a full run,
+  `python3 tools/corpus.py run --only-timeouts --jobs 2` measures those again on a machine that
+  does nothing else; read a TIMEOUT count only after that.
+- SolidCraft's answers are kept in `out/cache/`, so a run after a small change is short; the
+  results are the same either way (`--no-cache` asks everything again).
+- After every full run: `python3 tools/record_run.py "what changed"` (writes
+  `docs/results.json`, `docs/RESULTS.md` and `docs/img/status.svg`; commit all three), then
+  replace `docs/STATUS.md`. The owner's page `out/progress.html` keeps itself current.
+
+## Improving the importer
+
+1. `python3 tools/check.py [DIR...] [--sample N] [--jobs J]` (default `tests/fixtures/`; the corpus
+   is `corpus/files`), then read `out/check-report.md`. Each part is EXACT, WITHIN TOLERANCE,
+   DIFFERS (which numbers), NO REFERENCE (why the stored solid cannot be carried over), NO SOLID
+   (the file holds no solid body and the history builds none; never exact), REBUILD FAILED or
+   TIMEOUT. These verdicts are the command script's; beside them the report says what the
+   plugin would give (history, import only, exact body, history unchecked). Do not inspect
+   parts one by one before reading it.
+2. Take the top entry of "What blocks the most parts", or of "What blocks the reference" when
+   the task is the stored-solid reader. Pick the smallest part that shows it.
+3. Work out the bytes on that part, write the finding into `docs/FORMAT.md` (and the conversion
+   rule into `docs/MAPPING.md`), then implement it.
+4. `python3 -m unittest discover tests` must pass. Record a part in `tests/starter.json` with
+   `python3 tools/starter.py --record` only if its result improved; never raise `max_losses`.
+5. Run `tools/check.py` again. Stop and report after one blocker: parts EXACT before and after,
+   what was added, what is next.
+
+Assemblies: `tools/check.py --only-assemblies` (`--assembly-sample N`) checks every `.iam`: each
+placed body against its part's stored solid moved by its placement, or against the changed solid
+the assembly stores for that occurrence. Verdicts ASSEMBLY EXACT / INCOMPLETE (occurrences left
+out, by reason) / DIFFERS / NO REFERENCE / TIMEOUT / ERROR, in `out/check-assemblies.md`. Take
+the top entry of "What blocks the most assemblies"; compare runs by the CPU seconds in `work`
+of `check-assemblies.run.json`. `inventor2sc X.iam --references | --occurrences | --constraints |
+--features [--check]` print what the readers give. The check's rules are in `docs/MAPPING.md`
+"Checking an assembly".
+
+## Stages
+
+The plan in force is `docs/roadmap.json`. The docs and the code name work by these stage numbers:
+
+1. Parts: core, plugin, stored-solid reader, the check. Closed 2026-11-22.
+2. Assemblies: (a) occurrences placed, (b) constraints and joints, (c) the results of assembly
+   features. Closed 2026-11-27 with run 56; what stays open is in `docs/STATUS.md`.
+3. iProperties as SolidCraft design properties, through the mapping file. Done.
+4. Publishing: the milestone "Release pipeline: ..." of the roadmap. Nothing is pushed or
+   published without an explicit request, except by the release round.
+5. Drawings (`.idw`, Inventor's `.dwg`): not started; after publishing. First find out what the
+   file holds and whether an importer may write drawings into the design it returns. Whatever
+   is not carried over is a loss item; a check for drawings does not exist yet.
+6. Parts, more history: sheet metal, surface features, emboss, coil, sweep kinds, face draft,
+   rib, the rest of loft and Split, the features made in an assembly as editable features, the
+   smaller gaps of the stored-solid reader. Until then such parts import as the exact solid.

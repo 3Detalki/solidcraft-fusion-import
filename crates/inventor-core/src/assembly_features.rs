@@ -1,0 +1,829 @@
+//! The features made in an assembly (docs/FORMAT.md section 8, "Features of the assembly"):
+//! cuts, holes, chamfers and fillets through several parts, weld beads, the sketches and the
+//! work geometry of the assembly itself, and the solids the assembly stores for the
+//! occurrences its features changed (`AmBREPSegment`). Nothing of this is written into a
+//! design yet: the importer names each feature as a loss item, and the check compares a
+//! changed occurrence with the solid stored here (docs/MAPPING.md "Assemblies: features of
+//! the assembly").
+
+use std::collections::HashMap;
+
+use crate::brep;
+use crate::container::{Cursor, PartFile, RawNode};
+use crate::layouts::{self, FeatureItemLayout};
+
+pub const DESIGN_SEGMENT: &str = "AmDcSegment";
+pub const SOLID_SEGMENT: &str = "AmBREPSegment";
+
+const LABEL: &str = "2b48a42b";
+const FEATURE_ITEM: &str = "6b19c0d9";
+const WELD_ITEM: &str = "2ebc1160";
+const PATTERN_ITEM: &str = "b8e70bb5";
+const SKETCH_ITEM: &str = "32c3dc38";
+const WELD_FOLDER: &str = "26445303";
+const WELDING_SYMBOL: &str = "d1de893f";
+const FINISHES: &str = "39ddc933";
+const FINISH: &str = "cba26fc8";
+const UCS: &str = "4aca204d";
+const WORK_PLANE: &str = "ce52df42";
+const WORK_AXIS: &str = "8ef06c89";
+const WORK_POINT: &str = "ce52df3e";
+#[cfg(test)]
+const PARTICIPANT: &str = "7f614712";
+const PARTICIPANT_BODY: &str = "659be14e";
+const APPLIED_IN: &str = "1f213de0";
+const CONTEXT: &str = "375eaee5";
+const BODY: &str = "90874d47";
+const FEATURE: &str = "90874d91";
+const MIRROR: &str = "fad9a9b5";
+const RECTANGULAR: &str = "20673244";
+const CIRCULAR: &str = "06977131";
+
+/// What a feature of an assembly is, by the properties of its feature nodes (the rules of a
+/// part's features) and by the item that lists it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    Extrusion,
+    Revolution,
+    Hole,
+    Fillet,
+    Chamfer,
+    FilletWeld,
+    GrooveWeld,
+    CosmeticWeld,
+    RectangularPattern,
+    CircularPattern,
+    Mirror,
+    /// A weld bead whose kind the properties do not tell.
+    Weld,
+    /// A pattern item without a feature node that tells which.
+    Pattern,
+    /// A feature whose kind the properties do not tell.
+    Other,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 14] = [
+        Kind::Extrusion,
+        Kind::Revolution,
+        Kind::Hole,
+        Kind::Fillet,
+        Kind::Chamfer,
+        Kind::FilletWeld,
+        Kind::GrooveWeld,
+        Kind::CosmeticWeld,
+        Kind::RectangularPattern,
+        Kind::CircularPattern,
+        Kind::Mirror,
+        Kind::Weld,
+        Kind::Pattern,
+        Kind::Other,
+    ];
+
+    /// The word Inventor's browser shows before the number (the English one).
+    pub fn word(self) -> &'static str {
+        match self {
+            Kind::Extrusion => "Extrusion",
+            Kind::Revolution => "Revolution",
+            Kind::Hole => "Hole",
+            Kind::Fillet => "Fillet",
+            Kind::Chamfer => "Chamfer",
+            Kind::FilletWeld => "Fillet Weld",
+            Kind::GrooveWeld => "Groove Weld",
+            Kind::CosmeticWeld => "Cosmetic Weld",
+            Kind::RectangularPattern => "Rectangular Pattern",
+            Kind::CircularPattern => "Circular Pattern",
+            Kind::Mirror => "Mirror",
+            Kind::Weld => "Weld",
+            Kind::Pattern => "Pattern",
+            Kind::Other => "Feature",
+        }
+    }
+
+    /// What it does to bodies: `removes` material from the occurrences it names (the
+    /// features of a plain assembly and a weldment's preparations and machining), `adds` a
+    /// body of its own (a weld bead with a solid), or `none` (a cosmetic weld: an edge marked
+    /// as welded).
+    pub fn effect(self) -> &'static str {
+        match self {
+            Kind::FilletWeld | Kind::GrooveWeld | Kind::Weld => "adds",
+            Kind::CosmeticWeld => "none",
+            _ => "removes",
+        }
+    }
+}
+
+/// Where a feature stands in the browser.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Group {
+    /// Directly in the assembly.
+    Assembly,
+    /// In a weldment's three folders.
+    Preparations,
+    Welds,
+    Machining,
+}
+
+impl Group {
+    pub fn word(self) -> &'static str {
+        match self {
+            Group::Assembly => "assembly",
+            Group::Preparations => "preparations",
+            Group::Welds => "welds",
+            Group::Machining => "machining",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Feature {
+    pub kind: Kind,
+    pub group: Group,
+    /// The number after the kind in the name the browser shows (`Hole 3`), counted per kind.
+    pub number: u32,
+    /// The name the user gave it; none: the browser shows the kind and the number, in the
+    /// language of the program.
+    pub renamed: Option<String>,
+    /// The header flags of its item (not decoded).
+    pub flags: u32,
+    /// The occurrences it is applied to: paths of occurrence ids from this assembly down.
+    pub participants: Vec<Vec<u32>>,
+    /// How many of its browser children are sketches.
+    pub sketches: usize,
+}
+
+impl Feature {
+    /// The name as the browser shows it (English kind word when it was not renamed).
+    pub fn name(&self) -> String {
+        match &self.renamed {
+            Some(n) => n.clone(),
+            None => format!("{} {}", self.kind.word(), self.number),
+        }
+    }
+}
+
+/// Geometry of the assembly itself that shapes nothing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reference {
+    /// `work plane`, `work axis`, `work point`, `UCS`, `sketch`, `welding symbol`, `finish`.
+    pub what: &'static str,
+    /// The stored name; empty when the user did not rename it (a sketch).
+    pub name: String,
+    /// A work plane, axis or point after the origin's: where it stands, or why that does not
+    /// read; none for the other kinds.
+    pub work: Option<Result<Work, String>>,
+}
+
+impl Reference {
+    pub fn named(what: &'static str, name: String) -> Reference {
+        Reference { what, name, work: None }
+    }
+}
+
+/// Where a work plane, axis or point of the assembly stands: mm, in the coordinates of the
+/// assembly file (FORMAT.md "The assembly's own work planes, axes and points").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum WorkGeometry {
+    /// Its origin and two unit directions square to each other (normal = x_dir × y_dir).
+    Plane { origin: [f64; 3], x_dir: [f64; 3], y_dir: [f64; 3] },
+    /// A point on it and its unit direction.
+    Axis { point: [f64; 3], direction: [f64; 3] },
+    Point([f64; 3]),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Work {
+    pub geometry: WorkGeometry,
+    /// The file shows it (flag [`layouts::WORK_SHOWN`], presumed).
+    pub shown: bool,
+}
+
+/// An occurrence that features of the assembly changed, and the solid stored for it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Changed {
+    /// The occurrence: ids from this assembly down through its sub-assemblies.
+    pub path: Vec<u32>,
+    /// The `index` of its body node; the descriptor of `AmBREPSegment` with it names the
+    /// body in the stream.
+    pub index: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Features {
+    /// In the browser's order.
+    pub features: Vec<Feature>,
+    pub reference: Vec<Reference>,
+    pub changed: Vec<Changed>,
+    /// Whether the assembly is a weldment (it has the three folders).
+    pub weldment: bool,
+    /// Entries of the feature kinds that did not read: (node number, type, why).
+    pub unread: Vec<(u32, String, String)>,
+}
+
+impl Features {
+    pub fn is_empty(&self) -> bool {
+        self.features.is_empty() && self.reference.is_empty() && self.changed.is_empty() && self.unread.is_empty()
+    }
+}
+
+struct R<'a>(Cursor<'a>);
+
+impl<'a> R<'a> {
+    fn at(data: &'a [u8], pos: usize) -> R<'a> {
+        R(Cursor { data, pos })
+    }
+    fn u32(&mut self) -> Option<u32> {
+        self.0.u32().ok()
+    }
+    fn skip(&mut self, n: usize) -> Option<()> {
+        self.0.skip(n).ok()
+    }
+    fn reference(&mut self) -> Option<u32> {
+        self.u32().map(|v| v & 0x7FFF_FFFF)
+    }
+    fn list(&mut self) -> Option<Vec<u32>> {
+        let kind = self.0.u16().ok()?;
+        self.0.u16().ok()?;
+        let count = self.u32()? as usize;
+        if count > 100_000 {
+            return None;
+        }
+        if count > 0 {
+            self.skip(match kind {
+                2 | 6 => 8,
+                8 => 4,
+                _ => 0,
+            })?;
+        }
+        (0..count).map(|_| self.reference()).collect()
+    }
+}
+
+struct Nodes<'a> {
+    nodes: &'a [RawNode],
+    l: FeatureItemLayout,
+}
+
+impl<'a> Nodes<'a> {
+    fn get(&self, number: u32) -> Option<&'a RawNode> {
+        let n = self.nodes.get((number as usize).checked_sub(1)?)?;
+        (n.number == number).then_some(n)
+    }
+    fn type_of(&self, number: u32) -> &'a str {
+        self.get(number).map_or("", |n| n.type_id.as_str())
+    }
+    /// Header A: (first attribute, flags, parent, index).
+    fn head(&self, n: &RawNode) -> Option<(u32, u32, u32, u32)> {
+        let mut r = R::at(&n.data, 6);
+        let first = r.reference()?;
+        let flags = r.u32()?;
+        r.skip(self.l.content_pad)?;
+        Some((first, flags, r.reference()?, r.u32()?))
+    }
+    /// The label of `n`: (children, name); none when it has no label.
+    fn label(&self, n: &RawNode) -> Option<(Vec<u32>, String)> {
+        let label = self.get(self.head(n)?.0).filter(|l| l.type_id == LABEL)?;
+        let mut r = R::at(&label.data, layouts::LABEL_POSITION_AT + self.l.content_pad);
+        r.u32()?;
+        let children = r.list()?;
+        Some((children, r.0.text16().ok()?))
+    }
+    /// The occurrence path of a context node.
+    fn path(&self, context: u32) -> Option<Vec<u32>> {
+        let c = self.get(context).filter(|c| c.type_id == CONTEXT)?;
+        let mut r = R::at(&c.data, layouts::CONTEXT_TEXT_AT + self.l.content_pad);
+        r.0.text16().ok()?;
+        r.0.text16().ok()?.split(':').map(|id| id.parse().ok()).collect()
+    }
+    /// The properties of a feature node `90874d91`: header AS, a u32, the list.
+    fn properties(&self, n: &RawNode) -> Option<Vec<u32>> {
+        R::at(&n.data, 22 + self.l.content_pad + 8).list()
+    }
+}
+
+/// The geometry of a work plane, axis or point of the assembly itself (the layout of a
+/// constraint side's copy whose context is 0), saved by the release `year`.
+fn work_of(n: &RawNode, flags: u32, year: u32) -> Result<Work, String> {
+    let l = layouts::ConstraintLayout::for_year(year);
+    let b = &n.data;
+    let start = 22 + l.content_pad + l.header_pad;
+    let floats = |at: Option<usize>, count: usize| -> Option<Vec<f64>> {
+        let mut r = R::at(b, at?);
+        (0..count).map(|_| r.0.f64().ok().filter(|v| v.is_finite())).collect()
+    };
+    let mm = |v: &[f64]| [v[0] * layouts::ASSEMBLY_MM_PER_UNIT, v[1] * layouts::ASSEMBLY_MM_PER_UNIT, v[2] * layouts::ASSEMBLY_MM_PER_UNIT];
+    let norm = |v: [f64; 3]| -> Option<[f64; 3]> {
+        let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        (n > 1e-12).then(|| [v[0] / n, v[1] / n, v[2] / n])
+    };
+    match R::at(b, start + 4).reference() {
+        Some(0) => {}
+        Some(_) => return Err("it names a context: not geometry of the assembly itself".into()),
+        None => return Err("the node is too short".into()),
+    }
+    let geometry = match n.type_id.as_str() {
+        WORK_PLANE => {
+            let v = floats(b.len().checked_sub(layouts::COPY_PLANE_BACK), 9).ok_or("its numbers do not read")?;
+            let x = norm([v[3], v[4], v[5]]).ok_or("its plane has no first direction")?;
+            let y = [v[6], v[7], v[8]];
+            let d = x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+            // square to the first direction (they are in every file seen)
+            let y = norm([y[0] - d * x[0], y[1] - d * x[1], y[2] - d * x[2]]).ok_or("its plane has no second direction")?;
+            WorkGeometry::Plane { origin: mm(&v[0..3]), x_dir: x, y_dir: y }
+        }
+        WORK_AXIS => {
+            let v = floats(b.len().checked_sub(layouts::COPY_LINE_BACK), 6).ok_or("its numbers do not read")?;
+            WorkGeometry::Axis { point: mm(&v[0..3]), direction: norm([v[3], v[4], v[5]]).ok_or("its axis has no direction")? }
+        }
+        WORK_POINT => WorkGeometry::Point(mm(&floats(Some(start + layouts::WORK_POINT_AT + l.extra), 3).ok_or("its numbers do not read")?)),
+        other => return Err(format!("not a work plane, axis or point ({other})")),
+    };
+    Ok(Work { geometry, shown: flags & layouts::WORK_SHOWN != 0 })
+}
+
+/// The kind of a feature from one of its feature nodes.
+fn kind_of(nodes: &Nodes<'_>, n: &RawNode, weld: bool) -> Kind {
+    match n.type_id.as_str() {
+        RECTANGULAR => return Kind::RectangularPattern,
+        CIRCULAR => return Kind::CircularPattern,
+        MIRROR => return Kind::Mirror,
+        _ => {}
+    }
+    let fallback = if weld { Kind::Weld } else { Kind::Other };
+    let Some(properties) = nodes.properties(n) else { return fallback };
+    let t = |i: usize| properties.get(i).map_or("", |&p| nodes.type_of(p));
+    match (t(0), weld) {
+        ("729abe28", false) if t(2) == "ce52df40" => Kind::Extrusion,
+        ("729abe28", false) if t(2) == "8ef06c89" => Kind::Revolution,
+        ("43cd7c11", false) => Kind::Hole,
+        ("1b48e9da", false) => Kind::Fillet,
+        ("90874d51", false) if t(4) == "7daa0032" => Kind::Chamfer,
+        ("90874d51", true) => Kind::CosmeticWeld,
+        ("24bcb2f1", true) if t(1) == "24bcb2f1" && t(2) == BODY => Kind::GrooveWeld,
+        ("24bcb2f1", true) if t(2) == "24bcb2f1" => Kind::FilletWeld,
+        _ => fallback,
+    }
+}
+
+/// The features of the assembly whose design segment has the nodes `dc`, saved by the
+/// release `year`.
+pub fn read_nodes(dc: &[RawNode], year: u32) -> Features {
+    let nodes = Nodes { nodes: dc, l: FeatureItemLayout::for_year(year) };
+    let mut out = Features::default();
+    let Some(root) = nodes.get(1) else { return out };
+    let Some((top, _)) = nodes.label(root) else { return out };
+    // per holder: the feature nodes it owns and the occurrences they are applied to
+    let mut owned: HashMap<u32, Vec<&RawNode>> = HashMap::new();
+    let mut applied: HashMap<u32, Vec<Vec<u32>>> = HashMap::new();
+    for n in dc {
+        match n.type_id.as_str() {
+            FEATURE | MIRROR | RECTANGULAR | CIRCULAR => {
+                if let Some((_, _, parent, _)) = nodes.head(n) {
+                    owned.entry(parent).or_default().push(n);
+                }
+            }
+            APPLIED_IN => {
+                let mut r = R::at(&n.data, layouts::APPLIED_IN_HOLDER_AT);
+                if let (Some(holder), Some(context)) = (r.reference(), r.reference()) {
+                    if let Some(path) = nodes.path(context) {
+                        let paths = applied.entry(holder).or_default();
+                        if !paths.contains(&path) {
+                            paths.push(path);
+                        }
+                    }
+                }
+            }
+            PARTICIPANT_BODY => {
+                let read = || -> Option<Changed> {
+                    let mut r = R::at(&n.data, nodes.l.head_a() + layouts::PARTICIPANT_BODY_LIST_AT);
+                    r.list()?;
+                    let path = nodes.path(r.reference()?)?;
+                    // a list of kind 6 with one entry: a number and the body node
+                    let mut rest = R::at(r.0.data, r.0.pos);
+                    rest.skip(layouts::PARTICIPANT_BODY_REF_AT)?;
+                    let body = nodes.get(rest.reference()?).filter(|b| b.type_id == BODY)?;
+                    Some(Changed { path, index: nodes.head(body)?.3 })
+                };
+                match read() {
+                    Some(c) => out.changed.push(c),
+                    None => out.unread.push((n.number, n.type_id.clone(), "the participant's body does not read".into())),
+                }
+            }
+            _ => {}
+        }
+    }
+    let item = |n: &RawNode, group: Group, out: &mut Features| {
+        let weld = n.type_id == WELD_ITEM;
+        let read = || -> Option<Feature> {
+            let (_, flags, _, _) = nodes.head(n)?;
+            let mut r = R::at(&n.data, nodes.l.head_a() + layouts::FEATURE_ITEM_HOLDER_AT);
+            let holder = r.reference()?;
+            let number = r.u32()?;
+            let (children, name) = nodes.label(n).unwrap_or_default();
+            let kind = match owned.get(&holder).and_then(|f| f.first()) {
+                Some(f) => kind_of(&nodes, f, weld),
+                None if n.type_id == PATTERN_ITEM => Kind::Pattern,
+                None if weld => Kind::Weld,
+                None => Kind::Other,
+            };
+            Some(Feature {
+                kind,
+                group,
+                number,
+                renamed: (!name.is_empty()).then_some(name),
+                flags,
+                participants: applied.get(&holder).cloned().unwrap_or_default(),
+                sketches: children.iter().filter(|&&c| nodes.type_of(c) == SKETCH_ITEM).count(),
+            })
+        };
+        match read() {
+            Some(f) => out.features.push(f),
+            None => out.unread.push((n.number, n.type_id.clone(), "the feature item does not read".into())),
+        }
+    };
+    let named = |n: &RawNode| nodes.label(n).map(|l| l.1).unwrap_or_default();
+    // the origin's planes, axes and point come first; work geometry of the user follows
+    let (mut planes, mut axes, mut points) = (0, 0, 0);
+    for &c in &top {
+        let Some(n) = nodes.get(c) else { continue };
+        let reference = |what: &'static str, out: &mut Features| out.reference.push(Reference::named(what, named(n)));
+        let work = |what: &'static str, out: &mut Features| {
+            let read = nodes.head(n).ok_or_else(|| "its header does not read".to_string()).and_then(|h| work_of(n, h.1, year));
+            out.reference.push(Reference { what, name: named(n), work: Some(read) });
+        };
+        match n.type_id.as_str() {
+            WORK_PLANE => {
+                planes += 1;
+                if planes > layouts::ORIGIN_PLANES {
+                    work("work plane", &mut out);
+                }
+            }
+            WORK_AXIS => {
+                axes += 1;
+                if axes > layouts::ORIGIN_AXES {
+                    work("work axis", &mut out);
+                }
+            }
+            WORK_POINT => {
+                points += 1;
+                if points > layouts::ORIGIN_POINTS {
+                    work("work point", &mut out);
+                }
+            }
+            UCS => reference("UCS", &mut out),
+            SKETCH_ITEM => reference("sketch", &mut out),
+            FEATURE_ITEM | PATTERN_ITEM | WELD_ITEM => item(n, Group::Assembly, &mut out),
+            FINISHES => {
+                for &f in &nodes.label(n).map(|l| l.0).unwrap_or_default() {
+                    if let Some(f) = nodes.get(f).filter(|f| f.type_id == FINISH) {
+                        out.reference.push(Reference::named("finish", named(f)));
+                    }
+                }
+            }
+            WELD_FOLDER => {
+                out.weldment = true;
+                let group = match nodes.head(n).map(|h| h.1 & layouts::WELD_FOLDER_MASK) {
+                    Some(layouts::WELD_FOLDER_PREPARATIONS) => Group::Preparations,
+                    Some(layouts::WELD_FOLDER_WELDS) => Group::Welds,
+                    Some(layouts::WELD_FOLDER_MACHINING) => Group::Machining,
+                    _ => Group::Assembly,
+                };
+                for &f in &nodes.label(n).map(|l| l.0).unwrap_or_default() {
+                    let Some(f) = nodes.get(f) else { continue };
+                    match f.type_id.as_str() {
+                        FEATURE_ITEM | PATTERN_ITEM | WELD_ITEM => item(f, group, &mut out),
+                        SKETCH_ITEM => out.reference.push(Reference::named("sketch", named(f))),
+                        WELDING_SYMBOL => out.reference.push(Reference::named("welding symbol", named(f))),
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    // sketches a feature consumed stand below it
+    for f in &out.features {
+        for _ in 0..f.sketches {
+            out.reference.push(Reference::named("sketch", String::new()));
+        }
+    }
+    out
+}
+
+/// The features of the assembly file `data`; an error when its design segment does not read.
+pub fn read(data: &[u8]) -> Result<Features, String> {
+    let file = PartFile::open_segments(data, None, &[DESIGN_SEGMENT]).map_err(|e| e.to_string())?;
+    if file.release.year < layouts::FEATURE_ITEMS_FROM {
+        return Err(format!("the feature nodes are not decoded for release {}", file.release.year));
+    }
+    let dc = file.segment(DESIGN_SEGMENT).map_err(|e| format!("{DESIGN_SEGMENT} does not read ({e})"))?.ok_or("no design segment (AmDcSegment)")?;
+    Ok(read_nodes(&dc, file.release.year))
+}
+
+/// A body of the assembly's solid segment.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stored {
+    /// The `index` of its body node in the design segment ([`Changed::index`]).
+    pub index: u32,
+    /// The descriptor's kind byte: 0 a solid.
+    pub kind: u8,
+    /// The body, or why it cannot be carried over.
+    pub solid: Result<brep::Solid, Vec<String>>,
+}
+
+/// Every body the assembly file `data` stores in its solid segment, read as a part's stored
+/// solid is (the same node types and stream); empty when it stores none.
+pub fn stored(data: &[u8]) -> Result<Vec<Stored>, String> {
+    let file = PartFile::open_segments(data, None, &[SOLID_SEGMENT]).map_err(|e| e.to_string())?;
+    let Some(nodes) = file.segment(SOLID_SEGMENT).map_err(|e| format!("{SOLID_SEGMENT} does not read ({e})"))? else { return Ok(Vec::new()) };
+    Ok(stored_in(&nodes))
+}
+
+/// As [`stored`], of the bodies whose node index is in `indices` only, the segment unpacked
+/// only when it is at most `limit` bytes ([`crate::SOLID_TOO_LARGE`] else); within an
+/// assembly's limits its bytes count as a part's solid does (`budget::hold_solid`).
+pub fn stored_within(data: &[u8], limit: usize, indices: &[u32]) -> Result<Vec<Stored>, String> {
+    let file = PartFile::open_segments(data, None, &[SOLID_SEGMENT]).map_err(|e| e.to_string())?;
+    let nodes = match file.inflated_within(SOLID_SEGMENT, limit).map_err(|e| e.to_string())? {
+        crate::container::Unpacked::None => return Ok(Vec::new()),
+        crate::container::Unpacked::TooLarge => return Err(crate::SOLID_TOO_LARGE.to_string()),
+        crate::container::Unpacked::Data(brep) => {
+            crate::budget::hold_solid(brep.len());
+            file.segment_of(SOLID_SEGMENT, brep).map_err(|e| format!("{SOLID_SEGMENT} does not read ({e})"))?
+        }
+    };
+    let Some(nodes) = nodes else { return Ok(Vec::new()) };
+    Ok(stored_of(&nodes, Some(indices)))
+}
+
+/// [`stored`] of the nodes of the solid segment.
+pub fn stored_in(nodes: &[RawNode]) -> Vec<Stored> {
+    stored_of(nodes, None)
+}
+
+/// [`stored_in`], of the bodies with these node indices only (none: all).
+fn stored_of(nodes: &[RawNode], indices: Option<&[u32]>) -> Vec<Stored> {
+    let descriptors: Vec<(u32, u8, i32)> = nodes
+        .iter()
+        .filter(|n| n.type_id == brep::BODY_NODE)
+        .filter_map(|n| layouts::body_descriptor(&n.data))
+        .filter(|(index, _, _)| indices.is_none_or(|wanted| wanted.contains(index)))
+        .collect();
+    if descriptors.is_empty() {
+        return Vec::new();
+    }
+    let node = nodes.iter().find(|n| n.type_id == brep::SOLID_NODE);
+    let parsed = node.ok_or_else(|| vec![format!("no solid node in {SOLID_SEGMENT}")]).and_then(|n| brep::Parsed::of(&n.data).map(|p| (n, p)).map_err(|b| b.reasons));
+    descriptors
+        .into_iter()
+        .map(|(index, kind, id)| {
+            let solid = match &parsed {
+                Err(why) => Err(why.clone()),
+                Ok(_) if id == -1 => Err(vec!["the descriptor names no body".to_string()]),
+                Ok((n, p)) => brep::read_in(p, &n.data, &[id]).map_err(|b| b.reasons),
+            };
+            Stored { index, kind, solid }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Node bytes written by hand.
+    #[derive(Default, Clone)]
+    struct B(Vec<u8>);
+
+    impl B {
+        fn u32(mut self, v: u32) -> B {
+            self.0.extend(v.to_le_bytes());
+            self
+        }
+        fn r(self, n: u32) -> B {
+            self.u32(n | 0x8000_0000)
+        }
+        fn zeros(mut self, n: usize) -> B {
+            self.0.extend(std::iter::repeat_n(0, n));
+            self
+        }
+        fn text(mut self, t: &str) -> B {
+            let units: Vec<u16> = t.encode_utf16().collect();
+            self = self.u32(units.len() as u32);
+            for u in units {
+                self.0.extend(u.to_le_bytes());
+            }
+            self
+        }
+        fn list(mut self, kind: u16, items: &[u32]) -> B {
+            self.0.extend(kind.to_le_bytes());
+            self.0.extend(0x3000u16.to_le_bytes());
+            self = self.u32(items.len() as u32);
+            if !items.is_empty() {
+                self = self.zeros(if kind == 8 { 4 } else { 8 });
+            }
+            items.iter().fold(self, |b, &i| b.r(i))
+        }
+        /// The list of kind 6 with one entry that names a participant's body node.
+        fn body(mut self, node: u32) -> B {
+            self.0.extend(6u16.to_le_bytes());
+            self.0.extend(0x3000u16.to_le_bytes());
+            self.u32(1).zeros(8).u32(2).r(node)
+        }
+        /// Header A of a release without "C": 6 bytes, first attribute, flags, parent, index.
+        fn head(first: u32, flags: u32, parent: u32, index: u32) -> B {
+            let b = B::default().zeros(6);
+            let b = if first == 0 { b.u32(0) } else { b.r(first) };
+            let b = b.u32(flags);
+            let b = if parent == 0 { b.u32(0) } else { b.r(parent) };
+            b.u32(index)
+        }
+    }
+
+    fn label(children: &[u32], name: &str) -> B {
+        B::default().zeros(layouts::LABEL_POSITION_AT).u32(1).list(2, children).text(name)
+    }
+
+    fn item(label: u32, holder: u32, number: u32, participants: &[u32]) -> B {
+        B::head(label, 0x504200, 1, 0).u32(0xFFFF_FFFF).r(90).r(holder).u32(number).list(2, participants)
+    }
+
+    fn feature(holder: u32, properties: &[u32]) -> B {
+        B::head(0, 0x6200, holder, 0).u32(0).u32(0).list(2, properties)
+    }
+
+    fn context(path: &str) -> B {
+        B::default().zeros(layouts::CONTEXT_TEXT_AT).text("DCx").text(path).zeros(2)
+    }
+
+    /// A weldment: a hole in the machining folder applied to two occurrences (one inside a
+    /// sub-assembly), a fillet weld, a cosmetic weld renamed by the user, a welding symbol,
+    /// a work plane after the origin's three and a sketch that no feature uses.
+    fn weldment() -> Vec<RawNode> {
+        let nodes: Vec<(&str, B)> = vec![
+            ("90874d46", B::head(2, 0x40, 0, 0)),                                           // 1 root
+            (LABEL, label(&[3, 4, 5, 6, 8, 10, 12, 14, 30], "")),                             // 2
+            (WORK_PLANE, B::head(31, 0x20200, 1, 0)),                                         // 3 origin
+            (WORK_PLANE, B::head(31, 0x20200, 1, 0)),                                         // 4 origin
+            (WORK_PLANE, B::head(31, 0x20200, 1, 0)),                                         // 5 origin
+            (WORK_PLANE, B::head(7, 0x200, 1, 0)),                                            // 6 the user's
+            (LABEL, label(&[], "Work Plane1")),                                               // 7
+            (WELD_FOLDER, B::head(9, layouts::WELD_FOLDER_PREPARATIONS | 0x200, 1, 0)),       // 8
+            (LABEL, label(&[], "")),                                                          // 9
+            (WELD_FOLDER, B::head(11, layouts::WELD_FOLDER_WELDS | 0x200, 1, 0)),             // 10
+            (LABEL, label(&[16, 18, 20], "")),                                                // 11
+            (WELD_FOLDER, B::head(13, layouts::WELD_FOLDER_MACHINING | 0x200, 1, 0)),         // 12
+            (LABEL, label(&[22], "")),                                                        // 13
+            (SKETCH_ITEM, B::head(15, 0x100200, 1, 0)),                                       // 14
+            (LABEL, label(&[], "Layout")),                                                    // 15
+            (WELD_ITEM, item(17, 40, 1, &[])),                                                // 16 fillet weld
+            (LABEL, label(&[], "")),                                                          // 17
+            (WELD_ITEM, item(19, 41, 2, &[])),                                                // 18 cosmetic weld
+            (LABEL, label(&[], "Seam")),                                                      // 19
+            (WELDING_SYMBOL, B::head(21, 0x24200, 1, 0)),                                     // 20
+            (LABEL, label(&[], "Welding Symbol 1")),                                          // 21
+            (FEATURE_ITEM, item(23, 42, 3, &[24, 24])),                                       // 22 hole
+            (LABEL, label(&[24, 26], "")),                                                    // 23
+            (PARTICIPANT, B::head(25, 0x240, 1, 0)),                                          // 24
+            (LABEL, label(&[], "")),                                                          // 25
+            (SKETCH_ITEM, B::head(27, 0x1500200, 1, 0)),                                      // 26 consumed
+            (LABEL, label(&[], "")),                                                          // 27
+            (CONTEXT, context("2")),                                                          // 28
+            (CONTEXT, context("16:10")),                                                      // 29
+            ("ae1c96c9", B::head(31, 0xa00200, 1, 0)),                                        // 30 end
+            (LABEL, label(&[], "")),                                                          // 31
+            (BODY, B::head(0, 0x3004200, 1, 199)),                                            // 32
+            (BODY, B::head(0, 0x3004200, 1, 205)),                                            // 33
+            // participant bodies: FFFFFFFF, list node, 0, 1, the participant, the context, (2, body)
+            (PARTICIPANT_BODY, B::head(0, 0x4200, 1, 0).u32(0xFFFF_FFFF).r(90).u32(0).u32(1).list(2, &[24]).r(28).body(32)), // 34
+            (PARTICIPANT_BODY, B::head(0, 0x4200, 1, 0).u32(0xFFFF_FFFF).r(90).u32(0).u32(1).list(2, &[24]).r(29).body(33)), // 35
+            ("24bcb2f1", B::default()),                                                       // 36 face collection
+            ("90874d51", B::default()),                                                       // 37 edge collection
+            ("43cd7c11", B::default()),                                                       // 38 hole kind
+            ("90874d26", B::default()),                                                       // 39 parameter
+            ("90874d63", B::head(0, 0, 0, 0)),                                                // 40 holder of the fillet weld
+            ("90874d63", B::head(0, 0, 0, 0)),                                                // 41 of the cosmetic weld
+            ("90874d63", B::head(0, 0, 0, 0)),                                                // 42 of the hole
+            (FEATURE, feature(40, &[36, 39, 36])),                                            // 43
+            (FEATURE, feature(41, &[37, 39])),                                                // 44
+            (FEATURE, feature(42, &[38, 39])),                                                // 45 the hole in occurrence 2
+            (FEATURE, feature(42, &[38, 39])),                                                // 46 and in 16:10
+            (APPLIED_IN, B::default().zeros(layouts::APPLIED_IN_HOLDER_AT).r(42).r(28).u32(0)), // 47
+            (APPLIED_IN, B::default().zeros(layouts::APPLIED_IN_HOLDER_AT).r(42).r(29).u32(0)), // 48
+        ];
+        nodes.into_iter().enumerate().map(|(i, (t, b))| RawNode { number: i as u32 + 1, type_id: t.to_string(), data: b.0 }).collect()
+    }
+
+    #[test]
+    fn the_browser_order_gives_the_features_with_kind_number_and_name() {
+        let f = read_nodes(&weldment(), 2019);
+        assert!(f.weldment && f.unread.is_empty(), "{:?}", f.unread);
+        let shown: Vec<(String, &str, &str, &str)> = f.features.iter().map(|x| (x.name(), x.kind.word(), x.group.word(), x.kind.effect())).collect();
+        assert_eq!(
+            shown,
+            vec![
+                ("Fillet Weld 1".to_string(), "Fillet Weld", "welds", "adds"),
+                ("Seam".to_string(), "Cosmetic Weld", "welds", "none"),
+                ("Hole 3".to_string(), "Hole", "machining", "removes"),
+            ]
+        );
+        assert_eq!(f.features[1].renamed.as_deref(), Some("Seam"));
+        assert_eq!(f.features[2].participants, vec![vec![2], vec![16, 10]]);
+        assert_eq!(f.features[2].sketches, 1);
+    }
+
+    #[test]
+    fn the_changed_occurrences_name_their_bodies() {
+        let f = read_nodes(&weldment(), 2019);
+        assert_eq!(f.changed, vec![Changed { path: vec![2], index: 199 }, Changed { path: vec![16, 10], index: 205 }]);
+    }
+
+    #[test]
+    fn work_geometry_after_the_origin_sketches_and_symbols_are_reference_geometry() {
+        let f = read_nodes(&weldment(), 2019);
+        let shown: Vec<(&str, &str)> = f.reference.iter().map(|r| (r.what, r.name.as_str())).collect();
+        assert_eq!(shown, vec![("work plane", "Work Plane1"), ("welding symbol", "Welding Symbol 1"), ("sketch", "Layout"), ("sketch", "")]);
+    }
+
+    fn floats(mut b: B, v: &[f64]) -> B {
+        for x in v {
+            b.0.extend(x.to_le_bytes());
+        }
+        b
+    }
+
+    /// A work node of the assembly itself as release `year` writes it: header A, `H` bytes,
+    /// a u32, the context (0), 4 bytes and from 2018 4 more; then `tail`.
+    fn work_node(year: u32, flags: u32, tail: impl Fn(B) -> B) -> B {
+        let l = layouts::ConstraintLayout::for_year(year);
+        let b = B::head(31, flags, 1, 40).zeros(l.header_pad).u32(0x0080_2000).u32(0).zeros(4 + l.extra);
+        tail(b)
+    }
+
+    /// The root's work plane, axis and point after the origin's give their numbers in mm (the
+    /// file's cm), unit directions and whether they are shown; the origin's are left out.
+    #[test]
+    fn work_geometry_reads_where_the_file_has_it() {
+        for year in [2013, 2019] {
+            // a plane through (89.6, 12.7, 0) cm spanned by -z and (-0.5, 0.866, 0): the last 72 bytes
+            let plane = work_node(year, 0x24200, |b| floats(b.zeros(10), &[89.6, 12.7, 0.0, 0.0, 0.0, -1.0, -0.5, 0.75f64.sqrt(), 0.0]));
+            // an axis: point and direction (not of unit length), then one byte
+            let axis = work_node(year, 0x24200, |b| floats(b.zeros(10), &[67.6, 0.0, 0.0, 0.0, 0.0, 2.0]).zeros(1));
+            // a point right after the context, hidden (no 0x4000)
+            let point = work_node(year, 0x20200, |b| floats(b, &[1.0, 2.0, 3.0]).zeros(16));
+            // a plane that names a context is a copy, not geometry of the assembly
+            let copy = B::head(31, 0x24200, 1, 41).zeros(layouts::ConstraintLayout::for_year(year).header_pad).u32(0).r(9).zeros(80);
+            let origin = || work_node(year, 0x20200, |b| b.zeros(80));
+            let nodes: Vec<(&str, B)> = vec![
+                ("90874d46", B::head(2, 0x40, 0, 0)),
+                (LABEL, label(&[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "")),
+                (WORK_PLANE, origin()),
+                (WORK_PLANE, origin()),
+                (WORK_PLANE, origin()),
+                (WORK_AXIS, origin()),
+                (WORK_AXIS, origin()),
+                (WORK_AXIS, origin()),
+                (WORK_POINT, origin()),
+                (WORK_PLANE, plane),
+                (WORK_AXIS, axis),
+                (WORK_POINT, point),
+                (WORK_PLANE, copy),
+            ];
+            let nodes: Vec<RawNode> = nodes.into_iter().enumerate().map(|(i, (t, b))| RawNode { number: i as u32 + 1, type_id: t.to_string(), data: b.0 }).collect();
+            let f = read_nodes(&nodes, year);
+            let work: Vec<&Result<Work, String>> = f.reference.iter().map(|r| r.work.as_ref().unwrap()).collect();
+            assert_eq!(work.len(), 4, "{year}");
+            let Ok(Work { geometry: WorkGeometry::Plane { origin, x_dir, y_dir }, shown: true }) = work[0] else { panic!("{year}: {:?}", work[0]) };
+            assert!((origin[0] - 896.0).abs() < 1e-9 && (origin[1] - 127.0).abs() < 1e-9 && x_dir == &[0.0, 0.0, -1.0], "{year}");
+            assert!((y_dir[0] + 0.5).abs() < 1e-12 && (y_dir[1] - 0.75f64.sqrt()).abs() < 1e-12, "{year}");
+            assert_eq!(work[1], &Ok(Work { geometry: WorkGeometry::Axis { point: [676.0, 0.0, 0.0], direction: [0.0, 0.0, 1.0] }, shown: true }), "{year}");
+            assert_eq!(work[2], &Ok(Work { geometry: WorkGeometry::Point([10.0, 20.0, 30.0]), shown: false }), "{year}");
+            assert_eq!(work[3], &Err("it names a context: not geometry of the assembly itself".to_string()), "{year}");
+        }
+    }
+
+    #[test]
+    fn an_assembly_without_features_gives_nothing() {
+        let nodes: Vec<RawNode> = weldment().into_iter().take(2).map(|mut n| {
+            if n.number == 2 {
+                n.data = label(&[], "").0;
+            }
+            n
+        }).collect();
+        assert!(read_nodes(&nodes, 2019).is_empty());
+        assert!(read_nodes(&[], 2019).is_empty());
+    }
+
+    #[test]
+    fn descriptors_name_the_bodies_and_a_missing_stream_is_a_reason() {
+        let mut d = vec![0u8; 23];
+        d[layouts::BODY_INDEX_AT..layouts::BODY_INDEX_AT + 4].copy_from_slice(&199u32.to_le_bytes());
+        d[layouts::BODY_ID_AT..layouts::BODY_ID_AT + 4].copy_from_slice(&126i32.to_le_bytes());
+        let nodes = vec![RawNode { number: 1, type_id: brep::BODY_NODE.into(), data: d }];
+        let stored = stored_in(&nodes);
+        assert_eq!(stored.len(), 1);
+        assert_eq!((stored[0].index, stored[0].kind), (199, 0));
+        assert_eq!(stored[0].solid.as_ref().err().map(|e| e[0].as_str()), Some("no solid node in AmBREPSegment"));
+        assert!(stored_in(&[]).is_empty());
+    }
+}

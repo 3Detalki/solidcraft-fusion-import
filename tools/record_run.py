@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+"""Record the result of a full corpus run.
+
+    python3 tools/record_run.py "what changed since the last run" [REPORT.json] [--commit REV] [--date YYYY-MM-DD] [--docs DIR]
+    python3 tools/record_run.py --render [--docs DIR]
+
+Run it once after every full `python3 tools/corpus.py run`. The report is
+out/check-report.json unless another one is named. docs/results.json is the record
+(one object per run, counts and percentages); docs/RESULTS.md is the same for people
+and is rewritten from it every time, so edit neither by hand.
+
+Parts are counted twice: every file, and distinct file names (the corpus holds most
+parts in several releases); a distinct part counts as exact when every copy is exact.
+
+Each kind of file is recorded apart (tools/check.py KINDS), never in one total: the parts'
+counts are the run's own fields, as in every run before; the assemblies' are the block
+`assemblies` of the run, from check-assemblies.json beside the report, taken only when its
+record (check-assemblies.run.json) names the same importer binary and SolidCraft build as the
+parts' report. A run without the block did not measure them (runs 1 to 41: parts only); it is
+not a run with none. A report of a sample (--sample, --assembly-sample) is not recorded into
+docs/. --docs DIR writes results.json, RESULTS.md and img/status.svg there instead (a scratch
+record; the progress page then goes beside the report).
+"""
+import argparse, collections, datetime, json, os, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "docs", "results.json")
+TABLE = os.path.join(ROOT, "docs", "RESULTS.md")
+CHART = os.path.join(ROOT, "docs", "img", "status.svg")
+VERDICTS = [("exact", "EXACT"), ("within_tolerance", "WITHIN TOLERANCE"), ("import_only", "IMPORT ONLY"),
+            ("differs", "DIFFERS"), ("no_reference", "NO REFERENCE"), ("no_solid", "NO SOLID")]
+# What the plugin would give (the check's second measurement, `plugin.gives` of each part).
+PLUGIN = [("history", "history"), ("import_only", "import only"), ("exact_body", "exact body"),
+          ("history_unchecked", "history unchecked"), ("sketches_only", "sketches only"),
+          ("not_known", "not known")]
+MEANING = """
+## What the results mean
+
+Each part's rebuilt history is compared with the solid stored in the file: body count, volume,
+surface area, bounding box and centre of mass.
+
+- **Exact**: the rebuilt history equals the stored solid.
+- **Within tolerance**: equal within the accuracy of approximated faces stored in the file.
+- **Import only**: equal, but the part has no history of its own (its body was imported whole or
+  derived from another part in Inventor). Counted in Differs before run 8.
+- **Correct** = exact + within tolerance + import only + no solid: what the user gets right.
+- **Differs**: the history does not match yet; the plugin gives the exact solid as one body.
+- **No reference**: the stored solid cannot be read yet, so the part is not checked.
+- **No solid**: the file holds no solid body (sketches, skeletons, surfaces only) and the rebuilt
+  history builds none, so there is nothing to compare; counted as correct (never as exact). Older runs
+  counted these parts in No reference (a dash).
+- **Other**: the check timed out, the rebuild failed, or the file could not be read.
+- **Plugin gives history**: the results above are measured on the command script, which is run
+  again without what SolidCraft refuses. The plugin writes a design document and has no second
+  try; this column is the share of parts whose document, measured once, equals the stored solid
+  with no feature lost, so that the plugin hands the user the history (measured since it has a
+  number; a dash before).
+
+Runs 1 to 6 used 4979 parts; from run 7 on, 2231 parts from public GitHub projects were added.
+
+Assemblies (`.iam`) are counted on their own, never added to the parts. An assembly has no
+stored solid of its own: each placed body is compared with its part's stored solid moved by the
+composed placement (docs/MAPPING.md "Checking an assembly").
+
+- **Exact**: every occurrence of the file is placed and every body is where its part and
+  placement put it.
+- **Incomplete**: what is placed is right, but occurrences are left out (file not found, no solid
+  that can be carried over, ...) or placements not compared.
+- **Differs**: a body is elsewhere, missing or extra, or SolidCraft did not open the design.
+- **No reference**: nothing could be compared (nothing placed, or no part measured).
+- **Bodies measured**: placed bodies SolidCraft measured in the design; the others are checked
+  from the document's placements only (their parts are slow to measure).
+- **Constraints**: read from the file, written as SolidCraft constraints, refused by SolidCraft,
+  and not imported (refused counted apart).
+- **Plugin exact**: the same check on the design the plugin would give (only the files below the
+  opened assembly's folder, within its limits); a dash when it was not measured.
+
+Runs 1 to 41 measured parts only.
+"""
+# The assemblies' verdicts (tools/check_assembly.py) under the keys of their block.
+ASSEMBLY_VERDICTS = [("exact", "ASSEMBLY EXACT"), ("incomplete", "ASSEMBLY INCOMPLETE"), ("differs", "ASSEMBLY DIFFERS"),
+                     ("no_reference", "NO REFERENCE"), ("timeout", "TIMEOUT"), ("error", "ERROR")]
+REFUSED = "assembly-constraint-refused"
+def pct(n, total):
+    return round(100 * n / total, 2) if total else 0.0
+
+
+def measure(report):
+    parts = json.load(open(report))
+    n = len(parts)
+    run = {"parts": n}
+    for key, verdict in VERDICTS:
+        run[key] = sum(1 for p in parts if p["result"] == verdict)
+    run["other"] = n - sum(run[k] for k, _ in VERDICTS)
+    names = {}
+    for p in parts:
+        names.setdefault(os.path.basename(p["part"]), []).append(p["result"] == "EXACT")
+    run["distinct_parts"] = len(names)
+    run["distinct_exact"] = sum(1 for v in names.values() if all(v))
+    run["percent"] = {k: pct(run[k], n) for k in [k for k, _ in VERDICTS] + ["other"]}
+    run["percent"]["distinct_exact"] = pct(run["distinct_exact"], len(names))
+    gives = [p["plugin"]["gives"] for p in parts if p.get("plugin")]
+    if gives:      # the check measured the document route too
+        run["plugin"] = {key: gives.count(name) for key, name in PLUGIN}
+        run["plugin"]["exact_but_exact_body"] = sum(1 for p in parts if p["result"] == "EXACT" and p.get("plugin", {}).get("gives") == "exact body")
+        run["percent"]["plugin_history"] = pct(run["plugin"]["history"], n)
+    return run
+
+
+def measure_assemblies(rows, record):
+    """The block `assemblies` of a run: the rows of check-assemblies.json counted, with its record."""
+    n = len(rows)
+    b = {"assemblies": n}
+    for key, verdict in ASSEMBLY_VERDICTS:
+        b[key] = sum(1 for r in rows if r["result"] == verdict)
+    b["percent"] = {k: pct(b[k], n) for k, _ in ASSEMBLY_VERDICTS}
+    total = lambda key, sub="totals", rs=rows: sum((r.get(sub) or {}).get(key, 0) for r in rs)
+    left = collections.Counter()
+    for r in rows: left.update(r.get("left_out") or {})
+    b["occurrences"] = {"read": total("occurrences"), "placed": total("placed"), "suppressed": sum(r.get("suppressed", 0) for r in rows),
+                        "left_out": sum(left.values()), "left_out_by_reason": dict(left.most_common(8))}
+    b["bodies"] = {k: total(k, "bodies") for k in ("expected", "measured", "placement_only", "not_compared")}
+    c = [r["constraints"] for r in rows if r.get("constraints")]
+    read, written = sum(x.get("read") or 0 for x in c), sum(x.get("written") or 0 for x in c)
+    refused = sum((x.get("left_out") or {}).get(REFUSED, 0) for x in c)
+    b["constraints"] = {"read": read, "written": written, "refused": refused, "not_imported": read - written - refused}
+    subs = [r["plugin"] for r in rows if r.get("plugin")]
+    if subs:       # the check measured what the plugin would give (--plugin)
+        b["plugin"] = {k: sum(1 for s in subs if s["result"] == v) for k, v in ASSEMBLY_VERDICTS}
+        b["plugin"]["placed"] = total("placed", rs=subs)
+        b["percent"]["plugin_exact"] = pct(b["plugin"]["exact"], n)
+    if record.get("seconds") is not None: b["seconds"] = record["seconds"]
+    return b
+
+
+def beside(report):
+    """The blocks of the other kinds measured with the parts' report: {key: block}. A kind's report
+    is taken when its record names the same importer binary and SolidCraft build."""
+    import check                  # the kinds and their report files
+    folder = os.path.dirname(os.path.abspath(report))
+    try: parts = json.load(open(os.path.join(folder, os.path.basename(report)[:-len(".json")] + ".run.json")))
+    except (OSError, ValueError): parts = {}
+    blocks = {}
+    for kind in check.KINDS[1:]:
+        base = os.path.join(folder, kind["report"])
+        try: rows, record = json.load(open(base + ".json")), json.load(open(base + ".run.json"))
+        except (OSError, ValueError):
+            print(f"{kind['title']}: no report with its record beside {report}; not recorded", file=sys.stderr); continue
+        other = [k for k in ("importer", "solidcraft") if parts.get(k) != record.get(k)]
+        if other:
+            print(f"{kind['title']}: their report was written with another {' and '.join(other)} than the parts'; not recorded", file=sys.stderr); continue
+        blocks[kind["key"]] = dict(MEASURE[kind["key"]](rows, record), sample=True) if record.get("sample") else MEASURE[kind["key"]](rows, record)
+    return blocks
+
+
+MEASURE = {"assemblies": measure_assemblies}      # a kind's block, by its key in tools/check.py KINDS
+
+
+def solidcraft_of(report):
+    """The SolidCraft version the parts' report was measured with ("0.49.1" of the record's build
+    "0.49.1-258289760-1795608472"), or None without a record."""
+    try: build = json.load(open(report[:-len(".json")] + ".run.json")).get("solidcraft") or ""
+    except (OSError, ValueError): return None
+    return build.split("-")[0] or None
+
+
+def sampled(report, blocks):
+    """The kinds whose report is of a sample."""
+    try: parts = json.load(open(report[:-len(".json")] + ".run.json"))
+    except (OSError, ValueError): parts = {}
+    return (["parts"] if parts.get("sample") else []) + [k for k, b in blocks.items() if b.get("sample")]
+
+
+def share(n, total):
+    p = 100 * n / total if total else 0.0
+    return "<0.1 %" if 0 < p < 0.05 else f"{p:.1f} %"
+
+
+def latest_assemblies(runs):
+    """The latest run's assemblies (or the last run that measured them) as a table of their own."""
+    a = next((r for r in reversed(runs) if "assemblies" in r), None)
+    out = ["\n### Assemblies (.iam)\n\n"]
+    if not a:
+        return out + ["No run has measured the assemblies yet (runs 1 to 41 measured parts only).\n"]
+    b, n = a["assemblies"], a["assemblies"]["assemblies"]
+    row = lambda name, v, sub=False: (f"| &emsp;{name} | {v} | {share(v, n)} |\n" if sub else f"| **{name}** | **{v}** | **{share(v, n)}** |\n")
+    o, bd, c = b["occurrences"], b["bodies"], b["constraints"]
+    reasons = ", ".join(f"`{k}` {v}" for k, v in o["left_out_by_reason"].items()) or "none"
+    out += ([f"Measured in run {a['run']}, not in run {runs[-1]['run']}.\n\n"] if a is not runs[-1] else []) + [
+        f"{n} assemblies{' (a sample)' if b.get('sample') else ''}, counted apart from the parts.\n\n",
+        "| Result | Assemblies | Share |\n|---|---:|---:|\n",
+        row("Exact", b["exact"]), row("Incomplete (occurrences left out)", b["incomplete"]), row("Differs", b["differs"]),
+        row("Unchecked or failed", b["no_reference"] + b["timeout"] + b["error"]), row("No reference", b["no_reference"], True),
+        row("Timeout", b["timeout"], True), row("Error", b["error"], True),
+        f"\nOccurrences: {o['read']} read, {o['placed']} placed, {o['suppressed']} suppressed (not placed, as Inventor shows them), "
+        f"{o['left_out']} left out; the most by reason: {reasons}.\n\n",
+        f"Placed bodies: {bd['expected']}; {bd['measured']} measured, {bd['placement_only']} placement only, {bd['not_compared']} not compared.\n\n",
+        f"Constraints: {c['read']} read, {c['written']} written, {c['refused']} refused by SolidCraft, {c['not_imported']} not imported.\n"]
+    if "plugin" in b:
+        p = b["plugin"]
+        out.append(f"\nThe plugin would give: {p['exact']} exact ({share(p['exact'], n)}), {p['incomplete']} incomplete, {p['differs']} differ, "
+                   f"{p['no_reference'] + p['timeout'] + p['error']} unchecked or failed; {p['placed']} occurrences placed.\n")
+    return out
+
+
+def all_assemblies(runs):
+    """Every run that measured the assemblies, newest first."""
+    done = [r for r in reversed(runs) if "assemblies" in r]
+    out = ["\n### Assemblies (.iam)\n\n"]
+    if not done:
+        return out + ["None yet: runs 1 to 41 measured parts only.\n"]
+    out += ["Newest first. Shares of all assemblies in that run; runs without a row measured parts only.\n\n",
+            "| Run | Date | Assemblies | Exact | Incomplete | Differs | No reference | Timeout | Error | Occurrences placed | Bodies measured | Constraints written | Plugin exact |\n",
+            "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"]
+    for r in done:
+        b = r["assemblies"]; n = b["assemblies"]
+        cell = lambda k: share(b[k], n)
+        out.append(f"| {r['run']} | {r['date']} | {n} | **{cell('exact')}** | {cell('incomplete')} | {cell('differs')} | {cell('no_reference')} | "
+                   f"{cell('timeout')} | {cell('error')} | {b['occurrences']['placed']} of {b['occurrences']['read']} | "
+                   f"{b['bodies']['measured']} of {b['bodies']['expected']} | {b['constraints']['written']} of {b['constraints']['read']} | "
+                   f"{share(b['plugin']['exact'], n) if 'plugin' in b else '–'} |\n")
+    return out
+
+
+def render(runs):
+    out = ["<!-- Written by tools/record_run.py from docs/results.json; do not edit by hand. -->\n",
+           "# Test results\n\n",
+           "How the importer does on the test corpus, measured after every full run.\n"]
+    if runs:
+        r = runs[-1]
+        n = r["parts"]
+        date = datetime.date.fromisoformat(r["date"]).strftime("%-d %B %Y")
+        get = lambda k: r.get(k, 0)
+        correct = get("exact") + get("within_tolerance") + get("import_only") + get("no_solid")
+        unchecked = get("no_reference") + get("other")
+        row = lambda name, v, sub=False: (f"| &emsp;{name} | {v} | {share(v, n)} |\n" if sub
+                                          else f"| **{name}** | **{v}** | **{share(v, n)}** |\n")
+        out += [f"\n## Latest: run {r['run']}, {date}\n\n",
+                f"{r['change'][0].upper() + r['change'][1:]}.\n\n### Parts (.ipt)\n\n",
+                f"{n} parts.\n\n",
+                "| Result | Parts | Share |\n|---|---:|---:|\n",
+                row("Correct", correct), row("Exact", get("exact"), True),
+                row("Within tolerance", get("within_tolerance"), True), row("Import only", get("import_only"), True),
+                row("No solid in the file", get("no_solid"), True) if "no_solid" in r else "",
+                row("Differs (exact solid, no history)", get("differs")),
+                row("Unchecked or failed", unchecked), row("No reference", get("no_reference"), True),
+                row("Other", get("other"), True),
+                f"\nCounted by file name instead ({r['distinct_parts']} distinct parts, each exact only when "
+                f"every copy is): {r['distinct_exact']} exact ({share(r['distinct_exact'], r['distinct_parts'])}).\n",
+                *latest_assemblies(runs),
+                "\n## All runs\n\n### Parts (.ipt)\n\nNewest first. Shares of all parts in that run.\n\n",
+                "| Run | Date | Parts | Correct | Exact | Import only | Differs | No reference | No solid | Other | Plugin gives history |\n",
+                "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"]
+        for r in reversed(runs):
+            n = r["parts"]
+            c = r["exact"] + r["within_tolerance"] + r.get("import_only", 0) + r.get("no_solid", 0)
+            cell = lambda k: share(r[k], n) if k in r else "–"
+            out.append(f"| {r['run']} | {r['date']} | {n} | **{share(c, n)}** | {cell('exact')} | "
+                       f"{cell('import_only')} | {cell('differs')} | {cell('no_reference')} | {cell('no_solid')} | {cell('other')} | "
+                       f"{share(r['plugin']['history'], n) if 'plugin' in r else '–'} |\n")
+        out.append("\nBefore run 8, import-only parts were counted in Differs, so Correct is lower there. "
+                   "Before run 26, files with no solid body were counted in No reference.\n")
+        out += all_assemblies(runs)
+        out.append("\n## What changed\n\n")
+        for r in reversed(runs):
+            out.append(f"- **Run {r['run']}** (`{r['commit']}`): {r['change']}\n")
+    out.append(MEANING)
+    open(TABLE, "w").write("".join(out))
+    if runs:
+        os.makedirs(os.path.dirname(CHART), exist_ok=True)
+        open(CHART, "w").write(chart(runs[-1], next((x for x in reversed(runs) if "assemblies" in x), None)))
+
+
+# The README's picture: the last run as one bar per kind of file, in three groups as the user sees
+# them. A file with no solid body counts as correct (owner's decision, 2026-11-21): the user gets
+# all it holds. Parts and assemblies share the picture and the colours, each with its own bar,
+# share and count, never added together.
+# (key, label, verdicts, fill light, fill dark, text in fill light, text in fill dark)
+GROUPS = [("good", "Correct", ["exact", "within_tolerance", "import_only", "no_solid"], "#0ca30c", "#0ca30c", "#fff", "#fff"),
+          ("solid", "Exact solid, no history", ["differs"], "#c3c2b7", "#5d5c58", "#0b0b0b", "#f0efec"),
+          ("bad", "Unchecked or failed", ["no_reference", "other"], "#d03b3b", "#d03b3b", "#fff", "#fff")]
+# The assemblies' bar (from the first run that measured them). The colours are the parts' groups of
+# the same key.
+ASSEMBLY_GROUPS = [("good", "Exact", ["exact"]), ("solid", "Incomplete (parts left out)", ["incomplete"]),
+                   ("bad", "Differs, unchecked or failed", ["differs", "no_reference", "timeout", "error"])]
+# The legend: one line for both bars.
+LEGEND = {"good": "Opens correctly", "solid": "Exact solid without history", "bad": "Not yet"}
+LEGEND_WITH_ASSEMBLIES = {"solid": "Exact solid without history, or parts left out"}
+
+
+def chart(r, a=None):
+    """The picture of run `r`; with `a` (the latest run that measured the assemblies) a second bar
+    for them below the parts'."""
+    W, PAD, GAP, ROW, BAR_H = 760, 24, 2, 54, 26
+    BAR_X = 260
+    rows = [("Parts", f"{r['parts']:,} .ipt files", "parts", r["parts"],
+             [(k, name, sum(r.get(v, 0) for v in verdicts)) for k, name, verdicts, *_ in GROUPS])]
+    if a:
+        b = a["assemblies"]
+        rows.append(("Assemblies", f"{b['assemblies']:,} .iam files", "assemblies", b["assemblies"],
+                     [(k, name, sum(b.get(v, 0) for v in verdicts)) for k, name, verdicts in ASSEMBLY_GROUPS]))
+    rows = [(t, sub, unit, n, [s for s in segs if s[2]]) for t, sub, unit, n, segs in rows]
+    used = [g for g in GROUPS if any(s[0] == g[0] for *_, segs in rows for s in segs)]
+    var = lambda i: "".join(f"--{g[0]}:{g[3 + i]};--{g[0]}-t:{g[5 + i]};" for g in used)
+    good = lambda segs: segs[0][2] if segs and segs[0][0] == "good" else 0
+    day = lambda x: datetime.date.fromisoformat(x["date"]).strftime("%-d %B %Y")
+    label = f"Test run {r['run']}: {good(rows[0][4])} of {r['parts']} parts open correctly"
+    when = f"test run {r['run']}, {day(r)}"
+    if a:
+        label += f"; assemblies, counted apart: {good(rows[1][4])} of {rows[1][3]} exact (run {a['run']})"
+        if a["run"] != r["run"]:
+            when += f" · assemblies: test run {a['run']}, {day(a)}"
+    top, head = 36, 76          # the title's baseline; the rows start below the header's rule
+    H = head + ROW * len(rows) + 30
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
+           f'role="img" aria-label="{label}">',
+           "<style>",
+           "svg{--bg:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--line:rgba(11,11,11,.10);" + var(0) + "}",
+           "@media (prefers-color-scheme:dark){svg{--bg:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;"
+           "--line:rgba(255,255,255,.10);" + var(1) + "}}",
+           "text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;fill:var(--ink)}",
+           ".s{fill:var(--ink2);font-size:13px}",
+           "</style>",
+           f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="8" fill="var(--bg)" stroke="var(--line)"/>',
+           f'<text x="{PAD}" y="{top}" font-size="20" font-weight="700" letter-spacing="-.2">Opens correctly</text>',
+           f'<text x="{W - PAD}" y="{top}" class="s" text-anchor="end">{when}</text>',
+           f'<line x1="{PAD}" y1="{top + 18}" x2="{W - PAD}" y2="{top + 18}" stroke="var(--line)"/>']
+    y = head
+    for title, sub, unit, n, segs in rows:
+        hero = f"{100 * good(segs) / n:.0f} %"
+        out += [f'<text x="{PAD}" y="{y + 12}" font-size="15" font-weight="600">{title}</text>',
+                f'<text x="{PAD}" y="{y + 30}" class="s">{sub}</text>',
+                f'<text x="{BAR_X - 16}" y="{y + 25}" font-size="30" font-weight="600" text-anchor="end">{hero}</text>']
+        usable = W - PAD - BAR_X - GAP * (len(segs) - 1)
+        x = BAR_X
+        for k, name, v in segs:
+            w = usable * v / n
+            share = f"{100 * v / n:.0f} %"
+            out.append(f'<rect x="{x:.1f}" y="{y}" width="{max(w, 1):.1f}" height="{BAR_H}" rx="4" fill="var(--{k})">'
+                       f'<title>{name}: {v} {unit} ({100 * v / n:.1f} %)</title></rect>')
+            if w >= 8 * len(share) + 16:
+                out.append(f'<text x="{x + 8:.1f}" y="{y + 17.5}" font-size="12" font-weight="600" '
+                           f'style="fill:var(--{k}-t)">{share}</text>')
+            x += w + GAP
+        y += ROW
+    names = dict(LEGEND, **(LEGEND_WITH_ASSEMBLIES if a else {}))
+    lx, ly = PAD, y + 8         # the legend flows: each entry takes the room its text needs
+    for g in used:
+        out.append(f'<rect x="{lx:.1f}" y="{ly - 10}" width="12" height="12" rx="3" fill="var(--{g[0]})"/>'
+                   f'<text x="{lx + 20:.1f}" y="{ly}" font-size="13">{names[g[0]]}</text>')
+        lx += 20 + 6.6 * len(names[g[0]]) + 22
+    out.append("</svg>\n")
+    return "\n".join(out)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("change", nargs="?")
+    ap.add_argument("report", nargs="?", default=os.path.join(ROOT, "out", "check-report.json"))
+    ap.add_argument("--commit")
+    ap.add_argument("--date")
+    ap.add_argument("--render", action="store_true", help="only rewrite RESULTS.md from results.json")
+    ap.add_argument("--docs", help="the folder of results.json, RESULTS.md and img/status.svg (default docs/)")
+    a = ap.parse_args()
+    global DATA, TABLE, CHART
+    if a.docs:
+        DATA, TABLE, CHART = (os.path.join(os.path.abspath(a.docs), *f) for f in (["results.json"], ["RESULTS.md"], ["img", "status.svg"]))
+    runs = json.load(open(DATA)) if os.path.exists(DATA) else []
+    if not a.render:
+        if not a.change:
+            ap.error("say what changed since the last run")
+        commit = a.commit or subprocess.check_output(
+            ["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], text=True).strip()
+        now = datetime.datetime.now()       # the time the run is recorded (runs 1 to 3 have none)
+        run = {"run": len(runs) + 1, "date": a.date or now.date().isoformat(), "time": now.strftime("%H:%M"),
+               "commit": commit, "change": a.change}
+        run.update(measure(a.report))
+        sc = solidcraft_of(a.report)
+        if sc: run["solidcraft"] = sc       # tools/release.py verifies a release on this run's version
+        blocks = beside(a.report)
+        if sampled(a.report, blocks) and not a.docs:
+            sys.exit("the report of %s is a sample: a sample is not recorded in docs/ (give --docs DIR for a scratch record)"
+                     % " and ".join(sampled(a.report, blocks)))
+        run.update(blocks)
+        runs.append(run)
+        with open(DATA, "w") as f:
+            json.dump(runs, f, indent=1)
+            f.write("\n")
+        print(json.dumps(run))
+    render(runs)
+    import progress            # the progress page shows the new run
+    progress.write(**({"out": os.path.dirname(os.path.abspath(a.report)), "data": DATA} if a.docs else {}))
+
+
+if __name__ == "__main__":
+    main()

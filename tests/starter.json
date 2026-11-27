@@ -1,0 +1,644 @@
+{
+ "note": "A small set of parts the importer is developed against. Paths are relative to the project folder; files under corpus/files are git-ignored third-party data (a missing file skips its test). 'reference' is the check against the solid stored in the part (best to worst: exact, within tolerance when it matches only within the stored solid's tolerance, differs, or none when it cannot be carried over); 'shape' is the weak bounding-box check. 'max_losses' is the best result reached so far: lower it when the importer improves, never raise it.",
+ "parts": [
+  {
+   "file": "tests/fixtures/seitenteil.ipt",
+   "expect": {
+    "release": 2024,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 5,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "tests/fixtures/verbinder copy.ipt",
+   "expect": {
+    "release": 2024,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 1,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "tests/fixtures/verbinder.ipt",
+   "expect": {
+    "release": 2024,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 6,
+    "max_losses": 3
+   }
+  },
+  {
+   "file": "tests/fixtures/bar.ipt",
+   "expect": {
+    "release": 2024,
+    "rebuild": true,
+    "reference": "differs",
+    "shape": "differs",
+    "features_built": 6,
+    "max_losses": 16
+   },
+   "document_differs": "SolidCraft 0.46.2 builds Fillet1 (four edges, 20 mm) in both, refuses part of Fillet2 (twelve edges, 15 mm) in the script, which leaves it out and runs again, but builds it in the document; Mirror3 then builds there too and the mirror adds a second body (0.45.0 refused Fillet1 in the script already). The check measures the script, the plugin gives the document: owner to decide (2026-11-20)"
+  },
+  {
+   "file": "corpus/files/autodesk-brewmain-2024/BrewMain-Drawing-ModelState/Pump Plate.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 1,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-brewmain-2024/BrewMain-Drawing-ModelState/Angle Support.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 2,
+    "max_losses": 1
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-jet-engine/Jet Engine Model/Workspace/Heat Ring.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 1,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-jet-engine/Jet Engine Model/Workspace/Mid Compression Link.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 1,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-rubikcube/Workspaces/Workspace/MyBoxCornerWRB.ipt",
+   "expect": {
+    "release": 2023,
+    "rebuild": true,
+    "reference": "differs",
+    "shape": "match",
+    "features_built": 1,
+    "max_losses": 7
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-punchtool-2026/Inch/dish-shaped.ipt",
+   "expect": {
+    "release": 2026,
+    "rebuild": true,
+    "reference": "differs",
+    "shape": "inside",
+    "features_built": 3,
+    "max_losses": 11
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2022/autodesk_inventor_2022_samples/Models/Tube & Pipe/Buffer Prep Skid/Parts/Datum.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 4,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2019/autodesk_inventor_2019_samples/Models/Tube & Pipe/Buffer Prep Skid/Vessels/VE-151 LiftingLug.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "differs",
+    "features_built": 3,
+    "max_losses": 10
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2022/autodesk_inventor_2022_samples/Models/Tube & Pipe/Buffer Prep Skid/Parts/VFD Panel.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 6,
+    "max_losses": 3
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2022/autodesk_inventor_2022_samples/Models/Tube & Pipe/Buffer Prep Skid/Platform/Process Transfer Plate.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 2,
+    "max_losses": 3
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2022/autodesk_inventor_2022_samples/Models/Tube & Pipe/Buffer Prep Skid/Platform/KickplateVessel.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 1,
+    "max_losses": 1
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2022/autodesk_inventor_2022_samples/Models/Assemblies/Test Station/Components/Joint.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 1,
+    "max_losses": 1
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/Models/Assemblies/Suspension/Components/Shock Spring Adjustment Nut.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "inside",
+    "features_built": 5,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/Models/Assemblies/Tuner/Tuner Components/trim washer.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 4,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2022/autodesk_inventor_2022_samples/Models/Weldments/Carriage/Carriage Components/web3.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 2,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2017/autodesk_inventor_2017_samples/Models/Assemblies/Test Station/Components/24-7X6 Hexagon Nuts.ipt",
+   "expect": {
+    "release": 2017,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 4,
+    "max_losses": 17
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/Models/Assemblies/Personal Computer/Motherboard/Power Supply Header 2.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 4,
+    "max_losses": 1
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/Models/Assemblies/Suspension/Components/Piston.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 5,
+    "max_losses": 2
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/Models/Assemblies/Test Station/Components/22-130.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 3,
+    "max_losses": 2
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2019/autodesk_inventor_2019_samples/Models/Assemblies/Personal Computer/Motherboard/Chip 15 x15.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 7,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/Models/Assemblies/Test Station/Components/WallMount.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 8,
+    "max_losses": 2
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2019/autodesk_inventor_2019_samples/Models/Assemblies/Suspension Fork/Components/Dial-cap.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 4,
+    "max_losses": 3
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2019/autodesk_inventor_2019_samples/STANDARD Parts/en-US/Usas b17.1(1)/USAS B17.1 - 1_2 x 3_8 x 1 3_8.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 1,
+    "max_losses": 4
+   }
+  },
+  {
+   "file": "corpus/files/github/HuskieRobotics__frc-cad-2014/Collector/Steel Pipe (Middle) 1-2 in (4347K311).ipt",
+   "expect": {
+    "release": 2014,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "differs",
+    "features_built": 2,
+    "max_losses": 2
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2019/autodesk_inventor_2019_samples/Models/Assemblies/Test Station/Components/21-091 Caster.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 3,
+    "max_losses": 3
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2017/autodesk_inventor_2017_samples/Models/Assemblies/Suspension Fork/Components/Head Tube.ipt",
+   "expect": {
+    "release": 2017,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 2,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2022/autodesk_inventor_2022_samples/Models/Tube & Pipe/Buffer Prep Skid/Vessels/VE-150 Body.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 2,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2017/autodesk_inventor_2017_samples/Models/Tube & Pipe/Buffer Prep Skid/Platform/S3.ipt",
+   "expect": {
+    "release": 2017,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 4,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-brewmain-drawing/brewmain_drawing/BrewMain-Drawing/Handle.ipt",
+   "expect": {
+    "release": 2021,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 1,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/github/david-deboer__hera-cad/smallParts/pulley.ipt",
+   "expect": {
+    "release": 2014,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 7,
+    "max_losses": 4
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-jet-engine/Jet Engine Model/Workspace/Flare Lever-3.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 7,
+    "max_losses": 7
+   }
+  },
+  {
+   "file": "corpus/files/github/harsh77-sorcerer__Windmill-Inventor-Assembly-with-parts/Low speed shaft.ipt",
+   "expect": {
+    "release": 2024,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 4,
+    "max_losses": 1
+   }
+  },
+  {
+   "file": "corpus/files/github/AliShug__EvoArm/Design/Arm - main arm R.ipt",
+   "expect": {
+    "release": 2017,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 4,
+    "max_losses": 4
+   }
+  },
+  {
+   "file": "corpus/files/github/SlateRobotics__tr2-cad/Gripper 1.1/GA06.ipt",
+   "expect": {
+    "release": 2017,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 17,
+    "max_losses": 69
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/Models/Assemblies/Personal Computer/Motherboard/C9G5 connector.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 3,
+    "max_losses": 2
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/STANDARD Parts/en-US/Asme bpe - eq inst tee/38.1.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 4,
+    "max_losses": 7
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/STANDARD Parts/en-US/Iso 4035(2)/ISO 4035 - M3ISO.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 5,
+    "max_losses": 27
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2016/autodesk_inventor_2016_samples/STANDARD Parts/en-US/Asme bpe - ferrule 90 deg elb/19.05.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 3,
+    "max_losses": 7
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2022/autodesk_inventor_2022_samples/Models/Assemblies/Suspension/Components/Front Lower Arm Brace.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 3,
+    "max_losses": 2
+   }
+  },
+  {
+   "file": "corpus/files/github/SlateRobotics__tr2-cad/Base/BA27.ipt",
+   "expect": {
+    "release": 2017,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "inside",
+    "features_built": 16,
+    "max_losses": 86
+   }
+  },
+  {
+   "file": "corpus/files/papacad-rotary-separator/Rotary separator/01 - Separator/RS - 01.00.10.ipt",
+   "expect": {
+    "release": 2014,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 4,
+    "max_losses": 3
+   }
+  },
+  {
+   "file": "corpus/files/autodesk-samples-2019/autodesk_inventor_2019_samples/Models/Tube & Pipe/Buffer Prep Skid/Platform/Lift Pillar.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 3,
+    "max_losses": 22
+   }
+  },
+  {
+   "file": "corpus/files/papacad-scissor-sling/Sling Lift 30kg 3D-2D-INVENTOR-2014-www.papacad.com/00 - Main Assembly/SL30 00.01.03.ipt",
+   "expect": {
+    "release": 2014,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 3,
+    "max_losses": 11
+   }
+  },
+  {
+   "file": "corpus/files/github/AliShug__EvoArm/Design/Experimental/Arm - base v3.ipt",
+   "expect": {
+    "release": 2017,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 12,
+    "max_losses": 183
+   }
+  },
+  {
+   "file": "corpus/files/github/tofof__spraybooth/large 16x25 version/booth.ipt",
+   "expect": {
+    "release": 2017,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 23,
+    "max_losses": 21
+   }
+  },
+  {
+   "file": "corpus/files/github/david-deboer__hera-cad/support/endcaps/ring support right.ipt",
+   "expect": {
+    "release": 2014,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 2,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/github/62019S__2020-2021_CAD/Karl CAD Lib/Metal/2x C/Aluminum 2x1x1 C.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "inside",
+    "features_built": 3,
+    "max_losses": 12
+   }
+  },
+  {
+   "file": "corpus/files/github/youssefislam2003__cad-electric-unicycle/inventor/wheel.ipt",
+   "expect": {
+    "release": 2026,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 6,
+    "max_losses": 0
+   }
+  },
+  {
+   "file": "corpus/files/github/oostn__pipe-bending-assembly/parts/Part1.ipt",
+   "expect": {
+    "release": 2026,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 19,
+    "max_losses": 33
+   }
+  },
+  {
+   "file": "corpus/files/github/SnoBotics981__autodesk/ExampleFilesInventor2020Essentials/Exercise Files/01_Basic concepts/01_03/Beveled Sleeve.ipt",
+   "expect": {
+    "release": 2020,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 2,
+    "max_losses": 1
+   }
+  },
+  {
+   "file": "corpus/files/github/Rohan11347__2019-CAD-Files/Talon for encoder.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 10,
+    "max_losses": 17
+   }
+  },
+  {
+   "file": "corpus/files/github/ejtejada__CAD-Portfolio/ErgonomicFightStick/Silicone_Wrist_Support.ipt",
+   "expect": {
+    "release": 2022,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 1,
+    "max_losses": 5
+   }
+  },
+  {
+   "file": "corpus/files/github/DGraham009__FIRST-ROBOTICS-2018-5436-CAD/Robot/Climbing Pieces/Climb HOok pt 1.ipt",
+   "expect": {
+    "release": 2016,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 2,
+    "max_losses": 17
+   }
+  },
+  {
+   "file": "corpus/files/github/Mikowski02__Nanoindenter_B.Sc._Engineering_Thesis/cad files/02-01-ind_plytkaC1.ipt",
+   "expect": {
+    "release": 2025,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "match",
+    "features_built": 5,
+    "max_losses": 9
+   }
+  }
+ ]
+}

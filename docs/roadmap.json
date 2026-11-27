@@ -1,0 +1,239 @@
+{
+  "updated": "2026-11-28",
+  "intro": "Each milestone is usable when it is done, and they come in this order.",
+  "readme_link": "Every milestone with its steps: [detailed roadmap]{link}.",
+  "milestones": [
+    {
+      "title": "Parts import",
+      "short": "Parts",
+      "goal": "Every .ipt part opens with exact geometry and as much editable history as possible. Closed 22 November; what was deferred comes back in the later parts milestones.",
+      "note": null,
+      "steps": [
+        {
+          "text": "Rust core and the SolidCraft plugin, one zip to install",
+          "state": "done"
+        },
+        {
+          "text": "Reader for the solid stored in each file, written as STEP: the reference for every check",
+          "state": "done"
+        },
+        {
+          "text": "Self-check in the plugin: the history when it equals the stored solid, else the exact body",
+          "state": "done"
+        },
+        {
+          "text": "Batch import scripts for Windows, Linux and macOS",
+          "state": "done"
+        },
+        {
+          "text": "Features: extrude, revolve, hole, fillet, chamfer, shell, sweep, mirror, patterns, split at a plane, plain loft, sketch splines and ellipses",
+          "state": "done"
+        },
+        {
+          "text": "Import option 'exact solid only, without the check'; edge gap in the tolerance",
+          "state": "done"
+        },
+        {
+          "text": "Small fixes: parameter named pi, midpoint on an origin axis",
+          "state": "done"
+        },
+        {
+          "text": "iProperties as SolidCraft design properties",
+          "state": "done"
+        },
+        {
+          "text": "Clean close: plugin zip, status and README numbers",
+          "state": "done"
+        },
+        {
+          "text": "The part as one component; iProperties as its properties (material, free properties)",
+          "state": "done"
+        },
+        {
+          "text": "Check: the cache ignores properties, retry of timed-out parts only",
+          "state": "done"
+        }
+      ]
+    },
+    {
+      "title": "Assemblies import",
+      "short": "Assemblies",
+      "goal": "Assemblies with their parts in place, then the constraints between them. Closed 27 November with run 56; the rest comes back in a later assemblies milestone.",
+      "note": null,
+      "steps": [
+        {
+          "text": "A check for assemblies",
+          "state": "done"
+        },
+        {
+          "text": "Occurrences (part file, name, placement): each part imported once, rigid copies placed",
+          "state": "done"
+        },
+        {
+          "text": "Constraints and joints as SolidCraft joints",
+          "state": "done"
+        },
+        {
+          "text": "Assembly-level features",
+          "state": "done"
+        },
+        {
+          "text": "Constraints and joints in the plugin",
+          "state": "done"
+        },
+        {
+          "text": "Parts inside an assembly with their feature history (plugin, by the Feature history option)",
+          "state": "done"
+        }
+      ]
+    },
+    {
+      "title": "Release pipeline: CI build, full-run verification, public repository",
+      "short": "Release pipeline",
+      "goal": "The repository is public and releases come out of it: the plugin zip, the batch scripts, the mapping page and the command-line importer, built by CI and verified for the current SolidCraft. From here on every milestone ends with a release.",
+      "note": null,
+      "steps": [
+        {
+          "text": "CI builds the plugin zip and tests the batch scripts on all three systems",
+          "state": "done"
+        },
+        {
+          "text": "Release round: one release per SolidCraft version, each verified on a full run",
+          "state": "done"
+        },
+        {
+          "text": "Stored solid of releases 2008 to 2013 read and checked",
+          "state": "done"
+        },
+        {
+          "text": "Command-line tool and crates renamed from ipt to inventor (inventor2sc)",
+          "state": "done"
+        },
+        {
+          "text": "Moved to SolidCraft 0.50.0, with its remembered import options",
+          "state": "done"
+        },
+        {
+          "text": "Final full run on SolidCraft 0.50.0, then the release check",
+          "state": "done"
+        },
+        {
+          "text": "README and release notes current",
+          "state": "done"
+        },
+        {
+          "text": "Tried in the app: a part and an assembly opened with the installed zip",
+          "state": "done"
+        },
+        {
+          "text": "History squashed to one commit",
+          "state": "done"
+        },
+        {
+          "text": "Repository public, its workflow on",
+          "state": "done"
+        },
+        {
+          "text": "Release 0.1.0 published",
+          "state": "done"
+        }
+      ]
+    },
+    {
+      "title": "Parts: history that matches",
+      "short": "Parts: more exact history",
+      "goal": "Parts that open as the exact solid today because their history differs from it get their history: the stored-solid gaps and the history that differs.",
+      "note": null,
+      "steps": [
+        {
+          "text": "Stored solid: elliptical cone, face without edge loop, smaller gaps",
+          "state": "not started"
+        },
+        {
+          "text": "Stored solid that SolidCraft reads as an open body (194 parts): ours or SolidCraft's",
+          "state": "not started"
+        },
+        {
+          "text": "History that differs: projected edges and sketches on faces",
+          "state": "not started"
+        },
+        {
+          "text": "History that differs: constraint kinds and parameter formulas",
+          "state": "not started"
+        },
+        {
+          "text": "History that differs: extrude extents",
+          "state": "not started"
+        },
+        {
+          "text": "Small leftovers: the solid the thin-face guard holds back, the closed-spline trade, the part near the time limit",
+          "state": "not started"
+        }
+      ]
+    },
+    {
+      "title": "Parts: more feature kinds",
+      "short": "Parts: more features",
+      "goal": "Features deferred from the parts import; until then such parts open as the exact solid.",
+      "note": null,
+      "steps": [
+        {
+          "text": "Sheet metal",
+          "state": "not started"
+        },
+        {
+          "text": "Surface features",
+          "state": "not started"
+        },
+        {
+          "text": "Emboss, coil, sweep kinds, face draft, rib, the rest of loft and split",
+          "state": "not started"
+        }
+      ]
+    },
+    {
+      "title": "Assemblies: linked parts and assembly features",
+      "short": "Assemblies: linked parts",
+      "goal": "Assemblies as in Inventor: each part its own file that the assembly links to, and the features made in an assembly editable.",
+      "note": "Linked parts in the plugin wait for SolidCraft: an imported design reads a relative link path against the program's folder, not the opened file's.",
+      "steps": [
+        {
+          "text": "Parts as linked files, as in Inventor: each part its own file, the assembly links to it (STEP links keep the bodies exact; in the plugin it waits for SolidCraft to resolve links beside the opened file)",
+          "state": "not started"
+        },
+        {
+          "text": "Features made in an assembly as editable SolidCraft features (moved from stage 2 by the owner, 2026-11-24; their result is already placed as exact solids)",
+          "state": "not started"
+        }
+      ]
+    },
+    {
+      "title": "Drawings (.idw, .dwg)",
+      "short": "Drawings",
+      "goal": "Sheets, views, dimensions and annotations in SolidCraft's drawing workspace.",
+      "note": null,
+      "steps": [
+        {
+          "text": "Group the core into part, assembly, drawing",
+          "state": "not started"
+        },
+        {
+          "text": "What a drawing file holds: sheets, views, dimensions, annotations",
+          "state": "not started"
+        },
+        {
+          "text": "Sheets and views of the imported model",
+          "state": "not started"
+        },
+        {
+          "text": "Dimensions and annotations tied to the model's edges",
+          "state": "not started"
+        },
+        {
+          "text": "A check for drawings (the stored solid checks the model only)",
+          "state": "not started"
+        }
+      ]
+    }
+  ]
+}

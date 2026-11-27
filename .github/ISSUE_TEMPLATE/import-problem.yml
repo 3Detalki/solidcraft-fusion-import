@@ -1,0 +1,55 @@
+name: Import problem
+description: A part opens with the wrong shape, as a plain body, or not at all.
+labels: ["import"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Only give a `.ipt` or `.iam` that you made yourself or are allowed to share.
+        A file attached here is public at once: if it must stay private, do not attach it and say so below.
+        Terms for parts: see CONTRIBUTING.md.
+  - type: input
+    id: release
+    attributes:
+      label: Inventor release
+      description: The release that saved the file, if you know it.
+      placeholder: "2024"
+  - type: input
+    id: versions
+    attributes:
+      label: SolidCraft and plugin version
+      placeholder: "SolidCraft 0.50.0, Inventor Import 0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Import report
+      description: Paste the import report shown after File › Open, or the `NAME.report.json` written by `inventor2sc`.
+      render: text
+  - type: dropdown
+    id: terms
+    attributes:
+      label: Terms for the part
+      description: Only if you give a part (attached or sent privately). See CONTRIBUTING.md.
+      options:
+        - No part given
+        - Testing only, never published
+        - Testing, and it may be published in tests/fixtures/ under MIT OR Apache-2.0
+        - Not attached here, please arrange a private way
+      default: 0
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights
+      options:
+        - label: If I give a part, I made it myself or I am allowed to share it.

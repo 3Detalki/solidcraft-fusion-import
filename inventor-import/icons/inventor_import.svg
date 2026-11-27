@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Inventor Import</title>
+  <path d="M32.44 38.31L24.57 33.76L16.7 38.31L24.57 42.85Z" fill="#b9ddf8" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M47.3 46.89L39.42 42.35L31.56 46.89L39.42 51.42Z" fill="#b9ddf8" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M47.3 54.46L47.3 46.89L39.42 51.42L39.42 59.0Z" fill="#236ead" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M39.42 42.35L39.42 21.15L31.56 25.69L31.56 46.89Z" fill="#236ead" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M47.3 18.12L24.57 5.0L16.7 9.54L39.42 22.66Z" fill="#b9ddf8" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M47.3 25.69L47.3 18.12L39.42 22.66L39.42 30.24Z" fill="#236ead" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16.7 45.88L39.42 59.0L39.42 51.42L31.56 46.89L31.56 25.69L39.42 30.24L39.42 22.66L16.7 9.54L16.7 17.11L24.57 21.65L24.57 42.85L16.7 38.31Z" fill="#328bd3" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

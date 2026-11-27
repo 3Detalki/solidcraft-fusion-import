@@ -1,0 +1,130 @@
+"""tools/record_run.py counts a report and writes the table and the chart (no SolidCraft needed)."""
+import json, os, sys, tempfile, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
+import record_run
+
+
+class RecordRun(unittest.TestCase):
+    def test_a_run_names_its_solidcraft_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = os.path.join(tmp, 'check-report.json')
+            self.assertIsNone(record_run.solidcraft_of(report))
+            json.dump({'solidcraft': '0.49.1-258289760-1795608472'}, open(os.path.join(tmp, 'check-report.run.json'), 'w'))
+            self.assertEqual(record_run.solidcraft_of(report), '0.49.1')
+
+    def test_no_solid_has_a_column_of_its_own(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parts = [{'part': 'a.ipt', 'result': 'EXACT'}, {'part': 'b.ipt', 'result': 'NO REFERENCE'},
+                     {'part': 'c.ipt', 'result': 'NO SOLID'}, {'part': 'd.ipt', 'result': 'TIMEOUT'}]
+            report = os.path.join(tmp, 'report.json'); json.dump(parts, open(report, 'w'))
+            run = record_run.measure(report)
+            self.assertEqual((run['no_reference'], run['no_solid'], run['other']), (1, 1, 1))
+            self.assertEqual(run['percent']['no_solid'], 25.0)
+            old = {'run': 1, 'date': '2026-11-20', 'commit': 'abc', 'change': 'before', 'parts': 4, 'exact': 1,
+                   'within_tolerance': 0, 'import_only': 0, 'differs': 0, 'no_reference': 2, 'other': 1,
+                   'distinct_parts': 4, 'distinct_exact': 1}
+            new = dict(run, run=2, date='2026-11-21', commit='def', change='after')
+            saved = record_run.TABLE, record_run.CHART
+            record_run.TABLE, record_run.CHART = os.path.join(tmp, 'RESULTS.md'), os.path.join(tmp, 'status.svg')
+            try:
+                record_run.render([old, new])
+            finally:
+                record_run.TABLE, record_run.CHART = saved
+            table = open(os.path.join(tmp, 'RESULTS.md')).read()
+            self.assertIn('| No reference | No solid | Other |', table)
+            self.assertIn('| **Unchecked or failed** | **2** | **50.0 %** |', table)
+            self.assertIn('| **Correct** | **2** | **50.0 %** |', table)
+            self.assertIn('| &emsp;No solid in the file | 1 | 25.0 % |', table)
+            self.assertIn('| 2 | 2026-11-21 | 4 | **50.0 %** | 25.0 % | 0.0 % | 0.0 % | 25.0 % | 25.0 % | 25.0 % | – |', table)
+            self.assertIn('| 1 | 2026-11-20 | 4 | **25.0 %** | 25.0 % | 0.0 % | 0.0 % | 50.0 % | – | 25.0 % | – |', table)
+            chart = open(os.path.join(tmp, 'status.svg')).read()
+            self.assertIn('Unchecked or failed: 2 parts', chart)
+            self.assertIn('Correct: 2 parts', chart)                  # a file with no solid body counts as correct
+
+
+def assembly(name, result, placed=3, left=None, constraints=None, plugin=None):
+    """A row of check-assemblies.json as tools/check_assembly.py writes it."""
+    r = {'assembly': name, 'file': '/x/' + name, 'set': 's', 'result': result, 'differences': [], 'left_out': left or {}, 'loss_codes': {},
+         'totals': {'occurrences': placed + sum((left or {}).values()) + 1, 'placed': placed}, 'suppressed': 1,
+         'bodies': {'expected': placed, 'measured': placed - 1, 'placement_only': 1, 'not_compared': 0}, 'seconds': 2}
+    if constraints: r['constraints'] = constraints
+    if plugin: r['plugin'] = {'result': plugin, 'left_out': {}, 'totals': {'placed': 1}}
+    return r
+
+
+ASSEMBLIES = [assembly('a.iam', 'ASSEMBLY EXACT', constraints={'read': 5, 'written': 3, 'left_out': {'assembly-constraint-refused': 1, 'assembly-constraint-kind': 1}}),
+              assembly('b.iam', 'ASSEMBLY INCOMPLETE', left={'part-not-found': 2}),
+              assembly('c.iam', 'NO REFERENCE', placed=0, left={'part-no-solid': 4}), assembly('d.iam', 'TIMEOUT', placed=0)]
+
+
+class Kinds(unittest.TestCase):
+    """Each kind of file is recorded apart: the parts as before, the assemblies in a block of their own."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); d = self.tmp.name
+        self.report = os.path.join(d, 'check-report.json')
+        json.dump([{'part': 'a.ipt', 'result': 'EXACT'}, {'part': 'b.ipt', 'result': 'DIFFERS'}], open(self.report, 'w'))
+        json.dump({'importer': 'h1', 'solidcraft': 'b1', 'sample': False}, open(os.path.join(d, 'check-report.run.json'), 'w'))
+        json.dump(ASSEMBLIES, open(os.path.join(d, 'check-assemblies.json'), 'w'))
+        self.record = os.path.join(d, 'check-assemblies.run.json')
+        json.dump({'importer': 'h1', 'solidcraft': 'b1', 'plugin': False, 'sample': False, 'seconds': 70, 'assemblies': 4}, open(self.record, 'w'))
+        self.saved = record_run.TABLE, record_run.CHART
+
+    def tearDown(self):
+        record_run.TABLE, record_run.CHART = self.saved
+        self.tmp.cleanup()
+
+    def render(self, runs):
+        record_run.TABLE, record_run.CHART = (os.path.join(self.tmp.name, n) for n in ('RESULTS.md', 'status.svg'))
+        record_run.render(runs)
+        return open(record_run.TABLE).read(), open(record_run.CHART).read()
+
+    def test_the_assemblies_block(self):
+        b = record_run.beside(self.report)['assemblies']
+        self.assertEqual((b['assemblies'], b['exact'], b['incomplete'], b['no_reference'], b['timeout'], b['differs']), (4, 1, 1, 1, 1, 0))
+        self.assertEqual(b['percent']['exact'], 25.0)
+        self.assertEqual(b['occurrences'], {'read': 16, 'placed': 6, 'suppressed': 4, 'left_out': 6, 'left_out_by_reason': {'part-no-solid': 4, 'part-not-found': 2}})
+        self.assertEqual(b['bodies'], {'expected': 6, 'measured': 2, 'placement_only': 4, 'not_compared': 0})
+        self.assertEqual(b['constraints'], {'read': 5, 'written': 3, 'refused': 1, 'not_imported': 1})
+        self.assertNotIn('plugin', b)
+        self.assertEqual(b['seconds'], 70)
+        self.assertEqual(record_run.sampled(self.report, {'assemblies': b}), [])
+
+    def test_what_the_plugin_would_give_is_counted_when_measured(self):
+        rows = [dict(r, plugin={'result': 'ASSEMBLY EXACT', 'totals': {'placed': 2}}) for r in ASSEMBLIES]
+        b = record_run.measure_assemblies(rows, {})
+        self.assertEqual((b['plugin']['exact'], b['plugin']['placed'], b['percent']['plugin_exact']), (4, 8, 100.0))
+
+    def test_another_importer_or_a_sample(self):
+        json.dump({'importer': 'h2', 'solidcraft': 'b1', 'sample': False}, open(self.record, 'w'))
+        self.assertEqual(record_run.beside(self.report), {})          # not mixed with the parts of another importer
+        json.dump({'importer': 'h1', 'solidcraft': 'b1', 'sample': True}, open(self.record, 'w'))
+        blocks = record_run.beside(self.report)
+        self.assertEqual(record_run.sampled(self.report, blocks), ['assemblies'])
+
+    def test_two_tables_and_the_old_runs(self):
+        parts = record_run.measure(self.report)
+        old = dict(parts, run=1, date='2026-11-20', commit='abc', change='parts only')
+        table, chart = self.render([old])
+        self.assertIn('### Parts (.ipt)', table)
+        self.assertIn('No run has measured the assemblies yet', table)
+        self.assertNotIn('assemblies', chart)                         # the picture as before
+        new = dict(parts, run=2, date='2026-11-21', commit='def', change='with assemblies', assemblies=record_run.beside(self.report)['assemblies'])
+        table, chart = self.render([old, new])
+        self.assertIn('| 2 | 2026-11-21 | 2 | **50.0 %** |', table)    # the parts' row as before
+        self.assertIn('| 1 | 2026-11-20 | 2 | **50.0 %** |', table)
+        asm = table[table.index('## All runs'):].split('### Assemblies (.iam)')[1]
+        self.assertIn('| 2 | 2026-11-21 | 4 | **25.0 %** | 25.0 % | 0.0 % | 25.0 % | 25.0 % | 0.0 % | 6 of 16 | 2 of 6 | 3 of 5 | – |', asm)
+        self.assertNotIn('| 1 |', asm)                                # an old run has no assemblies: absent, not zero
+        self.assertIn('| **Exact** | **1** | **25.0 %** |', table)
+        self.assertIn('Constraints: 5 read, 3 written, 1 refused by SolidCraft, 1 not imported.', table)
+        self.assertIn('4 .iam files', chart)
+        self.assertIn('Exact: 1 assemblies', chart)
+        self.assertIn('Correct: 1 parts', chart)                      # each panel its own count
+        later = dict(parts, run=3, date='2026-11-22', commit='ghi', change='parts only again')
+        table, chart = self.render([old, new, later])
+        self.assertIn('Measured in run 2, not in run 3.', table)
+        self.assertIn('test run 2,', chart)
+
+
+if __name__ == '__main__':
+    unittest.main()

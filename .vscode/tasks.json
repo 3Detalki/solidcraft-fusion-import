@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "$(github) Repo",
+      "type": "shell",
+      "command": "xdg-open 'https://github.com/patrickiel/solidcraft-inventor-import'",
+      "problemMatcher": [],
+      "icon": { "id": "github", "color": "terminal.ansiWhite" }
+    },
+    {
+      "label": "$(play-circle) Actions",
+      "type": "shell",
+      "command": "xdg-open 'https://github.com/patrickiel/solidcraft-inventor-import/actions'",
+      "problemMatcher": [],
+      "icon": { "id": "play-circle", "color": "terminal.ansiWhite" }
+    },
+    {
+      "label": "$(issues) SolidCraft issues",
+      "type": "shell",
+      "command": "xdg-open 'https://github.com/tangency-labs/solidcraft/issues?q=is%3Aissue+state%3Aopen+author%3A%40me'",
+      "problemMatcher": [],
+      "icon": { "id": "issues", "color": "terminal.ansiWhite" }
+    },
+    {
+      "label": "$(graph) Progress",
+      "type": "shell",
+      "command": "xdg-open '${workspaceFolder}/out/progress.html'",
+      "problemMatcher": [],
+      "icon": { "id": "graph", "color": "terminal.ansiGreen" }
+    }
+  ]
+}

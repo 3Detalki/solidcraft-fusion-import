@@ -1,0 +1,17 @@
+[package]
+name = "inventor2sc-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Command-line Inventor part importer for SolidCraft"
+
+[[bin]]
+name = "inventor2sc"
+path = "src/main.rs"
+
+[dependencies]
+inventor-core = { path = "../inventor-core" }
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"

@@ -1,0 +1,215 @@
+"""tools/progress.py reads the check log, edits the roadmap and writes the page (no SolidCraft, no git)."""
+import contextlib, datetime, io, json, os, re, sys, tempfile, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
+import progress
+
+RUNS = [
+    {'run': 1, 'date': '2026-11-20', 'change': 'first run', 'parts': 10, 'exact': 2, 'differs': 6, 'no_reference': 2},
+    {'run': 2, 'date': '2026-11-21', 'time': '19:39', 'change': 'holes & <slots>', 'parts': 20, 'exact': 8, 'within_tolerance': 1,
+     'import_only': 3, 'no_solid': 2, 'differs': 4, 'no_reference': 1, 'other': 1, 'plugin': {'history': 9}},
+]
+ROADMAP = {'milestones': [
+    {'title': 'Parts', 'goal': 'every part', 'note': None, 'steps': [
+        {'text': 'Holes', 'state': 'done'}, {'text': 'Loft feature', 'state': 'in progress'}]},
+    {'title': 'Assemblies', 'goal': 'parts in place', 'note': 'needs <input_folder>', 'steps': [
+        {'text': 'Occurrences', 'state': 'not started'}, {'text': 'Joints', 'state': 'not started'}]},
+]}
+NOW = datetime.datetime(2026, 11, 20, 10, 30)
+
+
+class Progress(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); d = self.tmp.name
+        self.data, self.roadmap, self.log = (os.path.join(d, n) for n in ('results.json', 'roadmap.json', 'check-run.log'))
+        json.dump(RUNS, open(self.data, 'w')); json.dump(ROADMAP, open(self.roadmap, 'w'))
+        old = [{'part': 'a/one.ipt', 'result': 'DIFFERS'}, {'part': 'b.ipt', 'result': 'NO REFERENCE', 'file': '/x/b.ipt'}, {'part': 'a/two (2).ipt', 'result': 'EXACT'},
+               {'part': 'c.ipt', 'result': 'DIFFERS'}]
+        json.dump(old, open(os.path.join(d, 'check-report.prev.json'), 'w'))
+        open(self.log, 'w').write('# check: 4 parts, 2 jobs, limit 300 s, started 2026-11-20T10:00:00\n'
+                                  'EXACT          2022   a/one.ipt\n'
+                                  'WITHIN TOLERANCE 2022   a/two (2).ipt  (area +0.1%)\n'
+                                  'TIMEOUT        ?      b.ipt  (no result after 300 s (killed))\n')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def page(self):
+        progress.write(self.tmp.name, self.data, self.roadmap, git=False, now=NOW)
+        return open(os.path.join(self.tmp.name, 'progress.html')).read()
+
+    def cli(self, *args):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            progress.main(['--out', self.tmp.name, '--data', self.data, '--roadmap', self.roadmap, *args])
+        return err.getvalue()
+
+    def test_log_changes_and_forecast(self):
+        total, start, new, finished = progress.read_log(self.log)
+        self.assertEqual((total, finished), (4, False))
+        self.assertEqual(new, {'a/one.ipt': 'EXACT', 'a/two (2).ipt': 'WITHIN TOLERANCE', 'b.ipt': 'TIMEOUT'})
+        s = progress.run_state(self.tmp.name, NOW)
+        self.assertEqual((s['done'], s['gained'], s['lost'], s['before']), (3, 1, 1, 1))
+        self.assertAlmostEqual(s['left'], 600)
+        self.assertIn('3 of 4 parts (75.0 %), about 10m left', progress.run_text(s))
+        open(self.log, 'a').write('DIFFERS        2022   c.ipt  (volume +1%)\n\nreport: out/check-report.html, out/check-report.md\n')
+        s = progress.run_state(self.tmp.name, NOW)
+        self.assertTrue(s['finished'])
+        self.assertIn('exact: 1 before, now 1 of 4', progress.run_text(s))
+
+    def test_page(self):
+        text = self.page()
+        self.assertIn('70.0 %', text)                          # correct, 14 of 20
+        self.assertIn('14 of 20 parts', text)
+        self.assertIn('45.0 %', text)                          # the plugin gives the history
+        self.assertIn('holes &amp; &lt;slots&gt;', text)
+        self.assertIn('needs &lt;input_folder&gt;', text)
+        self.assertIn('Corpus check running: 3 of 4 parts', text)
+        self.assertIn('<li class="milestone in-progress">', text)
+        self.assertIn('http-equiv="refresh"', text)
+        self.assertLess(text.index('<td>2</td>'), text.index('<td>1</td>'))   # newest run first
+        self.assertIn('Failed (timeout, error, rebuild failed)', text)     # b.ipt, not linked while the run goes on
+        self.assertNotIn('check-report.html#', text)
+        self.assertIn('<button class="copy" data-path="/x/b.ipt">Copy path</button>', text)   # copyable all the same
+        open(self.log, 'a').write('DIFFERS        2022   c.ipt\n\nreport: out/check-report.html, out/check-report.md\n')
+        json.dump([{'part': 'a/one.ipt', 'file': '/x/my parts/a/one.ipt'}], open(os.path.join(self.tmp.name, 'check-report.json'), 'w'))
+        text = self.page()
+        self.assertIn('<button class="copy" data-path="/x/my parts/a/one.ipt">Copy path</button>', text)
+        self.assertIn('<a class="name" href="check-report.html#%s"><span class="dir">a/</span><b>one.ipt</b></a>' % progress.anchor('a/one.ipt'), text)   # became exact
+        self.assertIn('exact → within tolerance', text)                    # worse
+        self.assertNotIn('file://', text)
+        self.assertEqual(re.findall(r'https?://', text), [])
+
+    def test_roadmap_edits(self):
+        self.cli('--step', 'loft', 'done')
+        self.cli('--step', 'JOINTS', 'started')
+        self.cli('--add-step', 'assem', 'A check for assemblies')
+        rm = json.load(open(self.roadmap))
+        self.assertEqual([(s['text'], s['state']) for s in rm['milestones'][1]['steps']],
+                         [('Occurrences', 'not started'), ('Joints', 'in progress'), ('A check for assemblies', 'not started')])
+        self.assertEqual(rm['milestones'][0]['steps'][1]['state'], 'done')
+        self.assertEqual(progress.milestone_state(rm['milestones'][0]), 'done')
+
+    def test_done_milestone_stays_closed(self):
+        self.cli('--step', 'loft', 'done')
+        before = open(self.roadmap).read()
+        with self.assertRaises(SystemExit):
+            self.cli('--add-step', 'parts', 'Sheet metal')
+        self.assertEqual(open(self.roadmap).read(), before)
+
+    def test_ambiguous_step_changes_nothing(self):
+        before = open(self.roadmap).read()
+        for args in (('--step', 'o', 'done'), ('--step', 'nothing like it', 'done'), ('--step', 'holes', 'half'),
+                     ('--add-step', 'xyz', 'new')):
+            with self.assertRaises(SystemExit):
+                self.cli(*args)
+        self.assertEqual(open(self.roadmap).read(), before)
+
+    def test_broken_roadmap_keeps_the_page(self):
+        open(self.roadmap, 'w').write('{"milestones": [')
+        text = self.page()
+        self.assertIn('The roadmap cannot be shown', text)
+        self.assertIn('70.0 %', text)
+
+    def test_repository_roadmap_loads(self):
+        self.assertTrue(progress.load_roadmap()['milestones'])
+
+    def test_edit_draws_the_chart(self):
+        self.cli('--step', 'loft', 'done')
+        svg = open(os.path.join(self.tmp.name, 'img', 'roadmap.svg')).read()
+        self.assertIn('aria-label="Roadmap: 1 Parts: done; 2 Assemblies: next"', svg)
+        md = open(os.path.join(self.tmp.name, 'ROADMAP.md')).read()
+        self.assertIn('## 2. Assemblies', md)
+        self.assertIn('- ⬜ Joints', md)
+        self.assertIn('> needs <input_folder>', md)
+
+    def test_readme_block_is_written_between_its_markers(self):
+        docs = os.path.join(self.tmp.name, 'repo', 'docs'); os.makedirs(docs)
+        roadmap = os.path.join(docs, 'roadmap.json')
+        json.dump(dict(ROADMAP, readme_link='All of it: [here]{link}.'), open(roadmap, 'w'))
+        readme = os.path.join(self.tmp.name, 'repo', 'README.md')
+        open(readme, 'w').write('# x\n\n<!-- roadmap: generated -->\nold\n<!-- /roadmap -->\n\n## After\n')
+        with contextlib.redirect_stdout(io.StringIO()):
+            progress.main(['--out', self.tmp.name, '--data', self.data, '--roadmap', roadmap, '--roadmap-chart'])
+        text = open(readme).read()
+        self.assertNotIn('old', text)
+        self.assertIn('alt="Roadmap: 1 Parts: 1 of 2 steps; 2 Assemblies: next"', text)
+        self.assertIn('All of it: [here](docs/ROADMAP.md).\n<!-- /roadmap -->\n\n## After\n', text)
+        self.assertTrue(os.path.exists(os.path.join(docs, 'ROADMAP.md')) and os.path.exists(os.path.join(docs, 'img', 'roadmap.svg')))
+
+    def test_repository_views_follow_the_roadmap(self):
+        views = progress.roadmap_views(progress.load_roadmap(), progress.ROADMAP)
+        self.assertEqual(len(views), 3)                                    # picture, detailed page, README
+        for path, text in views.items():
+            with open(path, encoding='utf-8') as f:
+                self.assertEqual(f.read(), text, f'{path} is not drawn from docs/roadmap.json: python3 tools/progress.py --roadmap-chart')
+
+
+ASSEMBLY_BLOCK = {'assemblies': 8, 'exact': 4, 'incomplete': 2, 'differs': 0, 'no_reference': 1, 'timeout': 1, 'error': 0,
+                  'occurrences': {'read': 90, 'placed': 70, 'suppressed': 2, 'left_out': 18, 'left_out_by_reason': {'part-not-found': 18}},
+                  'bodies': {'expected': 70, 'measured': 50, 'placement_only': 20, 'not_compared': 0},
+                  'constraints': {'read': 10, 'written': 6, 'refused': 1, 'not_imported': 3}, 'plugin': {'exact': 3}}
+
+
+class Kinds(unittest.TestCase):
+    """Parts and assemblies apart: progress and forecast per kind, the last run's numbers and the
+    history of each; runs without assemblies stay as they were."""
+    setUp, tearDown, page = Progress.setUp, Progress.tearDown, Progress.page
+
+    def test_runs_show_the_time_they_were_recorded(self):
+        html = progress.runs_card(RUNS)
+        self.assertIn('<td>11-21 <span class="dim">19:39</span></td>', html)
+        self.assertIn('<td>11-20</td>', html)            # an old run without a time: the date alone
+
+    def test_page_without_an_assembly_run(self):
+        text = self.page()
+        self.assertIn('No run has measured the assemblies yet', text)
+        self.assertNotIn('exact, every part in place', text)
+        self.assertIn('<h2>Parts (.ipt)</h2><p class="big">70.0 %</p><p class="what">open correctly: 14 of 20 parts', text)
+
+    def test_a_first_check_in_a_folder_of_its_own(self):
+        os.remove(os.path.join(self.tmp.name, 'check-report.prev.json'))      # no run before to compare with
+        self.assertIn('Corpus check running: 3 of 4 parts', self.page())
+
+    def test_a_run_with_assemblies(self):
+        json.dump(RUNS + [dict(RUNS[1], run=3, date='2026-11-22', change='assemblies too', assemblies=ASSEMBLY_BLOCK)], open(self.data, 'w'))
+        # the parts' log announces 4 assemblies after them; the last assemblies' check took 100 s for 8
+        lines = open(self.log).read().splitlines(True)
+        lines[0] = lines[0].replace('4 parts,', '4 parts (then 4 assemblies),')
+        open(self.log, 'w').write(''.join(lines))
+        json.dump({'seconds': 100, 'assemblies': 8}, open(os.path.join(self.tmp.name, 'check-assemblies.run.json'), 'w'))
+        open(os.path.join(self.tmp.name, 'check-assemblies.log'), 'w').write(
+            '# assemblies: 8, 8 jobs, limit 300 s, started 2026-11-19T09:00:00\nASSEMBLY EXACT          3 s  old.iam\n\nreport: x\n')
+        got = progress.states(self.tmp.name, NOW)
+        self.assertTrue(got['assemblies']['waiting'])                 # the log of the check before is not this run's
+        self.assertAlmostEqual(got['assemblies']['left'], 50)
+        self.assertAlmostEqual(progress.whole_left(got), 650)        # 600 s of parts, then the assemblies
+        text = progress.runs_text(got)
+        self.assertIn('Assemblies (.iam): 4 to check after the parts, about 1m', text)
+        self.assertIn('whole run: about 11m left', text)
+        page = self.page()
+        self.assertIn('Assemblies (.iam): 4 to check after the parts', page)
+        self.assertIn('the whole run (every kind): about 11m left', page)
+        self.assertIn('exact, every part in place: 4 of 8 assemblies, run 3', page)
+        self.assertIn('<td class="up">50.0 %</td><td>25.0 %</td><td>70 of 90</td><td>37.5 %</td>', page)   # the assemblies' history
+        # the parts are done, the assemblies run: their own count and forecast, against their run before
+        open(self.log, 'a').write('DIFFERS        2022   c.ipt\n\nreport: out/check-report.html, out/check-report.md\n')
+        json.dump([{'assembly': 'x/a.iam', 'file': '/x/a.iam', 'result': 'ASSEMBLY INCOMPLETE'}, {'assembly': 'b.iam', 'result': 'ASSEMBLY EXACT'},
+                   {'assembly': 'c.iam', 'result': 'ASSEMBLY EXACT'}, {'assembly': 'd.iam', 'result': 'NO REFERENCE'}],
+                  open(os.path.join(self.tmp.name, 'check-assemblies.prev.json'), 'w'))
+        open(os.path.join(self.tmp.name, 'check-assemblies.log'), 'w').write(
+            '# assemblies: 4, 8 jobs, limit 300 s, started 2026-11-20T10:20:00\n'
+            'ASSEMBLY EXACT          3 s  x/a.iam\nTIMEOUT               300 s  b.iam  (no result within 300 s)\n')
+        got = progress.states(self.tmp.name, NOW)
+        a = got['assemblies']
+        self.assertEqual((a['done'], a['total'], a['gained'], a['lost'], a['before'], a['forecast']), (2, 4, 1, 1, 2, 2))
+        self.assertAlmostEqual(a['left'], 600)
+        self.assertIn('Assemblies (.iam) check running: 2 of 4 assemblies (50.0 %)', progress.run_text(a))
+        self.assertIn('assembly exact: 2 before, forecast 2 of 4', progress.run_text(a))
+        page = self.page()
+        self.assertIn('Corpus check running: 2 of 4 assemblies', page)
+        self.assertIn('Assemblies (.iam) to look at', page)
+        self.assertIn('<button class="copy" data-path="/x/a.iam">Copy path</button>', page)
+        self.assertIn('assembly incomplete → assembly exact', page)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,21 @@
+[package]
+name = "inventor-plugin"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "SolidCraft importer plugin for Autodesk Inventor part files"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+inventor-core = { path = "../inventor-core" }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+wit-bindgen = { version = "0.41", default-features = false, features = ["macros", "realloc"] }
+
+[features]
+# For measuring only (crates/inventor-plugin/src/assembly.rs): never in the released plugin.
+probe = []
+# The probe with the allocator's counts (live and peak bytes at each part).
+probe-alloc = ["probe"]

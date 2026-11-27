@@ -1,0 +1,2 @@
+batch/batch-import.cmd text eol=crlf
+batch/batch-import.sh text eol=lf

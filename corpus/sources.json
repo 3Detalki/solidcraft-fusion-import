@@ -1,0 +1,466 @@
+{
+ "note": "Third-party test data. Fetched by tools/corpus.py into corpus/files (git-ignored). Add a source only with its page and terms.",
+ "sources": [
+  {
+   "name": "autodesk-punchtool-2026",
+   "release": 2026,
+   "url": "https://damassets.autodesk.net/content/dam/autodesk/external-assets/support-articles/inventor-sample-files/inventor-sheet-metal-punchtool-new-ide-files.zip",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-samples-2022",
+   "release": 2022,
+   "url": "https://damassets.autodesk.net/content/dam/autodesk/external-assets/support-articles/inventor-sample-files/autodesk_inventor_2022_samples.zip",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-samples-2019",
+   "release": 2019,
+   "url": "https://damassets.autodesk.net/content/dam/autodesk/external-assets/support-articles/inventor-sample-files/autodesk_inventor_2019_samples.zip",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-samples-2018",
+   "release": 2018,
+   "url": "https://damassets.autodesk.net/content/dam/autodesk/external-assets/support-articles/inventor-sample-files/autodesk_inventor_2018_samples.zip",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-samples-2017",
+   "release": 2017,
+   "url": "https://damassets.autodesk.net/content/dam/autodesk/external-assets/support-articles/inventor-sample-files/autodesk_inventor_2017_samples.zip",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-samples-2016",
+   "release": 2016,
+   "url": "https://damassets.autodesk.net/content/dam/autodesk/external-assets/support-articles/inventor-sample-files/autodesk_inventor_2016_samples.zip",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-brewmain-2024",
+   "release": "2021-2022",
+   "url": null,
+   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/BrewMain-Drawing-ModelState_0.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-brewmain-2024/)",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-brewmain-drawing",
+   "release": 2021,
+   "url": null,
+   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/Brewmain_Drawing.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-brewmain-drawing/)",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-rubikcube",
+   "release": 2023,
+   "url": null,
+   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/RubikCube0.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-rubikcube/)",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-jet-engine",
+   "release": 2019,
+   "url": null,
+   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/Jet_Engine_Model.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-jet-engine/)",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-punchtool-2021",
+   "release": 2022,
+   "url": null,
+   "manual": "https://damassets.autodesk.net/content/dam/autodesk/external-assets/support-articles/inventor-sample-files/inventor-sheet-metal-punchtool-ide-files.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-punchtool-2021/)",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "papacad-conveyor-belt",
+   "release": 2014,
+   "url": "https://www.papacad.com/wp-content/uploads/2016/06/Conveyor-Belt-CB-900-3D-2D-INVENTOR-2014-www.papacad.com_.zip",
+   "page": "https://www.papacad.com/shop/conveyor-belt-design-diy-belt-conveyor/",
+   "terms": "PapaCAD, all rights reserved; free download under the PapaCAD 3D Model License (https://www.papacad.com/3d-model-license): use and modification allowed, single seat, no redistribution in any form. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "papacad-gantry-crane",
+   "release": 2014,
+   "url": "https://www.papacad.com/wp-content/uploads/2017/02/Light-Gantry-Crane-500kg-3D-2D-INVENTOR-2014_papacad.com_.zip",
+   "page": "https://www.papacad.com/shop/free-mobile-gantry-crane-cad-design/",
+   "terms": "PapaCAD, all rights reserved; free download under the PapaCAD 3D Model License (https://www.papacad.com/3d-model-license): use and modification allowed, single seat, no redistribution in any form. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "papacad-scissor-sling",
+   "release": 2014,
+   "url": "https://www.papacad.com/wp-content/uploads/2016/09/Sling-Lift-30kg-3D-2D-INVENTOR-2014-www.papacad.com_.zip",
+   "page": "https://www.papacad.com/shop/download-free-cad-drawings-scissor-sling/",
+   "terms": "PapaCAD, all rights reserved; free download under the PapaCAD 3D Model License (https://www.papacad.com/3d-model-license): use and modification allowed, single seat, no redistribution in any form. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "papacad-ball-screw",
+   "release": 2014,
+   "url": "https://www.papacad.com/wp-content/uploads/2017/03/Ball-Screw-Drive-free-3D-Inventor-project-from-www.papacad.com_.zip",
+   "page": "https://www.papacad.com/shop/free-ball-screw-cad-plans/",
+   "terms": "PapaCAD, all rights reserved; free download under the PapaCAD 3D Model License (https://www.papacad.com/3d-model-license): use and modification allowed, single seat, no redistribution in any form. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "papacad-rotary-separator",
+   "release": 2014,
+   "url": "https://www.papacad.com/wp-content/uploads/2014/09/Rotary-separator-3D-INVENTOR.zip",
+   "page": "https://www.papacad.com/shop/mechanical-engineering-design/",
+   "terms": "PapaCAD, all rights reserved; free download under the PapaCAD 3D Model License (https://www.papacad.com/3d-model-license): use and modification allowed, single seat, no redistribution in any form. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "papacad-load-binder",
+   "release": 2014,
+   "url": "https://www.papacad.com/wp-content/uploads/2019/11/Ratchet-tensioner-WHOLE-SET_3D-models2D-CAD-drawings_papacad.com_.zip",
+   "page": "https://www.papacad.com/shop/ratchet-load-binder-autocad-drawings-download-for-free/",
+   "terms": "PapaCAD, all rights reserved; free download under the PapaCAD 3D Model License (https://www.papacad.com/3d-model-license): use and modification allowed, single seat, no redistribution in any form. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "papacad-basket-stand",
+   "release": 2014,
+   "url": "https://www.papacad.com/wp-content/uploads/2017/07/Stand-with-Six-Baskets-3D2D-Inventor-project-papacad.com_.zip",
+   "page": "https://www.papacad.com/shop/cad-design-free-download-cad-models/",
+   "terms": "PapaCAD, all rights reserved; free download under the PapaCAD 3D Model License (https://www.papacad.com/3d-model-license): use and modification allowed, single seat, no redistribution in any form. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "papacad-snap-off-knife",
+   "release": 2014,
+   "url": "https://www.papacad.com/wp-content/uploads/2019/03/Snap-Off-Knife-free-CAD-model-and-2D-drawings_papacad.com_.zip",
+   "page": "https://www.papacad.com/shop/free-snap-off-knife-cad-plans/",
+   "terms": "PapaCAD, all rights reserved; free download under the PapaCAD 3D Model License (https://www.papacad.com/3d-model-license): use and modification allowed, single seat, no redistribution in any form. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "papacad-sensor-mount",
+   "release": 2014,
+   "url": "https://www.papacad.com/wp-content/uploads/2015/06/SM.00.00.00-Sensor-mounting.zip",
+   "page": "https://www.papacad.com/shop/free-laser-sensor-mount-cad-model/",
+   "terms": "PapaCAD, all rights reserved; free download under the PapaCAD 3D Model License (https://www.papacad.com/3d-model-license): use and modification allowed, single seat, no redistribution in any form. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-ilogic-wheel",
+   "release": null,
+   "url": null,
+   "manual": "https://www.autodesk.com/content/dam/autodesk/www/campaigns/inventor-resource/ilogic/inventor-project-ilogic-workflow-dataset.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-ilogic-wheel/)",
+   "page": "https://app.learn-one.autodesk.com/autodesk-university/article/iLogic-and-Vault-Vault-and-iLogic-2021",
+   "terms": "Autodesk, all rights reserved; offered for download with the Autodesk University article. No redistribution licence stated: downloaded for local testing only, never committed.",
+   "sha256": "7110ae8d285b06c21be69b90b0076ac1f8f8b57ef7ee261d265e82e0dbbcf89c"
+  },
+  {
+   "name": "own-laptop-stand",
+   "release": 2024,
+   "url": null,
+   "page": null,
+   "terms": "The maintainer's own parts. Not committed until the maintainer decides to publish them as fixtures."
+  },
+  {
+   "name": "github",
+   "release": "2009-2027",
+   "url": null,
+   "manifest": "corpus/github.json (repository, commit, licence and path of each file; tools/corpus.py fetch downloads them)",
+   "page": "https://github.com (one page per repository in corpus/github.json)",
+   "terms": "Each repository's own licence, recorded per repository in corpus/github.json; most have none (all rights reserved by their owners). Downloaded for local testing only, never committed or redistributed, whatever the licence."
+  },
+  {
+   "name": "autodesk-car-seat",
+   "release": 2019,
+   "url": null,
+   "manual": "Car_Seat.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-car-seat/)",
+   "sha256": "cce0e0c9ed85f7a21725050297a45eb9cb48ebf7cc765143227ee7273109f5c1",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-fishing-rod",
+   "release": 2019,
+   "url": null,
+   "manual": "Fishing_Rod.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-fishing-rod/)",
+   "sha256": "22b20cd82743ba7b13c6e3e66bac4316e9327c1d6b9de34f738d0dab59c4d5e1",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-inkjet-printer",
+   "release": 2019,
+   "url": null,
+   "manual": "Inkjet_Printer_Prototype.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-inkjet-printer/)",
+   "sha256": "ff109dcec922a00594c8842549369e14c06c68f41a6cc93d1b946438d2b4d927",
+   "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
+   "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-cert-prep-2025",
+   "release": "2016-2023",
+   "url": null,
+   "manual": "Inventor_CP24_saved_INV23.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-cert-prep-2025/)",
+   "sha256": "95e31c85549e299f8cbc2628e81eba8f2b6ba879b3fbe8d20b9d7d936865f037",
+   "page": "https://www.autodesk.com/learn/ondemand/course/inventor-for-mechanical-design-professional-certification-prep-2025/unit/4rAp2EPBv0l1wExC3Gn8Ja",
+   "terms": "Autodesk, all rights reserved; course dataset offered for download with the Autodesk Learn course. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
+  },
+  {
+   "name": "autodesk-informed-design-balustrade",
+   "release": 2024,
+   "url": null,
+   "manual": "Informed-Design-2024-demo-dataset-balustrade-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-balustrade/)",
+   "sha256": "845a847f03106d3e51a849bbaa8ebb8528a73e7ee8f959febaee73bf895eea27",
+   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
+   "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
+  },
+  {
+   "name": "autodesk-informed-design-door",
+   "release": 2024,
+   "url": null,
+   "manual": "Informed-Design-2024-demo-dataset-door-opening-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-door/)",
+   "sha256": "f3d67aac777d4fdc64da744bfc30ca559b85e95bfb7d86267d22389069a6b732",
+   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
+   "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
+  },
+  {
+   "name": "autodesk-informed-design-solar-panel",
+   "release": 2024,
+   "url": null,
+   "manual": "Informed-Design-2024-demo-dataset-Solar-Panel-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-solar-panel/)",
+   "sha256": "3ec8eca6f939c6e2fa1d98004c875effe01115f0b1aaf29353369df6c0b31f7e",
+   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
+   "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
+  },
+  {
+   "name": "autodesk-informed-design-staircase",
+   "release": 2024,
+   "url": null,
+   "manual": "Informed-Design-2024-demo-dataset-Staircase-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-staircase/)",
+   "sha256": "07d3d2ebc684ef74edce2014342f43b4314dbcaa908620ab3e5d9dcabbaae42e",
+   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
+   "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
+  },
+  {
+   "name": "autodesk-informed-design-window",
+   "release": 2024,
+   "url": null,
+   "manual": "Informed-Design-2024-demo-dataset-window-opening-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-window/)",
+   "sha256": "f982827c964cb9ceae3685827f90dced92e41cb9b073ef80035f38717e174e83",
+   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
+   "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
+  },
+  {
+   "name": "autodesk-informed-design-wind-turbine",
+   "release": 2024,
+   "url": null,
+   "manual": "Informed-Design-2024-demo-dataset-Wind-Turbine-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-wind-turbine/)",
+   "sha256": "f18e423b7ceb111d9e6e7dc574d67dee52970302c7c6ad35f44a172907b90fab",
+   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
+   "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
+  },
+  {
+   "name": "autodesk-informed-design-smoke-detector",
+   "release": 2024,
+   "url": null,
+   "manual": "Informed-design-2024-demos-dataset-Smoke-Detector-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-smoke-detector/)",
+   "sha256": "84059ae6a28dd8787a9dccdb6bff62d4bd744df9c2592fb0214a63b5b7fbad01",
+   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
+   "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
+  },
+  {
+   "name": "nist-pmi-models",
+   "release": "2021-2022",
+   "url": null,
+   "manual": "NIST-FTC-CTC-PMI-CAD-models.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/nist-pmi-models/)",
+   "sha256": "17e14dbf207f447f16e0182a7eda5254ee19afff591dd409b8b510103dd05d10",
+   "page": "https://pages.nist.gov/CAD-PMI-Testing/models.html",
+   "terms": "Public domain: developed at NIST by employees of the US Federal Government, not subject to copyright (17 U.S.C. 105), as its README states. Only the Inventor parts (and READMEs) are unpacked; redistribution is allowed, so these parts may become fixtures."
+  },
+  {
+   "name": "nhtsa-thor-50m",
+   "release": null,
+   "url": "https://static.nhtsa.gov/nhtsa/downloads/THOR_50M_Drawing_Package/NPRM/THOR-50M%20with%20Alternate%20Shoulders%20Jan%202023-Inventor%20Files.zip",
+   "sha256": "4e015a0ea2d88e8b5ad27665e5262f8d2c5c3c6f28569f2d1ac808fd299f2eb9",
+   "page": "https://www.nhtsa.gov/file-downloads?p=nhtsa/downloads/THOR_50M_Drawing_Package/NPRM/",
+   "terms": "NHTSA (US Department of Transportation); the THOR-50M 2023 drawing package in Inventor format, published for the public as reference documentation of the NPRM (Federal Register 2023-19008, Table 5, which gives this URL). No licence stated in the NPRM; the download page refuses scripted access and was not read. Works of the US government are not subject to copyright (17 U.S.C. 105), but parts of the dummy's design are covered by a Humanetics patent (as the NPRM says of the SD-3 shoulder). Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "nhtsa-thor-05f",
+   "release": null,
+   "url": "https://static.nhtsa.gov/nhtsa/downloads/THOR-05F/Drawing-Package/September-2019/THOR%205th%20Inventor%20Models%20-%20September%202019.zip",
+   "sha256": "4e240ee13629862ba6809dbb856cd7b612604e168c851e39514ea7fba01e7f4a",
+   "page": "https://www.nhtsa.gov/file-downloads?p=nhtsa/downloads/THOR-05F/Drawing-Package/September-2019/",
+   "terms": "NHTSA (US Department of Transportation); the THOR-05F September 2019 Inventor models, offered on NHTSA's file-downloads page. The page refuses scripted access and was not read; no licence found. Works of the US government are not subject to copyright (17 U.S.C. 105); third-party rights in parts of the design are possible. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "robofei-ssl-2023",
+   "release": null,
+   "url": "https://gitlab.com/api/v4/projects/robofei%2Fssl%2Fssl-mechanics/repository/archive.zip?sha=4bbfd7f4256eea05e191ac03f1ec0fff42c841a5&path=RoboFEI%202023",
+   "archive": "ssl-mechanics-RoboFEI-2023.zip",
+   "sha256": "456ebb35712d2647723a516811739ff581380cbb38756e3255fa66da369f69af",
+   "page": "https://gitlab.com/robofei/ssl/ssl-mechanics",
+   "terms": "RoboFEI (Small Size League team); the folder 'RoboFEI 2023' at commit 4bbfd7f4 as GitLab's archive (an archive made again by GitLab may differ in its sha256). No licence file; the README shows only a 'License-RoboFEI' badge without terms: all rights reserved by their owners. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "mendeley-scarfingtool",
+   "release": null,
+   "url": null,
+   "files": [
+    {
+     "path": "0-ScarfTool7-Disk38.iam",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/ab90c091-6331-4553-9ade-0e8d38b679d7/file_downloaded",
+     "sha256": "2f03f02a48b12c9bddf82bfc91b8550bccb7171bf6375bb5b1b9d36ea4c10071"
+    },
+    {
+     "path": "1_1-PlateGocator3.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/9946e36d-dbd1-4ba0-8404-3102fd0c45c0/file_downloaded",
+     "sha256": "04d43bb9c03bf4333a51d369c29553b3b95691281b9c1ec1aa9a55f3e2c74c71"
+    },
+    {
+     "path": "1_2-BarUp1.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/088bca76-378d-4a51-8d7d-022dca9b95eb/file_downloaded",
+     "sha256": "390f9d1b1f5ca1142904da6e7d2add8e83ab0b881a45343cbcaa046ccc555a5d"
+    },
+    {
+     "path": "1_3-TubeBar2.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/de905c69-d10c-4b58-881a-586b4d3731dd/file_downloaded",
+     "sha256": "9fbf409a388a756c4829140cade45c91289bdaf8fc1508095552f403086d768d"
+    },
+    {
+     "path": "1-PlateGocator2.iam",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/64530c2f-34e7-4a02-8a43-90f3e0559fde/file_downloaded",
+     "sha256": "0a0c2ee62942f5b0f447e21cbdc912110d27da9da18c9eb0ba119d019abb75c9"
+    },
+    {
+     "path": "2-NortonDisk38.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/546f0e6e-51e5-4aa8-a3f3-a40fc3093734/file_downloaded",
+     "sha256": "14a21406907f12710e7ed2222160d15d83b4d08b7b6391bfb45cbf43c979f0dc"
+    },
+    {
+     "path": "3-TeknomotorSpindle-Disk38.iam",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/c695afc7-ce4f-4796-ab60-679817ccf03a/file_downloaded",
+     "sha256": "b9ebda43ec8f663732abd38b9e2c51291c3f9b706434ddc92841d2c0e50a2156"
+    },
+    {
+     "path": "4_1-Curve45.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/c8d4e7b2-bc21-487a-be90-411496194528/file_downloaded",
+     "sha256": "851784cdfdb08788c479b523a9d1efaa534b477dad28651d3bc01e5f887d55be"
+    },
+    {
+     "path": "4_2-BracketTube4.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/a03fcf76-ae04-4b9d-b216-9d5262598f24/file_downloaded",
+     "sha256": "5fb9d04600712ea466b225183db16aa92fd180f2ee8a9c0c1eb1ec545eadd664"
+    },
+    {
+     "path": "4_2b-BracketTube4_MIR.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/3aff55e1-63fd-48d8-b434-1d9428797bdf/file_downloaded",
+     "sha256": "16bec964bed95382d9a57f2eb73d6ca9f0d327d9fabe0fb9de28b95b1ecf28f8"
+    },
+    {
+     "path": "4_3-Tube28-2.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/2fe489cf-11f2-4697-985c-d4459831c69a/file_downloaded",
+     "sha256": "ba23d5c7e6b5cbaecbfa6c36f147233bb5d0e43d8c0f92d112b897eea182473c"
+    },
+    {
+     "path": "4_4-VacuumSkirt38-Rev3.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/b53f30b8-57c9-48ab-9575-1b3d5ba5e576/file_downloaded",
+     "sha256": "875624029737b134468b84484007d168eb6e21855f2257e0de91974f98daba4f"
+    },
+    {
+     "path": "4-VacuumDust7-Disk38.iam",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/76937e7b-7a0b-43e8-8a29-68793dd26218/file_downloaded",
+     "sha256": "4dbf5f2f5a2c62d2d3ee5509d37ad8f2ab7d10d3ba86039a1ca49dc73aa385b1"
+    },
+    {
+     "path": "5_1-PlateSpindle4-NSK.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/d3fd9441-767f-429e-8010-cc0829373e75/file_downloaded",
+     "sha256": "9f7a614eefa912620aad06680547f7883c413186da692f6a5f7ccf10d4b8188c"
+    },
+    {
+     "path": "5_5-Stop1.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/10b57086-a7ff-481a-b2da-fd27fd913b5f/file_downloaded",
+     "sha256": "2f5bf2df0da573006006191d55b4c49c455918da7cce799abb0ce2784289ff29"
+    },
+    {
+     "path": "5_7-CylJig1.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/13a5da3d-7542-40da-bf0b-cc92aa736098/file_downloaded",
+     "sha256": "fababca30c4cdd829fb8a3276bc29b741e4860faac4cf6c7c3a48bca34f4a105"
+    },
+    {
+     "path": "5-PlateSplindle3.iam",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/f1abe9eb-ddb7-4ac4-8d24-248e66b80444/file_downloaded",
+     "sha256": "d4b3b8af2fa796f7ab8594c7c546428fc6e10a01b303f3c014c5bcf25ca9606b"
+    },
+    {
+     "path": "6_2-PlateUR10-Floating1.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/bd6d38bf-c5c0-469e-b214-2e4c0451dbf2/file_downloaded",
+     "sha256": "10d0e2daba24229555312d8b3ebc47b98eacca51250ee66983062d44e5678506"
+    },
+    {
+     "path": "6-PlateUR10-Floating1.iam",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/f50a083e-08b5-40c8-9dec-7bc70838837a/file_downloaded",
+     "sha256": "d71962a3a9f360aa02fc3b921ac43f1870d03e85db64ab293017a17349c0d16b"
+    },
+    {
+     "path": "7_1-PlateUR10-4.ipt",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/615fd4bd-0aa8-4dce-8bdd-3cc9bcd8eaa4/file_downloaded",
+     "sha256": "2af357a1ff7d4c0ab2b5fd71590f4b62131776e8b0032868b4c8ee6c51781b9a"
+    },
+    {
+     "path": "7-PlateUR10-4.iam",
+     "url": "https://data.mendeley.com/public-files/datasets/h2zrpfx3pf/files/793fe2b7-6b70-48f3-b39e-76632fbb9998/file_downloaded",
+     "sha256": "d121af34b9a4fac8d3e29d653c0083d4ec8720ee70210a256738ca527b8ad312"
+    }
+   ],
+   "page": "https://data.mendeley.com/datasets/h2zrpfx3pf/1",
+   "terms": "CC BY 4.0, the dataset licence on its Mendeley Data page (ScarfingTool, doi:10.17632/h2zrpfx3pf.1). Only the Inventor files, each by the dataset's public file link and checked by the sha256 Mendeley gives. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "zenodo-gas-leak-robot",
+   "release": null,
+   "url": "https://zenodo.org/api/records/20116067/files/DSM.ZIP/content",
+   "archive": "DSM.ZIP",
+   "sha256": "41762495ff073b630dfbb520c85501de5e4df28c6643a0bf774481fb537e0c2c",
+   "page": "https://zenodo.org/records/20116067",
+   "terms": "CERN-OHL-P-2.0, the record's licence on Zenodo (autonomous robot for gas-leak detection in pipes). Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "shapeoko-v1i",
+   "release": null,
+   "url": "https://raw.githubusercontent.com/shapeoko/ShapeOko/bcdde5dd5a7a217cc97dfb74a5968d31b922b7fa/Shapeoko_v1i.zip",
+   "sha256": "710145cb1f57151a779fa28b0d1bb96aa2ed6f2ac397c61e9b21b63856bac555",
+   "page": "https://github.com/shapeoko/ShapeOko",
+   "terms": "ShapeOko CNC machine; the Inventor project is the archive Shapeoko_v1i.zip in the repository, pinned to commit bcdde5dd (git blob 593aad19). The README calls it fully open source (open hardware) but names no licence, and the repository has no licence file: all rights reserved by their owners. Downloaded for local testing only, never committed.",
+   "blob": "593aad19d43595b32f78eb117ae72a2928964e93"
+  },
+  {
+   "name": "zenodo-screw-compressor-rig",
+   "release": null,
+   "url": "https://zenodo.org/api/records/11452550/files/Testrig_MoS2_Coatings_in_unsynchronized_dry_running.zip/content",
+   "archive": "Testrig_MoS2_Coatings_in_unsynchronized_dry_running.zip",
+   "sha256": "dd9fe6d1ec86acc25099d9f3e434d9d12acb0091624f9f59b91140db8ce2095e",
+   "page": "https://zenodo.org/records/11452550",
+   "terms": "CC BY 4.0, the record's licence on Zenodo (TU Dortmund test rig for MoS2-coated screw compressor rotors). Only the project ZIP (the data sheets of the record are left out). Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "cdc-mespim",
+   "release": null,
+   "url": null,
+   "manual": "cdc_40032_DS20.zip, the page's download of its supporting files (holds supplement 4; this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/cdc-mespim/)",
+   "sha256": "c9dbc1083eca259b65b28a8db5242d9e58ba96629f58ddf2a7c2f4d564ed3bc7",
+   "page": "https://stacks.cdc.gov/view/cdc/40032",
+   "terms": "meSPIM microscope CAD, supplement 4 of the author manuscript 'Quantitative Multiscale Cell Imaging in Controlled 3D Microenvironments' (Dev Cell 2016, PMC4784259) in CDC Stacks. The page refuses scripted access, so its terms were not read: treat as all rights reserved. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "citrus-circuits-2026-inventor",
+   "release": null,
+   "url": null,
+   "manual": "`Limestone Inventor.zip` in the Google Drive folder https://drive.google.com/drive/folders/1LHSx_RKxhc5yy9Nfpx77ihCB5kFTfcIu linked in post 20 of the page (Google Drive is not scripted: fetch it in a browser and unpack into corpus/files/citrus-circuits-2026-inventor/)",
+   "sha256": "42106eb6232d588cbd929d65aad6b1d46a6f4a6f9cbce14d413f5ea0ef696482",
+   "page": "https://www.chiefdelphi.com/t/1678-citrus-circuits-2026-cad-and-robot-code-release/521535",
+   "terms": "A community member's Inventor conversion of FRC team 1678's 2026 robot (designed in Onshape), with motion constraints; the parts are probably imported solids without history. No licence stated in the post or the release thread: all rights reserved by their owners. Downloaded for local testing only, never committed."
+  }
+ ]
+}

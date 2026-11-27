@@ -1,0 +1,53 @@
+{
+  "id": "inventor-import",
+  "name": "Inventor Import",
+  "version": "0.1.0",
+  "description": "Opens Inventor parts (.ipt) and assemblies (.iam). A part's feature history is kept when it rebuilds the part exactly; otherwise you get the exact solid, with sketches and parameters. An assembly's parts follow the same rule.",
+  "capabilities": ["formats@0.2", "evaluate@0.2"],
+  "runtime": {
+    "module": "inventor-import.wasm",
+    "permissions": {"input_folder": true},
+    "commands": [],
+    "entries": [
+      {
+        "name": "open",
+        "kind": "importer",
+        "extensions": ["ipt", "iam"],
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-icon": "icons/inventor_import.svg",
+          "properties": {
+            "content": {
+              "type": "string",
+              "title": "Feature history",
+              "oneOf": [
+                {"const": "checked", "title": "Keep if shape is correct"},
+                {"const": "history", "title": "Always keep"},
+                {"const": "exact", "title": "Leave out (faster)"}
+              ],
+              "default": "checked"
+            },
+            "file_properties": {
+              "type": "string",
+              "title": "iProperties",
+              "description": "Unless Don't import, every iProperty is kept under com.autodesk.inventor; an inventor-import.json beside the part changes the mapping.",
+              "oneOf": [
+                {"const": "default", "title": "Map to design properties"},
+                {"const": "inventor", "title": "Inventor names only"},
+                {"const": "none", "title": "Don't import"}
+              ],
+              "default": "default"
+            },
+            "status_colors": {
+              "type": "boolean",
+              "title": "Colour by import result",
+              "description": "Green: history matches the part. Yellow: history not checked. Orange: exact solid, no history. Red: history differs from the part.",
+              "default": false
+            }
+          }
+        }
+      }
+    ],
+    "limits": {"fuel": 100000000000, "memory_mib": 128, "deadline_ms": 600000, "stack_kib": 2048}
+  }
+}
