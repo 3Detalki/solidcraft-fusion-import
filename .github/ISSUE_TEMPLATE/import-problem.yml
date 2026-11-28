@@ -18,7 +18,7 @@ body:
     id: versions
     attributes:
       label: SolidCraft and plugin version
-      placeholder: "SolidCraft 0.50.0, Inventor Import 0.1.0"
+      placeholder: "SolidCraft 0.52.0, Inventor Import 0.2.0"
     validations:
       required: true
   - type: textarea

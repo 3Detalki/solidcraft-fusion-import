@@ -913,7 +913,10 @@ pub fn adopt(plan: &Plan, prepared: &Prepared, answer: Option<&Value>, why_not: 
                     }
                 }
                 None => {
-                    let l = match (why.starts_with("off by"), is_joint_rule(r)) {
+                    // SolidCraft's two wordings of "it does not hold where the parts stand": held by a
+                    // rigid group, and both parts grounded
+                    let off = why.starts_with("off by") || why.ends_with("so it can move neither");
+                    let l = match (off, is_joint_rule(r)) {
                         (true, false) => Left { detail: Some(format!("{r}: {why}")), ..left(REFUSED, "SolidCraft finds that it does not hold on the faces it picks where the parts stand") },
                         (true, true) => Left { detail: Some(format!("{r}: {why}")), ..left(REFUSED, "SolidCraft finds that the joint does not hold where the parts stand") },
                         (false, _) => left(REFUSED, why),

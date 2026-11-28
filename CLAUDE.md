@@ -19,8 +19,8 @@ assembly with each part where the file places it.
   one topic per commit, in the style already used (`feat(import): ...`,
   `test(inventor-core): ...`, `docs(...): ...`). Never push or publish; that needs an explicit
   request, except `tools/release.py publish` in the release round.
-- Only the newest SolidCraft release is supported (0.50.0 since 2026-11-27: design document
-  `solidcraft/69`, plugin interface `craft:plugin@0.2.0`, capabilities `formats@0.2` and
+- Only the newest SolidCraft release is supported (0.52.0 since 2026-11-29: design document
+  `solidcraft/75`, plugin interface `craft:plugin@0.2.0`, capabilities `formats@0.2` and
   `evaluate@0.2`). `tools/release.py` reads the version and that list from this sentence. When
   SolidCraft updates, move to the new version; keep no compatibility code for older ones.
 - **One release per SolidCraft version.** A session's start runs `tools/release.py status --hook`
@@ -67,7 +67,7 @@ the owner first. Decided so far:
 ## Plugin target
 
 - An importer plugin writes a design file, not commands: a plain `document.json`
-  (`solidcraft/69`), accepted without the derived fields (`edge_names`, `edge_refs`,
+  (`solidcraft/75`), accepted without the derived fields (`edge_names`, `edge_refs`,
   `param_names`, `body_names`, sketch `counters`); edges given as points resolve.
 - Build: Rust, `wasm32-unknown-unknown`, then `wasm-tools component new`. No WASI.
 - Test headless in a plugins folder of the test's own: `solidcraft-cli --plugins-dir DIR exec

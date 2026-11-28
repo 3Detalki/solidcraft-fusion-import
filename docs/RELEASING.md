@@ -2,9 +2,7 @@
 
 Every new SolidCraft version gets a release of the plugin, the batch scripts, the mapping page
 and the command-line importer, with notes that say which SolidCraft version they were verified
-for (owner's instruction, 2026-11-27). While the repository is private the round runs up to
-`verify`; `publish` holds the newest verified version until the repository is public and the
-workflow `Plugin` is on, and then the same command releases it.
+for (owner's instruction, 2026-11-27). `publish` holds while the repository is private or the workflow `Plugin` is off.
 
 A session's start runs `python3 tools/release.py status --hook` (`.claude/settings.json`). It
 prints a line only when something is to be done: a new SolidCraft is installed, the installed
@@ -47,9 +45,3 @@ in that session, before other work.
 
 Only the newest verified version is released: one verified for an older SolidCraft that was never
 published is superseded (SolidCraft supports one version; so does this project).
-
-## Before the first release
-
-Release 0.1.0 for SolidCraft 0.50.0. The steps are the roadmap's milestone "Release pipeline: ..."
-in `docs/roadmap.json` (shown on the progress page and in `docs/ROADMAP.md`); mark a step there
-when it is done. Nothing is pushed or published without the owner's explicit go.

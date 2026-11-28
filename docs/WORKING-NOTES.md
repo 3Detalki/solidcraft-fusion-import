@@ -493,14 +493,20 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 - No PowerShell on this machine: `batch-import.cmd` is first run by the `windows-latest` job of
   `.github/workflows/plugin.yml`.
 
-## SolidCraft 0.50.0
+## SolidCraft 0.52.0 against 0.50.0
 
-- Design document `solidcraft/69`. A 68 document still opens (from `doc.open`, `eval` and an
-  importer); saved again it differs in `format` only.
-- **File > Open shows two button labels as raw keys**: the importer's options dialog opened by
-  File > Open labels its buttons `ui.plugin_dialog_change_file` and `ui.plugin_dialog_open_file`
-  (from the ribbon it shows "Choose File…"). SolidCraft's missing translation, nothing in our
-  manifest; the import works. Fixed upstream in 0.51.0 (#22652).
+- Design document `solidcraft/75` (0.51.0 had 72 to 74). The plugin interface, the capabilities
+  and what `plugin check` says of the zip are unchanged. A saved design is a zip container by
+  default; `--save NAME.json` writes plain JSON.
+- A document marked 69 still opens, and every feature of it is then saved with
+  `least_face_piece_order: true`; one marked 75 has no such field.
+- **A new sketch point on an existing free point is not made.** A point of `sketch.point`,
+  `sketch.line`, `sketch.circle.center` or `sketch.arc.center_point` within about 1e-7 mm of
+  an existing one takes that point: the id it would have had (`q12`, `c3.center`) does not
+  exist, and a later constraint, dimension or hole naming it is refused ("unknown entity",
+  "no point `c3.center` in the sketch"). `connect: false` makes the point; the script writer
+  gives it on all four. Points are joined where the file joins them: by a named corner
+  (`l1.end`) or a constraint.
 
 ## The corpus run: time and traps
 
@@ -1016,7 +1022,8 @@ MAPPING.md "Assemblies: the plugin".
   disagrees with a joint is moved to the joint's place. **A rigid group holding the occurrences
   wins**: nothing moves at open, a joint that disagrees is listed in `joint.list` `conflicts`
   ("off by 5.0000 mm and 0.000° from the placement the other joints give"), and the document
-  opens without error. A grounded b behaves like the group.
+  opens without error. A grounded b behaves like the group; with both parts grounded the
+  conflict reads "both its parts are grounded (a, b), so it can move neither" (0.52.0).
 - **Creating a constraint where the parts already are moves nothing when they are held**: the
   joint gets SolidCraft's own `values` for that placement, and one that does not hold is still
   made, with a conflict naming it. So the importer makes each constraint on the design as

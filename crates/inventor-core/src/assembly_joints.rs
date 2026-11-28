@@ -317,7 +317,7 @@ pub fn proof(commands: &[Value], json: &Value) -> Proof {
             j
         })
         .collect();
-    let design = json!({ "format": "solidcraft/69", "name": "joints", "units": "mm", "params": [], "features": features, "components": components, "occurrences": occurrences, "assembly": { "joints": saved } });
+    let design = json!({ "format": crate::document::FORMAT, "name": "joints", "units": "mm", "params": [], "features": features, "components": components, "occurrences": occurrences, "assembly": { "joints": saved } });
     Proof { design, boxes, sides }
 }
 

@@ -185,7 +185,7 @@ fn sketch(s: &Sketch, out: &mut Vec<Value>) {
                 ..
             } => command(
                 "sketch.line",
-                construction(object(json!({ "points": [place(a), place(b)] })), *c),
+                construction(object(json!({ "points": [place(a), place(b)], "connect": false })), *c),
             ),
             Item::Projection {
                 source,
@@ -202,7 +202,7 @@ fn sketch(s: &Sketch, out: &mut Vec<Value>) {
                     construction(object(json!({ "refs": [source] })), *c),
                 )
             }
-            Item::Point { id, at } => command("sketch.point", json!({ "point": at, "id": id })),
+            Item::Point { id, at } => command("sketch.point", json!({ "point": at, "id": id, "connect": false })),
             Item::Circle {
                 center,
                 radius,
@@ -211,7 +211,7 @@ fn sketch(s: &Sketch, out: &mut Vec<Value>) {
             } => command(
                 "sketch.circle.center",
                 construction(
-                    object(json!({ "center": place(center), "radius": radius })),
+                    object(json!({ "center": place(center), "radius": radius, "connect": false })),
                     *c,
                 ),
             ),
@@ -224,7 +224,7 @@ fn sketch(s: &Sketch, out: &mut Vec<Value>) {
                 ..
             } => {
                 let mut params = object(
-                    json!({ "center": place(center), "start": place(start), "end": place(end) }),
+                    json!({ "center": place(center), "start": place(start), "end": place(end), "connect": false }),
                 );
                 if *clockwise {
                     params.insert("clockwise".into(), json!(true));
@@ -753,11 +753,11 @@ mod tests {
         // a corner another line made is named, not placed again
         assert_eq!(
             script[7]["params"],
-            json!({ "points": ["l1.end", [40.0, 15.0]] })
+            json!({ "points": ["l1.end", [40.0, 15.0]], "connect": false })
         );
         assert_eq!(
             script[10]["params"],
-            json!({ "center": [35.0, 15.0], "start": "l2.end", "end": "l3.start" })
+            json!({ "center": [35.0, 15.0], "start": "l2.end", "end": "l3.start", "connect": false })
         );
         assert_eq!(
             script[13]["params"],
@@ -794,7 +794,7 @@ mod tests {
             script[2..6],
             [
                 json!({ "command": "sketch.project", "params": { "refs": [{ "edge": [37.0, 27.0, 10.0] }], "construction": true } }),
-                json!({ "command": "sketch.line", "params": { "points": [[0.0, 5.0], [40.0, 5.0]], "construction": true } }),
+                json!({ "command": "sketch.line", "params": { "points": [[0.0, 5.0], [40.0, 5.0]], "connect": false, "construction": true } }),
                 json!({ "command": "sketch.constraint.fix", "params": { "entities": ["l1"], "fixed": true } }),
                 json!({ "command": "sketch.project", "params": { "refs": [{ "edge": [20.0, 15.0, 10.0], "body": "Solid2" }] } }),
             ]
