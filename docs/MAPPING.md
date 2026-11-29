@@ -2016,7 +2016,7 @@ Reading rules:
   seam" (2; a torus face without such an edge, and another lump of the part). One is the
   balls of a bearing (`DIN 628 SKF - SKF 7203 BEY.ipt`): a whole sphere whose only loops
   are circles there and back, "a face whose boundary does not lie on its surface"; without
-  those loops it would be a face without edge loop, which SolidCraft refuses as well.
+  those loops it would be a whole ball, which is written without bounds and read (below).
 - Tolerant vertices, edges and coedges (FORMAT.md "Tolerant records") are read as the plain
   ones: the vertex at its stored point, the edge on its stored curve; the coedge's own curve
   is not used. The STEP then has gaps of up to the stored tolerances between a vertex and
@@ -2086,8 +2086,13 @@ Reading rules:
   Newton steps that are halved until they come closer; past the end of a direction in which
   the net closes the search goes on at the other end.
 - A face with no loop of edges (a whole ring on a torus has no loop at all; a whole ball has
-  at most its poles): reason `face without edge loop`. STEP wants a boundary on every face and
-  SolidCraft refuses a face without an edge loop ("not supported yet").
+  at most its poles, as vertex loops) is written as an `ADVANCED_FACE` without bounds, its
+  vertex loops left out (points, no boundary): SolidCraft reads that on a sphere and on a
+  torus whose tube does not cross its axis, but refuses a sphere face whose vertex loops are
+  not at its frame's poles (WORKING-NOTES "Reading our STEP"). On a torus whose tube crosses
+  its axis (apple or lemon) and on any other surface it refuses a face without bounds:
+  reason `face without edge loop` (in the corpus only `POLARIS-K1XY.ipt`: balls revolved
+  2.4e-5 mm off their axis, so lemons).
 
 **Frame of a sphere.** A sphere is the same surface whatever its pole and seam, but SolidCraft
 0.44.1 reads a sphere face reliably only when one of its loops runs around the pole axis: with

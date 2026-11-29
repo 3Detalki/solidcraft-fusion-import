@@ -2509,9 +2509,15 @@ impl<'a> Reader<'a> {
                 }
             }
         }
-        // a whole ring or ball: STEP readers want at least one loop of edges
+        // a whole ring or ball is written as a face without bounds; SolidCraft refuses that
+        // on any other surface (docs/MAPPING.md, `face without edge loop`)
         let edged = loops.iter().any(|l| matches!(l, Loop::Edges(_)));
-        if !edged && !failed && !*sheet && surface.is_some() {
+        let whole = surface.is_some_and(|s| match self.out.surfaces[s] {
+            Surface::Sphere { .. } => true,
+            Surface::Torus { major, minor, .. } => major >= minor,
+            _ => false,
+        });
+        if !edged && !whole && !failed && !*sheet && surface.is_some() {
             self.reasons.insert("face without edge loop".into());
             failed = true;
         }
@@ -5046,13 +5052,23 @@ mod tests {
             (&["face"], fields(&[-1, -1, 3, -1, 5], &[0x0b, 0x0b])),
             (name, surface),
         ];
-        reasons(&records)
+        // read: no reason, one face without loops
+        match read(&stream(&records), &[7]) {
+            Ok(solid) => {
+                assert_eq!(solid.faces.len(), 1);
+                assert!(solid.faces[0].loops.is_empty());
+                Vec::new()
+            }
+            Err(blocked) => blocked.reasons,
+        }
     }
 
     #[test]
     fn sphere_and_torus_records() {
-        // a ball or a ring in one face has no edge: the only thing in the way
-        let whole = ["face without edge loop"];
+        // a whole ball or ring in one face is read; a whole apple or lemon of a torus whose
+        // tube crosses its axis is refused (SolidCraft refuses that face without bounds)
+        let whole: [&str; 0] = [];
+        let unbounded = ["face without edge loop"];
         let sphere = |radius: f64, pole: V3| {
             let mut f = Vec::new();
             triple(&mut f, [1.0, 2.0, 3.0]);
@@ -5080,8 +5096,8 @@ mod tests {
             on_surface(&["torus", "surface"], f)
         };
         assert_eq!(torus(5.0, -1.0), whole);
-        assert_eq!(torus(1.0, 3.0), whole);
-        assert_eq!(torus(-1.0, 3.0), whole);
+        assert_eq!(torus(1.0, 3.0), unbounded);
+        assert_eq!(torus(-1.0, 3.0), unbounded);
         // an inner part needs a tube that crosses the axis
         assert_eq!(torus(-3.0, 1.0), ["malformed torus-surface"]);
     }

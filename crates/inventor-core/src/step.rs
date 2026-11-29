@@ -1043,7 +1043,10 @@ pub fn write(solid: &Solid, name: &str) -> String {
                     continue;
                 }
                 let mut bounds = Vec::new();
-                for l in &face.loops {
+                // a face without an edge loop (a whole ring or ball) is written without
+                // bounds: SolidCraft refuses one whose vertex loops are not at its poles
+                let edged = face.loops.iter().any(|l| matches!(l, Loop::Edges(_)));
+                for l in face.loops.iter().filter(|_| edged) {
                     let boundary = match l {
                         Loop::Vertex(v) => {
                             let v = topology.vertex(&mut w, Vertex::Stored(*v));
@@ -1983,6 +1986,22 @@ mod tests {
         // the lens of the lifting lug: the pole goes beside it, far from its arcs
         let (axis, _, _) = frame_of(&sphere_shapes()[10].2);
         assert!(axis[1].abs() > 0.99, "{axis:?}");
+    }
+
+    #[test]
+    fn face_without_edge_loop_has_no_bounds() {
+        // a whole ball whose face holds two vertices: written without bounds, whatever frame
+        let mut ball = Ball::new();
+        let (n, s) = (
+            ball.point([Ball::R, 0.0, 0.0]),
+            ball.point([-Ball::R, 0.0, 0.0]),
+        );
+        let mut solid = ball.whole();
+        solid.faces[0].loops = vec![Loop::Vertex(n), Loop::Vertex(s)];
+        let text = write(&solid, "ball");
+        assert!(text.contains("ADVANCED_FACE('',(),#"), "{text}");
+        assert!(!text.contains("VERTEX_LOOP") && !text.contains("FACE_BOUND"));
+        assert!(text.contains("SPHERICAL_SURFACE('',#"));
     }
 
     /// The shapes as STEP into $SHAPES_OUT, to be read by solidcraft-cli eval.

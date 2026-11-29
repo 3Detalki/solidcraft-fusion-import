@@ -255,7 +255,14 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   also turn a hollow over (counted as material, no remark), and `LP-2A update.ipt` is right only
   with the pole at its face's middle. The rule is MAPPING.md "Frame of a sphere"; report draft
   27 still holds.
-- A face that is a whole ring (no edge loop) is refused.
+- A face without bounds (`ADVANCED_FACE` with no `FACE_BOUND`) is read on a sphere and on a
+  torus whose tube does not cross its axis, alone or as a void, in any frame, volume and area
+  exact (torus R 10 r 3: 1776.5288 mm³, 1184.3525 mm²; ball r 5: 523.5988, 314.1593). On a
+  `DEGENERATE_TOROIDAL_SURFACE` (apple, lemon) it is refused ("not supported yet: a face
+  without an edge loop"), and so is a sphere face whose only loops are `VERTEX_LOOP`s off its
+  frame's poles (at the poles they read). A whole torus with a seam circle and a cross-section
+  circle (one vertex, loop e1 e2 −e1 −e2) or cut in two along circles, and a ball cut in two or
+  three along circles, read right as well.
 - Some correct files are misread (body left open, faces turned over or left out, "knot
   multiplicity", "edge lies N mm off the face"). "Turned over" changes the area with no error
   (counted negative; thin flat rings, MAPPING "Thin flat rings"), so the check treats all of
