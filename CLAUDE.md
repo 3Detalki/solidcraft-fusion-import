@@ -17,8 +17,9 @@ assembly with each part where the file places it.
 - Test only headless with `solidcraft-cli`. Do not open or change designs in the running app.
 - Commit at sensible points without asking: after a finished step with the fast tests passing,
   one topic per commit, in the style already used (`feat(import): ...`,
-  `test(inventor-core): ...`, `docs(...): ...`). Never push or publish; that needs an explicit
-  request, except `tools/release.py publish` in the release round.
+  `test(inventor-core): ...`, `docs(...): ...`). Push `main` after a commit, also without
+  asking (owner, 2026-11-30). A force push needs an explicit request each time; a release is
+  made only by `tools/release.py publish`.
 - Only the newest SolidCraft release is supported (0.52.0 since 2026-11-29: design document
   `solidcraft/75`, plugin interface `craft:plugin@0.2.0`, capabilities `formats@0.2` and
   `evaluate@0.2`). `tools/release.py` reads the version and that list from this sentence. When
@@ -210,8 +211,8 @@ The plan in force is `docs/roadmap.json`. The docs and the code name work by the
 2. Assemblies: (a) occurrences placed, (b) constraints and joints, (c) the results of assembly
    features. Closed 2026-11-27 with run 56; what stays open is in `docs/STATUS.md`.
 3. iProperties as SolidCraft design properties, through the mapping file. Done.
-4. Publishing: the milestone "Release pipeline: ..." of the roadmap. Nothing is pushed or
-   published without an explicit request, except by the release round.
+4. Publishing: the milestone "Release pipeline: ..." of the roadmap. Done; releases follow
+   `docs/RELEASING.md`.
 5. Drawings (`.idw`, Inventor's `.dwg`): not started; after publishing. First find out what the
    file holds and whether an importer may write drawings into the design it returns. Whatever
    is not carried over is a loss item; a check for drawings does not exist yet.
