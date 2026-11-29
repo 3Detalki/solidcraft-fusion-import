@@ -6,7 +6,7 @@ Each milestone is usable when it is done, and they come in this order.
 
 ✅ done · 🔄 in progress · ⬜ not started
 
-Last changed 28 November 2026.
+Last changed 30 November 2026.
 
 ## 1. Parts import
 
@@ -59,11 +59,11 @@ The repository is public and releases come out of it: the plugin zip, the batch 
 
 ## 4. Parts: history that matches
 
-**Not started**, 0 of 6 steps done.
+**In progress**, 0 of 6 steps done.
 
 Parts that open as the exact solid today because their history differs from it get their history: the stored-solid gaps and the history that differs.
 
-- ⬜ Stored solid: elliptical cone, face without edge loop, smaller gaps
+- 🔄 Stored solid: elliptical cone, face without edge loop, smaller gaps
 - ⬜ Stored solid that SolidCraft reads as an open body (194 parts): ours or SolidCraft's
 - ⬜ History that differs: projected edges and sketches on faces
 - ⬜ History that differs: constraint kinds and parameter formulas
