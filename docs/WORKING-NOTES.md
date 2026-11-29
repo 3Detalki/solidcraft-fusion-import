@@ -507,6 +507,19 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   "no point `c3.center` in the sketch"). `connect: false` makes the point; the script writer
   gives it on all four. Points are joined where the file joins them: by a named corner
   (`l1.end`) or a constraint.
+- **A coincident constraint between two points of curves makes them one point.** Between
+  points of lines, circles and arcs (`l1.end`, `c1.center`), at one place or apart, the call
+  makes no constraint and answers `point`: the id that stays, the point of the curve made
+  first, whichever side it is given on. Sketch commands still take the other id; `solid.hole`
+  does not ("no point `c1.center` in the sketch"), so the script writer names a hole's points
+  by the id that stays (`script::merged_points`). A point of `sketch.point` is not merged: it
+  gets a constraint.
+- **Parts exact on 0.50.0 that differ on 0.52.0** (13 after the fixes above): features
+  SolidCraft no longer builds (a sweep with a corner in `KickPlate-B`, 5 files; a fillet, a
+  revolve, three extrudes: "radial sector search", "not a closed solid", "relating the
+  operands' entities failed"), a hole whose body departs by 0.001 % (`Cross Bar`), and a round
+  edge that now projects into a sketch as an arc, not a circle, which shifts the ids of the
+  circles after it (`AC02`, `pi-holder`).
 
 ## The corpus run: time and traps
 

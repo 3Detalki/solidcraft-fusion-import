@@ -142,6 +142,47 @@ pub fn free_plane(s: &Sketch) -> Value {
 /// second body the new piece reaches stays a body of its own (the holes are drilled into
 /// that body alone); the document's feature names no body and takes every body it reaches,
 /// as the part does. `["*"]` says the same in a command (docs/MAPPING.md, *Extrude*).
+/// The points of a sketch that SolidCraft makes one: a coincident constraint between two points
+/// of lines, circles and arcs leaves the point of the curve made first, and `solid.hole` knows
+/// no other id of it (a point made by `sketch.point` stays, held by a constraint). From each
+/// id that is gone to the one that stays.
+fn merged_points(s: &Sketch) -> std::collections::HashMap<String, String> {
+    let made: std::collections::HashMap<&str, usize> = s
+        .items
+        .iter()
+        .enumerate()
+        .filter_map(|(i, item)| match item {
+            Item::Line { id, .. } | Item::Circle { id, .. } | Item::Arc { id, .. } => {
+                Some((id.as_str(), i))
+            }
+            _ => None,
+        })
+        .collect();
+    let curve = |id: &str| id.split_once('.').and_then(|(c, _)| made.get(c).copied());
+    let mut stays: std::collections::HashMap<String, String> = Default::default();
+    for item in &s.items {
+        let Item::Constraint(Constraint::Coincident { a, b }) = item else {
+            continue;
+        };
+        let now = |id: &String| stays.get(id).unwrap_or(id).clone();
+        let (a, b) = (now(a), now(b));
+        let (Some(ia), Some(ib)) = (curve(&a), curve(&b)) else {
+            continue;
+        };
+        if ia == ib {
+            continue;
+        }
+        let (keep, gone) = if ia < ib { (a, b) } else { (b, a) };
+        for v in stays.values_mut() {
+            if *v == gone {
+                *v = keep.clone();
+            }
+        }
+        stays.insert(gone, keep);
+    }
+    stays
+}
+
 fn every_body() -> Value {
     json!(["*"])
 }
@@ -572,6 +613,14 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
                 match &h.points {
                     Some((sketch, ids)) => {
                         params.insert("sketch".into(), json!(sketch));
+                        let one = part.steps.iter().find_map(|s| match s {
+                            Step::Sketch(s) if &s.name == sketch => Some(merged_points(s)),
+                            _ => None,
+                        });
+                        let ids: Vec<&String> = ids
+                            .iter()
+                            .map(|id| one.as_ref().and_then(|m| m.get(id)).unwrap_or(id))
+                            .collect();
                         params.insert("points".into(), json!(ids));
                         if h.single {
                             params.insert("single".into(), json!(true));
@@ -748,6 +797,57 @@ mod tests {
             .map(|c| c["params"]["name"].as_str().unwrap().to_string())
             .collect();
         assert_eq!(inserted, ["7 (import) (import)", "7 (import)"]);
+    }
+
+    #[test]
+    fn a_merged_point_is_named_by_the_curve_made_first() {
+        use crate::model::{Constraint, Item, Place, Sketch, Step};
+        let line = |id: &str, to: [f64; 2]| Item::Line {
+            id: id.into(),
+            a: Place::At([0.0, 0.0]),
+            b: Place::At(to),
+            ends: [[0.0, 0.0], to],
+            construction: true,
+        };
+        let circle = |id: &str, at: [f64; 2]| Item::Circle {
+            id: id.into(),
+            center: Place::At(at),
+            center_at: at,
+            radius: 1.0,
+            construction: false,
+        };
+        let join = |a: &str, b: &str| {
+            Item::Constraint(Constraint::Coincident {
+                a: a.into(),
+                b: b.into(),
+            })
+        };
+        let part = crate::model::tests::sample();
+        let Some(Step::Sketch(first)) = part.steps.first().cloned() else {
+            unreachable!()
+        };
+        let sketch = Sketch {
+            name: "S".into(),
+            items: vec![
+                circle("c1", [5.0, 0.0]),
+                line("l1", [5.0, 0.0]),
+                line("l2", [0.0, 7.0]),
+                circle("c2", [0.0, 7.0]),
+                Item::Point {
+                    id: "q9".into(),
+                    at: [0.0, 7.0],
+                },
+                join("l1.end", "c1.center"),
+                join("c2.center", "l2.end"),
+                join("q9", "c2.center"),
+            ],
+            ..first
+        };
+        let stays = super::merged_points(&sketch);
+        assert_eq!(stays.get("l1.end").map(String::as_str), Some("c1.center"));
+        assert_eq!(stays.get("c2.center").map(String::as_str), Some("l2.end"));
+        // a point of its own is held by a constraint and stays
+        assert_eq!(stays.len(), 2);
     }
 
     #[test]
