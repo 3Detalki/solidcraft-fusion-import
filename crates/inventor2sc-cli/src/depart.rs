@@ -48,7 +48,10 @@ fn feature_names(script: &[Value]) -> Result<Vec<String>, String> {
             true => command.starts_with("solid."),
             false => command == "sketch.create" || command == "file.insert_step",
         };
-        c["params"]["name"].as_str().filter(|_| wanted).map(str::to_string)
+        c["params"]["name"]
+            .as_str()
+            .filter(|_| wanted)
+            .map(str::to_string)
     };
     let features: Vec<String> = script.iter().filter_map(|c| named(c, true)).collect();
     let others: Vec<String> = script.iter().filter_map(|c| named(c, false)).collect();
@@ -127,7 +130,10 @@ fn rolled(ctx: &Ctx<'_>, script: &[Value]) -> Result<Vec<(String, Value)>, Strin
 /// by SolidCraft from their STEP texts (all bodies of that moment together), with how far
 /// they may be from the true part; or why there is nothing to compare with.
 fn stored_after(ctx: &Ctx<'_>, feature: u32) -> Result<(Measure, Tolerance), String> {
-    let (bodies, left_out) = ctx.source.bodies_after(feature, ctx.name).map_err(|why| why.join(", "))?;
+    let (bodies, left_out) = ctx
+        .source
+        .bodies_after(feature, ctx.name)
+        .map_err(|why| why.join(", "))?;
     if !left_out.is_empty() {
         return Err(format!(
             "a body the file had after its step cannot be carried over ({})",
@@ -143,8 +149,13 @@ fn stored_after(ctx: &Ctx<'_>, feature: u32) -> Result<(Measure, Tolerance), Str
         std::fs::write(ctx.folder.join(&file), &body.step).map_err(|e| format!("{file}: {e}"))?;
         let reply = evaluated(ctx.folder, &file, body.step.as_bytes(), ctx.cache);
         let _ = std::fs::remove_file(ctx.folder.join(&file));
-        let reply = reply.map_err(|e| format!("SolidCraft cannot measure the file's body after its step: {e}"))?;
-        replies.push(serde_json::from_str::<Value>(reply.as_str().unwrap_or("")).map_err(|e| e.to_string())?);
+        let reply = reply.map_err(|e| {
+            format!("SolidCraft cannot measure the file's body after its step: {e}")
+        })?;
+        replies.push(
+            serde_json::from_str::<Value>(reply.as_str().unwrap_or(""))
+                .map_err(|e| e.to_string())?,
+        );
     }
     let measure = Measure::from_reply(&together(&replies))
         .ok_or("SolidCraft finds no body in the file's bodies after its step")?;
@@ -152,7 +163,10 @@ fn stored_after(ctx: &Ctx<'_>, feature: u32) -> Result<(Measure, Tolerance), Str
     let faces = bodies.iter().map(|b| b.faces).sum();
     let why = oracle::unusable(&measure, solids, faces);
     if !why.is_empty() {
-        return Err(format!("the file's body after its step is no reference: {}", why.join(", ")));
+        return Err(format!(
+            "the file's body after its step is no reference: {}",
+            why.join(", ")
+        ));
     }
     let tolerance = bodies.iter().fold(Tolerance::default(), |t, b| Tolerance {
         mm: t.mm.max(b.tolerance.mm),
@@ -160,18 +174,26 @@ fn stored_after(ctx: &Ctx<'_>, feature: u32) -> Result<(Measure, Tolerance), Str
         gap_mm: t.gap_mm.max(b.tolerance.gap_mm),
         edge_off_mm: t.edge_off_mm.max(b.tolerance.edge_off_mm),
     });
-    Ok((measure.with_pieces(bodies.iter().map(|b| b.pieces).sum()), tolerance))
+    Ok((
+        measure.with_pieces(bodies.iter().map(|b| b.pieces).sum()),
+        tolerance,
+    ))
 }
 
 /// Several measure replies as one: their bodies, warnings and timelines one after the other.
 fn together(replies: &[Value]) -> Value {
     let all = |key: &str| -> Vec<Value> {
-        let lists = replies.iter().filter_map(|r| r.get(key).and_then(Value::as_array));
+        let lists = replies
+            .iter()
+            .filter_map(|r| r.get(key).and_then(Value::as_array));
         lists.flatten().cloned().collect()
     };
     let open: u64 = replies
         .iter()
-        .filter_map(|r| r.pointer("/total/open_bodies_skipped").and_then(Value::as_u64))
+        .filter_map(|r| {
+            r.pointer("/total/open_bodies_skipped")
+                .and_then(Value::as_u64)
+        })
         .sum();
     json!({ "bodies": all("bodies"), "warnings": all("warnings"), "timeline": all("timeline"),
             "total": { "open_bodies_skipped": open } })
@@ -180,7 +202,9 @@ fn together(replies: &[Value]) -> Value {
 /// The error of the first body of a measure reply that SolidCraft cannot measure.
 fn unmeasured(reply: &Value) -> Option<String> {
     let bodies = reply["bodies"].as_array()?;
-    bodies.iter().find_map(|b| b["error"].as_str().map(str::to_string))
+    bodies
+        .iter()
+        .find_map(|b| b["error"].as_str().map(str::to_string))
 }
 
 /// A parameter with what it comes to: `d3 (10 mm)`; names are followed three deep.
@@ -238,12 +262,20 @@ fn inputs(part: &Part, step: &Step) -> Value {
             json!({ "operation": operation(r.operation), "direction": direction(r.direction), "axis": axis,
                     "angle": opt(&r.angle).unwrap_or_else(|| "full turn".into()), "sketch": r.sketch, "regions": r.profiles.len() })
         }
-        Step::Loft(s) => json!({ "operation": operation(s.operation), "sections": s.sections.iter().map(|x| x.sketch.clone()).collect::<Vec<_>>() }),
-        Step::Sweep(s) => json!({ "operation": operation(s.operation), "sketch": s.sketch, "regions": s.profiles.len(),
-                                  "path_sketch": s.path_sketch, "path_curves": s.path.len() }),
-        Step::Fillet(f) => json!({ "radius": v(&f.radius), "edges": f.edges.len(), "tangent_chain": f.tangent_chain }),
-        Step::Chamfer(c) => json!({ "distance": v(&c.distance), "distance2": opt(&c.distance2), "angle": opt(&c.angle),
-                                    "flip": c.flip, "edges": c.edges.len() }),
+        Step::Loft(s) => {
+            json!({ "operation": operation(s.operation), "sections": s.sections.iter().map(|x| x.sketch.clone()).collect::<Vec<_>>() })
+        }
+        Step::Sweep(s) => {
+            json!({ "operation": operation(s.operation), "sketch": s.sketch, "regions": s.profiles.len(),
+                                  "path_sketch": s.path_sketch, "path_curves": s.path.len() })
+        }
+        Step::Fillet(f) => {
+            json!({ "radius": v(&f.radius), "edges": f.edges.len(), "tangent_chain": f.tangent_chain })
+        }
+        Step::Chamfer(c) => {
+            json!({ "distance": v(&c.distance), "distance2": opt(&c.distance2), "angle": opt(&c.angle),
+                                    "flip": c.flip, "edges": c.edges.len() })
+        }
         Step::Mirror(m) => {
             let plane = match &m.plane {
                 MirrorPlane::Origin(plane) => format!("origin plane {plane}"),
@@ -259,8 +291,12 @@ fn inputs(part: &Part, step: &Step) -> Value {
             };
             let form = match &h.form {
                 HoleForm::Plain => "plain".to_string(),
-                HoleForm::Counterbore { diameter, depth } => format!("counterbore {} deep {}", v(diameter), v(depth)),
-                HoleForm::Countersink { diameter, angle } => format!("countersink {} angle {}", v(diameter), v(angle)),
+                HoleForm::Counterbore { diameter, depth } => {
+                    format!("counterbore {} deep {}", v(diameter), v(depth))
+                }
+                HoleForm::Countersink { diameter, angle } => {
+                    format!("countersink {} angle {}", v(diameter), v(angle))
+                }
             };
             json!({ "diameter": v(&h.diameter), "end": end, "form": form, "tip_angle": opt(&h.tip_angle),
                     "centres": h.points.as_ref().map_or(1, |(_, points)| points.len()), "single": h.single })
@@ -270,14 +306,23 @@ fn inputs(part: &Part, step: &Step) -> Value {
                 let row = |r: &inventor_core::model::PatternRow| json!({ "count": v(&r.count), "spacing": r.spacing, "direction": r.direction });
                 json!({ "features": p.features, "pattern": "rectangular", "first": row(first), "second": second.as_ref().map(row) })
             }
-            PatternKind::Circular { count, angle, reversed, .. } => {
+            PatternKind::Circular {
+                count,
+                angle,
+                reversed,
+                ..
+            } => {
                 json!({ "features": p.features, "pattern": "circular", "count": v(count),
                         "angle": opt(angle).unwrap_or_else(|| "full turn".into()), "reversed": reversed })
             }
         },
         Step::Import(i) => json!({ "file": i.file }),
-        Step::Shell(s) => json!({ "thickness": v(&s.thickness), "faces_removed": s.faces.len(), "outside": s.outside }),
-        Step::Split(s) => json!({ "body": s.body, "origin": s.origin, "normal": s.normal, "piece": s.piece }),
+        Step::Shell(s) => {
+            json!({ "thickness": v(&s.thickness), "faces_removed": s.faces.len(), "outside": s.outside })
+        }
+        Step::Split(s) => {
+            json!({ "body": s.body, "origin": s.origin, "normal": s.normal, "piece": s.piece })
+        }
         Step::Remove(r) => json!({ "bodies": r.bodies }),
     }
 }
@@ -328,7 +373,12 @@ struct Row {
 /// A feature compared, or why it cannot be.
 enum Looked {
     Skipped(String),
-    Compared { stored: Measure, verdict: Verdict, differences: Vec<String>, note: Option<String> },
+    Compared {
+        stored: Measure,
+        verdict: Verdict,
+        differences: Vec<String>,
+        note: Option<String>,
+    },
 }
 
 impl Looked {
@@ -347,7 +397,10 @@ fn rows(part: &Part, measures: &[(String, Value)]) -> Vec<Row> {
     let mut after_import = false;
     let mut out = Vec::new();
     for (place, note) in part.features.iter().enumerate() {
-        let own: Vec<&(String, Value)> = measures.iter().filter(|(name, _)| owner(part, name) == Some(place)).collect();
+        let own: Vec<&(String, Value)> = measures
+            .iter()
+            .filter(|(name, _)| owner(part, name) == Some(place))
+            .collect();
         let steps: Vec<&Step> = part
             .steps
             .iter()
@@ -399,13 +452,26 @@ fn look_at(ctx: &Ctx<'_>, row: &Row) -> Looked {
     match stored_after(ctx, index) {
         Err(why) => Looked::Skipped(why),
         Ok((stored, tolerance)) => {
-            let (verdict, mut differences) = oracle::verdict(&stored, row.built.as_ref(), &tolerance);
+            let (verdict, mut differences) =
+                oracle::verdict(&stored, row.built.as_ref(), &tolerance);
             if let Some(error) = &row.unmeasured {
-                differences.push(format!("SolidCraft cannot measure a body ({})", error.chars().take(160).collect::<String>()));
+                differences.push(format!(
+                    "SolidCraft cannot measure a body ({})",
+                    error.chars().take(160).collect::<String>()
+                ));
             }
-            let verdict = if row.unmeasured.is_some() { Verdict::Differs } else { verdict };
+            let verdict = if row.unmeasured.is_some() {
+                Verdict::Differs
+            } else {
+                verdict
+            };
             let note = oracle::note(&stored, row.built.as_ref(), verdict);
-            Looked::Compared { stored, verdict, differences, note }
+            Looked::Compared {
+                stored,
+                verdict,
+                differences,
+                note,
+            }
         }
     }
 }
@@ -429,7 +495,9 @@ impl Walk {
     /// The features of `part` (as it was converted last) with the bodies the rebuild of
     /// `script` (the script as it ran) has after each. `Err`: why those could not be had.
     pub fn new(ctx: &Ctx<'_>, part: &Part, script: &[Value]) -> Result<Walk, String> {
-        Ok(Walk { rows: rows(part, &rolled(ctx, script)?) })
+        Ok(Walk {
+            rows: rows(part, &rolled(ctx, script)?),
+        })
     }
 
     /// Looks for the feature at which the rebuild departs from the history kept with the
@@ -458,7 +526,8 @@ impl Walk {
                 // features not looked at yet
                 loop {
                     let (low, high) = (equal_after.map_or(0, |i| i + 1), at.unwrap_or(rows.len()));
-                    let open: Vec<usize> = (low..high).filter(|&i| rows[i].looked.is_none()).collect();
+                    let open: Vec<usize> =
+                        (low..high).filter(|&i| rows[i].looked.is_none()).collect();
                     let Some(&i) = open.get(open.len() / 2) else {
                         break;
                     };
@@ -472,15 +541,27 @@ impl Walk {
                 }
             }
         }
-        Parting { equal_after, at, mode }
+        Parting {
+            equal_after,
+            at,
+            mode,
+        }
     }
 
     /// The features between the last equal one and the one that differs (or the end) that
     /// could not be compared: any of them may be the one that departs.
     fn between(&self, p: &Parting) -> Vec<&Row> {
-        let (low, high) = (p.equal_after.map_or(0, |i| i + 1), p.at.unwrap_or(self.rows.len()));
+        let (low, high) = (
+            p.equal_after.map_or(0, |i| i + 1),
+            p.at.unwrap_or(self.rows.len()),
+        );
         let skipped = |r: &&Row| matches!(r.looked, Some(Looked::Skipped(_)));
-        self.rows.get(low..high).unwrap_or(&[]).iter().filter(skipped).collect()
+        self.rows
+            .get(low..high)
+            .unwrap_or(&[])
+            .iter()
+            .filter(skipped)
+            .collect()
     }
 
     /// Where the histories part ways, for the report: `at` (the feature after which the
@@ -504,7 +585,12 @@ impl Walk {
     /// The loss item for a part that differs although nothing is lost: the feature after
     /// which the rebuilt body is no longer the file's, and by what.
     pub fn loss(&self, p: &Parting) -> inventor_core::model::Loss {
-        let names = |rows: &[&Row]| rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>().join(", ");
+        let names = |rows: &[&Row]| {
+            rows.iter()
+                .map(|r| r.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
         let between = self.between(p);
         let own = if between.len() == 1 { "its" } else { "their" };
         let before = match p.equal_after {
@@ -539,7 +625,10 @@ impl Walk {
                 let last = p.equal_after.map(|i| self.rows[i].name.clone());
                 let until = match &last {
                     Some(last) => format!("the rebuilt body equals the file's after {last}"),
-                    None => "no feature could be compared with the history kept with the stored solid".to_string(),
+                    None => {
+                        "no feature could be compared with the history kept with the stored solid"
+                            .to_string()
+                    }
                 };
                 let message = match between.len() {
                     0 => format!("{until}, and it differs at the end"),
@@ -548,10 +637,22 @@ impl Walk {
                         names(&between)
                     ),
                 };
-                (between.first().map(|r| r.name.clone()).or(last).unwrap_or_default(), message)
+                (
+                    between
+                        .first()
+                        .map(|r| r.name.clone())
+                        .or(last)
+                        .unwrap_or_default(),
+                    message,
+                )
             }
         };
-        inventor_core::model::Loss { severity: "degraded", subject, message, code: "feature-departs" }
+        inventor_core::model::Loss {
+            severity: "degraded",
+            subject,
+            message,
+            code: "feature-departs",
+        }
     }
 
     /// Everything, for `NAME.depart.json`.
@@ -612,7 +713,10 @@ fn unsound(row: &Row) -> String {
     }
     let mut text = said.join("; ");
     if text.len() > 300 {
-        let cut = (0..=300).rev().find(|&i| text.is_char_boundary(i)).unwrap_or(0);
+        let cut = (0..=300)
+            .rev()
+            .find(|&i| text.is_char_boundary(i))
+            .unwrap_or(0);
         text.truncate(cut);
         text.push_str("...");
     }
@@ -625,9 +729,18 @@ pub fn explains(loss: &Value) -> bool {
     let code = loss["code"].as_str().unwrap_or("");
     let lost = matches!(
         code,
-        "feature-kind" | "feature-error" | "feature-refused" | "mirror-source" | "edge-name" | "edge-kind" | "sketch-refused" | "sketch-error"
+        "feature-kind"
+            | "feature-error"
+            | "feature-refused"
+            | "mirror-source"
+            | "edge-name"
+            | "edge-kind"
+            | "sketch-refused"
+            | "sketch-error"
     );
-    let unchanged = loss["message"].as_str().is_some_and(|m| m.contains("it did not change the solid"));
+    let unchanged = loss["message"]
+        .as_str()
+        .is_some_and(|m| m.contains("it did not change the solid"));
     // a pattern that makes copies the part leaves out builds another body, and says so
     (loss["severity"] == "dropped" && lost && !unchanged) || code == "pattern-skipped"
 }
@@ -637,7 +750,10 @@ mod tests {
     use super::*;
 
     fn part() -> Part {
-        let path = format!("{}/../../tests/fixtures/bar.ipt", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../tests/fixtures/bar.ipt",
+            env!("CARGO_MANIFEST_DIR")
+        );
         inventor_core::import(&std::fs::read(path).unwrap(), None).unwrap()
     }
 
@@ -654,7 +770,10 @@ mod tests {
         assert!(names.len() >= 5, "{names:?}");
         let all = with_rolls(&script, &names);
         assert_eq!(all.len(), script.len() + 2 * names.len());
-        assert_eq!(all[script.len()], json!({ "command": "timeline.roll_to", "params": { "feature": names[0] } }));
+        assert_eq!(
+            all[script.len()],
+            json!({ "command": "timeline.roll_to", "params": { "feature": names[0] } })
+        );
         assert_eq!(all[script.len() + 1]["command"], "inspect.measure");
         // the results of a run: one for every command, the measures are every second of the last
         let mut results: Vec<Value> = vec![json!({}); script.len()];
@@ -668,7 +787,13 @@ mod tests {
         assert_eq!(roll_replies(&json!([{}]), 3), None);
         // two entries of one name cannot be rolled to
         let mut twice = script.clone();
-        twice.push(script.iter().find(|c| c["command"] == "solid.fillet").unwrap().clone());
+        twice.push(
+            script
+                .iter()
+                .find(|c| c["command"] == "solid.fillet")
+                .unwrap()
+                .clone(),
+        );
         assert!(feature_names(&twice).is_err());
     }
 
@@ -677,7 +802,10 @@ mod tests {
         let part = part();
         let script = inventor_core::script::write(&part, "p");
         let names = feature_names(&script).unwrap();
-        assert_eq!(names[..4], ["Extrusion1", "Extrusion6", "Fillet1", "Fillet1_2"]);
+        assert_eq!(
+            names[..4],
+            ["Extrusion1", "Extrusion6", "Fillet1", "Fillet1_2"]
+        );
         // every feature but the second is measured
         let measures: Vec<(String, Value)> = names
             .iter()
@@ -688,23 +816,44 @@ mod tests {
         let all = rows(&part, &measures);
         assert_eq!(all.len(), part.features.len());
         let at = |rows: &[Row], name: &str| rows.iter().position(|r| r.name == name).unwrap();
-        let (first, second, fillet) = (at(&all, "Extrusion1"), at(&all, "Extrusion6"), at(&all, "Fillet1"));
-        assert_eq!((all[first].status, all[second].status, all[fillet].status), ("built", "left out", "built"));
+        let (first, second, fillet) = (
+            at(&all, "Extrusion1"),
+            at(&all, "Extrusion6"),
+            at(&all, "Fillet1"),
+        );
+        assert_eq!(
+            (all[first].status, all[second].status, all[fillet].status),
+            ("built", "left out", "built")
+        );
         assert_eq!(all[second].built, all[first].built);
         // a feature of two steps has the bodies after its last
         assert_eq!(all[fillet].built, Measure::from_reply(&reply(4.0)));
-        assert!(all[first].inputs.get("extent").is_some(), "{}", all[first].inputs);
+        assert!(
+            all[first].inputs.get("extent").is_some(),
+            "{}",
+            all[first].inputs
+        );
         assert_eq!(all[fillet].inputs["radius"], "d204 (20 mm)");
         // one of its two steps is missing
-        let partly: Vec<(String, Value)> = measures.iter().filter(|(name, _)| name != "Fillet1").cloned().collect();
+        let partly: Vec<(String, Value)> = measures
+            .iter()
+            .filter(|(name, _)| name != "Fillet1")
+            .cloned()
+            .collect();
         assert_eq!(rows(&part, &partly)[fillet].status, "partly left out");
     }
 
     #[test]
     fn further_steps_belong_to_their_feature() {
         assert!(of_feature("Fillet1", "Fillet1") && of_feature("Fillet1_2", "Fillet1"));
-        assert!(of_feature("Fillet1 edge 3", "Fillet1") && of_feature("Fillet1_2 edge 3", "Fillet1"));
-        assert!(!of_feature("Fillet12", "Fillet1") && !of_feature("Fillet1_b", "Fillet1") && !of_feature("Fillet1_", "Fillet1"));
+        assert!(
+            of_feature("Fillet1 edge 3", "Fillet1") && of_feature("Fillet1_2 edge 3", "Fillet1")
+        );
+        assert!(
+            !of_feature("Fillet12", "Fillet1")
+                && !of_feature("Fillet1_b", "Fillet1")
+                && !of_feature("Fillet1_", "Fillet1")
+        );
         let part = part();
         let place = |name: &str| part.features.iter().position(|f| f.name == name);
         assert_eq!(owner(&part, "Fillet1_2"), place("Fillet1"));
@@ -723,12 +872,36 @@ mod tests {
     #[test]
     fn only_a_lost_feature_explains_a_difference() {
         let loss = |severity: &str, code: &str, message: &str| json!({ "severity": severity, "code": code, "message": message });
-        assert!(explains(&loss("dropped", "feature-refused", "feature Fillet1 is left out")));
-        assert!(explains(&loss("dropped", "edge-name", "an edge of Fillet1 could not be located")));
-        assert!(!explains(&loss("dropped", "feature-kind", "feature Split1 is of a kind ...; it did not change the solid: no step")));
-        assert!(explains(&loss("degraded", "pattern-skipped", "Pattern1 leaves out 2 of its copies in the part")));
-        assert!(!explains(&loss("dropped", "constraint-kind", "a constraint")));
-        assert!(!explains(&loss("degraded", "extrude-extent", "Extrusion2 ends at a face")));
+        assert!(explains(&loss(
+            "dropped",
+            "feature-refused",
+            "feature Fillet1 is left out"
+        )));
+        assert!(explains(&loss(
+            "dropped",
+            "edge-name",
+            "an edge of Fillet1 could not be located"
+        )));
+        assert!(!explains(&loss(
+            "dropped",
+            "feature-kind",
+            "feature Split1 is of a kind ...; it did not change the solid: no step"
+        )));
+        assert!(explains(&loss(
+            "degraded",
+            "pattern-skipped",
+            "Pattern1 leaves out 2 of its copies in the part"
+        )));
+        assert!(!explains(&loss(
+            "dropped",
+            "constraint-kind",
+            "a constraint"
+        )));
+        assert!(!explains(&loss(
+            "degraded",
+            "extrude-extent",
+            "Extrusion2 ends at a face"
+        )));
     }
 
     #[test]
@@ -744,27 +917,70 @@ mod tests {
             unknown: None,
             looked,
         };
-        let equal = || Looked::Compared { stored: Measure::from_reply(&reply(1.0)).unwrap(), verdict: Verdict::Exact, differences: vec![], note: None };
+        let equal = || Looked::Compared {
+            stored: Measure::from_reply(&reply(1.0)).unwrap(),
+            verdict: Verdict::Exact,
+            differences: vec![],
+            note: None,
+        };
         let differs = || Looked::Compared {
             stored: Measure::from_reply(&reply(1.0)).unwrap(),
             verdict: Verdict::Differs,
             differences: vec!["volume -1.5%".into()],
             note: None,
         };
-        let skipped = || Looked::Skipped("the history kept with the stored solid has no step of this feature".into());
-        let walk = Walk { rows: vec![row("A", Some(equal())), row("P", Some(skipped())), row("B", Some(differs())), row("C", None)] };
-        let parting = Parting { equal_after: Some(0), at: Some(2), mode: Mode::Halving };
+        let skipped = || {
+            Looked::Skipped(
+                "the history kept with the stored solid has no step of this feature".into(),
+            )
+        };
+        let walk = Walk {
+            rows: vec![
+                row("A", Some(equal())),
+                row("P", Some(skipped())),
+                row("B", Some(differs())),
+                row("C", None),
+            ],
+        };
+        let parting = Parting {
+            equal_after: Some(0),
+            at: Some(2),
+            mode: Mode::Halving,
+        };
         let loss = walk.loss(&parting);
-        assert_eq!((loss.severity, loss.code, loss.subject.as_str()), ("degraded", "feature-departs", "B"));
-        assert!(loss.message.contains("volume -1.5%") && loss.message.contains("after A the two are equal"), "{}", loss.message);
-        assert!(loss.message.contains("; P between them cannot be compared"), "{}", loss.message);
+        assert_eq!(
+            (loss.severity, loss.code, loss.subject.as_str()),
+            ("degraded", "feature-departs", "B")
+        );
+        assert!(
+            loss.message.contains("volume -1.5%")
+                && loss.message.contains("after A the two are equal"),
+            "{}",
+            loss.message
+        );
+        assert!(
+            loss.message.contains("; P between them cannot be compared"),
+            "{}",
+            loss.message
+        );
         assert_eq!(walk.departs(&parting)["not_compared"], json!(["P"]));
         // every feature that can be compared is equal: one that cannot is the one
-        let walk = Walk { rows: vec![row("A", Some(equal())), row("P", Some(skipped()))] };
-        let parting = Parting { equal_after: Some(0), at: None, mode: Mode::Halving };
+        let walk = Walk {
+            rows: vec![row("A", Some(equal())), row("P", Some(skipped()))],
+        };
+        let parting = Parting {
+            equal_after: Some(0),
+            at: None,
+            mode: Mode::Halving,
+        };
         let loss = walk.loss(&parting);
         assert_eq!(loss.subject, "P");
-        assert!(loss.message.contains("equals the file's after A and differs at the end: P cannot be compared"), "{}", loss.message);
+        assert!(
+            loss.message
+                .contains("equals the file's after A and differs at the end: P cannot be compared"),
+            "{}",
+            loss.message
+        );
         assert_eq!(walk.departs(&parting)["at"], Value::Null);
     }
 }

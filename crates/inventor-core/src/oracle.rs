@@ -92,8 +92,17 @@ impl Measure {
         };
         m.notes.extend(texts(reply.get("warnings")));
         // what the import of a STEP file says ("N faces turned over") stands on its feature
-        for step in reply.get("timeline").and_then(Value::as_array).into_iter().flatten() {
-            m.notes.extend(step.get("warning").and_then(Value::as_str).map(str::to_string));
+        for step in reply
+            .get("timeline")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            m.notes.extend(
+                step.get("warning")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+            );
         }
         let mut moment = [0.0; 3];
         for b in bodies {
@@ -108,11 +117,17 @@ impl Measure {
             m.volume += volume;
             m.area += b.get("area_mm2").and_then(Value::as_f64).unwrap_or(0.0);
             m.faces += b.get("faces").and_then(Value::as_u64).unwrap_or(0);
-            m.kernel_faces = match (m.kernel_faces, b.pointer("/kernel/faces").and_then(Value::as_u64)) {
+            m.kernel_faces = match (
+                m.kernel_faces,
+                b.pointer("/kernel/faces").and_then(Value::as_u64),
+            ) {
                 (Some(sum), Some(n)) => Some(sum + n),
                 _ => None,
             };
-            m.shells = match (m.shells, b.pointer("/kernel/shells").and_then(Value::as_u64)) {
+            m.shells = match (
+                m.shells,
+                b.pointer("/kernel/shells").and_then(Value::as_u64),
+            ) {
                 (Some(sum), Some(n)) => Some(sum + n),
                 _ => None,
             };
@@ -259,7 +274,9 @@ impl Tolerance {
             mm: solid.surface_tolerance().max(solid.gap),
             approximated_mm3: approximated,
             gap_mm: solid.gap,
-            edge_off_mm: Some(crate::step::uncertainty(solid)).filter(|u| *u > crate::step::UNCERTAINTY).unwrap_or(0.0),
+            edge_off_mm: Some(crate::step::uncertainty(solid))
+                .filter(|u| *u > crate::step::UNCERTAINTY)
+                .unwrap_or(0.0),
         }
     }
 }
@@ -432,7 +449,12 @@ pub fn gap_note(want: &Measure, got: Option<&Measure>, tolerance: &Tolerance) ->
     })
 }
 
-fn verdict_within(want: &Measure, got: Option<&Measure>, tolerance: &Tolerance, gap: f64) -> (Verdict, Vec<String>) {
+fn verdict_within(
+    want: &Measure,
+    got: Option<&Measure>,
+    tolerance: &Tolerance,
+    gap: f64,
+) -> (Verdict, Vec<String>) {
     let strict = differences(want, got);
     if strict.is_empty() {
         return (Verdict::Exact, strict);
@@ -440,10 +462,15 @@ fn verdict_within(want: &Measure, got: Option<&Measure>, tolerance: &Tolerance, 
     if tolerance.mm <= 0.0 && !(gap > 0.0) {
         return (Verdict::Differs, strict);
     }
-    let reader = (tolerance.mm > 0.0).then(|| differences_within(want, got, &Limits::widened(want, tolerance)));
+    let reader = (tolerance.mm > 0.0)
+        .then(|| differences_within(want, got, &Limits::widened(want, tolerance)));
     // the gap explains an area that is off and nothing else: it widens the exact limits of
     // the area only, never on top of the reader's tolerance
-    let gapped = || gap > 0.0 && differences_within(want, got, &Limits::exact(want).with_edge_gap(want, gap)).is_empty();
+    let gapped = || {
+        gap > 0.0
+            && differences_within(want, got, &Limits::exact(want).with_edge_gap(want, gap))
+                .is_empty()
+    };
     let wide = match reader {
         Some(wide) if wide.is_empty() => wide,
         _ if gapped() => Vec::new(),
@@ -453,7 +480,10 @@ fn verdict_within(want: &Measure, got: Option<&Measure>, tolerance: &Tolerance, 
     if wide.is_empty() {
         // what needed the wider limits; a body count in pieces did not ([`note`])
         let count = got.map(|g| bodies_line(want, g));
-        let strict = strict.into_iter().filter(|d| Some(d) != count.as_ref()).collect();
+        let strict = strict
+            .into_iter()
+            .filter(|d| Some(d) != count.as_ref())
+            .collect();
         (Verdict::WithinTolerance, strict)
     } else {
         (Verdict::Differs, wide)
@@ -545,7 +575,10 @@ impl Given {
     pub fn exact_body(self) -> bool {
         matches!(
             self,
-            Given::ExactBodyDiffers | Given::ExactBodyLost | Given::ExactBodyNotChecked | Given::ExactBodyUnchecked
+            Given::ExactBodyDiffers
+                | Given::ExactBodyLost
+                | Given::ExactBodyNotChecked
+                | Given::ExactBodyUnchecked
         )
     }
 
@@ -559,7 +592,10 @@ impl Given {
             | Given::HistoryNoSolid
             | Given::HistorySolidWhereNone
             | Given::HistoryNotChecked => "history unchecked",
-            Given::ExactBodyDiffers | Given::ExactBodyLost | Given::ExactBodyNotChecked | Given::ExactBodyUnchecked => "exact body",
+            Given::ExactBodyDiffers
+            | Given::ExactBodyLost
+            | Given::ExactBodyNotChecked
+            | Given::ExactBodyUnchecked => "exact body",
             Given::SketchesOnly => "sketches only",
         }
     }
@@ -633,7 +669,10 @@ fn lost<'a>(
 ) -> Vec<String> {
     // every lost feature of that name is proven to have left the solid as it was
     let proven = |name: &str| {
-        let mut noted = features.iter().filter(|f| f.lost.is_some() && f.name == name).peekable();
+        let mut noted = features
+            .iter()
+            .filter(|f| f.lost.is_some() && f.name == name)
+            .peekable();
         counting
             && noted.peek().is_some()
             && noted.all(|f| f.solid.as_ref().is_some_and(SolidEffect::unchanged))
@@ -690,7 +729,11 @@ fn in_stored_pieces(want: &Measure, got: &Measure) -> bool {
 pub fn note(want: &Measure, got: Option<&Measure>, verdict: Verdict) -> Option<String> {
     let got = got?;
     (verdict != Verdict::Differs && got.bodies != want.bodies).then(|| {
-        let which = if got.bodies > want.bodies { "one stored body" } else { "one body" };
+        let which = if got.bodies > want.bodies {
+            "one stored body"
+        } else {
+            "one body"
+        };
         format!("{}: {which} in several pieces", bodies_line(want, got))
     })
 }
@@ -788,7 +831,10 @@ pub fn vertices(brep: &[u8]) -> Vec<V3> {
         } else {
             // on to the next byte that can start the mark (the segment is tens of MB)
             let rest = &brep[pos + 1..];
-            pos += 1 + rest.iter().position(|&b| b == MARK[0]).unwrap_or(rest.len());
+            pos += 1 + rest
+                .iter()
+                .position(|&b| b == MARK[0])
+                .unwrap_or(rest.len());
         }
     }
     out
@@ -845,7 +891,11 @@ mod tests {
     #[test]
     fn what_the_user_is_given() {
         use Checked::*;
-        let (exact, near, off) = (Compared(Verdict::Exact), Compared(Verdict::WithinTolerance), Compared(Verdict::Differs));
+        let (exact, near, off) = (
+            Compared(Verdict::Exact),
+            Compared(Verdict::WithinTolerance),
+            Compared(Verdict::Differs),
+        );
         // the history only when it was compared, is equal and nothing was lost
         assert_eq!(given(exact, false, false), Given::HistoryExact);
         assert_eq!(given(near, false, false), Given::HistoryWithinTolerance);
@@ -864,18 +914,37 @@ mod tests {
         // no solid in the file: the history whatever it builds, never the exact body (there is none)
         for lost in [false, true] {
             assert_eq!(given(NoSolid, lost, false), Given::HistoryNoSolid);
-            assert_eq!(given(SolidWhereNone, lost, false), Given::HistorySolidWhereNone);
+            assert_eq!(
+                given(SolidWhereNone, lost, false),
+                Given::HistorySolidWhereNone
+            );
         }
-        assert_eq!((Given::HistoryNoSolid.as_str(), Given::HistoryNoSolid.reason()), ("history unchecked", "no solid"));
+        assert_eq!(
+            (
+                Given::HistoryNoSolid.as_str(),
+                Given::HistoryNoSolid.reason()
+            ),
+            ("history unchecked", "no solid")
+        );
         assert!(!Given::HistorySolidWhereNone.exact_body());
         // nothing measured: the conservative rule
         assert_eq!(given(Failed, false, false), Given::HistoryNotChecked);
         assert_eq!(given(Failed, true, false), Given::ExactBodyNotChecked);
-        for g in [Given::ExactBodyDiffers, Given::ExactBodyLost, Given::ExactBodyNotChecked] {
+        for g in [
+            Given::ExactBodyDiffers,
+            Given::ExactBodyLost,
+            Given::ExactBodyNotChecked,
+        ] {
             assert!(g.exact_body());
             assert_eq!(g.as_str(), "exact body");
         }
-        for g in [Given::HistoryExact, Given::HistoryImportOnly, Given::HistoryWithinTolerance, Given::HistoryNoReference, Given::HistoryNotChecked] {
+        for g in [
+            Given::HistoryExact,
+            Given::HistoryImportOnly,
+            Given::HistoryWithinTolerance,
+            Given::HistoryNoReference,
+            Given::HistoryNotChecked,
+        ] {
             assert!(!g.exact_body());
         }
         assert_eq!(Given::HistoryExact.as_str(), "history");
@@ -893,35 +962,96 @@ mod tests {
             index: Some(7),
             solid,
         };
-        let loss = |severity, subject: &str, code| Loss { severity, subject: subject.into(), message: String::new(), code };
+        let loss = |severity, subject: &str, code| Loss {
+            severity,
+            subject: subject.into(),
+            message: String::new(),
+            code,
+        };
         let features = [
-            FeatureNote { name: "Extrusion1".into(), kind: "extrude", lost: None, index: Some(1), solid: None },
+            FeatureNote {
+                name: "Extrusion1".into(),
+                kind: "extrude",
+                lost: None,
+                index: Some(1),
+                solid: None,
+            },
             note("Split1", Some(SolidEffect::FacesDivided)),
             note("ExtrusionSrf1", Some(SolidEffect::NoSolidChanged)),
             note("Srf1::Derived", Some(SolidEffect::NoStep)),
-            note("Extrusion7", Some(SolidEffect::Changed("a step that is or may be its own changed the shape of a solid of the part".into()))),
-            note("Sculpt1", Some(SolidEffect::NotKnown("the file keeps no history of its solid".into()))),
+            note(
+                "Extrusion7",
+                Some(SolidEffect::Changed(
+                    "a step that is or may be its own changed the shape of a solid of the part"
+                        .into(),
+                )),
+            ),
+            note(
+                "Sculpt1",
+                Some(SolidEffect::NotKnown(
+                    "the file keeps no history of its solid".into(),
+                )),
+            ),
             note("Loft1", None),
         ];
-        let own: Vec<Loss> = features[1..].iter().map(|f| loss("dropped", &f.name, "feature-kind")).collect();
+        let own: Vec<Loss> = features[1..]
+            .iter()
+            .map(|f| loss("dropped", &f.name, "feature-kind"))
+            .collect();
         // all are lost; only those that changed the solid, or may have, count
         assert_eq!(
             lost_features(&features, &own),
-            ["Split1", "ExtrusionSrf1", "Srf1::Derived", "Extrusion7", "Sculpt1", "Loft1"]
+            [
+                "Split1",
+                "ExtrusionSrf1",
+                "Srf1::Derived",
+                "Extrusion7",
+                "Sculpt1",
+                "Loft1"
+            ]
         );
-        assert_eq!(lost_that_count(&features, &own), ["Extrusion7", "Sculpt1", "Loft1"]);
+        assert_eq!(
+            lost_that_count(&features, &own),
+            ["Extrusion7", "Sculpt1", "Loft1"]
+        );
         assert!(lost_that_count(&features[..4], &own[..3]).is_empty());
         // the rule itself: a proven feature alone leaves the history, with the others it does not
         let exact = Checked::Compared(Verdict::Exact);
-        assert_eq!(given(exact, !lost_that_count(&features[..4], &own[..3]).is_empty(), false), Given::HistoryExact);
-        assert_eq!(given(Checked::Failed, !lost_that_count(&features[..4], &own[..3]).is_empty(), false), Given::HistoryNotChecked);
-        assert_eq!(given(exact, !lost_that_count(&features, &own).is_empty(), false), Given::ExactBodyLost);
+        assert_eq!(
+            given(
+                exact,
+                !lost_that_count(&features[..4], &own[..3]).is_empty(),
+                false
+            ),
+            Given::HistoryExact
+        );
+        assert_eq!(
+            given(
+                Checked::Failed,
+                !lost_that_count(&features[..4], &own[..3]).is_empty(),
+                false
+            ),
+            Given::HistoryNotChecked
+        );
+        assert_eq!(
+            given(exact, !lost_that_count(&features, &own).is_empty(), false),
+            Given::ExactBodyLost
+        );
         // a feature of the same name that is not proven counts, and so the name
-        let twice = [features[1].clone(), note("Split1", Some(SolidEffect::Changed(String::new())))];
+        let twice = [
+            features[1].clone(),
+            note("Split1", Some(SolidEffect::Changed(String::new()))),
+        ];
         assert_eq!(lost_that_count(&twice, &own[..1]), ["Split1"]);
         // what SolidCraft refused or what lost a source counts whatever the name's note says
-        let more = [loss("dropped", "Split1", "feature-refused"), loss("dropped", "Mirror1", "mirror-source")];
-        assert_eq!(lost_that_count(&features[..2], own[..1].iter().chain(&more)), ["Split1", "Mirror1"]);
+        let more = [
+            loss("dropped", "Split1", "feature-refused"),
+            loss("dropped", "Mirror1", "mirror-source"),
+        ];
+        assert_eq!(
+            lost_that_count(&features[..2], own[..1].iter().chain(&more)),
+            ["Split1", "Mirror1"]
+        );
         assert_eq!(SolidEffect::FacesDivided.as_str(), "unchanged");
         assert_eq!(SolidEffect::Changed(String::new()).as_str(), "changed");
         assert_eq!(SolidEffect::NotKnown(String::new()).finding(), "not known");
@@ -929,19 +1059,39 @@ mod tests {
 
     #[test]
     fn features_that_count_as_lost() {
-        let note = |name: &str, lost: Option<&str>| FeatureNote { name: name.into(), kind: "extrude", lost: lost.map(str::to_string), index: None, solid: None };
-        let loss = |severity, subject: &str, code| Loss { severity, subject: subject.into(), message: String::new(), code };
-        let features = [note("Extrusion1", None), note("Loft1", Some("not converted"))];
+        let note = |name: &str, lost: Option<&str>| FeatureNote {
+            name: name.into(),
+            kind: "extrude",
+            lost: lost.map(str::to_string),
+            index: None,
+            solid: None,
+        };
+        let loss = |severity, subject: &str, code| Loss {
+            severity,
+            subject: subject.into(),
+            message: String::new(),
+            code,
+        };
+        let features = [
+            note("Extrusion1", None),
+            note("Loft1", Some("not converted")),
+        ];
         let losses = [
-            loss("dropped", "Loft1", "feature-unsupported"),      // named once
+            loss("dropped", "Loft1", "feature-unsupported"), // named once
             loss("dropped", "Fillet2", "feature-refused"),
             loss("dropped", "Mirror1", "mirror-source"),
-            loss("degraded", "Extrusion1", "feature-extent"),      // degraded: not lost
-            loss("dropped", "Sketch3", "constraint-refused"),      // not a feature
+            loss("degraded", "Extrusion1", "feature-extent"), // degraded: not lost
+            loss("dropped", "Sketch3", "constraint-refused"), // not a feature
         ];
-        assert_eq!(lost_features(&features, &losses), ["Loft1", "Fillet2", "Mirror1"]);
+        assert_eq!(
+            lost_features(&features, &losses),
+            ["Loft1", "Fillet2", "Mirror1"]
+        );
         // without a note on what the feature did to the solid every one of them counts
-        assert_eq!(lost_that_count(&features, &losses), ["Loft1", "Fillet2", "Mirror1"]);
+        assert_eq!(
+            lost_that_count(&features, &losses),
+            ["Loft1", "Fillet2", "Mirror1"]
+        );
         assert!(lost_features(&features[..1], &losses[3..]).is_empty());
     }
 
@@ -1164,40 +1314,81 @@ mod tests {
         let two = with_warning(1000.0, 600.0, "solid #2: 3 edges lie off their faces' surfaces by more than 0.00001 mm: their tolerances are the gaps they have (up to 2e-4 mm); solid #9: 8 edges lie off their faces' surfaces by more than 0.00001 mm: their tolerances are the gaps they have (up to 5.829e-3 mm) (+1 more)");
         assert_eq!(reported_gap(&two), 5.829e-3);
         assert_eq!(reported_gap(&cube(1000.0, 600.0, 0.0, 5.0)), 0.0);
-        assert_eq!(reported_gap(&with_warning(1000.0, 600.0, "2 faces turned over")), 0.0);
+        assert_eq!(
+            reported_gap(&with_warning(1000.0, 600.0, "2 faces turned over")),
+            0.0
+        );
         // the area only, by g·A/V of it = 0.51 mm²; the rest stays exact
         let l = Limits::exact(&want).with_edge_gap(&want, 1.417e-3);
         assert!((l.area - 1.417e-3 * 0.36 * 1000.0).abs() < 1e-9, "{l:?}");
-        assert_eq!((l.volume, l.bbox, l.com), (Limits::exact(&want).volume, ABS, ABS));
-        assert_eq!(Limits::exact(&want).with_edge_gap(&want, 0.0), Limits::exact(&want));
+        assert_eq!(
+            (l.volume, l.bbox, l.com),
+            (Limits::exact(&want).volume, ABS, ABS)
+        );
+        assert_eq!(
+            Limits::exact(&want).with_edge_gap(&want, 0.0),
+            Limits::exact(&want)
+        );
         assert_eq!(tolerance_mm(&want, &Tolerance::default()), 1.417e-3);
         assert_eq!(tolerance_mm(&want, &everywhere(0.01)), 0.01);
         // area 3.3e-5 off: within tolerance, never exact, and said to come from the gap
         let area_off = cube(1000.0, 600.02, 0.0, 5.0);
         let (v, d) = verdict(&want, Some(&area_off), &Tolerance::default());
-        assert_eq!((v, d), (Verdict::WithinTolerance, vec!["area +0.0033%".to_string()]));
+        assert_eq!(
+            (v, d),
+            (Verdict::WithinTolerance, vec!["area +0.0033%".to_string()])
+        );
         let note = gap_note(&want, Some(&area_off), &Tolerance::default()).unwrap();
         assert_eq!(note, "the area is compared within the gap of up to 0.001417 mm between the stored body's edges and their faces (its intersection curves are approximations)");
         // a volume off is not widened by the gap: it differs
         let volume_off = cube(1000.5, 600.02, 0.0, 5.0);
-        assert_eq!(verdict(&want, Some(&volume_off), &Tolerance::default()).0, Verdict::Differs);
+        assert_eq!(
+            verdict(&want, Some(&volume_off), &Tolerance::default()).0,
+            Verdict::Differs
+        );
         // nor is the gap added to the reader's tolerance: a volume within that and an area
         // within the gap alone is no match
         let both = cube(1000.5, 600.5, 0.0, 5.0);
-        let reader = Tolerance { mm: 0.01, approximated_mm3: 0.6, ..Tolerance::default() };
-        assert_eq!(verdict(&want, Some(&cube(1000.5, 600.0, 0.0, 5.0)), &reader).0, Verdict::WithinTolerance);
-        assert_eq!(verdict(&want, Some(&both), &reader), (Verdict::Differs, vec!["area +0.0833%".to_string()]));
+        let reader = Tolerance {
+            mm: 0.01,
+            approximated_mm3: 0.6,
+            ..Tolerance::default()
+        };
+        assert_eq!(
+            verdict(&want, Some(&cube(1000.5, 600.0, 0.0, 5.0)), &reader).0,
+            Verdict::WithinTolerance
+        );
+        assert_eq!(
+            verdict(&want, Some(&both), &reader),
+            (Verdict::Differs, vec!["area +0.0833%".to_string()])
+        );
         // without the warning it differs, and there is nothing to say
         let plain = cube(1000.0, 600.0, 0.0, 5.0);
-        assert_eq!(verdict(&plain, Some(&area_off), &Tolerance::default()).0, Verdict::Differs);
-        assert_eq!(gap_note(&plain, Some(&area_off), &Tolerance::default()), None);
+        assert_eq!(
+            verdict(&plain, Some(&area_off), &Tolerance::default()).0,
+            Verdict::Differs
+        );
+        assert_eq!(
+            gap_note(&plain, Some(&area_off), &Tolerance::default()),
+            None
+        );
         // exact stays exact, and beyond the gap's limit it differs
-        assert_eq!(verdict(&want, Some(&plain), &Tolerance::default()).0, Verdict::Exact);
+        assert_eq!(
+            verdict(&want, Some(&plain), &Tolerance::default()).0,
+            Verdict::Exact
+        );
         assert_eq!(gap_note(&want, Some(&plain), &Tolerance::default()), None);
         let far = cube(1000.0, 601.0, 0.0, 5.0);
-        assert_eq!(verdict(&want, Some(&far), &Tolerance::default()), (Verdict::Differs, vec!["area +0.1667%".to_string()]));
+        assert_eq!(
+            verdict(&want, Some(&far), &Tolerance::default()),
+            (Verdict::Differs, vec!["area +0.1667%".to_string()])
+        );
         // the gap needed when the reader's own tolerance is not enough
-        let small = Tolerance { mm: 1e-5, gap_mm: 1e-5, ..Tolerance::default() };
+        let small = Tolerance {
+            mm: 1e-5,
+            gap_mm: 1e-5,
+            ..Tolerance::default()
+        };
         assert!(gap_note(&want, Some(&area_off), &small).is_some());
     }
 
@@ -1207,18 +1398,41 @@ mod tests {
     fn the_uncertainty_written_widens_the_limits_as_the_reported_gap_does() {
         let plain = cube(1000.0, 600.0, 0.0, 5.0);
         let area_off = cube(1000.0, 600.02, 0.0, 5.0);
-        let written = Tolerance { edge_off_mm: 1.5e-3, ..Tolerance::default() };
+        let written = Tolerance {
+            edge_off_mm: 1.5e-3,
+            ..Tolerance::default()
+        };
         assert_eq!(edge_gap(&plain, &written), 1.5e-3);
         assert_eq!(tolerance_mm(&plain, &written), 1.5e-3);
-        assert_eq!(verdict(&plain, Some(&area_off), &written), (Verdict::WithinTolerance, vec!["area +0.0033%".to_string()]));
-        assert!(gap_note(&plain, Some(&area_off), &written).unwrap().contains("up to 0.0015 mm"));
+        assert_eq!(
+            verdict(&plain, Some(&area_off), &written),
+            (Verdict::WithinTolerance, vec!["area +0.0033%".to_string()])
+        );
+        assert!(gap_note(&plain, Some(&area_off), &written)
+            .unwrap()
+            .contains("up to 0.0015 mm"));
         // the area only: a volume off still differs, and exact stays exact
-        assert_eq!(verdict(&plain, Some(&cube(1000.5, 600.02, 0.0, 5.0)), &written).0, Verdict::Differs);
+        assert_eq!(
+            verdict(&plain, Some(&cube(1000.5, 600.02, 0.0, 5.0)), &written).0,
+            Verdict::Differs
+        );
         assert_eq!(verdict(&plain, Some(&plain), &written).0, Verdict::Exact);
         // the larger of the two when SolidCraft still names edges further off
         let said = "solid #1: 2 edges lie off their faces' surfaces by more than 0.0015 mm: their tolerances are the gaps they have (up to 2.1e-3 mm)";
-        assert_eq!(edge_gap(&with_warning(1000.0, 600.0, said), &written), 2.1e-3);
-        assert_eq!(edge_gap(&with_warning(1000.0, 600.0, said), &Tolerance { edge_off_mm: 4e-3, ..written }), 4e-3);
+        assert_eq!(
+            edge_gap(&with_warning(1000.0, 600.0, said), &written),
+            2.1e-3
+        );
+        assert_eq!(
+            edge_gap(
+                &with_warning(1000.0, 600.0, said),
+                &Tolerance {
+                    edge_off_mm: 4e-3,
+                    ..written
+                }
+            ),
+            4e-3
+        );
     }
 
     /// The two cubes of [`reply`] as SolidCraft gives them after a join that touches nothing:
@@ -1248,7 +1462,13 @@ mod tests {
         // within tolerance: the body count is not among what needed the wider limits
         let near = in_one_body(1002.0, 1200.0);
         let (v, d) = verdict(&want, Some(&near), &everywhere(0.01));
-        assert_eq!((v, d), (Verdict::WithinTolerance, vec!["volume +0.2000%".to_string()]));
+        assert_eq!(
+            (v, d),
+            (
+                Verdict::WithinTolerance,
+                vec!["volume +0.2000%".to_string()]
+            )
+        );
         assert!(note(&want, Some(&near), v).is_some());
         // fewer bodies but the area differs: the body count is named too
         let off = in_one_body(1000.0, 1300.0);
@@ -1265,7 +1485,13 @@ mod tests {
         );
         // more bodies than stored, and the stored solid's pieces are not known: a difference
         let (v, d) = verdict(&one, Some(&want), &Tolerance::default());
-        assert_eq!((v, d), (Verdict::Differs, vec!["bodies 2, stored solid has 1".to_string()]));
+        assert_eq!(
+            (v, d),
+            (
+                Verdict::Differs,
+                vec!["bodies 2, stored solid has 1".to_string()]
+            )
+        );
         assert_eq!(note(&one, Some(&want), v), None);
         // equal counts: no note
         assert_eq!(note(&want, Some(&want), Verdict::Exact), None);
@@ -1276,7 +1502,10 @@ mod tests {
         assert!(no_solid(&[crate::brep::NO_SOLID.to_string()]));
         // another reason, or another beside it: no reference
         assert!(!no_solid(&["solid body is not in the stream".to_string()]));
-        assert!(!no_solid(&[crate::brep::NO_SOLID.to_string(), "malformed body".to_string()]));
+        assert!(!no_solid(&[
+            crate::brep::NO_SOLID.to_string(),
+            "malformed body".to_string()
+        ]));
         assert!(!no_solid(&[]));
         // nothing built, or only bodies that are not closed: no solid
         assert!(!builds_solid(None));
@@ -1286,7 +1515,10 @@ mod tests {
         // a solid: it differs, and the report says what was built
         let one = cube(1000.0, 600.0, 0.0, 5.0);
         assert!(builds_solid(Some(&one)));
-        assert_eq!(solid_where_none(&one), "the history builds 1 solid body (1000.0000 mm³) where the file holds no solid body");
+        assert_eq!(
+            solid_where_none(&one),
+            "the history builds 1 solid body (1000.0000 mm³) where the file holds no solid body"
+        );
     }
 
     #[test]
@@ -1296,10 +1528,16 @@ mod tests {
         let mut stored = in_one_body(1000.0, 1200.0);
         stored.shells = Some(1);
         let built = Measure::from_reply(&reply(1000.0, 5.0)).unwrap();
-        let built = Measure { shells: Some(2), ..built };
+        let built = Measure {
+            shells: Some(2),
+            ..built
+        };
         assert_eq!(stored.pieces, None);
         // without the reader's count of pieces it stays a difference
-        assert_eq!(verdict(&stored, Some(&built), &Tolerance::default()).0, Verdict::Differs);
+        assert_eq!(
+            verdict(&stored, Some(&built), &Tolerance::default()).0,
+            Verdict::Differs
+        );
         let two = stored.clone().with_pieces(2);
         let (v, d) = verdict(&two, Some(&built), &Tolerance::default());
         assert_eq!((v, d), (Verdict::Exact, vec![]));
@@ -1308,21 +1546,63 @@ mod tests {
             Some("bodies 2, stored solid has 1: one stored body in several pieces")
         );
         // within tolerance: the body count is not among what needed the wider limits
-        let near = Measure { volume: 2004.0, ..built.clone() };
+        let near = Measure {
+            volume: 2004.0,
+            ..built.clone()
+        };
         let (v, d) = verdict(&two, Some(&near), &everywhere(0.01));
-        assert_eq!((v, d), (Verdict::WithinTolerance, vec!["volume +0.2000%".to_string()]));
+        assert_eq!(
+            (v, d),
+            (
+                Verdict::WithinTolerance,
+                vec!["volume +0.2000%".to_string()]
+            )
+        );
         // one piece only: not proven
-        assert_eq!(verdict(&stored.clone().with_pieces(1), Some(&built), &Tolerance::default()).0, Verdict::Differs);
+        assert_eq!(
+            verdict(
+                &stored.clone().with_pieces(1),
+                Some(&built),
+                &Tolerance::default()
+            )
+            .0,
+            Verdict::Differs
+        );
         // more bodies than pieces
-        let three = Measure { bodies: 3, shells: Some(3), ..built.clone() };
-        assert_eq!(verdict(&two, Some(&three), &Tolerance::default()).1, ["bodies 3, stored solid has 1"]);
+        let three = Measure {
+            bodies: 3,
+            shells: Some(3),
+            ..built.clone()
+        };
+        assert_eq!(
+            verdict(&two, Some(&three), &Tolerance::default()).1,
+            ["bodies 3, stored solid has 1"]
+        );
         // the shells do not add up (a void more, or fewer)
-        let odd = Measure { shells: Some(3), ..built.clone() };
-        assert_eq!(verdict(&two, Some(&odd), &Tolerance::default()).0, Verdict::Differs);
+        let odd = Measure {
+            shells: Some(3),
+            ..built.clone()
+        };
+        assert_eq!(
+            verdict(&two, Some(&odd), &Tolerance::default()).0,
+            Verdict::Differs
+        );
         // anything else off: the body count is named too
-        let off = Measure { area: 1300.0, ..built.clone() };
+        let off = Measure {
+            area: 1300.0,
+            ..built.clone()
+        };
         let (v, d) = verdict(&two, Some(&off), &Tolerance::default());
-        assert_eq!((v, d), (Verdict::Differs, vec!["bodies 2, stored solid has 1".to_string(), "area +8.3333%".to_string()]));
+        assert_eq!(
+            (v, d),
+            (
+                Verdict::Differs,
+                vec![
+                    "bodies 2, stored solid has 1".to_string(),
+                    "area +8.3333%".to_string()
+                ]
+            )
+        );
         assert_eq!(note(&two, Some(&off), v), None);
     }
 

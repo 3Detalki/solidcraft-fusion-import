@@ -48,7 +48,11 @@ fn de_boor(degree: usize, knots: &[f64], ctrl: &[[f64; 3]], t: f64) -> [f64; 3] 
         for j in (r..=degree).rev() {
             let i = s - degree + j;
             let den = knots[i + degree - r + 1] - knots[i];
-            let a = if den == 0.0 { 0.0 } else { (t - knots[i]) / den };
+            let a = if den == 0.0 {
+                0.0
+            } else {
+                (t - knots[i]) / den
+            };
             for q in 0..3 {
                 d[j][q] = (1.0 - a) * d[j - 1][q] + a * d[j][q];
             }
@@ -81,25 +85,40 @@ impl Nurbs {
     pub fn refused(&self) -> Option<String> {
         let (n, p) = (self.points.len(), self.degree);
         if p == 0 || p > MAX_DEGREE {
-            return Some(format!("a spline of degree {p}, and SolidCraft's sketch takes degrees 1 to {MAX_DEGREE}"));
+            return Some(format!(
+                "a spline of degree {p}, and SolidCraft's sketch takes degrees 1 to {MAX_DEGREE}"
+            ));
         }
-        if n < p + 1 || self.knots.len() != n + p + 1 || !(self.weights.is_empty() || self.weights.len() == n) {
+        if n < p + 1
+            || self.knots.len() != n + p + 1
+            || !(self.weights.is_empty() || self.weights.len() == n)
+        {
             return Some("a spline whose knots and control points do not fit together".into());
         }
         if n > MAX_POINTS {
             return Some(format!("a spline of {n} control points, and SolidCraft's sketch takes {MAX_POINTS} at most"));
         }
-        let finite = self.knots.iter().chain(&self.weights).chain(self.points.iter().flatten()).all(|v| v.is_finite());
+        let finite = self
+            .knots
+            .iter()
+            .chain(&self.weights)
+            .chain(self.points.iter().flatten())
+            .all(|v| v.is_finite());
         if !finite || self.knots.windows(2).any(|w| w[1] < w[0]) {
             return Some("a spline whose numbers cannot be read".into());
         }
         let (first, last) = (self.knots[0], self.knots[n + p]);
-        if last <= first || self.knots[..=p].iter().any(|&k| k != first) || self.knots[n..].iter().any(|&k| k != last) {
+        if last <= first
+            || self.knots[..=p].iter().any(|&k| k != first)
+            || self.knots[n..].iter().any(|&k| k != last)
+        {
             return Some("a spline whose knots do not start and end at its ends, which SolidCraft's sketch cannot be given".into());
         }
         let inner = &self.knots[p + 1..n];
         if (0..inner.len()).any(|i| i + p < inner.len() && inner[i + p] == inner[i]) {
-            return Some("a spline with a break in it, which SolidCraft's sketch cannot be given".into());
+            return Some(
+                "a spline with a break in it, which SolidCraft's sketch cannot be given".into(),
+            );
         }
         if !self.weights.is_empty() {
             if self.weights.iter().any(|&w| w <= 0.0) {
@@ -134,7 +153,10 @@ impl Nurbs {
 
     /// The same curve with every point moved by `f` (a rigid motion or a scaling).
     pub fn moved(&self, f: impl Fn(V2) -> V2) -> Nurbs {
-        Nurbs { points: self.points.iter().map(|&p| f(p)).collect(), ..self.clone() }
+        Nurbs {
+            points: self.points.iter().map(|&p| f(p)).collect(),
+            ..self.clone()
+        }
     }
 
     /// The piece of an ellipse from the angle `from` on by `sweep` (counter-clockwise, at most a
@@ -148,9 +170,17 @@ impl Nurbs {
         let w = (step / 2.0).cos();
         let at = |t: f64, r: f64| {
             let (x, y) = (a * r * t.cos(), b * r * t.sin());
-            [centre[0] + x * dir[0] - y * dir[1], centre[1] + x * dir[1] + y * dir[0]]
+            [
+                centre[0] + x * dir[0] - y * dir[1],
+                centre[1] + x * dir[1] + y * dir[0],
+            ]
         };
-        let mut out = Nurbs { degree: 2, knots: vec![0.0; 3], weights: vec![1.0], points: vec![at(from, 1.0)] };
+        let mut out = Nurbs {
+            degree: 2,
+            knots: vec![0.0; 3],
+            weights: vec![1.0],
+            points: vec![at(from, 1.0)],
+        };
         for k in 0..pieces {
             let t = from + step * k as f64;
             out.points.push(at(t + step / 2.0, 1.0 / w));
@@ -188,9 +218,19 @@ impl Flat {
         let h = curve.homogeneous();
         let (k1, c1) = derivative(curve.degree, &curve.knots, &h);
         let (k2, c2) = derivative(curve.degree.saturating_sub(1), &k1, &c1);
-        let mut bbox = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        let mut bbox = [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ];
         for p in &curve.points {
-            bbox = [bbox[0].min(p[0]), bbox[1].min(p[1]), bbox[2].max(p[0]), bbox[3].max(p[1])];
+            bbox = [
+                bbox[0].min(p[0]),
+                bbox[1].min(p[1]),
+                bbox[2].max(p[0]),
+                bbox[3].max(p[1]),
+            ];
         }
         let mut flat = Flat {
             ctrl: [h, c1, c2],
@@ -216,11 +256,18 @@ impl Flat {
         flat.ps = ts.iter().map(|&t| flat.at(t)).collect();
         let mut run = vec![0.0];
         for i in 1..ts.len() {
-            let chord = hypot(flat.ps[i][0] - flat.ps[i - 1][0], flat.ps[i][1] - flat.ps[i - 1][1]);
+            let chord = hypot(
+                flat.ps[i][0] - flat.ps[i - 1][0],
+                flat.ps[i][1] - flat.ps[i - 1][1],
+            );
             run.push(run[i - 1] + chord);
             let m = flat.at((ts[i - 1] + ts[i]) / 2.0);
-            let mid = [(flat.ps[i][0] + flat.ps[i - 1][0]) / 2.0, (flat.ps[i][1] + flat.ps[i - 1][1]) / 2.0];
-            flat.sag.push(2.0 * hypot(m[0] - mid[0], m[1] - mid[1]) + 1e-12 * flat.size);
+            let mid = [
+                (flat.ps[i][0] + flat.ps[i - 1][0]) / 2.0,
+                (flat.ps[i][1] + flat.ps[i - 1][1]) / 2.0,
+            ];
+            flat.sag
+                .push(2.0 * hypot(m[0] - mid[0], m[1] - mid[1]) + 1e-12 * flat.size);
         }
         flat.ts = ts;
         flat.run = run;
@@ -256,7 +303,11 @@ impl Flat {
 
     /// Point, first and second derivative by the parameter.
     pub fn derivatives(&self, t: f64) -> (V2, V2, V2) {
-        let (h, h1, h2) = (self.rational(0, t), self.rational(1, t), self.rational(2, t));
+        let (h, h1, h2) = (
+            self.rational(0, t),
+            self.rational(1, t),
+            self.rational(2, t),
+        );
         let c = [h[0] / h[2], h[1] / h[2]];
         let d1 = [(h1[0] - h1[2] * c[0]) / h[2], (h1[1] - h1[2] * c[1]) / h[2]];
         let d2 = [
@@ -319,7 +370,11 @@ impl Flat {
                 let (s, e) = (self.ps[i], self.ps[i + 1]);
                 let (dx, dy) = (e[0] - s[0], e[1] - s[1]);
                 let l2 = dx * dx + dy * dy;
-                let f = if l2 > 0.0 { (((p[0] - s[0]) * dx + (p[1] - s[1]) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+                let f = if l2 > 0.0 {
+                    (((p[0] - s[0]) * dx + (p[1] - s[1]) * dy) / l2).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
                 (d([s[0] + f * dx, s[1] + f * dy]) - self.sag[i], i)
             })
             .collect();
@@ -370,7 +425,11 @@ impl Flat {
     /// The parameters where `g`, a function of the place, is zero along the curve: where it
     /// changes sign between two table points, and, with `touch`, where it comes within that
     /// of zero without crossing (`slope` is how `g` changes along a direction at a place).
-    pub fn zeros(&self, g: &dyn Fn(V2) -> f64, touch: Option<(f64, &dyn Fn(V2, V2) -> f64)>) -> Vec<f64> {
+    pub fn zeros(
+        &self,
+        g: &dyn Fn(V2) -> f64,
+        touch: Option<(f64, &dyn Fn(V2, V2) -> f64)>,
+    ) -> Vec<f64> {
         crate::budget::spend(self.ts.len() / 8 + 1);
         let mut out = Vec::new();
         let values: Vec<f64> = self.ps.iter().map(|&p| g(p)).collect();
@@ -400,7 +459,9 @@ impl Flat {
                 out.push((l + h) / 2.0);
                 continue;
             }
-            let Some((touch, slope)) = touch else { continue };
+            let Some((touch, slope)) = touch else {
+                continue;
+            };
             // (`g` is a distance: it changes by no more than the way along the curve)
             if g0.abs().min(g1.abs()) > touch + self.sag[i] + (self.run[i + 1] - self.run[i]) {
                 continue;
@@ -421,7 +482,9 @@ impl Flat {
                     }
                 }
                 let t = (l + h) / 2.0;
-                let again = out.last().is_some_and(|&o: &f64| (o - t).abs() <= 1e-9 * (self.ts[last] - self.ts[0]));
+                let again = out
+                    .last()
+                    .is_some_and(|&o: &f64| (o - t).abs() <= 1e-9 * (self.ts[last] - self.ts[0]));
                 if g(self.at(t)).abs() <= touch && !again {
                     out.push(t);
                 }
@@ -432,8 +495,20 @@ impl Flat {
 
     /// Its share of the signed area of a loop on the way from the parameter `a` to `b`.
     pub fn area(&self, a: f64, b: f64) -> f64 {
-        const X: [f64; 5] = [-0.906_179_845_938_664, -0.538_469_310_105_683_1, 0.0, 0.538_469_310_105_683_1, 0.906_179_845_938_664];
-        const W: [f64; 5] = [0.236_926_885_056_189_1, 0.478_628_670_499_366_5, 0.568_888_888_888_888_9, 0.478_628_670_499_366_5, 0.236_926_885_056_189_1];
+        const X: [f64; 5] = [
+            -0.906_179_845_938_664,
+            -0.538_469_310_105_683_1,
+            0.0,
+            0.538_469_310_105_683_1,
+            0.906_179_845_938_664,
+        ];
+        const W: [f64; 5] = [
+            0.236_926_885_056_189_1,
+            0.478_628_670_499_366_5,
+            0.568_888_888_888_888_9,
+            0.478_628_670_499_366_5,
+            0.236_926_885_056_189_1,
+        ];
         let (lo, hi) = (a.min(b), a.max(b));
         let mut sum = 0.0;
         for i in self.interval(lo)..=self.interval(hi) {
@@ -462,8 +537,17 @@ impl Flat {
         for i in 0..self.sag.len() {
             let (a0, a1) = (self.ps[i], self.ps[i + 1]);
             let pad_a = self.sag[i] + touch;
-            let box_a = [a0[0].min(a1[0]) - pad_a, a0[1].min(a1[1]) - pad_a, a0[0].max(a1[0]) + pad_a, a0[1].max(a1[1]) + pad_a];
-            if box_a[0] > other.bbox[2] || box_a[2] < other.bbox[0] || box_a[1] > other.bbox[3] || box_a[3] < other.bbox[1] {
+            let box_a = [
+                a0[0].min(a1[0]) - pad_a,
+                a0[1].min(a1[1]) - pad_a,
+                a0[0].max(a1[0]) + pad_a,
+                a0[1].max(a1[1]) + pad_a,
+            ];
+            if box_a[0] > other.bbox[2]
+                || box_a[2] < other.bbox[0]
+                || box_a[1] > other.bbox[3]
+                || box_a[3] < other.bbox[1]
+            {
                 continue;
             }
             for j in 0..other.sag.len() {
@@ -494,12 +578,20 @@ impl Flat {
                     }
                     let du = (-f[0] * -dq[1] + -dq[0] * f[1]) / det;
                     let dv = (dp[0] * -f[1] + f[0] * dp[1]) / det;
-                    u = (u + du).clamp(ul - (uh - ul), uh + (uh - ul)).clamp(self.ts[0], self.ts[self.ts.len() - 1]);
-                    v = (v + dv).clamp(vl - (vh - vl), vh + (vh - vl)).clamp(other.ts[0], other.ts[other.ts.len() - 1]);
+                    u = (u + du)
+                        .clamp(ul - (uh - ul), uh + (uh - ul))
+                        .clamp(self.ts[0], self.ts[self.ts.len() - 1]);
+                    v = (v + dv)
+                        .clamp(vl - (vh - vl), vh + (vh - vl))
+                        .clamp(other.ts[0], other.ts[other.ts.len() - 1]);
                 }
                 let slack = |l: f64, h: f64| 1e-9 * (h - l);
                 if let Some(p) = found {
-                    if u >= ul - slack(ul, uh) && u <= uh + slack(ul, uh) && v >= vl - slack(vl, vh) && v <= vh + slack(vl, vh) {
+                    if u >= ul - slack(ul, uh)
+                        && u <= uh + slack(ul, uh)
+                        && v >= vl - slack(vl, vh)
+                        && v <= vh + slack(vl, vh)
+                    {
                         out.push(p);
                     }
                     continue;

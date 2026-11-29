@@ -438,9 +438,17 @@ fn connected(polygons: &[Vec<V2>]) -> bool {
     let touch = |a: &[V2], b: &[V2]| {
         let [x0, y0, x1, y1] = geom::bbox(b);
         let tol = 1e-6 * (x1 - x0).abs().max((y1 - y0).abs()).max(1.0);
-        let on: Vec<V2> = a.iter().copied().filter(|&p| geom::edge_distance(b, p) <= tol).collect();
-        a.iter().any(|&p| geom::inside(b, p) && geom::edge_distance(b, p) > tol)
-            || on.iter().any(|p| on.iter().any(|q| (p[0] - q[0]).hypot(p[1] - q[1]) > 1e3 * tol))
+        let on: Vec<V2> = a
+            .iter()
+            .copied()
+            .filter(|&p| geom::edge_distance(b, p) <= tol)
+            .collect();
+        a.iter()
+            .any(|&p| geom::inside(b, p) && geom::edge_distance(b, p) > tol)
+            || on.iter().any(|p| {
+                on.iter()
+                    .any(|q| (p[0] - q[0]).hypot(p[1] - q[1]) > 1e3 * tol)
+            })
     };
     if polygons.is_empty() {
         return false;
@@ -450,7 +458,9 @@ fn connected(polygons: &[Vec<V2>]) -> bool {
     let mut todo = vec![0];
     while let Some(i) = todo.pop() {
         for j in 0..polygons.len() {
-            if !reached[j] && (touch(&polygons[i], &polygons[j]) || touch(&polygons[j], &polygons[i])) {
+            if !reached[j]
+                && (touch(&polygons[i], &polygons[j]) || touch(&polygons[j], &polygons[i]))
+            {
                 reached[j] = true;
                 todo.push(j);
             }
@@ -478,17 +488,27 @@ enum Entry {
 /// `degraded`. Without it the source is a lost feature and the loss is `dropped`, which
 /// `oracle::lost_features` counts (MAPPING.md *Mirror*).
 fn source_left_out(name: &str, other: &str, no_geometry: Option<&str>, code: &'static str) -> Loss {
-    let verb = if code == "mirror-source" { "mirror" } else { "repeat" };
+    let verb = if code == "mirror-source" {
+        "mirror"
+    } else {
+        "repeat"
+    };
     let (severity, message) = match no_geometry {
         Some(why) => ("degraded", format!(
             "{name} does not {verb} {other}, which is not carried over and leaves the body as it is ({why}); there is nothing of it to {verb}"
         )),
         None => ("dropped", format!("{name} does not {verb} {other}, which is not carried over")),
     };
-    Loss { severity, subject: name.to_string(), message, code }
+    Loss {
+        severity,
+        subject: name.to_string(),
+        message,
+        code,
+    }
 }
 
-const SUPPRESSED: &str = "it is switched off in the file (suppressed), so it is not part of the body";
+const SUPPRESSED: &str =
+    "it is switched off in the file (suppressed), so it is not part of the body";
 
 /// The eight corners of a box.
 fn corners(b: &[V3; 2]) -> Vec<V3> {
@@ -759,10 +779,16 @@ impl<'a> Converter<'a> {
             Err(why) => return Err(format!("{unread}, which could not be read ({why})")),
         };
         let Some(frame) = frame else {
-            return Err(format!("{unread}, and where the sketch lies in the part is not known"));
+            return Err(format!(
+                "{unread}, and where the sketch lies in the part is not known"
+            ));
         };
-        let curve = crate::brep::stored_curve(parsed, node, id as i32)
-            .map_err(|b| format!("{unread}, as a curve that is not read ({})", b.reasons.join("; ")))?;
+        let curve = crate::brep::stored_curve(parsed, node, id as i32).map_err(|b| {
+            format!(
+                "{unread}, as a curve that is not read ({})",
+                b.reasons.join("; ")
+            )
+        })?;
         let Curve::Spline {
             degree,
             knots,
@@ -784,7 +810,9 @@ impl<'a> Converter<'a> {
         let local: Vec<V3> = points.iter().map(|p| frame.local(*p)).collect();
         let size = local.iter().flatten().fold(1e-3f64, |s, v| s.max(v.abs()));
         if drawn && local.iter().any(|p| p[2].abs() > 1e-7 * size) {
-            return Err(format!("{unread}, and does not lie in the sketch's plane there"));
+            return Err(format!(
+                "{unread}, and does not lie in the sketch's plane there"
+            ));
         }
         Ok(Nurbs {
             degree,
@@ -836,7 +864,12 @@ impl<'a> Converter<'a> {
                             ([c.x - b * d[1], c.y + b * d[0]], a)
                         };
                         let curve = Nurbs::ellipse(centre, d, a, b, 0.0, TAU);
-                        return Ok(common(curve, Some((*center, centre, major, minor)), "an ellipse", None));
+                        return Ok(common(
+                            curve,
+                            Some((*center, centre, major, minor)),
+                            "an ellipse",
+                            None,
+                        ));
                     }
                     // a piece: counter-clockwise from its first end to its second
                     let mut angles = [0.0; 2];
@@ -865,7 +898,11 @@ impl<'a> Converter<'a> {
                         Some("it is drawn as the same curve, a spline; SolidCraft's sketch has no ellipse with ends, so its centre and axes are not kept"),
                     ))
                 };
-                Some(read().map_err(|why| format!("an ellipse in sketch {{}} is not carried over: {why}")))
+                Some(
+                    read().map_err(|why| {
+                        format!("an ellipse in sketch {{}} is not carried over: {why}")
+                    }),
+                )
             }
             Body::Spline {
                 points,
@@ -883,18 +920,26 @@ impl<'a> Converter<'a> {
                     let curve = match curve {
                         Some(curve) => {
                             let (lo, hi) = curve.range();
-                            if (range[0] - lo).abs() > 1e-12 * (hi - lo) || (range[1] - hi).abs() > 1e-12 * (hi - lo) {
+                            if (range[0] - lo).abs() > 1e-12 * (hi - lo)
+                                || (range[1] - hi).abs() > 1e-12 * (hi - lo)
+                            {
                                 return Err(piece.into());
                             }
                             curve
                         }
                         None => {
-                            from_store = self.curve_of_store(*stored, frame, !(projected || *reference))?;
+                            from_store =
+                                self.curve_of_store(*stored, frame, !(projected || *reference))?;
                             // it is the whole spline when the spline ends where the node's ends are
                             let c = &from_store.points;
                             let size = c.iter().flatten().fold(1e-3f64, |s, v| s.max(v.abs()));
                             let (first, last) = (c[0], c[c.len() - 1]);
-                            let at = |k: usize| points.get(k).and_then(|&p| self.point(p)).map(|p| [p.x, p.y]);
+                            let at = |k: usize| {
+                                points
+                                    .get(k)
+                                    .and_then(|&p| self.point(p))
+                                    .map(|p| [p.x, p.y])
+                            };
                             let near = |a: Option<V2>, b: V2| {
                                 a.is_some_and(|a| hypot(a[0] - b[0], a[1] - b[1]) <= 1e-6 * size)
                             };
@@ -919,7 +964,11 @@ impl<'a> Converter<'a> {
                         projected: projected || *reference,
                     })
                 };
-                Some(read().map_err(|why| format!("a spline in sketch {{}} is not carried over: {why}")))
+                Some(
+                    read().map_err(|why| {
+                        format!("a spline in sketch {{}} is not carried over: {why}")
+                    }),
+                )
             }
             _ => None,
         }
@@ -1352,7 +1401,11 @@ impl<'a> Converter<'a> {
         solid
             .faces
             .iter()
-            .filter(|f| f.blends.iter().any(|(feature, _)| fillets.contains(feature)))
+            .filter(|f| {
+                f.blends
+                    .iter()
+                    .any(|(feature, _)| fillets.contains(feature))
+            })
             .map(|f| (solid, f))
             .collect()
     }
@@ -1422,7 +1475,8 @@ impl<'a> Converter<'a> {
         let mut twins: HashMap<u32, u32> = HashMap::new();
         let mut bound: HashSet<u32> = HashSet::new();
         {
-            let is_projected = |number: u32, reference: bool| reference || self.links.contains_key(&number);
+            let is_projected =
+                |number: u32, reference: bool| reference || self.links.contains_key(&number);
             let mut placed: Vec<(u32, Stored)> = Vec::new();
             let stored = lines
                 .iter()
@@ -1442,7 +1496,10 @@ impl<'a> Converter<'a> {
                         .filter_map(|c| Some((c.number, self.stored_curve(c)?))),
                 );
             for (number, stored) in stored {
-                let first = match placed.iter().find(|(_, other)| Self::same_place(other, &stored)) {
+                let first = match placed
+                    .iter()
+                    .find(|(_, other)| Self::same_place(other, &stored))
+                {
                     Some(&(first, _)) => {
                         twins.insert(number, first);
                         first
@@ -1555,7 +1612,10 @@ impl<'a> Converter<'a> {
         let (mut constraints, mut others) = (Vec::new(), Vec::new());
         for &e in &entities {
             let t = m.type_of(e).unwrap_or("");
-            if matches!(t, n::POINT | n::LINE | n::CIRCLE | n::ELLIPSE | n::FIT_SPLINE | n::CURVE) {
+            if matches!(
+                t,
+                n::POINT | n::LINE | n::CIRCLE | n::ELLIPSE | n::FIT_SPLINE | n::CURVE
+            ) {
                 if m.get(e).is_none() {
                     others.push(e);
                 }
@@ -1625,35 +1685,36 @@ impl<'a> Converter<'a> {
                     }
                 };
                 if let Some(source) = source {
-                // one that no profile uses is only there to be referred to: it must not cut regions
-                let construction = axis.is_some()
-                    || !(self.profile_curves.contains(&ln.number) || bound.contains(&ln.number));
-                let (pa, pb) = self
-                    .ends_of(ln)
-                    .ok_or_else(|| "a projected line without end points".to_string())?;
-                count += 1;
-                linked += 2;
-                let id = format!("l{count}");
-                let body = match source {
-                    ProjectionSource::Edge(_) => self.edge_body(ln.number),
-                    ProjectionSource::Axis(_) => None,
-                };
-                self.items().push(Item::Projection {
-                    id: id.clone(),
-                    source,
-                    ends: [st.at(pa.x, pa.y), st.at(pb.x, pb.y)],
-                    construction,
-                    body,
-                });
-                st.ids.insert(ln.number, id.clone());
-                if let Some(axis) = axis {
-                    axes.push((axis, id.clone()));
-                    st.axis_ids.insert(id.clone());
-                }
-                if !construction {
-                    st.set_shape(&id, self.segment(pa, pb));
-                }
-                continue;
+                    // one that no profile uses is only there to be referred to: it must not cut regions
+                    let construction = axis.is_some()
+                        || !(self.profile_curves.contains(&ln.number)
+                            || bound.contains(&ln.number));
+                    let (pa, pb) = self
+                        .ends_of(ln)
+                        .ok_or_else(|| "a projected line without end points".to_string())?;
+                    count += 1;
+                    linked += 2;
+                    let id = format!("l{count}");
+                    let body = match source {
+                        ProjectionSource::Edge(_) => self.edge_body(ln.number),
+                        ProjectionSource::Axis(_) => None,
+                    };
+                    self.items().push(Item::Projection {
+                        id: id.clone(),
+                        source,
+                        ends: [st.at(pa.x, pa.y), st.at(pb.x, pb.y)],
+                        construction,
+                        body,
+                    });
+                    st.ids.insert(ln.number, id.clone());
+                    if let Some(axis) = axis {
+                        axes.push((axis, id.clone()));
+                        st.axis_ids.insert(id.clone());
+                    }
+                    if !construction {
+                        st.set_shape(&id, self.segment(pa, pb));
+                    }
+                    continue;
                 }
             }
             // a projected line whose source is not known is drawn where the file has it
@@ -1708,10 +1769,17 @@ impl<'a> Converter<'a> {
                 std::iter::once(c.center)
                     .chain(c.ends.iter().take(if c.closed { 0 } else { 2 }).copied())
             })
-            .chain(entities.iter().filter_map(|&e| match self.free_curve(e, None) {
-                Some(Ok(FreeCurve { ellipse: Some((centre, ..)), .. })) => Some(centre),
-                _ => None,
-            }))
+            .chain(
+                entities
+                    .iter()
+                    .filter_map(|&e| match self.free_curve(e, None) {
+                        Some(Ok(FreeCurve {
+                            ellipse: Some((centre, ..)),
+                            ..
+                        })) => Some(centre),
+                        _ => None,
+                    }),
+            )
             .collect();
         let mut used = Vec::new();
         for &e in &constraints {
@@ -1912,7 +1980,12 @@ impl<'a> Converter<'a> {
                 None => continue,
                 Some(Ok(free)) => free,
                 Some(Err(why)) => {
-                    self.lose("dropped", &st.name, why.replace("{}", &st.name), "sketch-entity");
+                    self.lose(
+                        "dropped",
+                        &st.name,
+                        why.replace("{}", &st.name),
+                        "sketch-entity",
+                    );
                     continue;
                 }
             };
@@ -1933,7 +2006,9 @@ impl<'a> Converter<'a> {
                         minor_radius: num(minor * 10.0),
                         construction,
                     });
-                    st.ids.entry(centre).or_insert_with(|| format!("p{}", linked + 1));
+                    st.ids
+                        .entry(centre)
+                        .or_insert_with(|| format!("p{}", linked + 1));
                     linked += 2;
                     id
                 }
@@ -1941,7 +2016,12 @@ impl<'a> Converter<'a> {
                     splines += 1;
                     let id = format!("s{splines}");
                     // a control point where a point of the curve lies is that point
-                    let size = free.curve.points.iter().flatten().fold(1e-3f64, |s, v| s.max(v.abs()));
+                    let size = free
+                        .curve
+                        .points
+                        .iter()
+                        .flatten()
+                        .fold(1e-3f64, |s, v| s.max(v.abs()));
                     let mut taken: Vec<u32> = Vec::new();
                     let mut points = Vec::new();
                     for c in &free.curve.points {
@@ -1949,7 +2029,9 @@ impl<'a> Converter<'a> {
                         let node = free.points.iter().copied().find(|&p| {
                             p != 0
                                 && !taken.contains(&p)
-                                && self.point(p).is_some_and(|q| hypot(q.x - c[0], q.y - c[1]) <= 1e-8 * size)
+                                && self
+                                    .point(p)
+                                    .is_some_and(|q| hypot(q.x - c[0], q.y - c[1]) <= 1e-8 * size)
                         });
                         let known = node.and_then(|p| st.ids.get(&p).cloned());
                         taken.extend(node);
@@ -1977,12 +2059,21 @@ impl<'a> Converter<'a> {
             };
             if free.projected {
                 let what = free.what.split_once(' ').map_or(free.what, |w| w.1);
-                self.stands_in(st, what, &id, "SolidCraft is not asked to project an edge that gives an ellipse or a spline".into());
+                self.stands_in(
+                    st,
+                    what,
+                    &id,
+                    "SolidCraft is not asked to project an edge that gives an ellipse or a spline"
+                        .into(),
+                );
             } else if let Some(note) = free.note {
                 self.lose(
                     "degraded",
                     &st.name,
-                    format!("{} in sketch {} is kept, but not as it was drawn: {note}", free.what, st.name),
+                    format!(
+                        "{} in sketch {} is kept, but not as it was drawn: {note}",
+                        free.what, st.name
+                    ),
                     "sketch-entity",
                 );
             }
@@ -2350,13 +2441,7 @@ impl<'a> Converter<'a> {
     /// was made, read from the history kept with the stored solid (MAPPING.md "Projected
     /// curves", by the edge itself). `named` is the point the name of the edge gives: it is
     /// kept when it lies on the same edge.
-    fn edge_then(
-        &self,
-        st: &SketchState,
-        item: u32,
-        stored: &Stored,
-        named: Option<V3>,
-    ) -> Then {
+    fn edge_then(&self, st: &SketchState, item: u32, stored: &Stored, named: Option<V3>) -> Then {
         let Some(Body::EdgeItem { ids }) = self.m.get_as(item, n::EDGE_ITEM).map(|r| &r.body)
         else {
             return Then::Unknown("the edge its link names could not be read".into());
@@ -3447,7 +3532,8 @@ impl<'a> Converter<'a> {
         else {
             return Err(format!(
                 "it ends at a cap of {}, which is not carried over with a known length",
-                feature.map_or("an unknown feature".to_string(), |f| self.name_of(f, "a feature"))
+                feature.map_or("an unknown feature".to_string(), |f| self
+                    .name_of(f, "a feature"))
             ));
         };
         let Some(frame) = b.frame else {
@@ -3482,20 +3568,45 @@ impl<'a> Converter<'a> {
         verb: &str,
     ) -> R<(f64, String, &'static str)> {
         let (point, across, what, kind) = if let Some(r) = self.prop(properties, plane, n::PLANE) {
-            let Body::Plane { origin, dir_u, dir_v } = &r.body else {
+            let Body::Plane {
+                origin,
+                dir_u,
+                dir_v,
+            } = &r.body
+            else {
                 return Err(format!("the plane it {verb} at could not be read"));
             };
-            (mul(*origin, 10.0), geom::unit(cross(*dir_u, *dir_v)), self.name_of(r.number, "a work plane"), "the plane")
+            (
+                mul(*origin, 10.0),
+                geom::unit(cross(*dir_u, *dir_v)),
+                self.name_of(r.number, "a work plane"),
+                "the plane",
+            )
         } else if let Some(r) = self.prop(properties, surface, n::FACE_SURFACE) {
-            let Body::Plane { origin, dir_u, dir_v } = &r.body else {
+            let Body::Plane {
+                origin,
+                dir_u,
+                dir_v,
+            } = &r.body
+            else {
                 return Err(format!(
                     "it {verb} at a face that is not a plane, which is not read yet"
                 ));
             };
-            (mul(*origin, 10.0), geom::unit(cross(*dir_u, *dir_v)), "a face".to_string(), "that face")
+            (
+                mul(*origin, 10.0),
+                geom::unit(cross(*dir_u, *dir_v)),
+                "a face".to_string(),
+                "that face",
+            )
         } else if let Some(r) = face.and_then(|i| self.prop(properties, i, n::FACE_ITEM)) {
             let (point, normal, maker) = self.cap_of(&r.body)?;
-            (point, Some(normal), format!("a cap of {maker}"), "that face")
+            (
+                point,
+                Some(normal),
+                format!("a cap of {maker}"),
+                "that face",
+            )
         } else {
             return Err(format!("the plane or face it {verb} at could not be read"));
         };
@@ -3528,8 +3639,9 @@ impl<'a> Converter<'a> {
             .get(number)
             .and_then(|r| r.index)
             .ok_or("it could not be read")?;
-        let around = (self.around)(index)
-            .map_err(|why| format!("the body around its step cannot be read from the file ({why})"))?;
+        let around = (self.around)(index).map_err(|why| {
+            format!("the body around its step cannot be read from the file ({why})")
+        })?;
         if !around.left_out.is_empty() {
             return Err(format!(
                 "a body around its step cannot be read from the file ({})",
@@ -3544,7 +3656,13 @@ impl<'a> Converter<'a> {
         };
         let on_edge = |s: &Solid, e: usize| -> [V3; 5] {
             let i = s.inner[e];
-            [s.points[s.edges[e].start], i[0], i[1], i[2], s.points[s.edges[e].end]]
+            [
+                s.points[s.edges[e].start],
+                i[0],
+                i[1],
+                i[2],
+                s.points[s.edges[e].end],
+            ]
         };
         // the walls: how far each reaches, and their edges
         let mut reach: Vec<(f64, f64)> = Vec::new();
@@ -3589,7 +3707,8 @@ impl<'a> Converter<'a> {
                 geom::unit(*normal).is_some_and(|n| dot(n, frame.normal).abs() < 1e-9)
             }
             Surface::Cone { axis, sine, .. } => {
-                *sine == 0.0 && geom::unit(*axis).is_some_and(|a| dot(a, frame.normal).abs() > 1.0 - 1e-9)
+                *sine == 0.0
+                    && geom::unit(*axis).is_some_and(|a| dot(a, frame.normal).abs() > 1.0 - 1e-9)
             }
             _ => false,
         };
@@ -3624,8 +3743,12 @@ impl<'a> Converter<'a> {
             _ => None,
         };
         if ends.iter().all(|e| level(e.0).is_some()) {
-            let flat = ends.iter().all(|e| level(e.0).is_some_and(|l| (l - far).abs() < NEAR))
-                && reach.iter().all(|r| ((if up { r.1 } else { r.0 }) - far).abs() < NEAR);
+            let flat = ends
+                .iter()
+                .all(|e| level(e.0).is_some_and(|l| (l - far).abs() < NEAR))
+                && reach
+                    .iter()
+                    .all(|r| ((if up { r.1 } else { r.0 }) - far).abs() < NEAR);
             return if flat {
                 Ok(StepEnd::Flat(far))
             } else {
@@ -3640,7 +3763,9 @@ impl<'a> Converter<'a> {
         let one = ends.len() == 1
             || ends.iter().all(|e| {
                 std::mem::discriminant(e.0) == std::mem::discriminant(surface)
-                    && e.1.iter().all(|&p| off(surface, p).is_some_and(|d| d.abs() < 1e-6))
+                    && e.1
+                        .iter()
+                        .all(|&p| off(surface, p).is_some_and(|d| d.abs() < 1e-6))
             });
         if !one {
             return Err(format!("its walls end on {} faces of the body", ends.len()));
@@ -3653,10 +3778,15 @@ impl<'a> Converter<'a> {
         }
         // a point of that face under the profile: where the line through a point of the
         // profile along the sketch normal meets the surface, nearest to the far ends
-        let heights: Vec<f64> = ends.iter().flat_map(|e| e.1.iter().map(|&p| h(p))).collect();
+        let heights: Vec<f64> = ends
+            .iter()
+            .flat_map(|e| e.1.iter().map(|&p| h(p)))
+            .collect();
         let (a, z) = heights
             .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, z), &v| (a.min(v), z.max(v)));
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, z), &v| {
+                (a.min(v), z.max(v))
+            });
         let middle = (a + z) / 2.0;
         let Some(pick) = picks.first() else {
             return Err("its profile has no region".into());
@@ -3708,7 +3838,10 @@ impl<'a> Converter<'a> {
             .iter()
             .min_by(|x, y| (*x - middle).abs().total_cmp(&(*y - middle).abs()))
         else {
-            return Err("the face its walls end on does not lie under the first region of its profile".into());
+            return Err(
+                "the face its walls end on does not lie under the first region of its profile"
+                    .into(),
+            );
         };
         // SolidCraft ends a To Object extrude at the first place of the face along the
         // sketch's own normal, and looks the other way only when there is none; `direction`
@@ -3769,7 +3902,9 @@ impl<'a> Converter<'a> {
             .collect();
         let (x_lo, x_hi) = xs
             .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, z), &x| (a.min(x), z.max(x)));
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, z), &x| {
+                (a.min(x), z.max(x))
+            });
         x_hi + 0.25 * (x_hi - x_lo) + 10.0
     }
 
@@ -3788,8 +3923,11 @@ impl<'a> Converter<'a> {
         if let Some(why) = self.set_aside.get(&source) {
             return Some(why.clone());
         }
-        matches!(self.m.type_of(source), Some(n::PLANE | n::AXIS | n::WORK_POINT | n::UCS))
-            .then(|| "it is a work feature and makes no geometry".to_string())
+        matches!(
+            self.m.type_of(source),
+            Some(n::PLANE | n::AXIS | n::WORK_POINT | n::UCS)
+        )
+        .then(|| "it is a work feature and makes no geometry".to_string())
     }
 
     /// A world point on the edge, or (loss code, reason).
@@ -4000,7 +4138,8 @@ impl<'a> Converter<'a> {
                         for &h in held.iter().rev() {
                             let holder = matches!(m.type_of(h), Some(n::BASE_HOLDER))
                                 && m.type_of(e) == Some(n::IMPORTED_FILE);
-                            if (is_feature(h) || holder) && !top.contains(&h) && !seen.contains(&h) {
+                            if (is_feature(h) || holder) && !top.contains(&h) && !seen.contains(&h)
+                            {
                                 stack.push((h, false));
                             }
                         }
@@ -4014,7 +4153,10 @@ impl<'a> Converter<'a> {
                         } else if m.switched_off(e) {
                             Entry::Aside(e, SUPPRESSED)
                         } else if class == n::CLASS_THREAD {
-                            Entry::Aside(e, "a thread is only drawn on its face, the body stays as it is")
+                            Entry::Aside(
+                                e,
+                                "a thread is only drawn on its face, the body stays as it is",
+                            )
                         } else if class == n::CLASS_TAGGING {
                             Entry::Aside(e, "it marks the faces of a derived body and makes none")
                         } else {
@@ -4024,8 +4166,15 @@ impl<'a> Converter<'a> {
                         match kind {
                             // folders and what a feature is made from, not entries of their own;
                             // work features and annotations: see MAPPING.md "History"
-                            n::FOLDER | n::ORIGIN | n::BODY | n::SKETCH | n::PLANE | n::AXIS
-                            | n::WORK_POINT | n::UCS | n::ANNOTATIONS => continue,
+                            n::FOLDER
+                            | n::ORIGIN
+                            | n::BODY
+                            | n::SKETCH
+                            | n::PLANE
+                            | n::AXIS
+                            | n::WORK_POINT
+                            | n::UCS
+                            | n::ANNOTATIONS => continue,
                             n::SKETCH_3D => Entry::Aside(e, "a 3D sketch does not change the body"),
                             n::DECAL => Entry::Aside(e, "a decal does not change the body"),
                             // empty, or holding only folders like itself: nothing to lose
@@ -4068,7 +4217,10 @@ impl<'a> Converter<'a> {
         // what the history does not list (no part node, or a second model such as a flat
         // pattern): in node order, as features of the body
         let listed = out.len();
-        for r in m.records().filter(|r| FEATURES.contains(&r.type_id.as_str())) {
+        for r in m
+            .records()
+            .filter(|r| FEATURES.contains(&r.type_id.as_str()))
+        {
             if seen.insert(r.number) {
                 out.push(Entry::Feature(r.number));
             }
@@ -4084,7 +4236,11 @@ impl<'a> Converter<'a> {
             "degraded",
             &name,
             format!("{name} is not carried over: {why}"),
-            if why == SUPPRESSED { "suppressed" } else { "feature-aside" },
+            if why == SUPPRESSED {
+                "suppressed"
+            } else {
+                "feature-aside"
+            },
         );
     }
 
@@ -4094,7 +4250,11 @@ impl<'a> Converter<'a> {
     fn group(&mut self, number: u32) {
         let m = self.m;
         let name = self.name_of(number, "Entry");
-        let held = self.tree.get(&number).map(|(_, kids)| kids.clone()).unwrap_or_default();
+        let held = self
+            .tree
+            .get(&number)
+            .map(|(_, kids)| kids.clone())
+            .unwrap_or_default();
         let list = |names: &[String]| match names {
             [] => String::new(),
             [one] => one.clone(),
@@ -4105,7 +4265,11 @@ impl<'a> Converter<'a> {
             kept.map(|&h| self.name_of(h, "Entry")).collect()
         };
         let is_sketch = |h: u32| m.type_of(h) == Some(n::SKETCH);
-        let (all, sketches, work) = (names(&|_| true), names(&is_sketch), names(&|h| !is_sketch(h)));
+        let (all, sketches, work) = (
+            names(&|_| true),
+            names(&is_sketch),
+            names(&|h| !is_sketch(h)),
+        );
         // the parameters of the dimensions in its sketches
         let mut measured: Vec<String> = Vec::new();
         for &h in held.iter().filter(|&&h| is_sketch(h)) {
@@ -4114,7 +4278,11 @@ impl<'a> Converter<'a> {
             };
             for &e in entities {
                 let parameter = match m.get(e).map(|r| &r.body) {
-                    Some(Body::Constraint { parameter, parameter_is_ref: true, .. }) => *parameter,
+                    Some(Body::Constraint {
+                        parameter,
+                        parameter_is_ref: true,
+                        ..
+                    }) => *parameter,
                     _ => continue,
                 };
                 if let Some(Body::Parameter { name, .. }) = m.get(parameter).map(|r| &r.body) {
@@ -4124,7 +4292,10 @@ impl<'a> Converter<'a> {
                 }
             }
         }
-        self.set_aside.insert(number, "it is a folder of an add-in and makes no geometry".into());
+        self.set_aside.insert(
+            number,
+            "it is a folder of an add-in and makes no geometry".into(),
+        );
         let mut message = format!(
             "{name} is not carried over: it is a folder that an add-in made around {}, and it \
              makes no geometry",
@@ -4135,7 +4306,11 @@ impl<'a> Converter<'a> {
                 "; {} {} carried over as {} of {} own",
                 list(&sketches),
                 if sketches.len() == 1 { "is" } else { "are" },
-                if sketches.len() == 1 { "a sketch" } else { "sketches" },
+                if sketches.len() == 1 {
+                    "a sketch"
+                } else {
+                    "sketches"
+                },
                 if sketches.len() == 1 { "its" } else { "their" },
             ));
         }
@@ -4270,7 +4445,9 @@ impl<'a> Converter<'a> {
             .filter(|r| self.kind_of(r) == Some(Kind::Split))
             .filter(|r| !r.index.is_some_and(|i| self.inert.contains(&i)))
             .filter_map(|r| match &r.body {
-                Body::Feature { properties } if self.trims_at_plane(properties) => self.split_body(properties),
+                Body::Feature { properties } if self.trims_at_plane(properties) => {
+                    self.split_body(properties)
+                }
                 _ => None,
             })
             .collect();
@@ -4478,7 +4655,11 @@ impl<'a> Converter<'a> {
                         keep > 0
                             && !matches!(
                                 l.code,
-                                "edge-name" | "edge-kind" | "mirror-source" | "pattern-source" | "extrude-extent"
+                                "edge-name"
+                                    | "edge-kind"
+                                    | "mirror-source"
+                                    | "pattern-source"
+                                    | "extrude-extent"
                             )
                     })
                     .cloned()
@@ -4504,16 +4685,18 @@ impl<'a> Converter<'a> {
     /// The body nodes a feature names in its list of bodies (the first such list among its
     /// properties), when it has one that can be read.
     fn bodies_named(&self, properties: &[u32]) -> Option<Vec<u32>> {
-        properties.iter().find_map(|&p| match &self.m.get_as(p, n::BODIES)?.body {
-            Body::Bodies { bodies } => Some(
-                bodies
-                    .iter()
-                    .copied()
-                    .filter(|&b| self.m.type_of(b) == Some(n::BODY))
-                    .collect(),
-            ),
-            _ => None,
-        })
+        properties
+            .iter()
+            .find_map(|&p| match &self.m.get_as(p, n::BODIES)?.body {
+                Body::Bodies { bodies } => Some(
+                    bodies
+                        .iter()
+                        .copied()
+                        .filter(|&b| self.m.type_of(b) == Some(n::BODY))
+                        .collect(),
+                ),
+                _ => None,
+            })
     }
 
     /// Marks the bodies the feature at `number` names in its list, and the body nodes among
@@ -4545,7 +4728,14 @@ impl<'a> Converter<'a> {
     /// body: it becomes a new body. A cut, join, intersect or hole names the bodies it works
     /// on when a step before it made each of them under a name; else it works on every body
     /// it reaches, which is said (`feature-bodies`).
-    fn bodies_of(&mut self, number: u32, properties: &[u32], mark: usize, name: &str, unseen: &[u32]) {
+    fn bodies_of(
+        &mut self,
+        number: u32,
+        properties: &[u32],
+        mark: usize,
+        name: &str,
+        unseen: &[u32],
+    ) {
         if !self.several_bodies {
             self.name_for_split(number, properties, mark);
             return;
@@ -4640,8 +4830,10 @@ impl<'a> Converter<'a> {
                 }
             }
         }
-        let known: Option<Vec<String>> =
-            named.iter().map(|b| self.body_names.get(b).cloned()).collect();
+        let known: Option<Vec<String>> = named
+            .iter()
+            .map(|b| self.body_names.get(b).cloned())
+            .collect();
         match known {
             Some(names) => {
                 for (step, _) in &steps {
@@ -4664,7 +4856,11 @@ impl<'a> Converter<'a> {
                      names is not made by a feature that gives it a name here, may be in \
                      several pieces, or was joined from several): it works on every body it \
                      reaches",
-                    if named.len() == 1 { "one of the bodies".to_string() } else { format!("{} of the bodies", named.len()) }
+                    if named.len() == 1 {
+                        "one of the bodies".to_string()
+                    } else {
+                        format!("{} of the bodies", named.len())
+                    }
                 ),
                 "feature-bodies",
             ),
@@ -4715,7 +4911,9 @@ impl<'a> Converter<'a> {
         let index = self.m.get(number).and_then(|r| r.index)?;
         let pieces = |solids: &[Solid]| solids.iter().map(|s| s.solids.len()).sum::<usize>();
         match (self.around)(index) {
-            Ok(a) if a.left_out.is_empty() => Some(pieces(&a.after).saturating_sub(pieces(&a.before))),
+            Ok(a) if a.left_out.is_empty() => {
+                Some(pieces(&a.after).saturating_sub(pieces(&a.before)))
+            }
             _ => None,
         }
     }
@@ -4767,9 +4965,15 @@ impl<'a> Converter<'a> {
         let made: Vec<(String, bool)> = self.out.steps[mark..]
             .iter()
             .filter_map(|s| match s {
-                Step::Extrude(x) if x.operation == Operation::New => Some((x.name.clone(), x.profiles.len() == 1)),
-                Step::Revolve(x) if x.operation == Operation::New => Some((x.name.clone(), x.profiles.len() == 1)),
-                Step::Sweep(x) if x.operation == Operation::New => Some((x.name.clone(), x.profiles.len() == 1)),
+                Step::Extrude(x) if x.operation == Operation::New => {
+                    Some((x.name.clone(), x.profiles.len() == 1))
+                }
+                Step::Revolve(x) if x.operation == Operation::New => {
+                    Some((x.name.clone(), x.profiles.len() == 1))
+                }
+                Step::Sweep(x) if x.operation == Operation::New => {
+                    Some((x.name.clone(), x.profiles.len() == 1))
+                }
                 Step::Loft(x) if x.operation == Operation::New => Some((x.name.clone(), true)),
                 _ => None,
             })
@@ -4825,9 +5029,19 @@ impl<'a> Converter<'a> {
             Some(3) => true,
             _ => return Err("what it does could not be read".into()),
         };
-        let does = if two { "divides a solid into two bodies" } else { "trims a solid" };
-        if self.m.index_of(number).is_some_and(|i| self.inert.contains(&i)) {
-            return Err(format!("it {does}, and in the file its tool cut nothing off the solid"));
+        let does = if two {
+            "divides a solid into two bodies"
+        } else {
+            "trims a solid"
+        };
+        if self
+            .m
+            .index_of(number)
+            .is_some_and(|i| self.inert.contains(&i))
+        {
+            return Err(format!(
+                "it {does}, and in the file its tool cut nothing off the solid"
+            ));
         }
         if two {
             return Err("it divides a solid into two bodies; that is not carried over yet".into());
@@ -4844,9 +5058,17 @@ impl<'a> Converter<'a> {
                     "it {does} at a surface body, and surfaces are not carried over"
                 ))
             }
-            _ => return Err(format!("it {does} with a tool of a kind that is not understood")),
+            _ => {
+                return Err(format!(
+                    "it {does} with a tool of a kind that is not understood"
+                ))
+            }
         }
-        let Some(Body::Plane { origin, dir_u, dir_v }) = self.prop(properties, 5, n::PLANE).map(|r| &r.body)
+        let Some(Body::Plane {
+            origin,
+            dir_u,
+            dir_v,
+        }) = self.prop(properties, 5, n::PLANE).map(|r| &r.body)
         else {
             return Err("the plane it splits at could not be read".into());
         };
@@ -4863,10 +5085,12 @@ impl<'a> Converter<'a> {
             return Err("there is no body to split yet".into());
         }
         let Some(body) = self.body_names.get(&on).cloned() else {
-            return Err("the body it works on has no name here that SolidCraft knows it by: the \
+            return Err(
+                "the body it works on has no name here that SolidCraft knows it by: the \
                         feature that made it is not carried over or made it in several pieces, or \
                         it was joined from several bodies"
-                .into());
+                    .into(),
+            );
         };
         // the piece on the side the normal points to keeps the body's name: the side that stays
         let keep = if along { normal } else { mul(normal, -1.0) };
@@ -4937,9 +5161,10 @@ impl<'a> Converter<'a> {
             _ => return Err("the side its wall is put on could not be read".into()),
         };
         let wall = properties.get(3).copied().unwrap_or(0);
-        let (Some(thickness), Some(value)) =
-            (self.parameter(wall).map(String::from), self.parameter_value(wall))
-        else {
+        let (Some(thickness), Some(value)) = (
+            self.parameter(wall).map(String::from),
+            self.parameter_value(wall),
+        ) else {
             return Err("it has no thickness parameter".into());
         };
         if value.is_nan() || value <= 0.0 {
@@ -4958,8 +5183,9 @@ impl<'a> Converter<'a> {
                 _ => return Err("its faces with a thickness of their own could not be read".into()),
             }
         }
-        let Some(Body::FaceCollection { items }) =
-            self.prop(properties, 1, n::FACE_COLLECTION).map(|r| &r.body)
+        let Some(Body::FaceCollection { items }) = self
+            .prop(properties, 1, n::FACE_COLLECTION)
+            .map(|r| &r.body)
         else {
             return Err("the faces it removes could not be read".into());
         };
@@ -4969,9 +5195,11 @@ impl<'a> Converter<'a> {
         let mut faces: Vec<V3> = Vec::new();
         if !items.is_empty() {
             if self.unfaithful {
-                return Err("an earlier feature is not carried over, so the faces it removes \
+                return Err(
+                    "an earlier feature is not carried over, so the faces it removes \
                             cannot be picked on the body"
-                    .into());
+                        .into(),
+                );
             }
             let index = m
                 .get(number)
@@ -5014,9 +5242,8 @@ impl<'a> Converter<'a> {
                             ))
                         }
                     };
-                    let p = crate::pick::face_point(solid, face).ok_or(
-                        "no point is worked out that picks one of the faces it removes",
-                    )?;
+                    let p = crate::pick::face_point(solid, face)
+                        .ok_or("no point is worked out that picks one of the faces it removes")?;
                     if !faces.contains(&vec3(p)) {
                         faces.push(vec3(p));
                     }
@@ -5141,7 +5368,9 @@ impl<'a> Converter<'a> {
                 _ => None,
             };
             let Some(id) = node.and_then(|node| ps.ids.get(&node)) else {
-                return Err(format!("a curve of its path was not found in sketch {path_name}"));
+                return Err(format!(
+                    "a curve of its path was not found in sketch {path_name}"
+                ));
             };
             let whole = ps
                 .shapes
@@ -5154,7 +5383,8 @@ impl<'a> Converter<'a> {
                     match (shape.clone(), piece.clone()) {
                         (Shape::Free(c), Piece::Free { from, to, .. }) => {
                             let (lo, hi) = c.range();
-                            (from.min(to) - lo).abs() <= 1e-9 * (hi - lo) && (from.max(to) - hi).abs() <= 1e-9 * (hi - lo)
+                            (from.min(to) - lo).abs() <= 1e-9 * (hi - lo)
+                                && (from.max(to) - hi).abs() <= 1e-9 * (hi - lo)
                         }
                         (Shape::Segment(a, b), Piece::Line(p, q)) => {
                             let size = hypot(a[0] - b[0], a[1] - b[1]);
@@ -5455,14 +5685,19 @@ impl<'a> Converter<'a> {
             Some(0) if given(7) => not.push("it follows guide rails".into()),
             Some(0) => {}
             Some(1) => not.push("it follows a centre line".into()),
-            Some(2) => not.push("the areas of its sections are set along a centre line (an area loft)".into()),
+            Some(2) => not.push(
+                "the areas of its sections are set along a centre line (an area loft)".into(),
+            ),
             other => not.push(format!(
                 "what it follows (setting {}) is not known",
                 other.map_or("missing".to_string(), |v| v.to_string())
             )),
         }
         if given(8) {
-            not.push("the points at which its sections are joined are set by hand (point mapping)".into());
+            not.push(
+                "the points at which its sections are joined are set by hand (point mapping)"
+                    .into(),
+            );
         }
         match self.prop(properties, 9, n::BOOLEAN).map(|r| &r.body) {
             Some(Body::Boolean { value: false }) => {}
@@ -5475,8 +5710,9 @@ impl<'a> Converter<'a> {
         let mut patches: Vec<u32> = Vec::new();
         let (mut points, mut model, mut conditions) = (0, 0, Vec::new());
         for (place, &section) in sections.iter().enumerate() {
-            let Some(Body::LoftSection { condition, weight, .. }) =
-                m.get_as(section, n::LOFT_SECTION).map(|r| &r.body)
+            let Some(Body::LoftSection {
+                condition, weight, ..
+            }) = m.get_as(section, n::LOFT_SECTION).map(|r| &r.body)
             else {
                 return Err(format!("its section {} could not be read", place + 1));
             };
@@ -5487,7 +5723,12 @@ impl<'a> Converter<'a> {
                     place + 1,
                     text(self.parameter_value(*weight).unwrap_or(0.0))
                 )),
-                _ => return Err(format!("the condition of its section {} could not be read", place + 1)),
+                _ => {
+                    return Err(format!(
+                        "the condition of its section {} could not be read",
+                        place + 1
+                    ))
+                }
             }
             let patch = m.records().find_map(|r| match &r.body {
                 Body::LoftSectionPatch { section: s, patch } if *s == section => Some(*patch),
@@ -5498,7 +5739,9 @@ impl<'a> Converter<'a> {
                 continue;
             };
             let drawn = m.of_type(&[n::BOUND]).any(|r| match &r.body {
-                Body::Bound { sketch, patch: p, .. } => *p == patch && m.type_of(*sketch) == Some(n::SKETCH),
+                Body::Bound {
+                    sketch, patch: p, ..
+                } => *p == patch && m.type_of(*sketch) == Some(n::SKETCH),
                 _ => false,
             });
             if drawn {
@@ -5510,7 +5753,11 @@ impl<'a> Converter<'a> {
         if points > 0 {
             not.push(format!(
                 "{} a point",
-                if points == 1 { "one of its sections is".to_string() } else { format!("{points} of its sections are") }
+                if points == 1 {
+                    "one of its sections is".to_string()
+                } else {
+                    format!("{points} of its sections are")
+                }
             ));
         }
         if model > 0 {
@@ -5526,7 +5773,10 @@ impl<'a> Converter<'a> {
             ));
         }
         if !not.is_empty() {
-            return Err(format!("{}, which SolidCraft's loft does not have", not.join("; ")));
+            return Err(format!(
+                "{}, which SolidCraft's loft does not have",
+                not.join("; ")
+            ));
         }
         if patches.len() < 2 {
             return Err("it has fewer than two sections".into());
@@ -5542,12 +5792,19 @@ impl<'a> Converter<'a> {
             let bounds: Vec<(u32, &[u32])> = m
                 .of_type(&[n::BOUND])
                 .filter_map(|r| match &r.body {
-                    Body::Bound { loops, sketch, patch: p } if *p == patch => Some((*sketch, loops.as_slice())),
+                    Body::Bound {
+                        loops,
+                        sketch,
+                        patch: p,
+                    } if *p == patch => Some((*sketch, loops.as_slice())),
                     _ => None,
                 })
                 .collect();
             let Some(&(sketch, _)) = bounds.first() else {
-                return Err(format!("the profile of its section {} was not found", place + 1));
+                return Err(format!(
+                    "the profile of its section {} was not found",
+                    place + 1
+                ));
             };
             let slot = self.need_sketch(sketch)?;
             let st = std::mem::take(&mut self.sketches[slot]);
@@ -5560,10 +5817,14 @@ impl<'a> Converter<'a> {
             let mut round: Vec<bool> = Vec::new();
             for &(_, loops) in &bounds {
                 for &l in loops {
-                    let Some(Body::Loop { items, outer: true }) = m.get_as(l, n::LOOP).map(|r| &r.body) else {
+                    let Some(Body::Loop { items, outer: true }) =
+                        m.get_as(l, n::LOOP).map(|r| &r.body)
+                    else {
                         continue;
                     };
-                    let Ok((pieces, _)) = self.profile_loop(&st, items, &mut HashMap::new(), "profile") else {
+                    let Ok((pieces, _)) =
+                        self.profile_loop(&st, items, &mut HashMap::new(), "profile")
+                    else {
                         continue;
                     };
                     let mut last: Option<(V2, f64)> = None;
@@ -5575,7 +5836,8 @@ impl<'a> Converter<'a> {
                             Piece::Free { .. } => Some(([f64::NAN; 2], f64::NAN)),
                         };
                         let same = |a: (V2, f64), b: (V2, f64)| {
-                            hypot(a.0[0] - b.0[0], a.0[1] - b.0[1]) <= 1e-7 * a.1.max(1.0) && (a.1 - b.1).abs() <= 1e-7 * a.1.max(1.0)
+                            hypot(a.0[0] - b.0[0], a.0[1] - b.0[1]) <= 1e-7 * a.1.max(1.0)
+                                && (a.1 - b.1).abs() <= 1e-7 * a.1.max(1.0)
                         };
                         if !matches!((circle, last), (Some(a), Some(b)) if same(a, b)) {
                             round.push(circle.is_some());
@@ -5586,7 +5848,9 @@ impl<'a> Converter<'a> {
                     if round.len() > 1 {
                         if let (Some(Piece::Arc { c, r, .. }), Some(b)) = (pieces.first(), last) {
                             let a = (*c, *r);
-                            if hypot(a.0[0] - b.0[0], a.0[1] - b.0[1]) <= 1e-7 * a.1.max(1.0) && (a.1 - b.1).abs() <= 1e-7 * a.1.max(1.0) {
+                            if hypot(a.0[0] - b.0[0], a.0[1] - b.0[1]) <= 1e-7 * a.1.max(1.0)
+                                && (a.1 - b.1).abs() <= 1e-7 * a.1.max(1.0)
+                            {
                                 round.pop();
                             }
                         }
@@ -5605,7 +5869,9 @@ impl<'a> Converter<'a> {
                 ));
             }
             if out.iter().any(|s| s.sketch == sketch_name) {
-                return Err(format!("two of its sections are drawn in one sketch ({sketch_name})"));
+                return Err(format!(
+                    "two of its sections are drawn in one sketch ({sketch_name})"
+                ));
             }
             if b.outer.len() != 1 {
                 return Err(format!(
@@ -5624,7 +5890,10 @@ impl<'a> Converter<'a> {
                     bbox[1][i] = bbox[1][i].max(w[i]);
                 }
             }
-            out.push(LoftSection { sketch: sketch_name, profiles });
+            out.push(LoftSection {
+                sketch: sketch_name,
+                profiles,
+            });
             first.get_or_insert(b);
         }
         // SolidCraft's loft joins the points of two pieces by the curves' own parameters,
@@ -5635,7 +5904,8 @@ impl<'a> Converter<'a> {
             let alike = if a.len() == b.len() {
                 let n = a.len();
                 (0..n).any(|turn| {
-                    (0..n).all(|i| a[i] == b[(i + turn) % n]) || (0..n).all(|i| a[i] == b[(n + turn - i) % n])
+                    (0..n).all(|i| a[i] == b[(i + turn) % n])
+                        || (0..n).all(|i| a[i] == b[(n + turn - i) % n])
                 })
             } else {
                 !a.iter().chain(b).any(|round| *round)
@@ -5665,7 +5935,11 @@ impl<'a> Converter<'a> {
                 self.grow(c);
             }
         }
-        self.out.steps.push(Step::Loft(Loft { name: name.to_string(), sections: out, operation }));
+        self.out.steps.push(Step::Loft(Loft {
+            name: name.to_string(),
+            sections: out,
+            operation,
+        }));
         Ok(())
     }
 
@@ -5775,7 +6049,7 @@ impl<'a> Converter<'a> {
             let start = if extent == Some(12) {
                 if symmetric {
                     return Err(
-                        "it is symmetric and starts at a plane, which is not understood".into()
+                        "it is symmetric and starts at a plane, which is not understood".into(),
                     );
                 }
                 Some(self.extent_plane(properties, 8, 17, None, &frame, "starts")?)
@@ -5849,13 +6123,19 @@ impl<'a> Converter<'a> {
                 None
             };
             let mut on_face = None;
-            let (to_at, to_what, to_kind) =
-                match self.extent_plane(properties, 11, 18, Some(12), &frame, "ends") {
-                    Ok(plane) => plane,
-                    // the face is not read from the feature: where its walls end in the
-                    // file's body (FORMAT.md "What an extrude's step shows")
-                    Err(why) if extent == Some(7) => {
-                        match self.step_end(number, &frame, st.flip, 0, &b.picks) {
+            let (to_at, to_what, to_kind) = match self.extent_plane(
+                properties,
+                11,
+                18,
+                Some(12),
+                &frame,
+                "ends",
+            ) {
+                Ok(plane) => plane,
+                // the face is not read from the feature: where its walls end in the
+                // file's body (FORMAT.md "What an extrude's step shows")
+                Err(why) if extent == Some(7) => {
+                    match self.step_end(number, &frame, st.flip, 0, &b.picks) {
                             Ok(StepEnd::Flat(h)) => (
                                 h,
                                 "a face that is not read from the feature, where its walls end in the file".to_string(),
@@ -5867,9 +6147,9 @@ impl<'a> Converter<'a> {
                             }
                             Err(step) => return Err(format!("{why} ({step})")),
                         }
-                    }
-                    Err(why) => return Err(why),
-                };
+                }
+                Err(why) => return Err(why),
+            };
             if let Some((at, walls, up)) = on_face {
                 b.sign = if up { 1 } else { -1 };
                 direction = if (b.sign < 0) != st.flip {
@@ -5885,7 +6165,9 @@ impl<'a> Converter<'a> {
             } else {
                 let from_at = from_plane.as_ref().map_or(0.0, |p| p.0);
                 if (to_at - from_at).abs() < 1e-6 {
-                    return Err(format!("it ends at {to_what}, which is the plane it starts in"));
+                    return Err(format!(
+                        "it ends at {to_what}, which is the plane it starts in"
+                    ));
                 }
                 let Some(pick) = b.picks.first() else {
                     return Err("its profile has no region".into());
@@ -6138,12 +6420,15 @@ impl<'a> Converter<'a> {
             on_axis.push((if projected { 2 } else { !source as u8 }, id));
         }
         on_axis.sort_by_key(|(rank, _)| *rank);
-        let world = [("X", [1.0, 0.0, 0.0]), ("Y", [0.0, 1.0, 0.0]), ("Z", [0.0, 0.0, 1.0])]
-            .into_iter()
-            .find(|(_, a)| {
-                (dot(dir, *a).abs() - 1.0).abs() < 1e-12
-                    && near(origin, mul(*a, dot(origin, *a)), tol)
-            });
+        let world = [
+            ("X", [1.0, 0.0, 0.0]),
+            ("Y", [0.0, 1.0, 0.0]),
+            ("Z", [0.0, 0.0, 1.0]),
+        ]
+        .into_iter()
+        .find(|(_, a)| {
+            (dot(dir, *a).abs() - 1.0).abs() < 1e-12 && near(origin, mul(*a, dot(origin, *a)), tol)
+        });
         let axis = match (on_axis.first(), world) {
             (Some((_, id)), _) => RevolveAxis::SketchLine((*id).clone()),
             (None, Some((name, _))) => RevolveAxis::World(name),
@@ -6392,7 +6677,11 @@ impl<'a> Converter<'a> {
                 let (lo, hi) = flat.range();
                 let whole = |forward: bool| {
                     let piece = Piece::whole(flat);
-                    if forward { piece } else { piece.reversed() }
+                    if forward {
+                        piece
+                    } else {
+                        piece.reversed()
+                    }
                 };
                 let Some((p, q)) = pts else {
                     pieces.push(whole(*forward));
@@ -6404,9 +6693,15 @@ impl<'a> Converter<'a> {
                     (d <= 1e-6 * size).then_some(t)
                 };
                 let (Some(mut from), Some(mut to)) = (on(p), on(q)) else {
-                    return Err(format!("a point of its {what} does not lie on the curve it is said to end"));
+                    return Err(format!(
+                        "a point of its {what} does not lie on the curve it is said to end"
+                    ));
                 };
-                let piece = |from: f64, to: f64| Piece::Free { c: flat.clone(), from, to };
+                let piece = |from: f64, to: f64| Piece::Free {
+                    c: flat.clone(),
+                    from,
+                    to,
+                };
                 if !flat.closed() {
                     if (to - from).abs() <= 1e-12 * (hi - lo) {
                         return Err(format!("a piece of a curve of its {what} has no length"));
@@ -6539,7 +6834,11 @@ impl<'a> Converter<'a> {
                 }
             };
             for k in 0..steps {
-                let xy = if k == 0 { from } else { piece.at(k as f64 / steps as f64) };
+                let xy = if k == 0 {
+                    from
+                } else {
+                    piece.at(k as f64 / steps as f64)
+                };
                 if poly
                     .last()
                     .is_none_or(|l| hypot(l[0] - xy[0], l[1] - xy[1]) > 1e-9)
@@ -6553,7 +6852,6 @@ impl<'a> Converter<'a> {
         }
         Ok((pieces, poly))
     }
-
 
     fn grow(&mut self, p: V3) {
         match &mut self.body {
@@ -6611,7 +6909,9 @@ impl<'a> Converter<'a> {
         // the keys of every edge the feature names, and those located without a name
         let mut listed: HashSet<u32> = HashSet::new();
         for &sn in sets {
-            if let Some(Body::FilletSet { edges, .. }) = m.get_as(sn, n::FILLET_SET).map(|r| &r.body) {
+            if let Some(Body::FilletSet { edges, .. }) =
+                m.get_as(sn, n::FILLET_SET).map(|r| &r.body)
+            {
                 if let Some(Body::EdgeCollection { items }) =
                     m.get_as(*edges, n::EDGE_COLLECTION).map(|r| &r.body)
                 {
@@ -6746,7 +7046,11 @@ impl<'a> Converter<'a> {
                 };
                 let feature = self.m.get(number).and_then(|r| r.index);
                 // asked another way, because SolidCraft refused it as the file has it
-                let way = self.fillet_ways.iter().find(|(n, _)| *n == name).map(|&(_, way)| way);
+                let way = self
+                    .fillet_ways
+                    .iter()
+                    .find(|(n, _)| *n == name)
+                    .map(|&(_, way)| way);
                 let fillet = Fillet {
                     name: name.clone(),
                     edges,
@@ -6824,9 +7128,8 @@ impl<'a> Converter<'a> {
             }
         }
         if out.points.is_empty() && out.kept == 0 {
-            out.why = Some(
-                "no edge of the file's body before the feature stands for its edge id".into(),
-            );
+            out.why =
+                Some("no edge of the file's body before the feature stands for its edge id".into());
         }
         out
     }
@@ -6852,9 +7155,11 @@ impl<'a> Converter<'a> {
     /// were on the body built so far; else why not.
     fn final_body(&self) -> Result<&'a Solid, String> {
         if self.unfaithful {
-            return Err("an earlier feature is not carried over, so the body is not the one \
+            return Err(
+                "an earlier feature is not carried over, so the body is not the one \
                         the file had"
-                .into());
+                    .into(),
+            );
         }
         self.solid
             .ok_or_else(|| "the final body stored in the file cannot be read".to_string())
@@ -6885,12 +7190,7 @@ impl<'a> Converter<'a> {
     ///
     /// The error is `None` when the rule does not apply (the body is not the file's, or the
     /// edge is not named so), else what it stopped at.
-    fn rounded_between(
-        &self,
-        feature: u32,
-        item: u32,
-        radius: u32,
-    ) -> Result<V3, Option<String>> {
+    fn rounded_between(&self, feature: u32, item: u32, radius: u32) -> Result<V3, Option<String>> {
         let solid = self.final_body().map_err(|_| None)?;
         let index = self.m.get(feature).and_then(|r| r.index);
         let radius = self.parameter_value(radius).map(|r| r * 10.0);
@@ -7021,7 +7321,11 @@ impl<'a> Converter<'a> {
                 let (&[(feature, _)], &[key]) = (&makers[..], &keys[..]) else {
                     return out;
                 };
-                for f in solid.faces.iter().filter(|f| f.blends.contains(&(feature, key))) {
+                for f in solid
+                    .faces
+                    .iter()
+                    .filter(|f| f.blends.contains(&(feature, key)))
+                {
                     keep(solid.surfaces[f.surface].clone());
                 }
             }
@@ -7269,7 +7573,10 @@ impl<'a> Converter<'a> {
             round_up.push(true);
         }
         let up = *round_up.first()?;
-        round_up.iter().all(|&x| x == up).then_some(up == round_first)
+        round_up
+            .iter()
+            .all(|&x| x == up)
+            .then_some(up == round_first)
     }
 
     /// Whether the first of the two faces beside the edge `cut` (on `solid`) is the one
@@ -7307,20 +7614,27 @@ impl<'a> Converter<'a> {
             .iter()
             .find_map(|s| crate::blend::edge_at(s, at).map(|e| (s, e)))
             .ok_or(None)?;
-        let is_named =
-            |face: usize| solid.faces[face].matched.iter().any(|(id, _)| named.contains(id));
+        let is_named = |face: usize| {
+            solid.faces[face]
+                .matched
+                .iter()
+                .any(|(id, _)| named.contains(id))
+        };
         let edge = match (is_named(edge.faces[0]), is_named(edge.faces[1])) {
             (true, false) => edge,
             (false, true) => edge.turned(),
             _ => return Err(None),
         };
-        self.taken_first(solid, &edge).map(|first| !first).map_err(Some)
+        self.taken_first(solid, &edge)
+            .map(|first| !first)
+            .map_err(Some)
     }
 
     fn chamfer(&mut self, number: u32, properties: &[u32], name: &str) -> R<()> {
         let m = self.m;
-        let Some(Body::EdgeCollection { items }) =
-            self.prop(properties, 0, n::EDGE_COLLECTION).map(|r| &r.body)
+        let Some(Body::EdgeCollection { items }) = self
+            .prop(properties, 0, n::EDGE_COLLECTION)
+            .map(|r| &r.body)
         else {
             return Err("its edges could not be read".into());
         };
@@ -7348,7 +7662,10 @@ impl<'a> Converter<'a> {
         // (name, value) of the second distance or the angle
         let (distance2, angle) = match kind {
             0 => (None, None),
-            1 => (None, Some(parameter(10).ok_or("it has no angle parameter")?)),
+            1 => (
+                None,
+                Some(parameter(10).ok_or("it has no angle parameter")?),
+            ),
             _ => (
                 Some(parameter(3).ok_or("it has no second distance parameter")?),
                 None,
@@ -7367,16 +7684,18 @@ impl<'a> Converter<'a> {
         let (earlier, after): (Vec<Solid>, Vec<Solid>) = if self.unfaithful {
             Default::default()
         } else {
-            (self.around)(index).map(|a| (a.before, a.after)).unwrap_or_default()
+            (self.around)(index)
+                .map(|a| (a.before, a.after))
+                .unwrap_or_default()
         };
         // the face the feature names: the one its first distance lies on
         let mut named: Vec<u32> = Vec::new();
-        if let Some(Body::FaceCollection { items }) =
-            self.prop(properties, 1, n::FACE_COLLECTION).map(|r| &r.body)
+        if let Some(Body::FaceCollection { items }) = self
+            .prop(properties, 1, n::FACE_COLLECTION)
+            .map(|r| &r.body)
         {
             for &item in items {
-                if let Some(Body::FaceItem { ids }) =
-                    m.get_as(item, n::FACE_ITEM).map(|r| &r.body)
+                if let Some(Body::FaceItem { ids }) = m.get_as(item, n::FACE_ITEM).map(|r| &r.body)
                 {
                     named.extend(ids.iter().copied());
                 }
@@ -7467,7 +7786,9 @@ impl<'a> Converter<'a> {
                 0 => fits(x.distance, d) && fits(y.distance, d),
                 1 => {
                     fits(x.distance, d)
-                        && angle.as_ref().is_some_and(|(_, v)| (x.angle - v).abs() < 1e-6)
+                        && angle
+                            .as_ref()
+                            .is_some_and(|(_, v)| (x.angle - v).abs() < 1e-6)
                 }
                 _ => {
                     fits(x.distance, d)
@@ -7596,13 +7917,20 @@ impl<'a> Converter<'a> {
         }
         for f in aside {
             let (other, why) = (self.name_of(f, "feature "), self.no_geometry(f));
-            self.out.losses.push(source_left_out(name, &other, why.as_deref(), "pattern-source"));
+            self.out.losses.push(source_left_out(
+                name,
+                &other,
+                why.as_deref(),
+                "pattern-source",
+            ));
         }
         // copies the pattern leaves out: SolidCraft's patterns make every copy
-        let left_out = head.iter().find_map(|&r| match &m.get_as(r, n::LEFT_OUT_COPIES)?.body {
-            Body::LeftOutCopies { copies } if !copies.is_empty() => Some(copies.clone()),
-            _ => None,
-        });
+        let left_out = head
+            .iter()
+            .find_map(|&r| match &m.get_as(r, n::LEFT_OUT_COPIES)?.body {
+                Body::LeftOutCopies { copies } if !copies.is_empty() => Some(copies.clone()),
+                _ => None,
+            });
         if let Some(copies) = left_out {
             let places: Vec<String> = copies
                 .iter()
@@ -7624,7 +7952,11 @@ impl<'a> Converter<'a> {
                      all, so the body has more of them than the part",
                     copies.len(),
                     places.join("; "),
-                    if copies.len() > places.len() { "; ..." } else { "" }
+                    if copies.len() > places.len() {
+                        "; ..."
+                    } else {
+                        ""
+                    }
                 ),
                 "pattern-skipped",
             );
@@ -7692,8 +8024,7 @@ impl<'a> Converter<'a> {
             let (copies, count, loose) = count(tail[k])?;
             unlinked.extend(loose);
             let (signed, angle) = measure(tail[k + 1], Quantity::Angle, "angle")?;
-            let Some(Body::Axis { origin, direction }) = m.get(tail[k + 2]).map(|r| &r.body)
-            else {
+            let Some(Body::Axis { origin, direction }) = m.get(tail[k + 2]).map(|r| &r.body) else {
                 return Err("its axis could not be read".into());
             };
             let (origin, direction) = (mul(*origin, 10.0), unit(*direction)?);
@@ -7708,7 +8039,9 @@ impl<'a> Converter<'a> {
                 }
             }
             if copies < 1 || signed == 0.0 {
-                return Err(format!("its count {copies} or angle {signed} is not positive"));
+                return Err(format!(
+                    "its count {copies} or angle {signed} is not positive"
+                ));
             }
             // a negative angle turns the other way, in the file and in SolidCraft
             let value = signed.abs();
@@ -7731,7 +8064,11 @@ impl<'a> Converter<'a> {
                 return Err(format!("its angle {value} is more than a full turn"));
             };
             let reversed = reversed && !(whole && !incremental) && angle.is_some();
-            let sign = if reversed != (signed < 0.0) { -1.0 } else { 1.0 };
+            let sign = if reversed != (signed < 0.0) {
+                -1.0
+            } else {
+                1.0
+            };
             for b in &boxes {
                 for corner in corners(b) {
                     let r = sub(corner, origin);
@@ -7739,7 +8076,10 @@ impl<'a> Converter<'a> {
                     let (u, v) = (sub(r, along), cross(direction, sub(r, along)));
                     for i in 1..copies.min(720) {
                         let t = sign * step * f64::from(i);
-                        reach.push(add(origin, add(along, add(mul(u, t.cos()), mul(v, t.sin())))));
+                        reach.push(add(
+                            origin,
+                            add(along, add(mul(u, t.cos()), mul(v, t.sin()))),
+                        ));
                     }
                 }
             }
@@ -7770,12 +8110,10 @@ impl<'a> Converter<'a> {
                 let (value, spacing) = measure(tail[k + 2 + d], Quantity::Length, "spacing")?;
                 let at = tail[k + 4 + d];
                 let vector = match m.get(at).map(|r| &r.body) {
-                    Some(Body::EdgeDirection { reversed, vector }) => {
-                        match flag(*reversed)? {
-                            Some(true) => mul(*vector, -1.0),
-                            _ => *vector,
-                        }
-                    }
+                    Some(Body::EdgeDirection { reversed, vector }) => match flag(*reversed)? {
+                        Some(true) => mul(*vector, -1.0),
+                        _ => *vector,
+                    },
                     _ => match m.direction(at) {
                         Some(vector) => vector,
                         None => {
@@ -7787,7 +8125,9 @@ impl<'a> Converter<'a> {
                     },
                 };
                 let direction = unit(vector)?;
-                let mut flags = (0..).map_while(|j| tail.get(k + 6 + 2 * j + d)).map(|&r| flag(r));
+                let mut flags = (0..)
+                    .map_while(|j| tail.get(k + 6 + 2 * j + d))
+                    .map(|&r| flag(r));
                 let extent = flags.next().transpose()?.flatten().unwrap_or(false);
                 for other in flags {
                     if other? == Some(true) {
@@ -7795,7 +8135,9 @@ impl<'a> Converter<'a> {
                     }
                 }
                 if copies < 1 || value <= 0.0 {
-                    return Err(format!("its count {copies} or spacing {value} is not positive"));
+                    return Err(format!(
+                        "its count {copies} or spacing {value} is not positive"
+                    ));
                 }
                 // the parameter is the whole length of the row: divide it among the gaps
                 let (step, spacing) = if extent && copies > 1 {
@@ -7807,10 +8149,7 @@ impl<'a> Converter<'a> {
                     (value, spacing)
                 };
                 let far = mul(direction, 10.0 * step * (f64::from(copies) - 1.0));
-                offsets = offsets
-                    .iter()
-                    .flat_map(|&o| [o, add(o, far)])
-                    .collect();
+                offsets = offsets.iter().flat_map(|&o| [o, add(o, far)]).collect();
                 rows.push(PatternRow {
                     direction: vec3(direction),
                     count,
@@ -7859,7 +8198,12 @@ impl<'a> Converter<'a> {
                 None => {
                     let other = self.name_of(f, "feature ");
                     let why = self.no_geometry(f);
-                    self.out.losses.push(source_left_out(name, &other, why.as_deref(), "mirror-source"));
+                    self.out.losses.push(source_left_out(
+                        name,
+                        &other,
+                        why.as_deref(),
+                        "mirror-source",
+                    ));
                 }
                 Some(source) => {
                     sources.push(source);
@@ -8031,11 +8375,7 @@ impl<'a> Converter<'a> {
         };
 
         let (normal, centres, points) = placed;
-        let direction = if flag(17) {
-            normal
-        } else {
-            mul(normal, -1.0)
-        };
+        let direction = if flag(17) { normal } else { mul(normal, -1.0) };
         let start = centres[0];
 
         let blind = |i: usize| {
@@ -8148,7 +8488,9 @@ impl<'a> Converter<'a> {
                     ),
                     "hole-placement",
                 );
-                self.out.steps.push(make(name.to_string(), None, false, start));
+                self.out
+                    .steps
+                    .push(make(name.to_string(), None, false, start));
             }
             Some((sketch, ids)) if ids.len() == 1 => {
                 self.out
@@ -8247,16 +8589,46 @@ mod tests {
     fn a_source_that_makes_no_geometry_is_no_lost_feature() {
         let lost = source_left_out("Mirror1", "Extrusion3", None, "mirror-source");
         assert_eq!((lost.severity, lost.code), ("dropped", "mirror-source"));
-        assert_eq!(lost.message, "Mirror1 does not mirror Extrusion3, which is not carried over");
-        let aside = source_left_out("Mirror2", "Work Plane1", Some("it is a work feature and makes no geometry"), "mirror-source");
-        assert_eq!((aside.severity, aside.subject.as_str()), ("degraded", "Mirror2"));
-        assert!(aside.message.contains("Work Plane1") && aside.message.contains("it is a work feature"), "{}", aside.message);
-        let pattern = source_left_out("Rectangular Pattern3", "Thread1", Some(SUPPRESSED), "pattern-source");
-        assert_eq!((pattern.severity, pattern.code), ("degraded", "pattern-source"));
-        assert!(pattern.message.contains("does not repeat Thread1"), "{}", pattern.message);
+        assert_eq!(
+            lost.message,
+            "Mirror1 does not mirror Extrusion3, which is not carried over"
+        );
+        let aside = source_left_out(
+            "Mirror2",
+            "Work Plane1",
+            Some("it is a work feature and makes no geometry"),
+            "mirror-source",
+        );
+        assert_eq!(
+            (aside.severity, aside.subject.as_str()),
+            ("degraded", "Mirror2")
+        );
+        assert!(
+            aside.message.contains("Work Plane1") && aside.message.contains("it is a work feature"),
+            "{}",
+            aside.message
+        );
+        let pattern = source_left_out(
+            "Rectangular Pattern3",
+            "Thread1",
+            Some(SUPPRESSED),
+            "pattern-source",
+        );
+        assert_eq!(
+            (pattern.severity, pattern.code),
+            ("degraded", "pattern-source")
+        );
+        assert!(
+            pattern.message.contains("does not repeat Thread1"),
+            "{}",
+            pattern.message
+        );
         // the plugin's rule: only the lost source makes the mirror a lost feature
         let none: [FeatureNote; 0] = [];
-        assert_eq!(crate::oracle::lost_features(&none, [&lost, &aside, &pattern]), ["Mirror1"]);
+        assert_eq!(
+            crate::oracle::lost_features(&none, [&lost, &aside, &pattern]),
+            ["Mirror1"]
+        );
         assert!(crate::oracle::lost_that_count(&none, [&aside, &pattern]).is_empty());
     }
 }

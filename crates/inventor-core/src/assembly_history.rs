@@ -73,24 +73,41 @@ struct Recording<'a> {
 
 fn number(bytes: &[u8]) -> u64 {
     // FNV-1a
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 /// The bodies of a reply of `inspect.measure`; none when one has no volume or no centre (an
 /// open body, one that could not be measured): such a history cannot be found again.
 pub fn bodies(reply: &Value) -> Option<Vec<Built>> {
-    reply.get("bodies")?.as_array()?.iter().map(|b| {
-        let com = b.get("center_of_mass")?.as_array()?;
-        Some(Built {
-            volume: b.get("volume_mm3")?.as_f64()?,
-            area: b.get("area_mm2")?.as_f64()?,
-            com: [com.first()?.as_f64()?, com.get(1)?.as_f64()?, com.get(2)?.as_f64()?],
+    reply
+        .get("bodies")?
+        .as_array()?
+        .iter()
+        .map(|b| {
+            let com = b.get("center_of_mass")?.as_array()?;
+            Some(Built {
+                volume: b.get("volume_mm3")?.as_f64()?,
+                area: b.get("area_mm2")?.as_f64()?,
+                com: [
+                    com.first()?.as_f64()?,
+                    com.get(1)?.as_f64()?,
+                    com.get(2)?.as_f64()?,
+                ],
+            })
         })
-    }).collect()
+        .collect()
 }
 
 fn timeline_ms(reply: &Value) -> f64 {
-    reply.get("timeline").and_then(Value::as_array).into_iter().flatten().filter_map(|f| f.get("ms").and_then(Value::as_f64)).sum()
+    reply
+        .get("timeline")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|f| f.get("ms").and_then(Value::as_f64))
+        .sum()
 }
 
 impl selfcheck::Host for Recording<'_> {
@@ -132,7 +149,9 @@ impl selfcheck::Host for Recording<'_> {
 /// body that has grown complex.
 const MOST_PREFIXES: usize = 3;
 const STEP_FUEL: f64 = 9000.0;
-const HEAVY: [&str; 7] = ["fillet", "chamfer", "shell", "mirror", "pattern", "sweep", "loft"];
+const HEAVY: [&str; 7] = [
+    "fillet", "chamfer", "shell", "mirror", "pattern", "sweep", "loft",
+];
 
 /// Builds the beginnings of a part's `document` before the whole of it. SolidCraft cannot be
 /// stopped inside a command, a design is built whole when it is opened (also one saved
@@ -145,7 +164,13 @@ const HEAVY: [&str; 7] = ["fillet", "chamfer", "shell", "mirror", "pattern", "sw
 /// none did (the whole design is then the check's to open). `spent`: the time they took, as
 /// [`selfcheck::Budget::time`] estimates it; `replies`: the features named in SolidCraft's
 /// answers, for the fuel of reading them.
-fn in_prefixes(host: &mut dyn selfcheck::Host, document: &mut Value, most_ms: f64, spent: &mut f64, replies: &mut usize) -> Result<(), (&'static str, String)> {
+fn in_prefixes(
+    host: &mut dyn selfcheck::Host,
+    document: &mut Value,
+    most_ms: f64,
+    spent: &mut f64,
+    replies: &mut usize,
+) -> Result<(), (&'static str, String)> {
     // (place in the features, name) of the features that are no sketches
     let built: Vec<(usize, String, bool)> = document["features"]
         .as_array()
@@ -153,7 +178,13 @@ fn in_prefixes(host: &mut dyn selfcheck::Host, document: &mut Value, most_ms: f6
         .flatten()
         .enumerate()
         .filter(|(_, f)| f["type"] != "sketch")
-        .map(|(at, f)| (at, f["name"].as_str().unwrap_or("").to_string(), f["type"].as_str().is_some_and(|t| HEAVY.contains(&t))))
+        .map(|(at, f)| {
+            (
+                at,
+                f["name"].as_str().unwrap_or("").to_string(),
+                f["type"].as_str().is_some_and(|t| HEAVY.contains(&t)),
+            )
+        })
         .collect();
     let n = built.len();
     let ends: Vec<usize> = (1..n).filter(|k| built[k - 1].2 && 2 * k >= n).collect();
@@ -162,14 +193,27 @@ fn in_prefixes(host: &mut dyn selfcheck::Host, document: &mut Value, most_ms: f6
     for &k in ends {
         let (at, name, _) = &built[k - 1];
         // the document without the features after this one, and whole again afterwards
-        let Some(features) = document["features"].as_array_mut() else { return Ok(()) };
+        let Some(features) = document["features"].as_array_mut() else {
+            return Ok(());
+        };
         let rest = features.split_off(at + 1);
         let bytes = serde_json::to_vec(document);
-        let asked = bytes.map_err(|e| e.to_string()).and_then(|b| host.open(document, &b)).and_then(|()| host.timeline());
+        let asked = bytes
+            .map_err(|e| e.to_string())
+            .and_then(|b| host.open(document, &b))
+            .and_then(|()| host.timeline());
         if let Some(features) = document["features"].as_array_mut() {
             features.extend(rest);
         }
-        let reply = asked.map_err(|e| (UNCHECKED, format!("SolidCraft gave no answer while the beginning of its history was built ({})", e.lines().next().unwrap_or(""))))?;
+        let reply = asked.map_err(|e| {
+            (
+                UNCHECKED,
+                format!(
+                    "SolidCraft gave no answer while the beginning of its history was built ({})",
+                    e.lines().next().unwrap_or("")
+                ),
+            )
+        })?;
         *replies += at + 1;
         let ms = timeline_ms(&reply);
         *spent += selfcheck::Budget::time(ms, 0);
@@ -201,11 +245,22 @@ struct Used {
 
 /// The history of the part `i` of `plan` from its file's bytes, checked alone, or why the
 /// part stays its solid (code, words).
-fn one(plan: &mut Plan, i: usize, data: Vec<u8>, prefix: &str, asking: &mut Asking, check: selfcheck::Budget, used: &mut Used) -> Result<(History, Kept), (&'static str, String)> {
-    let opened = crate::container::PartFile::open(&data, None).map_err(|e| (UNREAD, format!("the file cannot be read again ({e})")))?;
+fn one(
+    plan: &mut Plan,
+    i: usize,
+    data: Vec<u8>,
+    prefix: &str,
+    asking: &mut Asking,
+    check: selfcheck::Budget,
+    used: &mut Used,
+) -> Result<(History, Kept), (&'static str, String)> {
+    let opened = crate::container::PartFile::open(&data, None)
+        .map_err(|e| (UNREAD, format!("the file cannot be read again ({e})")))?;
     drop(data);
     let source = crate::Source::of(opened, usize::MAX);
-    let part = source.import_named(&[], &[], prefix).map_err(|e| (UNREAD, format!("its history cannot be converted ({e})")))?;
+    let part = source
+        .import_named(&[], &[], prefix)
+        .map_err(|e| (UNREAD, format!("its history cannot be converted ({e})")))?;
     if budget::stopped() {
         return Err((OVER_BUDGET, "converting its history takes more work or memory than the plugin has left for one part".into()));
     }
@@ -219,54 +274,111 @@ fn one(plan: &mut Plan, i: usize, data: Vec<u8>, prefix: &str, asking: &mut Aski
     let written = document::write(&part, &name);
     // a lost feature that counts is known before SolidCraft is asked, and the rule gives the
     // exact solid for it whatever the history measures: nothing is asked
-    let lost = crate::oracle::lost_that_count(&part.features, part.losses.iter().chain(&written.losses));
+    let lost =
+        crate::oracle::lost_that_count(&part.features, part.losses.iter().chain(&written.losses));
     if !lost.is_empty() && asking.content != Content::History {
         return Err((LOST, lost.join(", ")));
     }
-    let Ok(body) = plan.parts[i].body.as_mut() else { return Err((UNCHECKED, "the part has no stored solid".into())) };
+    let Ok(body) = plan.parts[i].body.as_mut() else {
+        return Err((UNCHECKED, "the part has no stored solid".into()));
+    };
     // the text held for the part is the reference: lent to the check, not written again
-    let reference: Result<Reference, Vec<String>> = Ok(Reference { step: std::mem::take(&mut body.step), solids: body.solids, faces: body.faces, pieces: body.pieces, tolerance: body.tolerance });
+    let reference: Result<Reference, Vec<String>> = Ok(Reference {
+        step: std::mem::take(&mut body.step),
+        solids: body.solids,
+        faces: body.faces,
+        pieces: body.pieces,
+        tolerance: body.tolerance,
+    });
     let mut asked = Some((part, written));
     let mut found = None;
     let mut given_up = None;
     asking.hosts.with(&name, &mut |host| {
-        let Some((part, mut written)) = asked.take() else { return };
-        let mut recording = Recording { inner: host, open: 0, staged: 0, looks: Vec::new() };
+        let Some((part, mut written)) = asked.take() else {
+            return;
+        };
+        let mut recording = Recording {
+            inner: host,
+            open: 0,
+            staged: 0,
+            looks: Vec::new(),
+        };
         // the beginnings of the history first: a part whose history takes SolidCraft too
         // long is given up before the whole of it is asked for
         let (mut spent, mut replies) = (0.0, 0);
-        if let Err(why) = in_prefixes(&mut recording, &mut written.json, check.ms / 2.0, &mut spent, &mut replies) {
+        if let Err(why) = in_prefixes(
+            &mut recording,
+            &mut written.json,
+            check.ms / 2.0,
+            &mut spent,
+            &mut replies,
+        ) {
             given_up = Some((why, spent, replies, recording.staged));
             return;
         }
         let stepped = (spent, replies);
         let mut after = |feature: u32| source.body_after(feature, &name);
-        let checked = selfcheck::check(part, written, &name, &reference, &mut recording, &mut after, check);
+        let checked = selfcheck::check(
+            part,
+            written,
+            &name,
+            &reference,
+            &mut recording,
+            &mut after,
+            check,
+        );
         // the bodies of the design as it is kept, as SolidCraft built them alone
         let bytes = serde_json::to_vec(&checked.document).unwrap_or_default();
         let at = number(&bytes);
-        let mut built = recording.looks.iter().find(|l| l.0 == at && checked.looked_at).map(|l| (l.1.clone(), l.2));
+        let mut built = recording
+            .looks
+            .iter()
+            .find(|l| l.0 == at && checked.looked_at)
+            .map(|l| (l.1.clone(), l.2));
         let mut again = 0.0;
-        if built.is_none() && matches!(checked.given(), Given::HistoryExact | Given::HistoryWithinTolerance) {
+        if built.is_none()
+            && matches!(
+                checked.given(),
+                Given::HistoryExact | Given::HistoryWithinTolerance
+            )
+        {
             use selfcheck::Host;
-            if let Ok(reply) = recording.open(&checked.document, &bytes).and_then(|()| recording.look(None)) {
+            if let Ok(reply) = recording
+                .open(&checked.document, &bytes)
+                .and_then(|()| recording.look(None))
+            {
                 again = selfcheck::Budget::time(timeline_ms(&reply), bytes.len());
                 built = bodies(&reply).map(|b| (b, timeline_ms(&reply)));
             }
         }
-        found = Some((checked, built, bytes.len(), recording.staged, again, stepped));
+        found = Some((
+            checked,
+            built,
+            bytes.len(),
+            recording.staged,
+            again,
+            stepped,
+        ));
     });
     if let (Ok(r), Ok(body)) = (reference, plan.parts[i].body.as_mut()) {
         body.step = r.step;
     }
     if let Some((why, spent, replies, staged)) = given_up {
-        *used = Used { ms: spent, helps: STEP_FUEL * replies as f64, staged };
+        *used = Used {
+            ms: spent,
+            helps: STEP_FUEL * replies as f64,
+            staged,
+        };
         return Err(why);
     }
     let Some((mut checked, built, bytes, staged, again, stepped)) = found else {
         return Err((UNCHECKED, "SolidCraft was not asked".into()));
     };
-    *used = Used { ms: checked.spent.ms + stepped.0 + again, helps: checked.spent.fuel + STEP_FUEL * stepped.1 as f64, staged };
+    *used = Used {
+        ms: checked.spent.ms + stepped.0 + again,
+        helps: checked.spent.fuel + STEP_FUEL * stepped.1 as f64,
+        staged,
+    };
     let given = checked.given();
     let differences = || match &checked.compared {
         selfcheck::Compared::Solid { differences, .. } => differences.join(", "),
@@ -274,28 +386,56 @@ fn one(plan: &mut Plan, i: usize, data: Vec<u8>, prefix: &str, asking: &mut Aski
         _ => String::new(),
     };
     let other_count = match (&checked.compared, &built) {
-        (selfcheck::Compared::Solid { want, .. }, Some((b, _))) => other_bodies(b.len(), want.bodies),
+        (selfcheck::Compared::Solid { want, .. }, Some((b, _))) => {
+            other_bodies(b.len(), want.bodies)
+        }
         _ => None,
     };
     let not = match given {
-        Given::HistoryExact | Given::HistoryWithinTolerance if built.is_none() => Some((UNCHECKED, "SolidCraft could not measure the bodies its history builds one by one".to_string())),
-        Given::HistoryExact | Given::HistoryWithinTolerance if other_count.is_some() => other_count.map(|why| (DIFFERS, why)),
+        Given::HistoryExact | Given::HistoryWithinTolerance if built.is_none() => Some((
+            UNCHECKED,
+            "SolidCraft could not measure the bodies its history builds one by one".to_string(),
+        )),
+        Given::HistoryExact | Given::HistoryWithinTolerance if other_count.is_some() => {
+            other_count.map(|why| (DIFFERS, why))
+        }
         Given::HistoryExact | Given::HistoryWithinTolerance => None,
         Given::ExactBodyDiffers => Some((DIFFERS, differences())),
         Given::ExactBodyLost => Some((LOST, checked.lost_that_count().join(", "))),
-        other => Some((UNCHECKED, format!("{} {}", other.reason(), differences()).trim().to_string())),
+        other => Some((
+            UNCHECKED,
+            format!("{} {}", other.reason(), differences())
+                .trim()
+                .to_string(),
+        )),
     };
     let although = match not {
         Some(not) if asking.content != Content::History => return Err(not),
-        Some((code, why)) => Some(format!("{}{}", words(code), if why.is_empty() { String::new() } else { format!(" ({why})") })),
+        Some((code, why)) => Some(format!(
+            "{}{}",
+            words(code),
+            if why.is_empty() {
+                String::new()
+            } else {
+                format!(" ({why})")
+            }
+        )),
         None => None,
     };
-    let features = checked.document["features"].as_array_mut().map(std::mem::take).unwrap_or_default();
+    let features = checked.document["features"]
+        .as_array_mut()
+        .map(std::mem::take)
+        .unwrap_or_default();
     if features.iter().any(names_bodies) {
         return Err((BODIES, String::new()));
     }
-    let params = checked.document["params"].as_array_mut().map(std::mem::take).unwrap_or_default();
-    let repeats = features.iter().any(|f| matches!(f["type"].as_str(), Some("mirror" | "pattern")));
+    let params = checked.document["params"]
+        .as_array_mut()
+        .map(std::mem::take)
+        .unwrap_or_default();
+    let repeats = features
+        .iter()
+        .any(|f| matches!(f["type"].as_str(), Some("mirror" | "pattern")));
     let (bodies, ms) = match built {
         Some((b, ms)) => (Some(b), ms),
         None => (None, checked.spent.ms / 4.0),
@@ -322,7 +462,13 @@ fn one(plan: &mut Plan, i: usize, data: Vec<u8>, prefix: &str, asking: &mut Aski
         Given::HistoryWithinTolerance => "within tolerance",
         _ => "exact",
     };
-    Ok((history, Kept::History { reason: reason.to_string(), although }))
+    Ok((
+        history,
+        Kept::History {
+            reason: reason.to_string(),
+            although,
+        },
+    ))
 }
 
 /// Why a history that builds `got` bodies where the stored solid has `want` is not kept in an
@@ -336,13 +482,27 @@ pub fn other_bodies(got: usize, want: usize) -> Option<String> {
 /// Whether a feature names the bodies it makes or works on (a part of several bodies, a
 /// split): body names are the design's, not the part's.
 fn names_bodies(feature: &Value) -> bool {
-    let filled = |key: &str| feature.get(key).and_then(Value::as_array).is_some_and(|a| !a.is_empty());
-    filled("body_names") || filled("participants") || filled("bodies") || feature.get("body").and_then(Value::as_str).is_some_and(|b| !b.is_empty())
+    let filled = |key: &str| {
+        feature
+            .get(key)
+            .and_then(Value::as_array)
+            .is_some_and(|a| !a.is_empty())
+    };
+    filled("body_names")
+        || filled("participants")
+        || filled("bodies")
+        || feature
+            .get("body")
+            .and_then(Value::as_str)
+            .is_some_and(|b| !b.is_empty())
 }
 
 /// The words of a code of [`crate::assembly_design::HISTORY_CODES`].
 pub fn words(code: &str) -> &'static str {
-    crate::assembly_design::HISTORY_CODES.iter().find(|c| c.0 == code).map_or("", |c| c.2)
+    crate::assembly_design::HISTORY_CODES
+        .iter()
+        .find(|c| c.0 == code)
+        .map_or("", |c| c.2)
 }
 
 /// Reads and checks the histories of the parts of `plan` that are placed (`files`: the bytes
@@ -350,20 +510,34 @@ pub fn words(code: &str) -> &'static str {
 /// parts have theirs when the limits end it: `costs` (the plugin's fuel and memory; none: no
 /// limits) and `asking.ms` (SolidCraft's time, of which the designs still to open and a
 /// surprise are kept back). Each part's `history` and `kept` say what became of it.
-pub fn read(plan: &mut Plan, files: &mut dyn FnMut(usize) -> Result<Vec<u8>, (&'static str, String)>, asking: &mut Asking, mut costs: Option<&mut budget::Assembly>) {
+pub fn read(
+    plan: &mut Plan,
+    files: &mut dyn FnMut(usize) -> Result<Vec<u8>, (&'static str, String)>,
+    asking: &mut Asking,
+    mut costs: Option<&mut budget::Assembly>,
+) {
     plan.content = asking.content;
     if asking.content == Content::Solids {
         return;
     }
     let placed = placed(plan);
     let ready = |p: &crate::assembly_design::PartDef| p.left_out.is_none() && p.body.is_ok();
-    let mut order: Vec<usize> = (0..plan.parts.len()).filter(|&i| placed[i] && ready(&plan.parts[i])).collect();
+    let mut order: Vec<usize> = (0..plan.parts.len())
+        .filter(|&i| placed[i] && ready(&plan.parts[i]))
+        .collect();
     order.sort_by_key(|&i| (plan.parts[i].bytes.unwrap_or(0), i));
     // SolidCraft's time: the design with every part as its solid may have to be opened at the
     // end, and the designs with histories before it
-    let held: usize = plan.parts.iter().filter(|p| ready(p)).filter_map(|p| p.body.as_ref().ok()).map(|b| b.step.len()).sum();
+    let held: usize = plan
+        .parts
+        .iter()
+        .filter(|p| ready(p))
+        .filter_map(|p| p.body.as_ref().ok())
+        .map(|b| b.step.len())
+        .sum();
     let solids_ms = selfcheck::Budget::time_of_solid(held);
-    let mut left = asking.ms - budget::HISTORY_SURPRISE_MS - budget::HISTORY_SOLID_OPENINGS * solids_ms;
+    let mut left =
+        asking.ms - budget::HISTORY_SURPRISE_MS - budget::HISTORY_SOLID_OPENINGS * solids_ms;
     let mut prefixes: Vec<String> = Vec::new();
     let mut cancelled = false;
     for (done, &i) in order.iter().enumerate() {
@@ -372,7 +546,11 @@ pub fn read(plan: &mut Plan, files: &mut dyn FnMut(usize) -> Result<Vec<u8>, (&'
             plan.parts[i].back_to_solid(CANCELLED, String::new());
             continue;
         }
-        let (file, solid, step) = (plan.parts[i].bytes.unwrap_or(0), plan.parts[i].solid, plan.parts[i].step);
+        let (file, solid, step) = (
+            plan.parts[i].bytes.unwrap_or(0),
+            plan.parts[i].solid,
+            plan.parts[i].step,
+        );
         // its check, and its history built again in each design opened after
         let before = budget::history_ms(file, step);
         if (1.0 + budget::HISTORY_OPENINGS) * before > left {
@@ -385,8 +563,16 @@ pub fn read(plan: &mut Plan, files: &mut dyn FnMut(usize) -> Result<Vec<u8>, (&'
             plan.parts[i].back_to_solid(OVER_BUDGET, why);
             continue;
         }
-        let mut check = selfcheck::Budget { ms: selfcheck::Budget::PLUGIN.ms.min(left / (1.0 + budget::HISTORY_OPENINGS)), ..selfcheck::Budget::PLUGIN };
-        match costs.as_deref_mut().map(|c| c.admit_history(file, solid, step, asking.memory.map(|m| m()))) {
+        let mut check = selfcheck::Budget {
+            ms: selfcheck::Budget::PLUGIN
+                .ms
+                .min(left / (1.0 + budget::HISTORY_OPENINGS)),
+            ..selfcheck::Budget::PLUGIN
+        };
+        match costs
+            .as_deref_mut()
+            .map(|c| c.admit_history(file, solid, step, asking.memory.map(|m| m())))
+        {
             Some(Ok(allowance)) => {
                 check.fuel = allowance.helps;
                 budget::allow_at_most(allowance.units, allowance.memory);
@@ -437,19 +623,39 @@ pub fn read(plan: &mut Plan, files: &mut dyn FnMut(usize) -> Result<Vec<u8>, (&'
 /// feature of one part can reach the bodies of another in one design (WORKING-NOTES), so this
 /// is the proof that the histories hold beside each other. `Err`: bodies no part accounts
 /// for, or none at all.
-pub fn not_as_alone(plan: &Plan, written: &Written, measured: &Value) -> Result<Vec<(usize, String)>, String> {
-    let Some(list) = measured.get("bodies").and_then(Value::as_array) else { return Err("SolidCraft's answer holds no bodies".into()) };
-    let got: Vec<Option<Built>> = list.iter().map(|b| bodies(&serde_json::json!({ "bodies": [b] })).and_then(|mut b| b.pop())).collect();
+pub fn not_as_alone(
+    plan: &Plan,
+    written: &Written,
+    measured: &Value,
+) -> Result<Vec<(usize, String)>, String> {
+    let Some(list) = measured.get("bodies").and_then(Value::as_array) else {
+        return Err("SolidCraft's answer holds no bodies".into());
+    };
+    let got: Vec<Option<Built>> = list
+        .iter()
+        .map(|b| bodies(&serde_json::json!({ "bodies": [b] })).and_then(|mut b| b.pop()))
+        .collect();
     let mut taken = vec![false; got.len()];
     let near = |a: f64, b: f64| (a - b).abs() <= 1e-6 * a.abs().max(b.abs()) + 1e-6;
     let mut out: Vec<(usize, String)> = Vec::new();
     // (a placement with a changed solid of its assembly in place of the part has no history body)
     for instance in written.instances.iter().filter(|i| i.placed_as.is_none()) {
-        let Some(built) = plan.parts[instance.part].history.as_ref().and_then(|h| h.built.as_ref()) else { continue };
+        let Some(built) = plan.parts[instance.part]
+            .history
+            .as_ref()
+            .and_then(|h| h.built.as_ref())
+        else {
+            continue;
+        };
         for b in built {
             let at = instance.placement.apply(b.com);
             let found = got.iter().enumerate().position(|(k, g)| {
-                !taken[k] && g.as_ref().is_some_and(|g| near(g.volume, b.volume) && near(g.area, b.area) && (0..3).all(|x| (g.com[x] - at[x]).abs() <= 1e-4 + 1e-7 * at[x].abs()))
+                !taken[k]
+                    && g.as_ref().is_some_and(|g| {
+                        near(g.volume, b.volume)
+                            && near(g.area, b.area)
+                            && (0..3).all(|x| (g.com[x] - at[x]).abs() <= 1e-4 + 1e-7 * at[x].abs())
+                    })
             });
             match found {
                 Some(k) => taken[k] = true,
@@ -462,7 +668,10 @@ pub fn not_as_alone(plan: &Plan, written: &Written, measured: &Value) -> Result<
         }
     }
     if out.is_empty() && taken.iter().any(|t| !t) {
-        return Err(format!("the assembled design builds {} bodies that no part's history builds alone", taken.iter().filter(|t| !**t).count()));
+        return Err(format!(
+            "the assembled design builds {} bodies that no part's history builds alone",
+            taken.iter().filter(|t| !**t).count()
+        ));
     }
     Ok(out)
 }
@@ -478,35 +687,79 @@ mod tests {
     /// A part with a stored solid, and with `history` one feature that builds a body of
     /// `volume` mm³ at [1, 2, 3] in the part.
     fn part(name: &str, history: Option<f64>) -> PartDef {
-        let mut p = PartDef { body: Ok(Body { step: format!("STEP of {name}"), solids: 1, faces: 6, pieces: 1, tolerance: Default::default() }), ..PartDef::unread(name.into(), format!("{name}.ipt")) };
+        let mut p = PartDef {
+            body: Ok(Body {
+                step: format!("STEP of {name}"),
+                solids: 1,
+                faces: 6,
+                pieces: 1,
+                tolerance: Default::default(),
+            }),
+            ..PartDef::unread(name.into(), format!("{name}.ipt"))
+        };
         if let Some(volume) = history {
             p.history = Some(History {
-                features: vec![json!({ "type": "sketch", "id": 1, "name": "Sketch1", "component": 3 }), json!({ "type": "extrude", "id": 2, "name": "Extrusion1", "sketch": 1, "component": 3 })],
+                features: vec![
+                    json!({ "type": "sketch", "id": 1, "name": "Sketch1", "component": 3 }),
+                    json!({ "type": "extrude", "id": 2, "name": "Extrusion1", "sketch": 1, "component": 3 }),
+                ],
                 base: 0,
                 params: vec![json!({ "name": format!("{name}__d0"), "expr": "5 mm" })],
                 prefix: format!("{name}__"),
-                built: Some(vec![Built { volume, area: 6.0 * volume, com: [1.0, 2.0, 3.0] }]),
+                built: Some(vec![Built {
+                    volume,
+                    area: 6.0 * volume,
+                    com: [1.0, 2.0, 3.0],
+                }]),
                 ms: 100.0,
                 bytes: 200,
                 repeats: false,
                 losses: Vec::new(),
                 edge_gap: 0.0,
             });
-            p.kept = Kept::History { reason: "exact".into(), although: None };
+            p.kept = Kept::History {
+                reason: "exact".into(),
+                although: None,
+            };
         }
         p
     }
 
     fn at(name: &str, part: usize, z: f64) -> PlanOcc {
-        let placement = Placement { translation: [0.0, 0.0, z], ..Placement::IDENTITY };
-        PlanOcc { id: 0, name: name.into(), target: Target::Part(part), placement: Ok(placement), suppressed: false, grounded: Some(false), pattern: false, weld_beads: false }
+        let placement = Placement {
+            translation: [0.0, 0.0, z],
+            ..Placement::IDENTITY
+        };
+        PlanOcc {
+            id: 0,
+            name: name.into(),
+            target: Target::Part(part),
+            placement: Ok(placement),
+            suppressed: false,
+            grounded: Some(false),
+            pattern: false,
+            weld_beads: false,
+        }
     }
 
     /// `a` (history) twice, `b` (solid only), `c` (history).
     fn plan() -> Plan {
         Plan {
-            assemblies: vec![AsmDef { name: "top".into(), file: "top.iam".into(), occurrences: Ok(vec![at("a:1", 0, 0.0), at("a:2", 0, 50.0), at("b:1", 1, 0.0), at("c:1", 2, 10.0)]) }],
-            parts: vec![part("a", Some(10.0)), part("b", None), part("c", Some(20.0))],
+            assemblies: vec![AsmDef {
+                name: "top".into(),
+                file: "top.iam".into(),
+                occurrences: Ok(vec![
+                    at("a:1", 0, 0.0),
+                    at("a:2", 0, 50.0),
+                    at("b:1", 1, 0.0),
+                    at("c:1", 2, 10.0),
+                ]),
+            }],
+            parts: vec![
+                part("a", Some(10.0)),
+                part("b", None),
+                part("c", Some(20.0)),
+            ],
             content: Content::Checked,
             ..Plan::default()
         }
@@ -526,7 +779,18 @@ mod tests {
     impl assembly_check::Host for StandIn {
         fn open(&mut self, design: &Value) -> Result<Value, String> {
             let features = design["features"].as_array().unwrap();
-            self.opened.push(features.iter().map(|f| format!("{} {}", f["type"].as_str().unwrap(), f["name"].as_str().unwrap())).collect());
+            self.opened.push(
+                features
+                    .iter()
+                    .map(|f| {
+                        format!(
+                            "{} {}",
+                            f["type"].as_str().unwrap(),
+                            f["name"].as_str().unwrap()
+                        )
+                    })
+                    .collect(),
+            );
             let timeline: Vec<Value> = features.iter().map(|f| json!({ "id": f["id"], "name": f["name"], "ms": 10.0, "error": null, "warning": null })).collect();
             Ok(json!({ "timeline": timeline, "body_count": 4 }))
         }
@@ -537,7 +801,11 @@ mod tests {
     }
 
     fn host(bodies: Vec<Result<Vec<Value>, String>>) -> StandIn {
-        StandIn { opened: Vec::new(), bodies, rolled_to: Vec::new() }
+        StandIn {
+            opened: Vec::new(),
+            bodies,
+            rolled_to: Vec::new(),
+        }
     }
 
     /// Builds each feature in the time it is told (ms, by id); remembers the designs opened
@@ -553,11 +821,21 @@ mod tests {
             assert_eq!(serde_json::from_slice::<Value>(bytes).unwrap(), *document);
             let features = document["features"].as_array().unwrap();
             self.open = features.iter().map(|f| f["id"].as_u64().unwrap()).collect();
-            self.opened.push(features.last().unwrap()["name"].as_str().unwrap().to_string());
+            self.opened.push(
+                features.last().unwrap()["name"]
+                    .as_str()
+                    .unwrap()
+                    .to_string(),
+            );
             Ok(())
         }
         fn look(&mut self, _: Option<u64>) -> Result<Value, String> {
-            let timeline: Vec<Value> = self.ms.iter().filter(|(f, _)| self.open.contains(f)).map(|(f, ms)| json!({ "id": f, "ms": ms })).collect();
+            let timeline: Vec<Value> = self
+                .ms
+                .iter()
+                .filter(|(f, _)| self.open.contains(f))
+                .map(|(f, ms)| json!({ "id": f, "ms": ms }))
+                .collect();
             Ok(json!({ "timeline": timeline }))
         }
         fn solid(&mut self, _: &str, _: bool) -> Result<Value, String> {
@@ -567,32 +845,66 @@ mod tests {
 
     #[test]
     fn the_beginnings_of_a_history_are_built_first_and_a_slow_one_is_given_up() {
-        let design = || json!({ "features": [
+        let design = || {
+            json!({ "features": [
             { "id": 1, "type": "sketch", "name": "Sketch1" }, { "id": 2, "type": "extrude", "name": "Extrusion1" },
             { "id": 3, "type": "fillet", "name": "Fillet1" }, { "id": 4, "type": "sketch", "name": "Sketch2" },
             { "id": 5, "type": "extrude", "name": "Extrusion2" }, { "id": 6, "type": "fillet", "name": "Fillet2" },
-            { "id": 7, "type": "fillet", "name": "Fillet3" }, { "id": 8, "type": "fillet", "name": "Fillet4" }] });
-        let slow = |ms: [f64; 6]| Slow { ms: [2, 3, 5, 6, 7, 8].into_iter().zip(ms).collect(), open: Vec::new(), opened: Vec::new() };
+            { "id": 7, "type": "fillet", "name": "Fillet3" }, { "id": 8, "type": "fillet", "name": "Fillet4" }] })
+        };
+        let slow = |ms: [f64; 6]| Slow {
+            ms: [2, 3, 5, 6, 7, 8].into_iter().zip(ms).collect(),
+            open: Vec::new(),
+            opened: Vec::new(),
+        };
         // quick: the design is opened cut off after each fillet of the second half of its
         // four features that build (not after the last), the shortest first, and the
         // document is whole again afterwards
-        let (mut host, mut d, mut spent, mut replies) = (slow([50.0, 100.0, 50.0, 100.0, 100.0, 100.0]), design(), 0.0, 0);
-        assert_eq!(in_prefixes(&mut host, &mut d, 15_000.0, &mut spent, &mut replies), Ok(()));
-        assert_eq!((host.opened.clone(), d == design(), spent, replies), (vec!["Fillet2".to_string(), "Fillet3".into()], true, 2.0 * (300.0 + 400.0), 6 + 7));
+        let (mut host, mut d, mut spent, mut replies) = (
+            slow([50.0, 100.0, 50.0, 100.0, 100.0, 100.0]),
+            design(),
+            0.0,
+            0,
+        );
+        assert_eq!(
+            in_prefixes(&mut host, &mut d, 15_000.0, &mut spent, &mut replies),
+            Ok(())
+        );
+        assert_eq!(
+            (host.opened.clone(), d == design(), spent, replies),
+            (
+                vec!["Fillet2".to_string(), "Fillet3".into()],
+                true,
+                2.0 * (300.0 + 400.0),
+                6 + 7
+            )
+        );
         // the third fillet takes 7 s, more than a third of what the history may take: given
         // up before the whole design, whose fourth fillet takes minutes, is asked for
         let (mut host, mut spent) = (slow([50.0, 100.0, 50.0, 100.0, 7_000.0, 177_000.0]), 0.0);
-        let given_up = in_prefixes(&mut host, &mut design(), 15_000.0, &mut spent, &mut replies).unwrap_err();
-        assert_eq!((given_up.0, host.opened.len(), spent), (OVER_BUDGET, 2, 2.0 * (300.0 + 7_300.0)));
+        let given_up =
+            in_prefixes(&mut host, &mut design(), 15_000.0, &mut spent, &mut replies).unwrap_err();
+        assert_eq!(
+            (given_up.0, host.opened.len(), spent),
+            (OVER_BUDGET, 2, 2.0 * (300.0 + 7_300.0))
+        );
         assert!(given_up.1.starts_with("its history takes SolidCraft too long to build: 7 s up to its feature Fillet3 (5 of 6 features, the last of them 7 s), and a part's history may take 15 s, a stretch of it 5 s"), "{}", given_up.1);
         // the first of these designs is slow already
         let mut host = slow([8_000.0, 8_000.0, 50.0, 100.0, 100.0, 100.0]);
-        assert_eq!(in_prefixes(&mut host, &mut design(), 15_000.0, &mut spent, &mut replies).unwrap_err().0, OVER_BUDGET);
+        assert_eq!(
+            in_prefixes(&mut host, &mut design(), 15_000.0, &mut spent, &mut replies)
+                .unwrap_err()
+                .0,
+            OVER_BUDGET
+        );
         assert_eq!(host.opened, ["Fillet2"]);
         // no feature of such a kind before the last one: nothing is opened here
         let mut host = slow([0.0; 6]);
         let mut plain = json!({ "features": [{ "id": 1, "type": "sketch", "name": "Sketch1" }, { "id": 2, "type": "extrude", "name": "Extrusion1" }, { "id": 3, "type": "fillet", "name": "Fillet1" }] });
-        assert_eq!(in_prefixes(&mut host, &mut plain, 15_000.0, &mut spent, &mut replies), Ok(()));
+        assert_eq!(
+            in_prefixes(&mut host, &mut plain, 15_000.0, &mut spent, &mut replies),
+            Ok(())
+        );
         assert!(host.opened.is_empty());
     }
 
@@ -601,51 +913,182 @@ mod tests {
         let mut plan = plan();
         let alone = || Ok(vec![body(20.0, 10.0), body(10.0, 50.0), body(10.0, 0.0)]);
         let mut host = host(vec![alone(), alone()]);
-        let c = assembly_check::check(&mut plan, Some(&mut host), "", &Budget::PLUGIN, Constraints::Off);
-        assert_eq!((c.outcome.clone(), c.opened, c.history_proofs, c.history_rounds, c.histories_proved), (Outcome::Opened, 1, 1, 0, true));
+        let c = assembly_check::check(
+            &mut plan,
+            Some(&mut host),
+            "",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
+        assert_eq!(
+            (
+                c.outcome.clone(),
+                c.opened,
+                c.history_proofs,
+                c.history_rounds,
+                c.histories_proved
+            ),
+            (Outcome::Opened, 1, 1, 0, true)
+        );
         // first the histories alone, without the solid of the part that has none; then the
         // whole design: the features of the histories first, each part's in its component and
         // its own ids, then the import feature
-        let histories = vec!["sketch Sketch1", "extrude Extrusion1", "sketch Sketch1", "extrude Extrusion1"];
-        assert_eq!(host.opened, [histories.clone(), [histories, vec!["import b"]].concat()]);
+        let histories = vec![
+            "sketch Sketch1",
+            "extrude Extrusion1",
+            "sketch Sketch1",
+            "extrude Extrusion1",
+        ];
+        assert_eq!(
+            host.opened,
+            [histories.clone(), [histories, vec!["import b"]].concat()]
+        );
         assert_eq!(host.rolled_to, [4, 4]);
         let f = c.written.json["features"].as_array().unwrap();
-        let component = |name: &str| c.written.json["components"].as_array().unwrap().iter().find(|x| x["name"] == name).unwrap()["id"].clone();
-        assert_eq!((&f[0]["id"], &f[1]["id"], &f[1]["sketch"], &f[1]["component"]), (&json!(1), &json!(2), &json!(1), &component("a")));
-        assert_eq!((&f[2]["id"], &f[3]["id"], &f[3]["sketch"], &f[3]["component"]), (&json!(3), &json!(4), &json!(3), &component("c")));
-        assert_eq!((&f[4]["id"], &f[4]["step"], &f[4]["component"]), (&json!(5), &json!("STEP of b"), &component("b")));
-        assert_eq!(c.written.json["params"], json!([{ "name": "a__d0", "expr": "5 mm" }, { "name": "c__d0", "expr": "5 mm" }]));
-        assert_eq!((c.written.history_features, c.written.history_parts.clone(), c.written.totals["parts_with_history"].clone()), (4, vec![(0, 2), (2, 2)], json!(2)));
+        let component = |name: &str| {
+            c.written.json["components"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|x| x["name"] == name)
+                .unwrap()["id"]
+                .clone()
+        };
+        assert_eq!(
+            (
+                &f[0]["id"],
+                &f[1]["id"],
+                &f[1]["sketch"],
+                &f[1]["component"]
+            ),
+            (&json!(1), &json!(2), &json!(1), &component("a"))
+        );
+        assert_eq!(
+            (
+                &f[2]["id"],
+                &f[3]["id"],
+                &f[3]["sketch"],
+                &f[3]["component"]
+            ),
+            (&json!(3), &json!(4), &json!(3), &component("c"))
+        );
+        assert_eq!(
+            (&f[4]["id"], &f[4]["step"], &f[4]["component"]),
+            (&json!(5), &json!("STEP of b"), &component("b"))
+        );
+        assert_eq!(
+            c.written.json["params"],
+            json!([{ "name": "a__d0", "expr": "5 mm" }, { "name": "c__d0", "expr": "5 mm" }])
+        );
+        assert_eq!(
+            (
+                c.written.history_features,
+                c.written.history_parts.clone(),
+                c.written.totals["parts_with_history"].clone()
+            ),
+            (4, vec![(0, 2), (2, 2)], json!(2))
+        );
         // the solids of the parts with a history stay with the plan, and every part has its file
         assert_eq!(plan.parts[0].body.as_ref().unwrap().step, "STEP of a");
-        assert_eq!(c.written.step_files, [Some("a.step".to_string()), Some("b.step".to_string()), Some("c.step".to_string())]);
-        let item = c.written.losses.iter().find(|l| l.code == "assembly-part-histories").unwrap();
+        assert_eq!(
+            c.written.step_files,
+            [
+                Some("a.step".to_string()),
+                Some("b.step".to_string()),
+                Some("c.step".to_string())
+            ]
+        );
+        let item = c
+            .written
+            .losses
+            .iter()
+            .find(|l| l.code == "assembly-part-histories")
+            .unwrap();
         assert!(item.message.starts_with("2 of the 3 parts come in with their feature history, sketches and parameters, 1 as their stored solid"), "{}", item.message);
-        assert!(item.message.contains("a__d0 for its d0"), "{}", item.message);
+        assert!(
+            item.message.contains("a__d0 for its d0"),
+            "{}",
+            item.message
+        );
         // coloured by status (option `status_colors`): each part's component once, a history
         // kept on request although it differs red
         let id = |name: &str| component(name).as_u64().unwrap();
         use crate::status_colors::Status;
-        assert_eq!(crate::assembly_import::looks(&c.written, &plan), [(id("a"), Status::Verified), (id("c"), Status::Verified), (id("b"), Status::ExactSolid)]);
-        plan.parts[2].kept = Kept::History { reason: "kept on request".into(), although: Some("it differs".into()) };
-        assert_eq!(crate::assembly_import::looks(&c.written, &plan)[1], (id("c"), Status::Differs));
+        assert_eq!(
+            crate::assembly_import::looks(&c.written, &plan),
+            [
+                (id("a"), Status::Verified),
+                (id("c"), Status::Verified),
+                (id("b"), Status::ExactSolid)
+            ]
+        );
+        plan.parts[2].kept = Kept::History {
+            reason: "kept on request".into(),
+            although: Some("it differs".into()),
+        };
+        assert_eq!(
+            crate::assembly_import::looks(&c.written, &plan)[1],
+            (id("c"), Status::Differs)
+        );
     }
 
     #[test]
     fn a_history_that_builds_something_else_beside_the_others_goes_and_the_solid_comes() {
         let mut plan = plan();
         // c's body is another one beside a's history; the whole design then holds a's history alone
-        let mut host = host(vec![Ok(vec![body(10.0, 0.0), body(10.0, 50.0), body(19.0, 10.0)]), Ok(vec![body(10.0, 0.0), body(10.0, 50.0)])]);
-        let c = assembly_check::check(&mut plan, Some(&mut host), "", &Budget::PLUGIN, Constraints::Off);
-        assert_eq!((c.outcome.clone(), c.opened, c.history_proofs, c.history_rounds, c.histories_proved), (Outcome::Opened, 1, 1, 0, true));
+        let mut host = host(vec![
+            Ok(vec![body(10.0, 0.0), body(10.0, 50.0), body(19.0, 10.0)]),
+            Ok(vec![body(10.0, 0.0), body(10.0, 50.0)]),
+        ]);
+        let c = assembly_check::check(
+            &mut plan,
+            Some(&mut host),
+            "",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
+        assert_eq!(
+            (
+                c.outcome.clone(),
+                c.opened,
+                c.history_proofs,
+                c.history_rounds,
+                c.histories_proved
+            ),
+            (Outcome::Opened, 1, 1, 0, true)
+        );
         assert_eq!(host.opened[0].len(), 4);
-        assert_eq!(host.opened[1], ["sketch Sketch1", "extrude Extrusion1", "import b", "import c"]);
+        assert_eq!(
+            host.opened[1],
+            [
+                "sketch Sketch1",
+                "extrude Extrusion1",
+                "import b",
+                "import c"
+            ]
+        );
         assert_eq!(c.written.json["features"][3]["step"], "STEP of c");
         // its colour follows: the solid's, not the history's
         let looks = crate::assembly_import::looks(&c.written, &plan);
-        assert_eq!(looks.iter().map(|l| l.1).collect::<Vec<_>>(), [crate::status_colors::Status::Verified, crate::status_colors::Status::ExactSolid, crate::status_colors::Status::ExactSolid]);
-        assert!(matches!(&plan.parts[2].kept, Kept::Solid { code: COMBINED, why } if why.contains("its body of 20.000 mm³ is not at [1.000, 2.000, 13.000]") && why.contains("c:1")), "{:?}", plan.parts[2].kept);
-        let item = c.written.losses.iter().find(|l| l.code == COMBINED).unwrap();
+        assert_eq!(
+            looks.iter().map(|l| l.1).collect::<Vec<_>>(),
+            [
+                crate::status_colors::Status::Verified,
+                crate::status_colors::Status::ExactSolid,
+                crate::status_colors::Status::ExactSolid
+            ]
+        );
+        assert!(
+            matches!(&plan.parts[2].kept, Kept::Solid { code: COMBINED, why } if why.contains("its body of 20.000 mm³ is not at [1.000, 2.000, 13.000]") && why.contains("c:1")),
+            "{:?}",
+            plan.parts[2].kept
+        );
+        let item = c
+            .written
+            .losses
+            .iter()
+            .find(|l| l.code == COMBINED)
+            .unwrap();
         assert!(item.message.starts_with("1 part comes in as the stored solid, without the feature history: the history gives the part's solid alone, but not inside the assembled design"), "{}", item.message);
         assert_eq!(item.severity, "dropped");
     }
@@ -655,33 +1098,88 @@ mod tests {
         // beside each other c differs; in the whole design a does: every part is its solid,
         // and that design is opened
         let mut plan = plan();
-        let mut host = host(vec![Ok(vec![body(10.0, 0.0), body(10.0, 50.0), body(19.0, 10.0)]), Ok(vec![body(10.0, 0.0), body(9.0, 50.0)])]);
-        let c = assembly_check::check(&mut plan, Some(&mut host), "", &Budget::PLUGIN, Constraints::Off);
-        assert_eq!((c.outcome.clone(), c.opened, c.history_proofs, c.history_rounds), (Outcome::Opened, 2, 1, 1));
+        let mut host = host(vec![
+            Ok(vec![body(10.0, 0.0), body(10.0, 50.0), body(19.0, 10.0)]),
+            Ok(vec![body(10.0, 0.0), body(9.0, 50.0)]),
+        ]);
+        let c = assembly_check::check(
+            &mut plan,
+            Some(&mut host),
+            "",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
+        assert_eq!(
+            (
+                c.outcome.clone(),
+                c.opened,
+                c.history_proofs,
+                c.history_rounds
+            ),
+            (Outcome::Opened, 2, 1, 1)
+        );
         assert_eq!(host.opened[2], ["import a", "import b", "import c"]);
-        assert_eq!((c.written.history_features, c.written.json["params"].clone()), (0, json!([])));
+        assert_eq!(
+            (c.written.history_features, c.written.json["params"].clone()),
+            (0, json!([]))
+        );
         assert!(plan.parts.iter().all(|p| p.history.is_none()));
         // one part with a history: there is nothing to open beside it, the whole design proves it
         let mut plan = self::plan();
         plan.parts[2] = part("c", None);
         let mut host = self::host(vec![Ok(vec![body(10.0, 0.0), body(10.0, 50.0)])]);
-        let c = assembly_check::check(&mut plan, Some(&mut host), "", &Budget::PLUGIN, Constraints::Off);
-        assert_eq!((c.outcome.clone(), c.opened, c.history_proofs, c.histories_proved, c.written.history_features), (Outcome::Opened, 1, 0, true, 2));
+        let c = assembly_check::check(
+            &mut plan,
+            Some(&mut host),
+            "",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
+        assert_eq!(
+            (
+                c.outcome.clone(),
+                c.opened,
+                c.history_proofs,
+                c.histories_proved,
+                c.written.history_features
+            ),
+            (Outcome::Opened, 1, 0, true, 2)
+        );
     }
 
     #[test]
     fn histories_that_were_not_seen_to_hold_are_not_handed_over() {
         // bodies no part accounts for: every history goes
         let mut p = plan();
-        let mut h = host(vec![Ok(vec![body(10.0, 0.0), body(10.0, 50.0), body(20.0, 10.0), body(1.0, 0.0)])]);
+        let mut h = host(vec![Ok(vec![
+            body(10.0, 0.0),
+            body(10.0, 50.0),
+            body(20.0, 10.0),
+            body(1.0, 0.0),
+        ])]);
         let c = assembly_check::check(&mut p, Some(&mut h), "", &Budget::PLUGIN, Constraints::Off);
-        assert_eq!((c.outcome.clone(), c.opened, c.history_proofs, c.written.history_features), (Outcome::Opened, 1, 1, 0));
-        assert!(matches!(&p.parts[0].kept, Kept::Solid { code: COMBINED, why } if why.contains("1 bodies that no part's history builds alone")), "{:?}", p.parts[0].kept);
+        assert_eq!(
+            (
+                c.outcome.clone(),
+                c.opened,
+                c.history_proofs,
+                c.written.history_features
+            ),
+            (Outcome::Opened, 1, 1, 0)
+        );
+        assert!(
+            matches!(&p.parts[0].kept, Kept::Solid { code: COMBINED, why } if why.contains("1 bodies that no part's history builds alone")),
+            "{:?}",
+            p.parts[0].kept
+        );
         // the host cannot measure them
         let mut p = plan();
         let mut h = host(vec![Err("limit-exceeded".into())]);
         let c = assembly_check::check(&mut p, Some(&mut h), "", &Budget::PLUGIN, Constraints::Off);
-        assert_eq!((c.outcome.clone(), c.opened, c.written.history_features), (Outcome::Opened, 1, 0));
+        assert_eq!(
+            (c.outcome.clone(), c.opened, c.written.history_features),
+            (Outcome::Opened, 1, 0)
+        );
         assert_eq!(h.opened[1], ["import a", "import b", "import c"]);
         // a design opened for the histories is none of the designs opened for refused solids:
         // with one of those only, the design of the solids is opened after the one whose
@@ -689,28 +1187,75 @@ mod tests {
         let mut p = plan();
         p.parts[2] = part("c", None);
         let mut h = host(vec![Ok(vec![body(10.0, 0.0), body(9.0, 50.0)])]);
-        let c = assembly_check::check(&mut p, Some(&mut h), "", &Budget { ms: f64::INFINITY, rounds: 1 }, Constraints::Off);
-        assert_eq!((c.outcome.clone(), c.opened, c.history_rounds, c.written.history_features), (Outcome::Opened, 2, 1, 0));
+        let c = assembly_check::check(
+            &mut p,
+            Some(&mut h),
+            "",
+            &Budget {
+                ms: f64::INFINITY,
+                rounds: 1,
+            },
+            Constraints::Off,
+        );
+        assert_eq!(
+            (
+                c.outcome.clone(),
+                c.opened,
+                c.history_rounds,
+                c.written.history_features
+            ),
+            (Outcome::Opened, 2, 1, 0)
+        );
         // time for the design with the histories, but not for the one of the solids after it,
         // should they not hold: the histories go before anything is opened, and the design of
         // the solids is opened as it would be without them
         let mut p = plan();
         let mut h = host(Vec::new());
-        let c = assembly_check::check(&mut p, Some(&mut h), "", &Budget { ms: 200.05, rounds: 3 }, Constraints::Off);
-        assert_eq!((c.outcome.clone(), c.opened, c.written.history_features), (Outcome::Opened, 1, 0));
+        let c = assembly_check::check(
+            &mut p,
+            Some(&mut h),
+            "",
+            &Budget {
+                ms: 200.05,
+                rounds: 3,
+            },
+            Constraints::Off,
+        );
+        assert_eq!(
+            (c.outcome.clone(), c.opened, c.written.history_features),
+            (Outcome::Opened, 1, 0)
+        );
         assert_eq!(h.opened, [vec!["import a", "import b", "import c"]]);
-        assert!(matches!(&p.parts[0].kept, Kept::Solid { code: OVER_BUDGET, why } if why.contains("once more with the solids")), "{:?}", p.parts[0].kept);
+        assert!(
+            matches!(&p.parts[0].kept, Kept::Solid { code: OVER_BUDGET, why } if why.contains("once more with the solids")),
+            "{:?}",
+            p.parts[0].kept
+        );
         // no host at all
         let mut p = plan();
-        let c = assembly_check::check(&mut p, None, "the check is switched off", &Budget::PLUGIN, Constraints::Off);
+        let c = assembly_check::check(
+            &mut p,
+            None,
+            "the check is switched off",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
         assert_eq!(c.written.history_features, 0);
-        assert!(matches!(&p.parts[0].kept, Kept::Solid { code: UNCHECKED, why } if why.contains("the check is switched off")), "{:?}", p.parts[0].kept);
+        assert!(
+            matches!(&p.parts[0].kept, Kept::Solid { code: UNCHECKED, why } if why.contains("the check is switched off")),
+            "{:?}",
+            p.parts[0].kept
+        );
         // the time the parts' checks took counts: none left for a design
         let mut p = plan();
         p.checks_ms = 399_999.95;
         let mut h = host(Vec::new());
         let c = assembly_check::check(&mut p, Some(&mut h), "", &Budget::PLUGIN, Constraints::Off);
-        assert!(matches!(&c.outcome, Outcome::Unchecked(why) if why.contains("400 s for the checks of the parts' histories")), "{:?}", c.outcome);
+        assert!(
+            matches!(&c.outcome, Outcome::Unchecked(why) if why.contains("400 s for the checks of the parts' histories")),
+            "{:?}",
+            c.outcome
+        );
         assert!(h.opened.is_empty());
     }
 
@@ -718,12 +1263,34 @@ mod tests {
     fn a_history_kept_on_request_stays_and_is_named_when_it_differs_beside_the_others() {
         let mut plan = plan();
         plan.content = Content::History;
-        let mut host = host(vec![Ok(vec![body(10.0, 0.0), body(10.0, 50.0), body(19.0, 10.0)])]);
-        let c = assembly_check::check(&mut plan, Some(&mut host), "", &Budget::PLUGIN, Constraints::Off);
-        assert_eq!((c.outcome.clone(), c.opened, c.written.history_features), (Outcome::Opened, 1, 4));
-        let item = c.written.losses.iter().find(|l| l.code == COMBINED).unwrap();
+        let mut host = host(vec![Ok(vec![
+            body(10.0, 0.0),
+            body(10.0, 50.0),
+            body(19.0, 10.0),
+        ])]);
+        let c = assembly_check::check(
+            &mut plan,
+            Some(&mut host),
+            "",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
+        assert_eq!(
+            (c.outcome.clone(), c.opened, c.written.history_features),
+            (Outcome::Opened, 1, 4)
+        );
+        let item = c
+            .written
+            .losses
+            .iter()
+            .find(|l| l.code == COMBINED)
+            .unwrap();
         assert!(item.message.starts_with("1 part with the feature history kept on request does not build in the assembled design what the history builds alone"), "{}", item.message);
-        assert!(item.message.contains("c (its body of 20.000 mm³"), "{}", item.message);
+        assert!(
+            item.message.contains("c (its body of 20.000 mm³"),
+            "{}",
+            item.message
+        );
     }
 
     #[test]
@@ -740,16 +1307,42 @@ mod tests {
         }
         let mut every = |_: usize, _: usize| true;
         // 400 s in all, of which a surprise and three designs of the solids are kept back
-        let mut asking = Asking { content: Content::Checked, hosts: &mut Never, ms: 62_000.0, memory: None, progress: &mut every };
-        read(&mut plan, &mut |_| panic!("no file is read"), &mut asking, None);
+        let mut asking = Asking {
+            content: Content::Checked,
+            hosts: &mut Never,
+            ms: 62_000.0,
+            memory: None,
+            progress: &mut every,
+        };
+        read(
+            &mut plan,
+            &mut |_| panic!("no file is read"),
+            &mut asking,
+            None,
+        );
         assert_eq!(plan.content, Content::Checked);
         for p in &plan.parts {
-            assert!(matches!(&p.kept, Kept::Solid { code: OVER_BUDGET, why } if why.contains("its check is estimated to take SolidCraft 3 s") && why.contains("62 s")), "{:?}", p.kept);
+            assert!(
+                matches!(&p.kept, Kept::Solid { code: OVER_BUDGET, why } if why.contains("its check is estimated to take SolidCraft 3 s") && why.contains("62 s")),
+                "{:?}",
+                p.kept
+            );
         }
         // with the solids on request nothing is asked or said
         let mut plan = self::plan();
-        let mut asking = Asking { content: Content::Solids, hosts: &mut Never, ms: f64::INFINITY, memory: None, progress: &mut every };
-        read(&mut plan, &mut |_| panic!("no file is read"), &mut asking, None);
+        let mut asking = Asking {
+            content: Content::Solids,
+            hosts: &mut Never,
+            ms: f64::INFINITY,
+            memory: None,
+            progress: &mut every,
+        };
+        read(
+            &mut plan,
+            &mut |_| panic!("no file is read"),
+            &mut asking,
+            None,
+        );
         assert_eq!(plan.content, Content::Solids);
     }
 
@@ -758,24 +1351,37 @@ mod tests {
         let limits = budget::Limits::PLUGIN;
         let mut costs = budget::Assembly::new(&limits, 1_000_000, 3, 4);
         // a small part beside little: paid
-        let a = costs.admit_history(200_000, 300_000, 100_000, None).unwrap();
-        assert!(a.units > 1_000_000 && a.helps == budget::HELPS_FUEL, "{a:?}");
+        let a = costs
+            .admit_history(200_000, 300_000, 100_000, None)
+            .unwrap();
+        assert!(
+            a.units > 1_000_000 && a.helps == budget::HELPS_FUEL,
+            "{a:?}"
+        );
         costs.history(200_000, 300_000, 100_000, 1000, 1e6, 50_000, 20_000);
-        assert_eq!((costs.histories, costs.history_bytes, costs.held), (1, 20_000, 160_000));
+        assert_eq!(
+            (costs.histories, costs.history_bytes, costs.held),
+            (1, 20_000, 160_000)
+        );
         assert_eq!(costs.facts()["histories"], 1);
         // a solid that unpacks to more than the memory left for one part: not paid
-        let why = costs.admit_history(5_000_000, 40_000_000, 20_000_000, None).unwrap_err();
+        let why = costs
+            .admit_history(5_000_000, 40_000_000, 20_000_000, None)
+            .unwrap_err();
         assert!(why.contains("MB of memory"), "{why}");
         // nearly all the fuel used: not paid
         costs.fuel = 0.9 * limits.fuel - 1e8;
-        let why = costs.admit_history(200_000, 300_000, 100_000, None).unwrap_err();
+        let why = costs
+            .admit_history(200_000, 300_000, 100_000, None)
+            .unwrap_err();
         assert!(why.contains("billion units"), "{why}");
     }
 
     #[test]
     fn a_history_of_another_number_of_bodies_is_not_kept() {
         // the stored solid's two bodies built as one body of two pieces: equal alone, not here
-        assert!(other_bodies(1, 2).is_some_and(|w| w.starts_with("its history builds 1 bodies, the stored solid has 2")));
+        assert!(other_bodies(1, 2)
+            .is_some_and(|w| w.starts_with("its history builds 1 bodies, the stored solid has 2")));
         assert!(other_bodies(3, 1).is_some());
         assert_eq!(other_bodies(2, 2), None);
     }

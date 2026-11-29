@@ -210,7 +210,8 @@ pub fn interior_point(
     // ring tells for nearly all of them that the ring cannot matter, with the same result.
     let boxes: Vec<[f64; 4]> = rings.iter().map(|r| bbox(r)).collect();
     // a point above, below or right of a ring's box is not inside the ring
-    let outside_box = |b: &[f64; 4], p: V2| p[1] < b[1] || p[1] > b[3] || p[0] > b[2] + 1e-6 * size.max(1.0);
+    let outside_box =
+        |b: &[f64; 4], p: V2| p[1] < b[1] || p[1] > b[3] || p[0] > b[2] + 1e-6 * size.max(1.0);
     // no edge of a ring is nearer to a point than its box is
     let box_distance = |b: &[f64; 4], p: V2| {
         let dx = (b[0] - p[0]).max(p[0] - b[2]).max(0.0);
@@ -220,7 +221,12 @@ pub fn interior_point(
     let mut best = None;
     let mut clearance = margin.max(1e-6 * size);
     for p in candidates {
-        let in_hole = || holes.iter().zip(&boxes[1..]).any(|(h, b)| !outside_box(b, p) && inside(h, p));
+        let in_hole = || {
+            holes
+                .iter()
+                .zip(&boxes[1..])
+                .any(|(h, b)| !outside_box(b, p) && inside(h, p))
+        };
         if !inside(outer, p) || in_hole() || !free(p) {
             continue;
         }

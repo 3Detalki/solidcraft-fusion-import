@@ -12,8 +12,8 @@ use sha2::{Digest, Sha256};
 
 mod assembly;
 mod constraints;
-mod features;
 mod depart;
+mod features;
 
 const CLI: &str = "solidcraft-cli";
 const USAGE: &str =
@@ -246,7 +246,11 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 if out.mapping.is_some() {
                     return Err("--mapping or --no-mapping, once".into());
                 }
-                out.mapping = Some(if a == "--mapping" { Some(value("a mapping file")?.into()) } else { None });
+                out.mapping = Some(if a == "--mapping" {
+                    Some(value("a mapping file")?.into())
+                } else {
+                    None
+                });
             }
             "--reach" => {
                 out.plugin_reach = match value("project or plugin")?.as_str() {
@@ -281,8 +285,13 @@ fn parse(args: &[String]) -> Result<Args, String> {
         }
     }
     out.part = part.ok_or("no part file given")?;
-    out.properties = inventor_core::iprops::Options::of(&Value::Object(options)).map_err(|(field, why)| format!("--option {}: {why}", &field["options.".len()..]))?;
-    if !out.references && !out.occurrences && !out.constraints && (out.plugin_reach || (out.root.is_some() && !is_assembly(&out.part))) {
+    out.properties = inventor_core::iprops::Options::of(&Value::Object(options))
+        .map_err(|(field, why)| format!("--option {}: {why}", &field["options.".len()..]))?;
+    if !out.references
+        && !out.occurrences
+        && !out.constraints
+        && (out.plugin_reach || (out.root.is_some() && !is_assembly(&out.part)))
+    {
         return Err("--reach and --root go with --references or --occurrences".into());
     }
     if out.references && out.occurrences {
@@ -291,10 +300,23 @@ fn parse(args: &[String]) -> Result<Args, String> {
     if out.check && !out.occurrences && !out.constraints && !out.features {
         return Err("--check goes with --occurrences, --constraints or --features".into());
     }
-    if out.features && (out.references || out.occurrences || out.constraints || out.as_plugin || out.plan || !is_assembly(&out.part)) {
+    if out.features
+        && (out.references
+            || out.occurrences
+            || out.constraints
+            || out.as_plugin
+            || out.plan
+            || !is_assembly(&out.part))
+    {
         return Err("--features goes with an assembly alone".into());
     }
-    if out.constraints && (out.references || out.occurrences || out.as_plugin || out.plan || !is_assembly(&out.part)) {
+    if out.constraints
+        && (out.references
+            || out.occurrences
+            || out.as_plugin
+            || out.plan
+            || !is_assembly(&out.part))
+    {
         return Err("--constraints goes with an assembly alone".into());
     }
     let assembly = is_assembly(&out.part) || out.plan;
@@ -308,10 +330,14 @@ fn parse(args: &[String]) -> Result<Args, String> {
         return Err("--refused goes with --check-only, without --as-plugin".into());
     }
     if out.as_plugin && assembly && (out.references || out.occurrences) {
-        return Err("--as-plugin for an assembly goes with neither --references nor --occurrences".into());
+        return Err(
+            "--as-plugin for an assembly goes with neither --references nor --occurrences".into(),
+        );
     }
     if out.keep_history && !(out.as_plugin && assembly && !out.exact_only) {
-        return Err("--keep-history goes with --as-plugin for an assembly, without --exact-only".into());
+        return Err(
+            "--keep-history goes with --as-plugin for an assembly, without --exact-only".into(),
+        );
     }
     if out.as_plugin {
         // an assembly's --no-run: the plugin when SolidCraft cannot be asked (assembly-unchecked)
@@ -407,7 +433,9 @@ fn for_key(input: &[u8]) -> Option<Vec<u8>> {
     match &mut value {
         Value::Array(commands) => {
             for c in commands.iter_mut() {
-                let ignored = c["command"].as_str().is_some_and(|name| KEY_IGNORES_PARAMS_OF.contains(&name));
+                let ignored = c["command"]
+                    .as_str()
+                    .is_some_and(|name| KEY_IGNORES_PARAMS_OF.contains(&name));
                 if let (true, Some(c)) = (ignored, c.as_object_mut()) {
                     c.insert("params".into(), json!(LEFT_OUT));
                     changed = true;
@@ -419,7 +447,11 @@ fn for_key(input: &[u8]) -> Option<Vec<u8>> {
                 changed |= document.shift_remove(*key).is_some();
             }
             let components = document.get_mut("components").and_then(Value::as_array_mut);
-            for component in components.into_iter().flatten().filter_map(Value::as_object_mut) {
+            for component in components
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_object_mut)
+            {
                 for key in KEY_IGNORES_COMPONENT_KEYS {
                     changed |= component.shift_remove(*key).is_some();
                 }
@@ -440,7 +472,10 @@ fn for_key(input: &[u8]) -> Option<Vec<u8>> {
 /// it had before the metadata was left out of it (run 36), when that is another.
 /// The SHA-256 of `bytes` in hexadecimal.
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 fn cache_keys(what: &str, input: &[u8]) -> (String, Option<String>) {
@@ -478,7 +513,10 @@ fn kept(cache: Option<&Path>, what: &str, input: &[u8]) -> Option<Value> {
     // input with that old key has this new key too)
     let old = before.as_deref()?;
     let answer = read(old)?;
-    let _ = std::fs::rename(dir.join(format!("{old}.json")), dir.join(format!("{key}.json")));
+    let _ = std::fs::rename(
+        dir.join(format!("{old}.json")),
+        dir.join(format!("{key}.json")),
+    );
     Some(answer)
 }
 
@@ -487,7 +525,9 @@ fn kept(cache: Option<&Path>, what: &str, input: &[u8]) -> Option<Value> {
 fn marked(cache: Option<&Path>, what: &str, input: &[u8]) -> bool {
     let Some(dir) = cache else { return false };
     let (key, before) = cache_keys(what, input);
-    std::iter::once(&key).chain(before.as_ref()).any(|key| dir.join(format!("{key}.timeout")).exists())
+    std::iter::once(&key)
+        .chain(before.as_ref())
+        .any(|key| dir.join(format!("{key}.timeout")).exists())
 }
 
 /// `ask` gives the answer and whether it may be kept (not when the program could not be
@@ -507,7 +547,8 @@ fn asked(
     // written beside and renamed: parts checked side by side may ask the same thing
     let keep = |answer: &Value| {
         let part = dir.join(format!("{key}.{}.part", std::process::id()));
-        if std::fs::create_dir_all(dir).is_ok() && std::fs::write(&part, answer.to_string()).is_ok() {
+        if std::fs::create_dir_all(dir).is_ok() && std::fs::write(&part, answer.to_string()).is_ok()
+        {
             let _ = std::fs::rename(&part, dir.join(format!("{key}.json")));
         }
     };
@@ -530,7 +571,9 @@ fn asked(
     // an answer about a part the key leaves out (a refused metadata value) is not kept: it
     // would be given for inputs it does not hold for
     let about_left_out = before.is_some()
-        && KEY_IGNORES_PARAMS_OF.iter().any(|name| answer.to_string().contains(&format!("({name})")));
+        && KEY_IGNORES_PARAMS_OF
+            .iter()
+            .any(|name| answer.to_string().contains(&format!("({name})")));
     if kept && !about_left_out {
         keep(&answer);
     }
@@ -541,7 +584,11 @@ fn asked(
 /// kept answer is read exactly as a new one), or why there is none, and whether the program
 /// ran to its end (the answer then holds for every run on this file).
 fn eval_once(folder: &Path, file: &str) -> (Result<String, String>, bool) {
-    match Command::new(CLI).current_dir(folder).args(["eval", file]).output() {
+    match Command::new(CLI)
+        .current_dir(folder)
+        .args(["eval", file])
+        .output()
+    {
         Err(e) => (Err(format!("{CLI}: {e}")), false),
         Ok(out) => (
             match serde_json::from_slice::<Value>(&out.stdout) {
@@ -599,7 +646,10 @@ fn eval_rolled_once(folder: &Path, file: &str, after: u64) -> (Result<String, St
     if let Err(e) = std::fs::write(folder.join(&roll), script.to_string()) {
         return (Err(format!("{roll}: {e}")), false);
     }
-    let run = Command::new(CLI).current_dir(folder).args(["eval", &roll, "--in", file]).output();
+    let run = Command::new(CLI)
+        .current_dir(folder)
+        .args(["eval", &roll, "--in", file])
+        .output();
     let _ = std::fs::remove_file(folder.join(&roll));
     match run {
         Err(e) => (Err(format!("{CLI}: {e}")), false),
@@ -632,7 +682,8 @@ struct CliHost<'a> {
 impl CliHost<'_> {
     /// A reply kept as text, read; a reply that is an error is one.
     fn read(reply: Result<Value, String>) -> Result<Value, String> {
-        let reply: Value = serde_json::from_str(reply?.as_str().unwrap_or("")).map_err(|e| e.to_string())?;
+        let reply: Value =
+            serde_json::from_str(reply?.as_str().unwrap_or("")).map_err(|e| e.to_string())?;
         match reply.get("error") {
             Some(e) => Err(e.as_str().map_or_else(|| e.to_string(), str::to_string)),
             None => Ok(reply),
@@ -643,7 +694,8 @@ impl CliHost<'_> {
 impl inventor_core::selfcheck::Host for CliHost<'_> {
     fn open(&mut self, document: &Value, _: &[u8]) -> Result<(), String> {
         self.content = pretty(document);
-        std::fs::write(self.folder.join(self.input), &self.content).map_err(|e| format!("{}: {e}", self.input))
+        std::fs::write(self.folder.join(self.input), &self.content)
+            .map_err(|e| format!("{}: {e}", self.input))
     }
 
     fn look(&mut self, after: Option<u64>) -> Result<Value, String> {
@@ -651,13 +703,19 @@ impl inventor_core::selfcheck::Host for CliHost<'_> {
         Self::read(match after {
             None => evaluated(folder, input, &self.content, self.cache),
             Some(id) => {
-                let mut answer = asked(self.cache, folder, &format!("eval after {id}"), &self.content, || {
-                    let (reply, ran) = eval_rolled_once(folder, input, id);
-                    match reply {
-                        Ok(reply) => (json!({ "reply": reply }), ran),
-                        Err(e) => (json!({ "error": e }), ran),
-                    }
-                });
+                let mut answer = asked(
+                    self.cache,
+                    folder,
+                    &format!("eval after {id}"),
+                    &self.content,
+                    || {
+                        let (reply, ran) = eval_rolled_once(folder, input, id);
+                        match reply {
+                            Ok(reply) => (json!({ "reply": reply }), ran),
+                            Err(e) => (json!({ "error": e }), ran),
+                        }
+                    },
+                );
                 match answer["error"].as_str() {
                     Some(e) => Err(e.to_string()),
                     None => Ok(answer["reply"].take()),
@@ -668,9 +726,17 @@ impl inventor_core::selfcheck::Host for CliHost<'_> {
 
     fn solid(&mut self, step: &str, stored: bool) -> Result<Value, String> {
         if stored {
-            return Self::read(evaluated(self.folder, self.step_file, step.as_bytes(), self.cache));
+            return Self::read(evaluated(
+                self.folder,
+                self.step_file,
+                step.as_bytes(),
+                self.cache,
+            ));
         }
-        let file = format!("{}.probe.step", self.input.trim_end_matches(".document.json"));
+        let file = format!(
+            "{}.probe.step",
+            self.input.trim_end_matches(".document.json")
+        );
         std::fs::write(self.folder.join(&file), step).map_err(|e| format!("{file}: {e}"))?;
         let reply = evaluated(self.folder, &file, step.as_bytes(), self.cache);
         let _ = std::fs::remove_file(self.folder.join(&file));
@@ -709,15 +775,30 @@ fn as_plugin(
     if plan.level == inventor_core::budget::Level::SketchesOnly {
         document.json = inventor_core::document::sketches_only(&document.json);
     }
-    let planned = if args.exact_only { inventor_core::budget::exact_only(plan) } else { plan.clone() };
-    let checked = selfcheck::planned(&planned, part, document, name, reference, &mut host, &mut after);
+    let planned = if args.exact_only {
+        inventor_core::budget::exact_only(plan)
+    } else {
+        plan.clone()
+    };
+    let checked = selfcheck::planned(
+        &planned, part, document, name, reference, &mut host, &mut after,
+    );
     let _ = std::fs::write(args.outdir.join(input), pretty(&checked.document));
-    let short = |text: &str| text.lines().next().unwrap_or("").chars().take(340).collect::<String>();
-    let mut out = json!({ "lost_features": checked.lost(), "lost_that_count": checked.lost_that_count() });
+    let short = |text: &str| {
+        text.lines()
+            .next()
+            .unwrap_or("")
+            .chars()
+            .take(340)
+            .collect::<String>()
+    };
+    let mut out =
+        json!({ "lost_features": checked.lost(), "lost_that_count": checked.lost_that_count() });
     if args.exact_only {
         out["exact_only"] = json!(true);
     }
-    if let (Some(facts), Some(out)) = (selfcheck::facts(&checked).as_object(), out.as_object_mut()) {
+    if let (Some(facts), Some(out)) = (selfcheck::facts(&checked).as_object(), out.as_object_mut())
+    {
         out.extend(facts.clone());
     }
     if let Some(got) = &checked.history {
@@ -734,7 +815,12 @@ fn as_plugin(
                 out["differences"] = json!([oracle::solid_where_none(got)]);
             }
         }
-        Compared::Solid { verdict, differences, note, .. } => {
+        Compared::Solid {
+            verdict,
+            differences,
+            note,
+            ..
+        } => {
             out["verdict"] = json!(verdict.as_str());
             out["differences"] = json!(differences);
             out["notes"] = json!(note.iter().collect::<Vec<_>>());
@@ -760,7 +846,10 @@ fn rebuild_once(folder: &Path, input: &str, design: &str, emit: Emit) -> (Value,
     let failed = |message: String, ran: bool| (json!({ "ok": false, "message": message }), ran);
     let target = folder.join(design);
     if target.exists() && std::fs::remove_file(&target).is_err() {
-        return failed(format!("{design} is in the way and cannot be removed"), false);
+        return failed(
+            format!("{design} is in the way and cannot be removed"),
+            false,
+        );
     }
     let mut run = Command::new(CLI);
     run.current_dir(folder).arg("run");
@@ -895,12 +984,22 @@ fn check(
                 ("rebuild failed", Vec::new(), None)
             } else {
                 let (v, d) = oracle::verdict(&want, built, &tolerance);
-                let notes: Vec<String> = oracle::note(&want, built, v).into_iter().chain(oracle::gap_note(&want, built, &tolerance)).collect();
-                (v.as_str(), d, Some(notes.join("; ")).filter(|n| !n.is_empty()))
+                let notes: Vec<String> = oracle::note(&want, built, v)
+                    .into_iter()
+                    .chain(oracle::gap_note(&want, built, &tolerance))
+                    .collect();
+                (
+                    v.as_str(),
+                    d,
+                    Some(notes.join("; ")).filter(|n| !n.is_empty()),
+                )
             };
             // the tolerance the verdict used: with the gap SolidCraft reports on the stored body
             let edge_gap = oracle::edge_gap(&want, &tolerance);
-            let tolerance = oracle::Tolerance { mm: oracle::tolerance_mm(&want, &tolerance), ..tolerance };
+            let tolerance = oracle::Tolerance {
+                mm: oracle::tolerance_mm(&want, &tolerance),
+                ..tolerance
+            };
             let words = match verdict {
                 "exact" | "within tolerance" if imported => format!(
                     "import only (the body is brought in whole and is {verdict}; no feature was rebuilt)"
@@ -957,9 +1056,9 @@ fn import_only(output: &Value, emit: Emit) -> bool {
     };
     let import = |k: &&str| matches!(*k, "import" | "file.insert_step");
     kinds.iter().any(import)
-        && !kinds
-            .iter()
-            .any(|k| !import(k) && (emit == Emit::Document && *k != "sketch" || k.starts_with("solid.")))
+        && !kinds.iter().any(|k| {
+            !import(k) && (emit == Emit::Document && *k != "sketch" || k.starts_with("solid."))
+        })
 }
 
 /// The most commands left out of one script because SolidCraft refused them.
@@ -998,61 +1097,68 @@ fn refused(script: &Value, r: &Rebuilt) -> Option<(std::ops::Range<usize>, Value
                 .to_string(),
         ))
     };
-    let (range, subject, message, code) =
-        if command.starts_with("sketch.constraint.") || command == "sketch.dimension" {
-            let name = sketch()?.1;
-            let what = match command.strip_prefix("sketch.constraint.") {
-                Some(kind) => format!("a {} constraint", kind.replace('_', " or ")),
-                None => format!(
-                    "dimension {}",
-                    commands[at]["params"]["value"].as_str().unwrap_or("")
-                ),
-            };
-            let message =
-                format!("{what} in sketch {name} is left out: SolidCraft refused it ({reason})");
-            (at..at + 1, name, message, "constraint-refused")
-        } else if command.starts_with("sketch.") {
-            let (range, name) = sketch()?;
-            let message =
-                format!("sketch {name} is left out: SolidCraft refused a part of it ({reason})");
-            (range, name, message, "sketch-refused")
-        } else if command == "file.insert_step" {
-            // with the commands that move the import out of its component (and give it its
-            // name, when it was brought in under another)
-            let group = || {
-                commands[at + 1..]
-                    .iter()
-                    .take_while(|c| c["command"].as_str().is_some_and(|c| c.starts_with("component.") || c == "timeline.rename"))
-            };
-            let renamed = group().find(|c| c["command"] == "timeline.rename");
-            let name = renamed.map_or(&commands[at]["params"]["name"], |c| &c["params"]["name"])
-                .as_str()
-                .unwrap_or("")
-                .to_string();
-            let more = group().count();
-            let message = format!(
+    let (range, subject, message, code) = if command.starts_with("sketch.constraint.")
+        || command == "sketch.dimension"
+    {
+        let name = sketch()?.1;
+        let what = match command.strip_prefix("sketch.constraint.") {
+            Some(kind) => format!("a {} constraint", kind.replace('_', " or ")),
+            None => format!(
+                "dimension {}",
+                commands[at]["params"]["value"].as_str().unwrap_or("")
+            ),
+        };
+        let message =
+            format!("{what} in sketch {name} is left out: SolidCraft refused it ({reason})");
+        (at..at + 1, name, message, "constraint-refused")
+    } else if command.starts_with("sketch.") {
+        let (range, name) = sketch()?;
+        let message =
+            format!("sketch {name} is left out: SolidCraft refused a part of it ({reason})");
+        (range, name, message, "sketch-refused")
+    } else if command == "file.insert_step" {
+        // with the commands that move the import out of its component (and give it its
+        // name, when it was brought in under another)
+        let group = || {
+            commands[at + 1..].iter().take_while(|c| {
+                c["command"]
+                    .as_str()
+                    .is_some_and(|c| c.starts_with("component.") || c == "timeline.rename")
+            })
+        };
+        let renamed = group().find(|c| c["command"] == "timeline.rename");
+        let name = renamed
+            .map_or(&commands[at]["params"]["name"], |c| &c["params"]["name"])
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let more = group().count();
+        let message = format!(
                 "feature {name} is left out: SolidCraft could not read the body it brings in ({reason})"
             );
-            (at..at + 1 + more, name, message, "feature-refused")
-        } else if command.starts_with("solid.") {
-            let name = commands[at]["params"]["name"]
-                .as_str()
-                .unwrap_or("")
-                .to_string();
-            // a split goes with the command that removes the piece it cuts off
-            let more = match command {
-                "solid.split_body" => commands[at + 1..]
-                    .iter()
-                    .take_while(|c| c["command"] == "solid.remove" && c["params"]["bodies"][0] == commands[at]["params"]["body_name"])
-                    .count(),
-                _ => 0,
-            };
-            let message =
-                format!("feature {name} is left out: SolidCraft could not build it ({reason})");
-            (at..at + 1 + more, name, message, "feature-refused")
-        } else {
-            return None;
+        (at..at + 1 + more, name, message, "feature-refused")
+    } else if command.starts_with("solid.") {
+        let name = commands[at]["params"]["name"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        // a split goes with the command that removes the piece it cuts off
+        let more = match command {
+            "solid.split_body" => commands[at + 1..]
+                .iter()
+                .take_while(|c| {
+                    c["command"] == "solid.remove"
+                        && c["params"]["bodies"][0] == commands[at]["params"]["body_name"]
+                })
+                .count(),
+            _ => 0,
         };
+        let message =
+            format!("feature {name} is left out: SolidCraft could not build it ({reason})");
+        (at..at + 1 + more, name, message, "feature-refused")
+    } else {
+        return None;
+    };
     let loss = inventor_core::model::Loss {
         severity: "dropped",
         subject,
@@ -1073,7 +1179,11 @@ fn probe(
 ) -> Option<Rebuilt> {
     let input = format!("{name}.probe.json");
     let design = format!("{name}.probe.sc");
-    std::fs::write(folder.join(&input), pretty(&Value::Array(commands.to_vec()))).ok()?;
+    std::fs::write(
+        folder.join(&input),
+        pretty(&Value::Array(commands.to_vec())),
+    )
+    .ok()?;
     let r = rebuild(folder, &input, &design, Emit::Script, cache, beside);
     let _ = std::fs::remove_file(folder.join(&input));
     let _ = std::fs::remove_file(folder.join(&design));
@@ -1093,14 +1203,25 @@ fn unmeasured(
     cache: Option<&Path>,
     beside: &[u8],
 ) -> Option<(std::ops::Range<usize>, Value)> {
-    let reason: String = r.unmeasured.as_ref().filter(|_| r.ok)?.chars().take(300).collect();
+    let reason: String = r
+        .unmeasured
+        .as_ref()
+        .filter(|_| r.ok)?
+        .chars()
+        .take(300)
+        .collect();
     let commands = script.as_array()?;
     let features: Vec<usize> = (0..commands.len())
-        .filter(|&i| commands[i]["command"].as_str().is_some_and(|c| c.starts_with("solid.")))
+        .filter(|&i| {
+            commands[i]["command"]
+                .as_str()
+                .is_some_and(|c| c.starts_with("solid."))
+        })
         .collect();
     // whether the script up to command `end` (not included) leaves such a body
     let bad = |end: usize| {
-        probe(folder, name, &commands[..end], cache, beside).is_some_and(|r| r.ok && r.unmeasured.is_some())
+        probe(folder, name, &commands[..end], cache, beside)
+            .is_some_and(|r| r.ok && r.unmeasured.is_some())
     };
     // after features[good] the bodies are measured (-1: before the first), after features[at] not
     let (mut good, mut at) = (-1_isize, features.len() as isize - 1);
@@ -1116,7 +1237,10 @@ fn unmeasured(
     // a body brought in whole can be the one: then no feature is to blame
     let found = found.filter(|&i| good >= 0 || !bad(i));
     let at = found?;
-    let subject = commands[at]["params"]["name"].as_str().unwrap_or("").to_string();
+    let subject = commands[at]["params"]["name"]
+        .as_str()
+        .unwrap_or("")
+        .to_string();
     let loss = inventor_core::model::Loss {
         severity: "dropped",
         message: format!(
@@ -1177,12 +1301,22 @@ fn another_way(a: &Asking<'_>, part: &Part, fillet: &str) -> Option<(FilletWay, 
     let after = a.source.body_after(feature, a.name).ok()?;
     let step = format!("{}.probe.step", a.name);
     std::fs::write(folder.join(&step), &after.step).ok()?;
-    let want = eval(folder, &step, after.step.as_ref(), cache).ok().flatten();
+    let want = eval(folder, &step, after.step.as_ref(), cache)
+        .ok()
+        .flatten();
     let _ = std::fs::remove_file(folder.join(&step));
-    let want = want.filter(|m| oracle::unusable(m, after.solids, after.faces).is_empty())?.with_pieces(after.pieces);
+    let want = want
+        .filter(|m| oracle::unusable(m, after.solids, after.faces).is_empty())?
+        .with_pieces(after.pieces);
     let (input, design) = match a.args.emit {
-        Emit::Document => (format!("{}.probe.document.json", a.name), format!("{}.probe.sc", a.name)),
-        _ => (format!("{}.probe.json", a.name), format!("{}.probe.sc", a.name)),
+        Emit::Document => (
+            format!("{}.probe.document.json", a.name),
+            format!("{}.probe.sc", a.name),
+        ),
+        _ => (
+            format!("{}.probe.json", a.name),
+            format!("{}.probe.sc", a.name),
+        ),
     };
     let mut found = None;
     for way in ways {
@@ -1215,7 +1349,8 @@ fn another_way(a: &Asking<'_>, part: &Part, fillet: &str) -> Option<(FilletWay, 
         }
         let r = rebuild(folder, &input, &design, a.args.emit, cache, a.beside);
         // equal, or as equal as a body with approximated faces can be shown to be
-        let equal = oracle::verdict(&want, r.measure.as_ref(), &after.tolerance).0 != oracle::Verdict::Differs;
+        let equal = oracle::verdict(&want, r.measure.as_ref(), &after.tolerance).0
+            != oracle::Verdict::Differs;
         if r.ok && r.unmeasured.is_none() && equal {
             found = Some((way, converted));
             break;
@@ -1242,7 +1377,11 @@ fn refused_projection(script: &Value, r: &Rebuilt) -> Option<(String, [f64; 3])>
         return None;
     }
     let point = commands[at]["params"]["refs"][0]["edge"].as_array()?;
-    let point = [point.first()?.as_f64()?, point.get(1)?.as_f64()?, point.get(2)?.as_f64()?];
+    let point = [
+        point.first()?.as_f64()?,
+        point.get(1)?.as_f64()?,
+        point.get(2)?.as_f64()?,
+    ];
     let sketch = commands[..at]
         .iter()
         .rfind(|c| c["command"] == "sketch.create")?;
@@ -1327,8 +1466,13 @@ fn sketch_range(commands: &[Value], name: &str) -> Option<std::ops::Range<usize>
 
 /// The sketch a command inside a sketch belongs to.
 fn sketch_at(commands: &[Value], at: usize) -> Option<String> {
-    let open = commands[..=at].iter().rposition(|c| c["command"] == "sketch.create")?;
-    if commands[open..at].iter().any(|c| c["command"] == "sketch.finish") {
+    let open = commands[..=at]
+        .iter()
+        .rposition(|c| c["command"] == "sketch.create")?;
+    if commands[open..at]
+        .iter()
+        .any(|c| c["command"] == "sketch.finish")
+    {
         return None;
     }
     Some(commands[open]["params"]["name"].as_str()?.to_string())
@@ -1344,7 +1488,11 @@ struct LeftOut {
 
 /// Leaves out of a newly converted script what SolidCraft refused in the one before, as far
 /// as it is still there (in the same sketch, command for command).
-fn leave_out_again(commands: &mut Vec<Value>, before: Vec<LeftOut>, loss: &mut Vec<Value>) -> Vec<LeftOut> {
+fn leave_out_again(
+    commands: &mut Vec<Value>,
+    before: Vec<LeftOut>,
+    loss: &mut Vec<Value>,
+) -> Vec<LeftOut> {
     let mut kept = Vec::new();
     for item in before {
         let within = match &item.sketch {
@@ -1415,24 +1563,43 @@ fn stored_solid(args: &Args, name: &str, data: &[u8]) -> Result<u8, String> {
         );
     }
     if !solid.version_known {
-        summary += &format!(", stream version {} is outside the tested range", solid.version);
+        summary += &format!(
+            ", stream version {} is outside the tested range",
+            solid.version
+        );
     }
     println!("{summary}");
     Ok(0)
 }
 
 fn is_assembly(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("iam"))
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("iam"))
 }
 
 /// The tree of an assembly as the finder sees it: the project root, the assembly's path
 /// below it, the folder and the report.
-fn found(args: &Args) -> Result<(PathBuf, Vec<String>, inventor_core::finder::Disk, inventor_core::finder::Report), String> {
+fn found(
+    args: &Args,
+) -> Result<
+    (
+        PathBuf,
+        Vec<String>,
+        inventor_core::finder::Disk,
+        inventor_core::finder::Report,
+    ),
+    String,
+> {
     use inventor_core::finder::{self, DiskSource, PluginReach};
     let (root, at, disk) = located(args)?;
     let report = if args.plugin_reach {
         let top_dir = at[..at.len() - 1].to_vec();
-        let reach = PluginReach { source: DiskSource { dir: disk.on_disk(&top_dir) }, top: top_dir };
+        let reach = PluginReach {
+            source: DiskSource {
+                dir: disk.on_disk(&top_dir),
+            },
+            top: top_dir,
+        };
         finder::find(&at, &reach, Some(&disk))
     } else {
         finder::find(&at, &disk, None)
@@ -1443,18 +1610,24 @@ fn found(args: &Args) -> Result<(PathBuf, Vec<String>, inventor_core::finder::Di
 /// Where an assembly is: the project root, the assembly's path below it and the folder.
 fn located(args: &Args) -> Result<(PathBuf, Vec<String>, inventor_core::finder::Disk), String> {
     use inventor_core::finder::{self, Disk};
-    let file = std::fs::canonicalize(&args.part).map_err(|e| format!("{}: {e}", args.part.display()))?;
+    let file =
+        std::fs::canonicalize(&args.part).map_err(|e| format!("{}: {e}", args.part.display()))?;
     let top = match &args.root {
         Some(r) => Some(std::fs::canonicalize(r).map_err(|e| format!("{}: {e}", r.display()))?),
         None => None,
     };
     if let Some(t) = &top {
         if !file.starts_with(t) {
-            return Err(format!("{} is not below --root {}", args.part.display(), t.display()));
+            return Err(format!(
+                "{} is not below --root {}",
+                args.part.display(),
+                t.display()
+            ));
         }
     }
     let root = finder::project_root(&file, top.as_deref());
-    let names = |p: &Path| -> Vec<String> { p.iter().map(|c| c.to_string_lossy().into_owned()).collect() };
+    let names =
+        |p: &Path| -> Vec<String> { p.iter().map(|c| c.to_string_lossy().into_owned()).collect() };
     let at = names(file.strip_prefix(&root).unwrap_or(&file));
     let disk = Disk::new(&root);
     Ok((root, at, disk))
@@ -1519,7 +1692,8 @@ impl Checker<'_> {
         }
         let load = || -> Result<PartPoints, String> {
             let data = self.disk.read(path).ok_or("the part cannot be read")?;
-            let source = inventor_core::Source::open(&data, None).map_err(|_| "the part cannot be read".to_string())?;
+            let source = inventor_core::Source::open(&data, None)
+                .map_err(|_| "the part cannot be read".to_string())?;
             match source.stored_solid() {
                 Ok(solid) if !solid.points.is_empty() => {
                     let mut on = solid.points.clone();
@@ -1528,13 +1702,22 @@ impl Checker<'_> {
                     // faces that can bulge beyond their edges: a box around the whole surface
                     let mut cube = |c: [f64; 3], r: f64| {
                         for k in 0..8 {
-                            around.push(std::array::from_fn(|i| c[i] + if k >> i & 1 == 1 { r } else { -r }));
+                            around.push(std::array::from_fn(|i| {
+                                c[i] + if k >> i & 1 == 1 { r } else { -r }
+                            }));
                         }
                     };
                     for f in &solid.faces {
                         match solid.surfaces.get(f.surface) {
-                            Some(inventor_core::brep::Surface::Sphere { centre, radius, .. }) => cube(*centre, radius.abs()),
-                            Some(inventor_core::brep::Surface::Torus { centre, major, minor, .. }) => cube(*centre, major.abs() + minor.abs()),
+                            Some(inventor_core::brep::Surface::Sphere {
+                                centre, radius, ..
+                            }) => cube(*centre, radius.abs()),
+                            Some(inventor_core::brep::Surface::Torus {
+                                centre,
+                                major,
+                                minor,
+                                ..
+                            }) => cube(*centre, major.abs() + minor.abs()),
                             Some(inventor_core::brep::Surface::Spline(net)) => {
                                 for p in &net.points {
                                     cube(*p, net.tolerance);
@@ -1543,20 +1726,40 @@ impl Checker<'_> {
                             _ => {}
                         }
                     }
-                    Ok(PartPoints { on, around, vertices_only: false, other_bodies: solid.other_bodies > 0 })
+                    Ok(PartPoints {
+                        on,
+                        around,
+                        vertices_only: false,
+                        other_bodies: solid.other_bodies > 0,
+                    })
                 }
                 Ok(_) => Err("the part has no solid body".into()),
-                Err(blocked) if blocked.reasons.iter().any(|r| r == inventor_core::brep::NO_SOLID) => {
+                Err(blocked)
+                    if blocked
+                        .reasons
+                        .iter()
+                        .any(|r| r == inventor_core::brep::NO_SOLID) =>
+                {
                     Err("the part has no solid body".into())
                 }
                 Err(_) => {
-                    let file = inventor_core::container::PartFile::open(&data, None).map_err(|_| "the part cannot be read".to_string())?;
-                    let brep = file.inflated(inventor_core::SOLID_SEGMENT).ok().flatten().ok_or("the part's stored solid cannot be read")?;
+                    let file = inventor_core::container::PartFile::open(&data, None)
+                        .map_err(|_| "the part cannot be read".to_string())?;
+                    let brep = file
+                        .inflated(inventor_core::SOLID_SEGMENT)
+                        .ok()
+                        .flatten()
+                        .ok_or("the part's stored solid cannot be read")?;
                     let on = inventor_core::oracle::vertices(&brep);
                     if on.is_empty() {
                         return Err("the part's stored solid cannot be read".into());
                     }
-                    Ok(PartPoints { on, around: Vec::new(), vertices_only: true, other_bodies: false })
+                    Ok(PartPoints {
+                        on,
+                        around: Vec::new(),
+                        vertices_only: true,
+                        other_bodies: false,
+                    })
                 }
             }
         };
@@ -1567,11 +1770,22 @@ impl Checker<'_> {
 
     /// Grows `extent` by everything the document of reference `r` of assembly `a` holds,
     /// placed by `at`; an error names what keeps the extent from being whole.
-    fn add(&mut self, a: usize, r: usize, at: &inventor_core::occurrences::Placement, extent: &mut Extent, depth: usize) -> Result<(), String> {
+    fn add(
+        &mut self,
+        a: usize,
+        r: usize,
+        at: &inventor_core::occurrences::Placement,
+        extent: &mut Extent,
+        depth: usize,
+    ) -> Result<(), String> {
         use inventor_core::assembly::Kind;
         use inventor_core::occurrences::Placement;
         let listed = &self.report.assemblies[a];
-        let reference = &listed.document.as_ref().map_err(|_| "a sub-assembly cannot be read".to_string())?.references[r];
+        let reference = &listed
+            .document
+            .as_ref()
+            .map_err(|_| "a sub-assembly cannot be read".to_string())?
+            .references[r];
         let Some(path) = listed.outcomes[r].file().cloned() else {
             return Err("a file of it is not found".into());
         };
@@ -1599,7 +1813,12 @@ impl Checker<'_> {
             }
             Kind::Assembly => {
                 let Some(sub) = listed.follows[r] else {
-                    return Err(if listed.cycle[r] { "it contains itself" } else { "a sub-assembly cannot be read" }.into());
+                    return Err(if listed.cycle[r] {
+                        "it contains itself"
+                    } else {
+                        "a sub-assembly cannot be read"
+                    }
+                    .into());
                 };
                 if depth > 64 {
                     return Err("it contains itself".into());
@@ -1611,8 +1830,13 @@ impl Checker<'_> {
                     if o.suppressed() == Some(true) {
                         continue;
                     }
-                    let inventor_core::occurrences::Placed::Reference(inner) = &o.placed else { continue };
-                    let place = o.placement.as_ref().map_err(|_| "an occurrence in it has no placement".to_string())?;
+                    let inventor_core::occurrences::Placed::Reference(inner) = &o.placed else {
+                        continue;
+                    };
+                    let place = o
+                        .placement
+                        .as_ref()
+                        .map_err(|_| "an occurrence in it has no placement".to_string())?;
                     self.levels = self.levels.max(depth + 1);
                     self.turned |= place.rotation != Placement::IDENTITY.rotation;
                     self.add(sub, *inner, &at.then(place), extent, depth + 1)?;
@@ -1633,7 +1857,11 @@ impl Checker<'_> {
         };
         let mut other_bodies = false;
         let vertices_only = match self.report.assemblies[a].outcomes[*r].file() {
-            Some(path) if self.report.assemblies[a].document.as_ref().is_ok_and(|d| d.references[*r].kind == inventor_core::assembly::Kind::Part) => {
+            Some(path)
+                if self.report.assemblies[a].document.as_ref().is_ok_and(|d| {
+                    d.references[*r].kind == inventor_core::assembly::Kind::Part
+                }) =>
+            {
                 let path = path.clone();
                 match self.part(&path) {
                     Ok(p) if p.vertices_only => Some(p),
@@ -1666,9 +1894,17 @@ impl Checker<'_> {
         let mut outside: f64 = 0.0;
         for side in 0..2 {
             for i in 0..3 {
-                let (s, inner, outer) = (stored[side][i], extent.inner[side][i], extent.outer[side][i]);
+                let (s, inner, outer) = (
+                    stored[side][i],
+                    extent.inner[side][i],
+                    extent.outer[side][i],
+                );
                 from_inner = from_inner.max((s - inner).abs());
-                let (lo, hi) = if side == 0 { (outer, inner) } else { (inner, outer) };
+                let (lo, hi) = if side == 0 {
+                    (outer, inner)
+                } else {
+                    (inner, outer)
+                };
                 outside = outside.max(lo - s).max(s - hi);
             }
         }
@@ -1682,8 +1918,14 @@ impl Checker<'_> {
         } else {
             // inside the outer bound everywhere: smaller; around the solid's points
             // everywhere: larger; else it crosses the solid
-            let smaller = (0..3).all(|i| stored[0][i] >= extent.outer[0][i] - BOX_TOLERANCE && stored[1][i] <= extent.outer[1][i] + BOX_TOLERANCE);
-            let around = (0..3).all(|i| stored[0][i] <= extent.inner[0][i] + BOX_TOLERANCE && stored[1][i] >= extent.inner[1][i] - BOX_TOLERANCE);
+            let smaller = (0..3).all(|i| {
+                stored[0][i] >= extent.outer[0][i] - BOX_TOLERANCE
+                    && stored[1][i] <= extent.outer[1][i] + BOX_TOLERANCE
+            });
+            let around = (0..3).all(|i| {
+                stored[0][i] <= extent.inner[0][i] + BOX_TOLERANCE
+                    && stored[1][i] >= extent.inner[1][i] - BOX_TOLERANCE
+            });
             json!({ "result": "differs", "off_mm": round(outside), "how": match (smaller, around, other_bodies) {
                 (true, _, _) => "the stored box is smaller than the solid",
                 (false, true, true) => "the stored box holds the solid and reaches further; the part holds other bodies than its solids",
@@ -1713,10 +1955,13 @@ fn occurrences(args: &Args) -> Result<u8, String> {
         .map(|a| {
             a.document.as_ref().map_err(|e| e.clone())?;
             let data = disk.read(&a.path).ok_or("the file cannot be read")?;
-            occurrences::read(&data).map_err(|e| e.to_string())?.occurrences
+            occurrences::read(&data)
+                .map_err(|e| e.to_string())?
+                .occurrences
         })
         .collect();
-    let lists: Vec<Option<Vec<occurrences::Occurrence>>> = read.iter().map(|r| r.as_ref().ok().cloned()).collect();
+    let lists: Vec<Option<Vec<occurrences::Occurrence>>> =
+        read.iter().map(|r| r.as_ref().ok().cloned()).collect();
     let mut checker = args.check.then(|| Checker {
         disk: &disk,
         report: &report,
@@ -1764,7 +2009,12 @@ fn occurrences(args: &Args) -> Result<u8, String> {
                         "instance": o.instance,
                     });
                     let mut names = serde_json::Map::new();
-                    for (k, n) in [("browser", &o.names.browser), ("label", &o.names.label), ("block", &o.names.block), ("default", &o.names.default)] {
+                    for (k, n) in [
+                        ("browser", &o.names.browser),
+                        ("label", &o.names.label),
+                        ("block", &o.names.block),
+                        ("default", &o.names.default),
+                    ] {
                         if let Some(n) = n {
                             names.insert(k.to_string(), json!(n));
                         }
@@ -1806,7 +2056,9 @@ fn occurrences(args: &Args) -> Result<u8, String> {
                                     v["below"] = json!(below);
                                     count("document_not_reachable");
                                 }
-                                Outcome::Outside { .. } | Outcome::Missing { .. } => count("document_missing"),
+                                Outcome::Outside { .. } | Outcome::Missing { .. } => {
+                                    count("document_missing")
+                                }
                             }
                             if let Some((_, text)) = finder::loss(reference, outcome) {
                                 v["reason"] = json!(text);
@@ -1945,14 +2197,17 @@ fn references(args: &Args) -> Result<u8, String> {
                             }
                             Outcome::Ambiguous { chosen, candidates } => {
                                 v["path"] = json!(shown(chosen));
-                                v["candidates"] = json!(candidates.iter().map(shown).collect::<Vec<_>>());
+                                v["candidates"] =
+                                    json!(candidates.iter().map(shown).collect::<Vec<_>>());
                             }
                             Outcome::NotReachable { path, below } => {
                                 v["path"] = json!(shown(path));
                                 v["below"] = json!(below);
                             }
                             Outcome::Outside { stored } => v["stored"] = json!(stored),
-                            Outcome::Missing { tried } => v["tried"] = json!(tried.iter().map(shown).collect::<Vec<_>>()),
+                            Outcome::Missing { tried } => {
+                                v["tried"] = json!(tried.iter().map(shown).collect::<Vec<_>>())
+                            }
                         }
                         if let Some(next) = a.follows[i] {
                             v["listed_as"] = json!(next);
@@ -2021,7 +2276,10 @@ fn properties(args: &Args) -> Result<inventor_core::iprops::Options, String> {
         }
     };
     let read = match std::fs::metadata(&path) {
-        Ok(m) if m.len() > MAX_MAPPING_BYTES => Err(format!("{} bytes, larger than the {MAX_MAPPING_BYTES} bytes a mapping file may have", m.len())),
+        Ok(m) if m.len() > MAX_MAPPING_BYTES => Err(format!(
+            "{} bytes, larger than the {MAX_MAPPING_BYTES} bytes a mapping file may have",
+            m.len()
+        )),
         _ => std::fs::read(&path).map_err(|e| e.to_string()),
     };
     Ok(options.with_file(&name, read))
@@ -2056,11 +2314,17 @@ fn run(args: &Args) -> Result<u8, String> {
     // opened once: the conversion, the reference and the bodies of the history all ask it
     // as the plugin: what it leaves out of a part that is too large for its limits
     let limits = inventor_core::budget::Limits::PLUGIN;
-    let file = inventor_core::container::PartFile::open(&data, args.year).map_err(|e| unreadable(e.to_string()))?;
-    let solid_limit = if args.as_plugin { inventor_core::budget::solid_limit(data.len(), &limits) } else { usize::MAX };
+    let file = inventor_core::container::PartFile::open(&data, args.year)
+        .map_err(|e| unreadable(e.to_string()))?;
+    let solid_limit = if args.as_plugin {
+        inventor_core::budget::solid_limit(data.len(), &limits)
+    } else {
+        usize::MAX
+    };
     let mut source = inventor_core::Source::of(file, solid_limit);
     source.set_properties(properties(args)?);
-    let plan = inventor_core::budget::plan(&source.sizes(data.len()), source.solid_left_out(), &limits);
+    let plan =
+        inventor_core::budget::plan(&source.sizes(data.len()), source.solid_left_out(), &limits);
     if args.as_plugin {
         if plan.level >= inventor_core::budget::Level::NoProofs {
             source.without_proofs(inventor_core::budget::NO_PROOFS);
@@ -2080,7 +2344,12 @@ fn run(args: &Args) -> Result<u8, String> {
     let mut output = match args.emit {
         Emit::Script | Emit::Step => {
             // the document writer reports a component it names otherwise; the script's is the same
-            loss.extend(inventor_core::loss_items(&inventor_core::document::component_name(&name).1.into_iter().collect::<Vec<_>>()));
+            loss.extend(inventor_core::loss_items(
+                &inventor_core::document::component_name(&name)
+                    .1
+                    .into_iter()
+                    .collect::<Vec<_>>(),
+            ));
             Value::Array(inventor_core::script::write(&part, &name))
         }
         Emit::Document => {
@@ -2097,9 +2366,19 @@ fn run(args: &Args) -> Result<u8, String> {
     let mut report = inventor_core::summary(&part);
     let reference = source.reference(&name);
     let step_bytes = reference.as_ref().map_or(0, |r| r.step.len());
-    let unread = reference.as_ref().is_err_and(|why| why.iter().any(|r| r == inventor_core::budget::TOO_MUCH_WORK));
+    let unread = reference.as_ref().is_err_and(|why| {
+        why.iter()
+            .any(|r| r == inventor_core::budget::TOO_MUCH_WORK)
+    });
     let plan = match args.as_plugin {
-        true => inventor_core::budget::after_solid(plan, &source.sizes(size), step_bytes, unread, inventor_core::budget::over(), &limits),
+        true => inventor_core::budget::after_solid(
+            plan,
+            &source.sizes(size),
+            step_bytes,
+            unread,
+            inventor_core::budget::over(),
+            &limits,
+        ),
         false => plan,
     };
     report["reference"] = match &reference {
@@ -2150,17 +2429,29 @@ fn run(args: &Args) -> Result<u8, String> {
         }
     }
     if args.as_plugin {
-        let gives = as_plugin(args, &plan, part, &source, &name, &input, &reference, &step_file);
+        let gives = as_plugin(
+            args, &plan, part, &source, &name, &input, &reference, &step_file,
+        );
         write(format!("{name}.plugin.json"), &gives)?;
         let more = ["differences", "lost_that_count", "blocked"]
             .iter()
             .find_map(|k| gives[k].as_array().filter(|a| !a.is_empty()))
-            .map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "))
+            .map(|a| {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
             .or_else(|| gives["not_measured"].as_str().map(str::to_string));
         let (lost, counted) = (&gives["lost_features"], &gives["lost_that_count"]);
         let left_out = lost.as_array().map_or(0, Vec::len) - counted.as_array().map_or(0, Vec::len);
         let names = |key: &str| -> Vec<&str> {
-            gives[key].as_array().into_iter().flatten().filter_map(|f| f["name"].as_str()).collect()
+            gives[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|f| f["name"].as_str())
+                .collect()
         };
         let (refused, ways) = (names("left_out"), names("fillet_ways"));
         println!(
@@ -2176,14 +2467,20 @@ fn run(args: &Args) -> Result<u8, String> {
             if refused.is_empty() {
                 String::new()
             } else {
-                format!("; left out because SolidCraft could not build them: {}", refused.join(", "))
+                format!(
+                    "; left out because SolidCraft could not build them: {}",
+                    refused.join(", ")
+                )
             },
             if ways.is_empty() {
                 String::new()
             } else {
                 format!("; fillets asked another way: {}", ways.join(", "))
             },
-            gives["stopped"].as_str().map(|why| format!("; {why}")).unwrap_or_default(),
+            gives["stopped"]
+                .as_str()
+                .map(|why| format!("; {why}"))
+                .unwrap_or_default(),
         );
         return Ok(0);
     }
@@ -2213,26 +2510,33 @@ fn run(args: &Args) -> Result<u8, String> {
             // The first feature it refuses may only be the first to meet a body that an
             // earlier feature left unmeasurable: then that one is to blame
             let first = match (&left, output.as_array()) {
-                (Some((range, _)), Some(commands)) if !probed && args.emit == Emit::Script => commands
-                    [range.start]["command"]
-                    .as_str()
-                    .is_some_and(|c| c.starts_with("solid."))
-                    .then(|| commands[..range.start].to_vec()),
+                (Some((range, _)), Some(commands)) if !probed && args.emit == Emit::Script => {
+                    commands[range.start]["command"]
+                        .as_str()
+                        .is_some_and(|c| c.starts_with("solid."))
+                        .then(|| commands[..range.start].to_vec())
+                }
                 _ => None,
             };
             if let Some(before) = first {
                 probed = true;
                 let (folder, cache) = (args.outdir.as_path(), args.cache.as_deref());
-                let earlier = probe(folder, &name, &before, cache, &beside)
-                    .and_then(|r| unmeasured(folder, &name, &Value::Array(before), &r, cache, &beside));
+                let earlier = probe(folder, &name, &before, cache, &beside).and_then(|r| {
+                    unmeasured(folder, &name, &Value::Array(before), &r, cache, &beside)
+                });
                 if earlier.is_some() {
                     left = earlier;
                 }
             }
             let left = left.or_else(|| match args.emit {
-                Emit::Script => {
-                    unmeasured(&args.outdir, &name, &output, &r, args.cache.as_deref(), &beside)
-                }
+                Emit::Script => unmeasured(
+                    &args.outdir,
+                    &name,
+                    &output,
+                    &r,
+                    args.cache.as_deref(),
+                    &beside,
+                ),
                 _ => None,
             });
             let Some((range, item)) = left else {
@@ -2246,7 +2550,9 @@ fn run(args: &Args) -> Result<u8, String> {
                         && output[range.start]["command"] == "solid.fillet"
                         && ways.len() < MAX_WAYS
                         && !asked.iter().any(|a| a == n)
-                        && left_out.iter().all(|l| l.loss["code"] == "constraint-refused")
+                        && left_out
+                            .iter()
+                            .all(|l| l.loss["code"] == "constraint-refused")
                 })
                 .map(str::to_string);
             let other = fillet.and_then(|fillet| {
@@ -2261,7 +2567,8 @@ fn run(args: &Args) -> Result<u8, String> {
                     freed: &freed,
                     beside: &beside,
                 };
-                another_way(&asking, &part, &fillet).map(|(way, converted)| (fillet, way, converted))
+                another_way(&asking, &part, &fillet)
+                    .map(|(way, converted)| (fillet, way, converted))
             });
             let other = match other {
                 Some((fillet, way, converted)) => {
@@ -2304,7 +2611,8 @@ fn run(args: &Args) -> Result<u8, String> {
                 _ if other || on_plane => {}
                 Some(projection) if args.emit == Emit::Script && avoid.len() < MAX_AVOIDED => {
                     avoid.push(projection);
-                    part = source.import_with(&avoid, &ways)
+                    part = source
+                        .import_with(&avoid, &ways)
                         .map_err(|e| unreadable(e.to_string()))?;
                     loss = inventor_core::loss_items(&part.losses);
                     let mut commands = inventor_core::script::write(&part, &name);
@@ -2345,7 +2653,10 @@ fn run(args: &Args) -> Result<u8, String> {
                         commands: commands[range.clone()].to_vec(),
                         loss: item.clone(),
                     }];
-                    let kind = command.strip_prefix("sketch.constraint.").unwrap_or(&command).replace('_', " or ");
+                    let kind = command
+                        .strip_prefix("sketch.constraint.")
+                        .unwrap_or(&command)
+                        .replace('_', " or ");
                     for i in (range.end..within.end).rev() {
                         if commands[i]["command"] != command.as_str() {
                             continue;
@@ -2383,13 +2694,13 @@ fn run(args: &Args) -> Result<u8, String> {
             }
             write(input.clone(), &output)?;
             r = rebuild(
-            &args.outdir,
-            &input,
-            &format!("{name}.sc"),
-            args.emit,
-            args.cache.as_deref(),
-            &beside,
-        );
+                &args.outdir,
+                &input,
+                &format!("{name}.sc"),
+                args.emit,
+                args.cache.as_deref(),
+                &beside,
+            );
         }
         // A document is not run step by step: SolidCraft names a feature it fails on
         // ("NAME: reason"). A fillet among them is asked for another way in the same manner.
@@ -2573,7 +2884,10 @@ mod tests {
 
     /// The script and the document of a fixture with file properties, as the writers make them.
     fn written() -> (Vec<Value>, Value) {
-        let path = format!("{}/../../tests/fixtures/verbinder.ipt", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../tests/fixtures/verbinder.ipt",
+            env!("CARGO_MANIFEST_DIR")
+        );
         let part = inventor_core::import(&std::fs::read(path).unwrap(), None).unwrap();
         let script = inventor_core::script::write(&part, "verbinder");
         let document = inventor_core::document::write(&part, "verbinder").json;
@@ -2596,7 +2910,11 @@ mod tests {
         };
         let (run, doc) = ("run script", "run document");
         let (base, before) = key(run, &Value::Array(script.clone()));
-        assert_ne!(Some(&base), before.as_ref(), "the key differs from the whole input's");
+        assert_ne!(
+            Some(&base),
+            before.as_ref(),
+            "the key differs from the whole input's"
+        );
         let changed = |f: &dyn Fn(&mut Vec<Value>)| {
             let mut s = script.clone();
             f(&mut s);
@@ -2605,13 +2923,26 @@ mod tests {
         let at = |name: &str| script.iter().position(|c| c["command"] == name).unwrap();
         // other properties, more of them, none: the same key; the component's too
         let properties = at("component.metadata.set");
-        assert_eq!(changed(&|s| s[properties]["params"]["properties"]["Designer"] = json!("somebody else")), base);
-        assert_eq!(changed(&|s| s[properties]["params"] = json!({ "component": "verbinder" })), base);
-        assert_eq!(changed(&|s| s[0]["params"]["values"]["author"] = json!("somebody else")), base);
+        assert_eq!(
+            changed(&|s| s[properties]["params"]["properties"]["Designer"] = json!("somebody else")),
+            base
+        );
+        assert_eq!(
+            changed(&|s| s[properties]["params"] = json!({ "component": "verbinder" })),
+            base
+        );
+        assert_eq!(
+            changed(&|s| s[0]["params"]["values"]["author"] = json!("somebody else")),
+            base
+        );
         assert_eq!(changed(&|s| s[0]["params"]["values"] = json!({})), base);
-        assert_eq!(changed(&|s| s[0]["params"] = json!({ "values": { "description": "x" } })), base);
+        assert_eq!(
+            changed(&|s| s[0]["params"] = json!({ "values": { "description": "x" } })),
+            base
+        );
         // everything else counts
-        let (parameter, sketch, feature) = (at("parameters.add"), at("sketch.line"), at("solid.extrude"));
+        let (parameter, sketch, feature) =
+            (at("parameters.add"), at("sketch.line"), at("solid.extrude"));
         for other in [
             changed(&|s| s[parameter]["params"]["expression"] = json!("41 mm")),
             changed(&|s| s[sketch]["params"]["points"][0][0] = json!(-21.0)),
@@ -2639,10 +2970,24 @@ mod tests {
             f(&mut d);
             key(doc, &d).0
         };
-        assert_eq!(changed(&|d| d["metadata"]["author"] = json!("somebody else")), base);
-        assert_eq!(changed(&|d| { d.as_object_mut().unwrap().shift_remove("metadata"); }), base);
-        assert_eq!(changed(&|d| d["components"][0]["properties"]["Designer"] = json!("somebody else")), base);
-        assert_eq!(changed(&|d| d["components"][0]["metadata"]["material"] = json!("Steel")), base);
+        assert_eq!(
+            changed(&|d| d["metadata"]["author"] = json!("somebody else")),
+            base
+        );
+        assert_eq!(
+            changed(&|d| {
+                d.as_object_mut().unwrap().shift_remove("metadata");
+            }),
+            base
+        );
+        assert_eq!(
+            changed(&|d| d["components"][0]["properties"]["Designer"] = json!("somebody else")),
+            base
+        );
+        assert_eq!(
+            changed(&|d| d["components"][0]["metadata"]["material"] = json!("Steel")),
+            base
+        );
         assert_eq!(
             changed(&|d| {
                 let c = d["components"][0].as_object_mut().unwrap();
@@ -2651,7 +2996,14 @@ mod tests {
             }),
             base
         );
-        assert_eq!(key("eval", &document).0, cache_keys("eval", &[&pretty(&changed_doc(&document))[..], beside].concat()).0);
+        assert_eq!(
+            key("eval", &document).0,
+            cache_keys(
+                "eval",
+                &[&pretty(&changed_doc(&document))[..], beside].concat()
+            )
+            .0
+        );
         for other in [
             changed(&|d| d["params"][0]["expression"] = json!("41 mm")),
             changed(&|d| d["features"][0]["name"] = json!("Sketch9")),
@@ -2671,11 +3023,16 @@ mod tests {
             hash.update(what.as_bytes());
             hash.update([0]);
             hash.update(input);
-            hash.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
+            hash.finalize()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
         };
         assert_eq!(cache_keys("eval", beside), (plain("eval", beside), None));
         let unkept = |c: &&Value| !KEY_IGNORES_PARAMS_OF.iter().any(|n| c["command"] == *n);
-        let without = pretty(&Value::Array(script.iter().filter(unkept).cloned().collect()));
+        let without = pretty(&Value::Array(
+            script.iter().filter(unkept).cloned().collect(),
+        ));
         assert_eq!(cache_keys(run, &without), (plain(run, &without), None));
     }
 
@@ -2691,7 +3048,11 @@ mod tests {
     /// numbers are from joints of `tegu-enclosure`, read back one digit off before).
     #[test]
     fn a_kept_number_is_read_back_as_written() {
-        for text in ["5.2295945351943366e-12", "-9.094947015042249e-12", "-3.1086244689504387e-15"] {
+        for text in [
+            "5.2295945351943366e-12",
+            "-9.094947015042249e-12",
+            "-3.1086244689504387e-15",
+        ] {
             let read: Value = serde_json::from_str(text).unwrap();
             assert_eq!(serde_json::to_string(&read).unwrap(), text);
         }
@@ -2702,29 +3063,52 @@ mod tests {
     /// params are left out is not kept.
     #[test]
     fn answers_kept_before_are_found_and_refused_metadata_is_not_kept() {
-        let dir = std::env::temp_dir().join(format!("inventor2sc-cache-test-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("inventor2sc-cache-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (script, _) = written();
         let input = pretty(&Value::Array(script.clone()));
         let (key, before) = cache_keys("run script", &input);
         let before = before.unwrap();
-        std::fs::write(dir.join(format!("{before}.json")), r#"{"ok":true,"message":"old"}"#).unwrap();
-        let answer = asked(Some(&dir), &dir, "run script", &input, || panic!("not asked"));
+        std::fs::write(
+            dir.join(format!("{before}.json")),
+            r#"{"ok":true,"message":"old"}"#,
+        )
+        .unwrap();
+        let answer = asked(Some(&dir), &dir, "run script", &input, || {
+            panic!("not asked")
+        });
         assert_eq!(answer["message"], "old");
-        assert!(dir.join(format!("{key}.json")).exists() && !dir.join(format!("{before}.json")).exists());
-        assert_eq!(asked(Some(&dir), &dir, "run script", &input, || panic!("not asked")), answer);
+        assert!(
+            dir.join(format!("{key}.json")).exists()
+                && !dir.join(format!("{before}.json")).exists()
+        );
+        assert_eq!(
+            asked(Some(&dir), &dir, "run script", &input, || panic!(
+                "not asked"
+            )),
+            answer
+        );
         // a refused metadata value: given, not kept
         let mut other = script.clone();
         other[1]["params"]["expression"] = json!("1 mm");
         let input = pretty(&Value::Array(other));
         let refused = json!({ "ok": false, "message": "error: step 1 (document.metadata.set): `author` has a control character" });
-        let got = asked(Some(&dir), &dir, "run script", &input, || (refused.clone(), true));
+        let got = asked(Some(&dir), &dir, "run script", &input, || {
+            (refused.clone(), true)
+        });
         assert_eq!(got, refused);
-        assert!(!dir.join(format!("{}.json", cache_keys("run script", &input).0)).exists());
+        assert!(!dir
+            .join(format!("{}.json", cache_keys("run script", &input).0))
+            .exists());
         let fine = json!({ "ok": false, "message": "error: step 40 (solid.extrude): no profile" });
-        asked(Some(&dir), &dir, "run script", &input, || (fine.clone(), true));
-        assert!(dir.join(format!("{}.json", cache_keys("run script", &input).0)).exists());
+        asked(Some(&dir), &dir, "run script", &input, || {
+            (fine.clone(), true)
+        });
+        assert!(dir
+            .join(format!("{}.json", cache_keys("run script", &input).0))
+            .exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2744,14 +3128,32 @@ mod tests {
         let both = args(&["p.ipt", "--as-plugin", "--exact-only"]).unwrap();
         assert!(both.as_plugin && both.exact_only);
         assert!(!args(&["p.ipt", "--as-plugin"]).unwrap().exact_only);
-        assert_eq!(args(&["p.ipt", "--exact-only"]).err().as_deref(), Some("--exact-only goes with --as-plugin"));
+        assert_eq!(
+            args(&["p.ipt", "--exact-only"]).err().as_deref(),
+            Some("--exact-only goes with --as-plugin")
+        );
         // an assembly's parts follow the plugin's option: its default, the solids, or every history
         let asm = args(&["a.iam", "--as-plugin"]).unwrap();
         assert!(!asm.exact_only && !asm.keep_history);
-        assert!(args(&["a.iam", "--as-plugin", "--exact-only"]).unwrap().exact_only);
-        assert!(args(&["a.iam", "--as-plugin", "--keep-history"]).unwrap().keep_history);
-        for wrong in [&["a.iam", "--keep-history"][..], &["p.ipt", "--as-plugin", "--keep-history"], &["a.iam", "--as-plugin", "--exact-only", "--keep-history"]] {
-            assert_eq!(args(wrong).err().as_deref(), Some("--keep-history goes with --as-plugin for an assembly, without --exact-only"));
+        assert!(
+            args(&["a.iam", "--as-plugin", "--exact-only"])
+                .unwrap()
+                .exact_only
+        );
+        assert!(
+            args(&["a.iam", "--as-plugin", "--keep-history"])
+                .unwrap()
+                .keep_history
+        );
+        for wrong in [
+            &["a.iam", "--keep-history"][..],
+            &["p.ipt", "--as-plugin", "--keep-history"],
+            &["a.iam", "--as-plugin", "--exact-only", "--keep-history"],
+        ] {
+            assert_eq!(
+                args(wrong).err().as_deref(),
+                Some("--keep-history goes with --as-plugin for an assembly, without --exact-only")
+            );
         }
     }
 
@@ -2762,42 +3164,111 @@ mod tests {
     fn the_file_properties_options_and_the_mapping_file() {
         use inventor_core::iprops::{MappingFile, Mode, Take, MAPPING_FILE};
         let args = |a: &[&str]| parse(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
-        assert_eq!(args(&["p.ipt"]).unwrap().properties, inventor_core::iprops::Options::default());
-        assert_eq!(args(&["p.ipt", "--option", "file_properties=inventor"]).unwrap().properties.mode, Mode::InventorOnly);
-        assert_eq!(args(&["p.ipt", "--option", "file_properties=x"]).err().unwrap(), "--option file_properties: must be one of default, inventor, none");
-        assert_eq!(args(&["p.ipt", "--option", "map1_part_number=title"]).err().unwrap(), "--option takes file_properties, not map1_part_number");
+        assert_eq!(
+            args(&["p.ipt"]).unwrap().properties,
+            inventor_core::iprops::Options::default()
+        );
+        assert_eq!(
+            args(&["p.ipt", "--option", "file_properties=inventor"])
+                .unwrap()
+                .properties
+                .mode,
+            Mode::InventorOnly
+        );
+        assert_eq!(
+            args(&["p.ipt", "--option", "file_properties=x"])
+                .err()
+                .unwrap(),
+            "--option file_properties: must be one of default, inventor, none"
+        );
+        assert_eq!(
+            args(&["p.ipt", "--option", "map1_part_number=title"])
+                .err()
+                .unwrap(),
+            "--option takes file_properties, not map1_part_number"
+        );
         assert!(args(&["p.ipt", "--option", "file_properties"]).is_err());
         assert!(args(&["p.ipt", "--mapping", "m.json", "--no-mapping"]).is_err());
         // a folder of the test's own with a copy of the part
         let dir = std::env::temp_dir().join(format!("inventor2sc-mapping-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let fixture = format!("{}/../../tests/fixtures/verbinder.ipt", env!("CARGO_MANIFEST_DIR"));
+        let fixture = format!(
+            "{}/../../tests/fixtures/verbinder.ipt",
+            env!("CARGO_MANIFEST_DIR")
+        );
         let part = dir.join("verbinder.ipt");
         std::fs::copy(fixture, &part).unwrap();
         let part = part.to_str().unwrap();
         let of = |a: &[&str]| properties(&args(a).unwrap());
         // no file: the default
-        assert_eq!(of(&[part]).unwrap(), inventor_core::iprops::Options::default());
-        assert_eq!(of(&[part, "--mapping", dir.join("none.json").to_str().unwrap()]).err().unwrap(), format!("--mapping {}: no such file", dir.join("none.json").display()));
+        assert_eq!(
+            of(&[part]).unwrap(),
+            inventor_core::iprops::Options::default()
+        );
+        assert_eq!(
+            of(&[part, "--mapping", dir.join("none.json").to_str().unwrap()])
+                .err()
+                .unwrap(),
+            format!(
+                "--mapping {}: no such file",
+                dir.join("none.json").display()
+            )
+        );
         // the file beside the part
         let file = json!({ "format": "inventor-import-mapping/1", "iproperties": { "part_number": "Designer", "material": null, "author": { "set": "Inventor User Defined Properties", "name": "nobody" } } });
         std::fs::write(dir.join(MAPPING_FILE), file.to_string()).unwrap();
         let chosen = of(&[part]).unwrap();
         assert_eq!(chosen.file, MappingFile::Used(MAPPING_FILE.into()));
-        assert_eq!((&chosen.mapping.0[7], &chosen.mapping.0[4]), (&Take::Nothing, &Take::InSet { set: "Inventor User Defined Properties".into(), name: "nobody".into() }));
-        assert_eq!(of(&[part, "--no-mapping"]).unwrap(), inventor_core::iprops::Options::default());
-        assert_eq!(of(&[part, "--option", "file_properties=none"]).unwrap().file, MappingFile::None);
+        assert_eq!(
+            (&chosen.mapping.0[7], &chosen.mapping.0[4]),
+            (
+                &Take::Nothing,
+                &Take::InSet {
+                    set: "Inventor User Defined Properties".into(),
+                    name: "nobody".into()
+                }
+            )
+        );
+        assert_eq!(
+            of(&[part, "--no-mapping"]).unwrap(),
+            inventor_core::iprops::Options::default()
+        );
+        assert_eq!(
+            of(&[part, "--option", "file_properties=none"])
+                .unwrap()
+                .file,
+            MappingFile::None
+        );
         // an invalid one: the default mapping, named
         let other = dir.join("other.json");
-        std::fs::write(&other, "{\"format\": \"inventor-import-mapping/1\", \"iproperties\": {\"weight\": null}}").unwrap();
+        std::fs::write(
+            &other,
+            "{\"format\": \"inventor-import-mapping/1\", \"iproperties\": {\"weight\": null}}",
+        )
+        .unwrap();
         let invalid = of(&[part, "--mapping", other.to_str().unwrap()]).unwrap();
         assert_eq!(invalid.mapping, inventor_core::iprops::Mapping::default());
-        assert!(matches!(&invalid.file, MappingFile::Invalid(name, why) if name == other.to_str().unwrap() && why.starts_with("iproperties: unknown target \"weight\"")));
+        assert!(
+            matches!(&invalid.file, MappingFile::Invalid(name, why) if name == other.to_str().unwrap() && why.starts_with("iproperties: unknown target \"weight\""))
+        );
         std::fs::remove_dir_all(&dir).unwrap();
-        let mut source = inventor_core::Source::open(&std::fs::read(format!("{}/../../tests/fixtures/verbinder.ipt", env!("CARGO_MANIFEST_DIR"))).unwrap(), None).unwrap();
+        let mut source = inventor_core::Source::open(
+            &std::fs::read(format!(
+                "{}/../../tests/fixtures/verbinder.ipt",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap(),
+            None,
+        )
+        .unwrap();
         source.set_properties(chosen.clone());
         let part = source.import().unwrap();
-        let said: Vec<&str> = part.losses.iter().filter(|l| l.code.contains("mapping") || l.code == "property-not-found").map(|l| l.code).collect();
+        let said: Vec<&str> = part
+            .losses
+            .iter()
+            .filter(|l| l.code.contains("mapping") || l.code == "property-not-found")
+            .map(|l| l.code)
+            .collect();
         assert_eq!(said, ["mapping-file-used", "property-not-found"]);
         let script = inventor_core::script::write(&part, "verbinder");
         let document = inventor_core::document::write(&part, "verbinder").json;
@@ -2805,14 +3276,30 @@ mod tests {
         assert_eq!(values, &document["metadata"]);
         assert_eq!(&values["part_number"], &json!("PDM"));
         assert!(values.get("author").is_none());
-        let set = script.iter().find(|c| c["command"] == "component.metadata.set").unwrap();
+        let set = script
+            .iter()
+            .find(|c| c["command"] == "component.metadata.set")
+            .unwrap();
         assert_eq!(set["params"]["part_number"], "PDM");
         assert!(set["params"].get("material").is_none());
         // Designer fills the part number, so Part Number and Material are free properties
         let free = &set["params"]["properties"];
-        assert_eq!((&free["Part Number"], &free["Material"], free.get("Designer")), (&json!("verbinder"), &json!("Holz (Birke)"), None));
+        assert_eq!(
+            (
+                &free["Part Number"],
+                &free["Material"],
+                free.get("Designer")
+            ),
+            (&json!("verbinder"), &json!("Holz (Birke)"), None)
+        );
         let component = &document["components"][0];
-        assert_eq!((&component["metadata"]["part_number"], &component["properties"]), (&json!("PDM"), free));
+        assert_eq!(
+            (
+                &component["metadata"]["part_number"],
+                &component["properties"]
+            ),
+            (&json!("PDM"), free)
+        );
     }
 
     /// A body SolidCraft cannot read is left out with every command that moves it, removes
@@ -2827,33 +3314,52 @@ mod tests {
             { "command": "timeline.rename", "params": { "feature": "1 (import)", "name": "1" } },
             { "command": "file.insert_step", "params": { "path": "imported/2.step", "name": "Base2" } },
         ]);
-        let (range, item) = refused(&script, &stopped(1, "file.insert_step", "unreadable")).unwrap();
-        assert_eq!((range, item["subject"].as_str(), item["code"].as_str()), (1..5, Some("1"), Some("feature-refused")));
+        let (range, item) =
+            refused(&script, &stopped(1, "file.insert_step", "unreadable")).unwrap();
+        assert_eq!(
+            (range, item["subject"].as_str(), item["code"].as_str()),
+            (1..5, Some("1"), Some("feature-refused"))
+        );
     }
 
     /// A sketch on a face pick SolidCraft refuses is put on the frame the document keeps
     /// beside the pick; nothing else is.
     #[test]
     fn a_sketch_whose_face_is_refused_goes_on_its_own_plane() {
-        let path = format!("{}/../../tests/fixtures/bar.ipt", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../tests/fixtures/bar.ipt",
+            env!("CARGO_MANIFEST_DIR")
+        );
         let part = inventor_core::import(&std::fs::read(path).unwrap(), None).unwrap();
         let mut commands = inventor_core::script::write(&part, "bar");
-        let on_face = |c: &Value| c["command"] == "sketch.create" && c["params"]["plane"].get("face").is_some();
-        let at = commands.iter().position(on_face).expect("bar has a sketch on a face");
+        let on_face = |c: &Value| {
+            c["command"] == "sketch.create" && c["params"]["plane"].get("face").is_some()
+        };
+        let at = commands
+            .iter()
+            .position(on_face)
+            .expect("bar has a sketch on a face");
         let name = commands[at]["params"]["name"].as_str().unwrap().to_string();
         let script = Value::Array(commands.clone());
-        let reason = "invalid parameters for `sketch.create`: the selected planar face no longer exists";
+        let reason =
+            "invalid parameters for `sketch.create`: the selected planar face no longer exists";
         assert_eq!(
             refused_face(&script, &stopped(at, "sketch.create", reason)),
             Some((at, name.clone(), reason.to_string()))
         );
         // another command of the sketch, and a sketch on a plane
-        assert_eq!(refused_face(&script, &stopped(at + 1, "sketch.line", "no")), None);
+        assert_eq!(
+            refused_face(&script, &stopped(at + 1, "sketch.line", "no")),
+            None
+        );
         let plain = commands
             .iter()
             .position(|c| c["command"] == "sketch.create" && !on_face(c))
             .unwrap();
-        assert_eq!(refused_face(&script, &stopped(plain, "sketch.create", "no")), None);
+        assert_eq!(
+            refused_face(&script, &stopped(plain, "sketch.create", "no")),
+            None
+        );
 
         let document = inventor_core::document::write(&part, "bar").json;
         let kept = document["features"]
@@ -2864,7 +3370,10 @@ mod tests {
             .map(|f| f["plane"]["plane"].clone())
             .unwrap();
         assert!(free(&mut commands[at], &part));
-        assert_eq!(commands[at]["params"], json!({ "name": name, "plane": kept }));
+        assert_eq!(
+            commands[at]["params"],
+            json!({ "name": name, "plane": kept })
+        );
         // once only, and never a sketch that was on a plane
         assert!(!free(&mut commands[at], &part));
         assert!(!free(&mut commands[plain], &part));
@@ -2872,7 +3381,10 @@ mod tests {
         // in a script written anew, with its loss
         let mut again = inventor_core::script::write(&part, "bar");
         let mut loss = Vec::new();
-        let freed = [Freed { sketch: name, loss: json!({ "code": "sketch-face" }) }];
+        let freed = [Freed {
+            sketch: name,
+            loss: json!({ "code": "sketch-face" }),
+        }];
         free_again(&mut again, &part, &freed, &mut loss);
         assert_eq!(again, commands);
         assert_eq!(loss, [json!({ "code": "sketch-face" })]);

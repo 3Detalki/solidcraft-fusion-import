@@ -14,7 +14,6 @@ pub mod assembly_features;
 pub mod assembly_history;
 pub mod assembly_import;
 pub mod assembly_joints;
-pub mod occurrences;
 pub mod blend;
 pub mod brep;
 pub mod budget;
@@ -31,6 +30,7 @@ pub mod iprops;
 pub mod layouts;
 pub mod model;
 pub mod nodes;
+pub mod occurrences;
 pub mod oracle;
 pub mod pick;
 pub mod regions;
@@ -48,7 +48,8 @@ pub const DESIGN_SEGMENT: &str = "PmDCSegment";
 pub const SOLID_SEGMENT: &str = "PmBRepSegment";
 /// Why a part has no stored solid when its solid segment is larger than the memory allows
 /// ([`Source::of`]).
-pub const SOLID_TOO_LARGE: &str = "the solid stored in the part is larger than the memory an import may use";
+pub const SOLID_TOO_LARGE: &str =
+    "the solid stored in the part is larger than the memory an import may use";
 
 /// The file is not what this crate can read.
 #[derive(Debug, Clone, PartialEq)]
@@ -122,7 +123,10 @@ impl Source {
     /// Opens the part held in `data`; nothing of `data` is kept. `year` overrides the
     /// release the layout is chosen for.
     pub fn open(data: &[u8], year: Option<u32>) -> Result<Source, Error> {
-        Ok(Source::of(container::PartFile::open(data, year)?, usize::MAX))
+        Ok(Source::of(
+            container::PartFile::open(data, year)?,
+            usize::MAX,
+        ))
     }
 
     /// As [`Source::open`], of a file that is opened already. A solid segment that unpacks
@@ -203,7 +207,9 @@ impl Source {
 
     /// The solid node `node` ([`Source::solid_node`]) split into its records.
     fn parsed(&self, node: &container::RawNode) -> Result<&brep::Parsed, &brep::Blocked> {
-        self.parsed.get_or_init(|| brep::Parsed::of(&node.data)).as_ref()
+        self.parsed
+            .get_or_init(|| brep::Parsed::of(&node.data))
+            .as_ref()
     }
 
     /// The final bodies stored in the part, or why they cannot be carried over.
@@ -225,7 +231,11 @@ impl Source {
                 .filter(|n| n.type_id == brep::BODY_NODE)
                 .map(|n| n.data.as_slice());
             let ids = brep::solid_ids(descriptors)?;
-            brep::read_in(self.parsed(node).map_err(brep::Blocked::clone)?, &node.data, &ids)
+            brep::read_in(
+                self.parsed(node).map_err(brep::Blocked::clone)?,
+                &node.data,
+                &ids,
+            )
         };
         self.solid.get_or_init(read).as_ref()
     }
@@ -310,23 +320,27 @@ impl Source {
         // the bodies as they were just before a shell feature hollowed one
         let before_shell = |index: u32| -> Result<Vec<brep::Solid>, String> {
             let (node, parsed) = history()?;
-            brep::read_before_shell(parsed.map_err(reasons)?, node, index).map_err(|blocked| reasons(&blocked))
+            brep::read_before_shell(parsed.map_err(reasons)?, node, index)
+                .map_err(|blocked| reasons(&blocked))
         };
         // the edges a fillet or chamfer was given, as they were just before it
         let given_edges = |index: u32| -> Result<Vec<brep::GivenEdge>, String> {
             let (node, parsed) = history()?;
-            brep::read_given_edges_in(parsed.map_err(reasons)?, node, index).map_err(|blocked| reasons(&blocked))
+            brep::read_given_edges_in(parsed.map_err(reasons)?, node, index)
+                .map_err(|blocked| reasons(&blocked))
         };
         // the edges that carried an edge id just before a feature (at the end, without one): the
         // edges a sketch projects
         let edges_then = |index: Option<u32>| -> Result<Vec<brep::IdEdge>, String> {
             let (node, parsed) = history()?;
-            brep::read_edges_before_in(parsed.map_err(reasons)?, node, index).map_err(|blocked| reasons(&blocked))
+            brep::read_edges_before_in(parsed.map_err(reasons)?, node, index)
+                .map_err(|blocked| reasons(&blocked))
         };
         // the bodies just before and just after a feature's own step
         let around = |index: u32| -> Result<brep::Around, String> {
             let (node, parsed) = history()?;
-            brep::read_around(parsed.map_err(reasons)?, node, index).map_err(|blocked| reasons(&blocked))
+            brep::read_around(parsed.map_err(reasons)?, node, index)
+                .map_err(|blocked| reasons(&blocked))
         };
         let convert = |inert: &std::collections::HashSet<u32>| {
             convert::Converter::new(
@@ -355,7 +369,8 @@ impl Source {
         }
         let (features, mut losses) = (out.features, out.losses);
         // the file properties, after everything the conversion says (MAPPING.md "File properties")
-        let (metadata, component, said) = iprops::metadata(&self.properties, &self.properties_options);
+        let (metadata, component, said) =
+            iprops::metadata(&self.properties, &self.properties_options);
         losses.extend(said);
         Ok(model::Part {
             release: file.release.clone(),
@@ -375,7 +390,9 @@ impl Source {
 
     /// The stored solid as STEP (product name `name`), or why there is no reference.
     pub fn reference(&self, name: &str) -> Result<Reference, Vec<String>> {
-        let solid = self.stored_solid().map_err(|blocked| blocked.reasons.clone())?;
+        let solid = self
+            .stored_solid()
+            .map_err(|blocked| blocked.reasons.clone())?;
         Ok(Reference::of(solid, name))
     }
 
@@ -390,7 +407,9 @@ impl Source {
         let node = self
             .solid_node()
             .ok_or_else(|| vec![format!("no solid node in {SOLID_SEGMENT}")])?;
-        let parsed = self.parsed(node).map_err(|blocked| blocked.reasons.clone())?;
+        let parsed = self
+            .parsed(node)
+            .map_err(|blocked| blocked.reasons.clone())?;
         body_after_in(parsed, &node.data, feature, name)
     }
 
@@ -399,7 +418,11 @@ impl Source {
     /// bodies of that moment are missing ([`brep::read_after`]); or why there is nothing to
     /// give: the history kept with the stored solid has no step of the feature, or it cannot
     /// be read. [`Source::body_after`] gives the same body when there is exactly one.
-    pub fn bodies_after(&self, feature: u32, name: &str) -> Result<(Vec<Reference>, Vec<String>), Vec<String>> {
+    pub fn bodies_after(
+        &self,
+        feature: u32,
+        name: &str,
+    ) -> Result<(Vec<Reference>, Vec<String>), Vec<String>> {
         let nodes = match &self.stored {
             Err(e) => return Err(vec![e.to_string()]),
             Ok(None) => return Err(vec![format!("no {SOLID_SEGMENT} in the file")]),
@@ -413,10 +436,18 @@ impl Source {
             .filter(|n| n.type_id == brep::BODY_NODE)
             .map(|n| n.data.as_slice());
         let ids = brep::solid_ids(descriptors).map_err(|blocked| blocked.reasons)?;
-        let parsed = self.parsed(node).map_err(|blocked| blocked.reasons.clone())?;
-        let (solids, left_out) =
-            brep::read_after(parsed, &node.data, feature, &ids).map_err(|blocked| blocked.reasons)?;
-        Ok((solids.iter().map(|solid| Reference::of(solid, name)).collect(), left_out))
+        let parsed = self
+            .parsed(node)
+            .map_err(|blocked| blocked.reasons.clone())?;
+        let (solids, left_out) = brep::read_after(parsed, &node.data, feature, &ids)
+            .map_err(|blocked| blocked.reasons)?;
+        Ok((
+            solids
+                .iter()
+                .map(|solid| Reference::of(solid, name))
+                .collect(),
+            left_out,
+        ))
     }
 
     /// Notes on every feature that is not carried over what the history kept with the stored
@@ -454,7 +485,8 @@ impl Source {
         let effects = match (node, brep::solid_ids(descriptors)) {
             _ if !self.proofs => {
                 let answer = |f: &brep::Placed| {
-                    f.wanted.then(|| model::SolidEffect::NotKnown(self.no_proofs.clone()))
+                    f.wanted
+                        .then(|| model::SolidEffect::NotKnown(self.no_proofs.clone()))
                 };
                 placed.iter().map(answer).collect()
             }
@@ -596,7 +628,10 @@ fn body_after_in(
         return Err(around.left_out);
     }
     let [solid] = around.after.as_slice() else {
-        return Err(vec![format!("{} solid bodies after the feature's step", around.after.len())]);
+        return Err(vec![format!(
+            "{} solid bodies after the feature's step",
+            around.after.len()
+        )]);
     };
     Ok(Reference::of(solid, name))
 }
@@ -611,7 +646,10 @@ pub fn loss_items(losses: &[model::Loss]) -> Vec<Value> {
 /// `changed`, `not known`), `history` (`no step`, `no part solid changed`, `faces divided
 /// only`, `changed the solid`, `not known`) and the finding in words.
 pub fn not_carried_over(part: &model::Part) -> Vec<Value> {
-    let lost = part.features.iter().filter_map(|f| Some((f, f.lost.as_ref()?)));
+    let lost = part
+        .features
+        .iter()
+        .filter_map(|f| Some((f, f.lost.as_ref()?)));
     lost.map(|(f, why)| {
         let mut item = json!({ "name": f.name, "reason": why });
         if let Some(effect) = &f.solid {

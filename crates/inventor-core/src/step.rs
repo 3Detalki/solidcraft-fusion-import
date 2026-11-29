@@ -327,7 +327,13 @@ fn use_points(solid: &Solid, e: usize, along: bool) -> Vec<V3> {
     let (start, end) = (solid.points[edge.start], solid.points[edge.end]);
     let mut out = match &solid.curves[edge.curve] {
         Curve::Line { .. } => vec![start, end],
-        Curve::Ellipse { centre, normal, major, radius, ratio } => {
+        Curve::Ellipse {
+            centre,
+            normal,
+            major,
+            radius,
+            ratio,
+        } => {
             let minor = cross(*normal, *major);
             let at = |p: V3| {
                 let d = sub(p, *centre);
@@ -336,7 +342,11 @@ fn use_points(solid: &Solid, e: usize, along: bool) -> Vec<V3> {
             let (a, b) = (at(start), at(end));
             let tau = std::f64::consts::TAU;
             let span = if edge.start == edge.end {
-                if edge.forward { tau } else { -tau }
+                if edge.forward {
+                    tau
+                } else {
+                    -tau
+                }
             } else if edge.forward {
                 (b - a).rem_euclid(tau)
             } else {
@@ -346,7 +356,13 @@ fn use_points(solid: &Solid, e: usize, along: bool) -> Vec<V3> {
             (0..=n)
                 .map(|i| {
                     let t = a + span * i as f64 / n as f64;
-                    add(*centre, add(mul(*major, radius * t.cos()), mul(minor, radius * ratio * t.sin())))
+                    add(
+                        *centre,
+                        add(
+                            mul(*major, radius * t.cos()),
+                            mul(minor, radius * ratio * t.sin()),
+                        ),
+                    )
                 })
                 .collect()
         }
@@ -365,7 +381,13 @@ fn use_points(solid: &Solid, e: usize, along: bool) -> Vec<V3> {
             let mut pts = vec![start];
             if n > 1 {
                 if edge.start == edge.end && *closed {
-                    let step = |k: usize| if edge.forward { (ia + k) % n } else { (ia + n - k % n) % n };
+                    let step = |k: usize| {
+                        if edge.forward {
+                            (ia + k) % n
+                        } else {
+                            (ia + n - k % n) % n
+                        }
+                    };
                     pts.extend((1..n).map(|k| dense[step(k)]));
                 } else if edge.forward {
                     if ia <= ib {
@@ -376,7 +398,11 @@ fn use_points(solid: &Solid, e: usize, along: bool) -> Vec<V3> {
                 } else if ib <= ia {
                     pts.extend(dense[ib..=ia].iter().rev().copied());
                 } else if *closed {
-                    let mut back: Vec<V3> = dense[ib..].iter().chain(dense[..=ia].iter()).copied().collect();
+                    let mut back: Vec<V3> = dense[ib..]
+                        .iter()
+                        .chain(dense[..=ia].iter())
+                        .copied()
+                        .collect();
                     back.reverse();
                     pts.extend(back);
                 }
@@ -427,7 +453,10 @@ fn on_a_face(centre: V3, points: &SpherePoints, p: V3) -> bool {
                 let q = add(a, mul(t, s));
                 let d = sub(p, q);
                 let dd = dot(d, d).sqrt();
-                let normal = mul(unit(sub(add(a, mul(t, 0.5)), centre)).unwrap_or([0.0; 3]), *sign);
+                let normal = mul(
+                    unit(sub(add(a, mul(t, 0.5)), centre)).unwrap_or([0.0; 3]),
+                    *sign,
+                );
                 let left = unit(cross(normal, t)).unwrap_or([0.0; 3]);
                 if !best.is_finite() || dd < best - 1e-12 * (1.0 + best) {
                     best = dd;
@@ -463,7 +492,12 @@ fn sphere_points(solid: &Solid) -> HashMap<usize, SpherePoints> {
                 Loop::Vertex(_) => None,
             })
             .collect();
-        let SpherePoints { on_edges, loops, circles, faces } = out.entry(face.surface).or_default();
+        let SpherePoints {
+            on_edges,
+            loops,
+            circles,
+            faces,
+        } = out.entry(face.surface).or_default();
         faces.push((sign, rings));
         for l in &face.loops {
             match l {
@@ -611,12 +645,17 @@ fn thin_ring_outers(solid: &Solid) -> HashSet<usize> {
         }
         let circle = |l: &Loop| -> Option<(usize, V3, f64)> {
             let Loop::Edges(uses) = l else { return None };
-            let &[(e, _)] = uses.as_slice() else { return None };
+            let &[(e, _)] = uses.as_slice() else {
+                return None;
+            };
             let edge = &solid.edges[e];
             match &solid.curves[edge.curve] {
-                Curve::Ellipse { centre, radius, ratio, .. } if edge.start == edge.end && *ratio == 1.0 => {
-                    Some((e, *centre, *radius))
-                }
+                Curve::Ellipse {
+                    centre,
+                    radius,
+                    ratio,
+                    ..
+                } if edge.start == edge.end && *ratio == 1.0 => Some((e, *centre, *radius)),
                 _ => None,
             }
         };
@@ -726,7 +765,10 @@ impl Topology<'_> {
         }
         let seam = &self.plan.seams[s];
         let (from, to) = (self.vertex(w, seam.from), self.vertex(w, seam.to));
-        let (p, q) = (self.plan.point(self.solid, seam.from), self.plan.point(self.solid, seam.to));
+        let (p, q) = (
+            self.plan.point(self.solid, seam.from),
+            self.plan.point(self.solid, seam.to),
+        );
         let line = w.curve(&Curve::Line {
             origin: p,
             direction: unit(sub(q, p)).unwrap_or([0.0, 0.0, 1.0]),
@@ -771,7 +813,11 @@ const SMALLEST_PER_UNCERTAINTY: f64 = 2.0;
 /// a face is written in pieces (`winding.rs`: the pieces' edges are shorter than the stored).
 pub fn uncertainty(solid: &Solid) -> f64 {
     let wanted = wanted_uncertainty(solid);
-    if wanted > UNCERTAINTY && !crate::winding::plan(solid, &thin_ring_outers(solid)).faces.is_empty() {
+    if wanted > UNCERTAINTY
+        && !crate::winding::plan(solid, &thin_ring_outers(solid))
+            .faces
+            .is_empty()
+    {
         return UNCERTAINTY;
     }
     wanted
@@ -787,9 +833,17 @@ fn wanted_uncertainty(solid: &Solid) -> f64 {
     let up = (gap / digit).ceil() * digit;
     // the product as a short decimal: 2.5e-4, not 0.00025000000000000001
     let up: f64 = format!("{up:.1e}").parse().unwrap_or(up);
-    let shortest = if solid.shortest_edge > 0.0 { solid.shortest_edge } else { f64::INFINITY };
+    let shortest = if solid.shortest_edge > 0.0 {
+        solid.shortest_edge
+    } else {
+        f64::INFINITY
+    };
     let smallest = shortest.min(nearest_vertices(solid));
-    let band = if solid.band > 0.0 { solid.band } else { f64::INFINITY };
+    let band = if solid.band > 0.0 {
+        solid.band
+    } else {
+        f64::INFINITY
+    };
     let thinnest = band.min(thinnest_face(solid));
     if up > UNCERTAINTY_MOST || up * SMALLEST_PER_UNCERTAINTY > smallest || up >= thinnest {
         return UNCERTAINTY;
@@ -808,7 +862,9 @@ fn thinnest_face(solid: &Solid) -> f64 {
     let mut thinnest = f64::INFINITY;
     for face in &solid.faces {
         match &solid.surfaces[face.surface] {
-            Surface::Cone { centre, axis, sine, .. } if *sine != 0.0 => {
+            Surface::Cone {
+                centre, axis, sine, ..
+            } if *sine != 0.0 => {
                 let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
                 let mut along = |p: V3| {
                     let h = dot(sub(p, *centre), *axis);
@@ -898,7 +954,11 @@ pub fn write(solid: &Solid, name: &str) -> String {
     let halved = thin_ring_outers(solid);
     // faces that wind round their axis more than a turn are written in half turns
     let plan = crate::winding::plan(solid, &halved);
-    let accuracy = if plan.faces.is_empty() { wanted_uncertainty(solid) } else { UNCERTAINTY };
+    let accuracy = if plan.faces.is_empty() {
+        wanted_uncertainty(solid)
+    } else {
+        UNCERTAINTY
+    };
     let accuracy = w.add(&format!(
         "UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE({}),#{mm},'distance_accuracy_value','')",
         real(accuracy)
@@ -954,7 +1014,9 @@ pub fn write(solid: &Solid, name: &str) -> String {
                                     Part::Edge { edge, piece, along } => {
                                         (topology.edge(&mut w, edge)[piece], along)
                                     }
-                                    Part::Seam { seam, along } => (topology.seam(&mut w, seam), along),
+                                    Part::Seam { seam, along } => {
+                                        (topology.seam(&mut w, seam), along)
+                                    }
                                 };
                                 oriented.push(w.add(&format!(
                                     "ORIENTED_EDGE('',*,*,#{id},{})",
@@ -962,7 +1024,9 @@ pub fn write(solid: &Solid, name: &str) -> String {
                                 )));
                             }
                             let boundary = w.add(&format!("EDGE_LOOP('',({}))", list(&oriented)));
-                            bounds.push(w.add(&format!("FACE_BOUND('',#{boundary},{})", logical(!void))));
+                            bounds.push(
+                                w.add(&format!("FACE_BOUND('',#{boundary},{})", logical(!void))),
+                            );
                         }
                         // the same surface with its seam across the axis from the piece
                         let mut surface = written[face.surface].clone();
@@ -1317,10 +1381,19 @@ mod tests {
                 ratio: 1.0,
             });
             let i = s.points.len() - 1;
-            s.edges.push(Edge { start: i, end: i, curve: i, forward: true });
+            s.edges.push(Edge {
+                start: i,
+                end: i,
+                curve: i,
+                forward: true,
+            });
             s.inner.push([[0.0; 3]; 3]);
         }
-        let plane = |at: f64| Surface::Plane { origin: [0.0, 0.0, at], normal: z, u: [1.0, 0.0, 0.0] };
+        let plane = |at: f64| Surface::Plane {
+            origin: [0.0, 0.0, at],
+            normal: z,
+            u: [1.0, 0.0, 0.0],
+        };
         let wall = |r: f64| Surface::Cone {
             centre: [0.0; 3],
             axis: z,
@@ -1361,13 +1434,19 @@ mod tests {
         // the two arcs follow each other in a loop that runs along the circle, and come in
         // the other order in the loop of the cylinder that runs against it
         let loops: Vec<&str> = thin.lines().filter(|l| l.contains("=EDGE_LOOP(")).collect();
-        assert_eq!(loops.iter().filter(|l| l.matches('#').count() == 3).count(), 4);
+        assert_eq!(
+            loops.iter().filter(|l| l.matches('#').count() == 3).count(),
+            4
+        );
         assert_eq!(thin.matches("=ADVANCED_FACE(").count(), 4);
         // a wide ring stays as stored
         let wide = write(&tube(15.5, 10.0, 10.0), "tube");
         assert_eq!(wide.matches("=EDGE_CURVE(").count(), 4);
         assert!(thin_ring_outers(&tube(15.5, 10.0, 10.0)).is_empty());
-        assert_eq!(thin_ring_outers(&tube(15.5, 15.4, 10.0)), HashSet::from([0, 1]));
+        assert_eq!(
+            thin_ring_outers(&tube(15.5, 15.4, 10.0)),
+            HashSet::from([0, 1])
+        );
     }
 
     /// SolidCraft takes three times an edge's distance from its face as the edge's gap and
@@ -1377,7 +1456,9 @@ mod tests {
         let mut s = tube(15.5, 10.0, 10.0);
         // every edge on its faces: as before
         assert_eq!(uncertainty(&s), 1e-5);
-        assert!(write(&s, "tube").contains("UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-5),#10,'distance_accuracy_value','')"));
+        assert!(write(&s, "tube").contains(
+            "UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-5),#10,'distance_accuracy_value','')"
+        ));
         // below the default it stays
         s.edge_off = 3e-6;
         assert_eq!(uncertainty(&s), 1e-5);
@@ -1393,7 +1474,14 @@ mod tests {
         assert_eq!(uncertainty(&s), 0.001);
         // nothing else in the text depends on it
         let (a, b) = (write(&tube(15.5, 10.0, 10.0), "tube"), write(&s, "tube"));
-        assert_eq!(a.lines().filter(|l| !l.contains("UNCERTAINTY_MEASURE")).collect::<Vec<_>>(), b.lines().filter(|l| !l.contains("UNCERTAINTY_MEASURE")).collect::<Vec<_>>());
+        assert_eq!(
+            a.lines()
+                .filter(|l| !l.contains("UNCERTAINTY_MEASURE"))
+                .collect::<Vec<_>>(),
+            b.lines()
+                .filter(|l| !l.contains("UNCERTAINTY_MEASURE"))
+                .collect::<Vec<_>>()
+        );
         // more than the most, or a distance that is no number: as before, never a part of it
         s.edge_off = 0.0334;
         assert_eq!(uncertainty(&s), 1e-5);
@@ -1469,9 +1557,23 @@ mod tests {
         s.points[1][2] = 10.0;
         s.inner[1] = [[15.5, 0.0, 10.0]; 3];
         // a torus whose tube's centre runs on a circle smaller than the uncertainty
-        s.surfaces[2] = Surface::Torus { centre: [0.0; 3], axis: [0.0, 0.0, 1.0], u: [1.0, 0.0, 0.0], major: 0.0059, minor: 7.0, outward: true };
+        s.surfaces[2] = Surface::Torus {
+            centre: [0.0; 3],
+            axis: [0.0, 0.0, 1.0],
+            u: [1.0, 0.0, 0.0],
+            major: 0.0059,
+            minor: 7.0,
+            outward: true,
+        };
         assert_eq!(uncertainty(&s), 1e-5);
-        s.surfaces[2] = Surface::Torus { centre: [0.0; 3], axis: [0.0, 0.0, 1.0], u: [1.0, 0.0, 0.0], major: 0.0061, minor: 7.0, outward: true };
+        s.surfaces[2] = Surface::Torus {
+            centre: [0.0; 3],
+            axis: [0.0, 0.0, 1.0],
+            u: [1.0, 0.0, 0.0],
+            major: 0.0061,
+            minor: 7.0,
+            outward: true,
+        };
         assert_eq!(uncertainty(&s), 0.006);
     }
 
@@ -1541,7 +1643,12 @@ mod tests {
 
         fn edge(&mut self, start: usize, end: usize, curve: usize) -> usize {
             use crate::brep::Edge;
-            self.s.edges.push(Edge { start, end, curve, forward: true });
+            self.s.edges.push(Edge {
+                start,
+                end,
+                curve,
+                forward: true,
+            });
             self.s.inner.push([[0.0; 3]; 3]);
             self.s.edges.len() - 1
         }
@@ -1576,7 +1683,13 @@ mod tests {
             let major = perpendicular(n, [0.0, 0.0, 1.0]);
             let rho = (Self::R * Self::R - d * d).sqrt();
             let v = self.point(add(mul(n, d), mul(major, rho)));
-            let c = self.curve(Curve::Ellipse { centre: mul(n, d), normal: n, major, radius: rho, ratio: 1.0 });
+            let c = self.curve(Curve::Ellipse {
+                centre: mul(n, d),
+                normal: n,
+                major,
+                radius: rho,
+                ratio: 1.0,
+            });
             self.edge(v, v, c)
         }
 
@@ -1649,12 +1762,24 @@ mod tests {
                 let rho = (Self::R * Self::R - d * d).sqrt();
                 let centre = mul(n, d);
                 let major = unit(sub(pa, centre)).unwrap();
-                let c = ball.curve(Curve::Ellipse { centre, normal: n, major, radius: rho, ratio: 1.0 });
+                let c = ball.curve(Curve::Ellipse {
+                    centre,
+                    normal: n,
+                    major,
+                    radius: rho,
+                    ratio: 1.0,
+                });
                 // the arc from a to b anticlockwise about n, or from b to a: the one in the other half space
                 let minor = cross(n, major);
                 let tb = dot(sub(pb, centre), minor).atan2(dot(sub(pb, centre), major));
                 let tb = tb.rem_euclid(std::f64::consts::TAU);
-                let mid = add(centre, add(mul(major, rho * (tb / 2.0).cos()), mul(minor, rho * (tb / 2.0).sin())));
+                let mid = add(
+                    centre,
+                    add(
+                        mul(major, rho * (tb / 2.0).cos()),
+                        mul(minor, rho * (tb / 2.0).sin()),
+                    ),
+                );
                 if dot(mid, other) >= d {
                     (ball.edge(a, b, c), true)
                 } else {
@@ -1664,7 +1789,10 @@ mod tests {
             let (e1, a_to_b1) = arc(&mut self, n1, n2);
             let (e2, a_to_b2) = arc(&mut self, n2, n1);
             assert_ne!(a_to_b1, a_to_b2);
-            let l = self.curve(Curve::Line { origin: pa, direction: along });
+            let l = self.curve(Curve::Line {
+                origin: pa,
+                direction: along,
+            });
             let line = self.edge(a, b, l);
             let lens = self.face(0, vec![vec![(e1, true), (e2, true)]]);
             // the flat faces: the arc against itself, then the line from the arc's start
@@ -1699,7 +1827,13 @@ mod tests {
             let major = perpendicular(n, [0.0, 0.0, 1.0]);
             let inner = |ball: &mut Ball, at: f64| {
                 let v = ball.point(add(mul(n, at), mul(major, rho)));
-                let c = ball.curve(Curve::Ellipse { centre: mul(n, at), normal: n, major, radius: rho, ratio: 1.0 });
+                let c = ball.curve(Curve::Ellipse {
+                    centre: mul(n, at),
+                    normal: n,
+                    major,
+                    radius: rho,
+                    ratio: 1.0,
+                });
                 ball.edge(v, v, c)
             };
             let (it, ib) = (inner(&mut self, g), inner(&mut self, -g));
@@ -1719,7 +1853,9 @@ mod tests {
                 cosine: 1.0,
             });
             let cylinder = self.face(wall, vec![vec![(it, false)], vec![(ib, true)]]);
-            self.s.solids.push(vec![upper, lower, top, bottom, cylinder]);
+            self.s
+                .solids
+                .push(vec![upper, lower, top, bottom, cylinder]);
             self.s
         }
     }
@@ -1742,21 +1878,58 @@ mod tests {
             ("band_thin", false, Ball::new().band(n, -1.0, 1.0)),
             ("whole", true, Ball::new().whole()),
             // a lens 0.6 degrees wide, as the face of VE-151 LiftingLug
-            ("lens", false, Ball::new().lens([th.cos(), 0.0, th.sin()], [th.cos(), 0.0, -th.sin()], d)),
-            ("lens_wide", false, Ball::new().lens([0.9f64.cos(), 0.0, 0.9f64.sin()], [0.9f64.cos(), 0.0, -0.9f64.sin()], 20.0)),
-            ("lens_pole", false, Ball::new().lens([0.0, th.sin(), th.cos()], [0.0, -th.sin(), th.cos()], d)),
-            ("lens_big", true, Ball::new().lens([th.cos(), 0.0, th.sin()], [th.cos(), 0.0, -th.sin()], -d)),
-            ("x_almost_whole", true, Ball::new().cap([1.0, 0.0, 0.0], -99.0)),
+            (
+                "lens",
+                false,
+                Ball::new().lens([th.cos(), 0.0, th.sin()], [th.cos(), 0.0, -th.sin()], d),
+            ),
+            (
+                "lens_wide",
+                false,
+                Ball::new().lens(
+                    [0.9f64.cos(), 0.0, 0.9f64.sin()],
+                    [0.9f64.cos(), 0.0, -0.9f64.sin()],
+                    20.0,
+                ),
+            ),
+            (
+                "lens_pole",
+                false,
+                Ball::new().lens([0.0, th.sin(), th.cos()], [0.0, -th.sin(), th.cos()], d),
+            ),
+            (
+                "lens_big",
+                true,
+                Ball::new().lens([th.cos(), 0.0, th.sin()], [th.cos(), 0.0, -th.sin()], -d),
+            ),
+            (
+                "x_almost_whole",
+                true,
+                Ball::new().cap([1.0, 0.0, 0.0], -99.0),
+            ),
             ("x_flat", false, Ball::new().cap([1.0, 0.0, 0.0], 99.0)),
             ("hollow_cap", false, Ball::new().cap_hollow(n, 60.0)),
-            ("hollow_cap_y", false, Ball::new().cap_hollow([0.0, -1.0, 0.0], 85.0)),
+            (
+                "hollow_cap_y",
+                false,
+                Ball::new().cap_hollow([0.0, -1.0, 0.0], 85.0),
+            ),
             ("two_caps", false, Ball::new().two_caps(n, 10.0)),
             ("groove", false, Ball::new().groove(n, 3.0, 90.0)),
         ]
     }
 
     fn frame_of(solid: &Solid) -> (V3, V3, SpherePoints) {
-        let Surface::Sphere { centre, pole, u, radius, .. } = solid.surfaces[0] else { panic!() };
+        let Surface::Sphere {
+            centre,
+            pole,
+            u,
+            radius,
+            ..
+        } = solid.surfaces[0]
+        else {
+            panic!()
+        };
         let points = sphere_points(solid).remove(&0).unwrap();
         let (axis, x) = sphere_frame(centre, pole, u, radius, &points);
         (axis, x, points)
@@ -1777,10 +1950,15 @@ mod tests {
         // the lens holds its middle, not a point a degree beside it
         let th = 9.7f64.to_radians();
         let d = Ball::R * 10f64.to_radians().cos();
-        let (_, _, lens) = frame_of(&Ball::new().lens([th.cos(), 0.0, th.sin()], [th.cos(), 0.0, -th.sin()], d));
+        let (_, _, lens) =
+            frame_of(&Ball::new().lens([th.cos(), 0.0, th.sin()], [th.cos(), 0.0, -th.sin()], d));
         assert!(on_a_face([0.0; 3], &lens, [100.0, 0.0, 0.0]));
         let a = 1f64.to_radians();
-        assert!(!on_a_face([0.0; 3], &lens, [100.0 * a.cos(), 0.0, 100.0 * a.sin()]));
+        assert!(!on_a_face(
+            [0.0; 3],
+            &lens,
+            [100.0 * a.cos(), 0.0, 100.0 * a.sin()]
+        ));
     }
 
     #[test]
@@ -1789,8 +1967,13 @@ mod tests {
         // face whose poles were outside (MAPPING.md "Frame of a sphere")
         for (name, must_hold, solid) in sphere_shapes() {
             let (axis, x, points) = frame_of(&solid);
-            assert!((dot(axis, axis) - 1.0).abs() < 1e-12 && dot(axis, x).abs() < 1e-12, "{name}");
-            let held = [axis, mul(axis, -1.0)].iter().any(|&d| on_a_face([0.0; 3], &points, mul(d, Ball::R)));
+            assert!(
+                (dot(axis, axis) - 1.0).abs() < 1e-12 && dot(axis, x).abs() < 1e-12,
+                "{name}"
+            );
+            let held = [axis, mul(axis, -1.0)]
+                .iter()
+                .any(|&d| on_a_face([0.0; 3], &points, mul(d, Ball::R)));
             assert_eq!(held, must_hold, "{name}");
             if must_hold && !points.loops.is_empty() {
                 // as before: round the loop that is clearest of the edges

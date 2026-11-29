@@ -15,9 +15,18 @@ pub enum Piece {
     Line(V2, V2),
     /// From the angle `from` (radians) by `sweep`: counter-clockwise when positive, at most a
     /// full turn either way.
-    Arc { c: V2, r: f64, from: f64, sweep: f64 },
+    Arc {
+        c: V2,
+        r: f64,
+        from: f64,
+        sweep: f64,
+    },
     /// A spline from its parameter `from` to `to`, which may be the smaller one.
-    Free { c: Rc<Flat>, from: f64, to: f64 },
+    Free {
+        c: Rc<Flat>,
+        from: f64,
+        to: f64,
+    },
 }
 
 /// A closed loop of a profile: its pieces end to end, and whether it is an outer loop (the
@@ -40,8 +49,18 @@ impl Piece {
     fn of(shape: &Shape) -> Piece {
         match *shape {
             Shape::Segment(a, b) => Piece::Line(a, b),
-            Shape::Circle(c, r) => Piece::Arc { c, r, from: 0.0, sweep: TAU },
-            Shape::Arc(c, r, from, to) => Piece::Arc { c, r, from, sweep: (to - from).min(TAU) },
+            Shape::Circle(c, r) => Piece::Arc {
+                c,
+                r,
+                from: 0.0,
+                sweep: TAU,
+            },
+            Shape::Arc(c, r, from, to) => Piece::Arc {
+                c,
+                r,
+                from,
+                sweep: (to - from).min(TAU),
+            },
             Shape::Free(ref c) => Piece::whole(c),
         }
     }
@@ -49,7 +68,11 @@ impl Piece {
     /// A spline from its start to its end.
     pub fn whole(c: &Rc<Flat>) -> Piece {
         let (from, to) = c.range();
-        Piece::Free { c: c.clone(), from, to }
+        Piece::Free {
+            c: c.clone(),
+            from,
+            to,
+        }
     }
 
     fn full(&self) -> bool {
@@ -103,7 +126,9 @@ impl Piece {
         match *self {
             Piece::Line(..) => 0.0,
             Piece::Arc { r, sweep, .. } => sweep.signum() / r,
-            Piece::Free { ref c, from, to } => c.curvature(from) * if to < from { -1.0 } else { 1.0 },
+            Piece::Free { ref c, from, to } => {
+                c.curvature(from) * if to < from { -1.0 } else { 1.0 }
+            }
         }
     }
 
@@ -127,8 +152,17 @@ impl Piece {
     pub fn reversed(&self) -> Piece {
         match *self {
             Piece::Line(a, b) => Piece::Line(b, a),
-            Piece::Arc { c, r, from, sweep } => Piece::Arc { c, r, from: from + sweep, sweep: -sweep },
-            Piece::Free { ref c, from, to } => Piece::Free { c: c.clone(), from: to, to: from },
+            Piece::Arc { c, r, from, sweep } => Piece::Arc {
+                c,
+                r,
+                from: from + sweep,
+                sweep: -sweep,
+            },
+            Piece::Free { ref c, from, to } => Piece::Free {
+                c: c.clone(),
+                from: to,
+                to: from,
+            },
         }
     }
 
@@ -253,7 +287,10 @@ impl Piece {
             Piece::Free { ref c, from, to } => {
                 for u in c.zeros(&|p| (p[0] - o[0]) * d[1] - (p[1] - o[1]) * d[0], None) {
                     let p = c.at(u);
-                    out.push(((p[0] - o[0]) * d[0] + (p[1] - o[1]) * d[1], (u - from) / (to - from)));
+                    out.push((
+                        (p[0] - o[0]) * d[0] + (p[1] - o[1]) * d[1],
+                        (u - from) / (to - from),
+                    ));
                 }
             }
         }
@@ -262,7 +299,12 @@ impl Piece {
     /// (min x, min y, max x, max y) of the curve it lies on, a little more or exactly.
     fn bounds(&self) -> [f64; 4] {
         match *self {
-            Piece::Line(a, b) => [a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1])],
+            Piece::Line(a, b) => [
+                a[0].min(b[0]),
+                a[1].min(b[1]),
+                a[0].max(b[0]),
+                a[1].max(b[1]),
+            ],
             Piece::Arc { c, r, .. } => [c[0] - r, c[1] - r, c[0] + r, c[1] + r],
             Piece::Free { ref c, .. } => c.bbox,
         }
@@ -345,7 +387,11 @@ fn meet(p: &Piece, q: &Piece, touch: f64) -> Vec<V2> {
             }
             if d <= (r1 - r2).abs() + touch {
                 // one inside the other, touching on the far side of the smaller one's centre
-                let k = if r1 > r2 { (r1 + d + r2) / 2.0 } else { -(r1 + r2 - d) / 2.0 };
+                let k = if r1 > r2 {
+                    (r1 + d + r2) / 2.0
+                } else {
+                    -(r1 + r2 - d) / 2.0
+                };
                 return vec![[c1[0] + u[0] * k, c1[1] + u[1] * k]];
             }
             let x = (d * d + r1 * r1 - r2 * r2) / (2.0 * d);
@@ -371,7 +417,13 @@ fn inside(pieces: &[Piece], p: V2) -> bool {
             piece.hits(p, d, &mut hits);
         }
         // the end of a piece is the start of the next: counted there
-        if hits.iter().filter(|(t, s)| *t > 0.0 && (0.0..1.0).contains(s)).count() % 2 == 1 {
+        if hits
+            .iter()
+            .filter(|(t, s)| *t > 0.0 && (0.0..1.0).contains(s))
+            .count()
+            % 2
+            == 1
+        {
             votes += 1;
         }
     }
@@ -473,7 +525,8 @@ pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, u
             [b[0] - reach, b[1] - reach, b[2] + reach, b[3] + reach]
         })
         .collect();
-    let apart = |a: &[f64; 4], b: &[f64; 4]| a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3];
+    let apart =
+        |a: &[f64; 4], b: &[f64; 4]| a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3];
     crate::budget::spend(prims.len() * prims.len() / 64);
     for i in 0..prims.len() {
         for j in 0..prims.len() {
@@ -515,7 +568,10 @@ pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, u
         c.dedup_by(|b, a| a.1 == b.1 && (b.0 - a.0) * p.length() <= 4.0 * tol);
         if p.full() {
             let first = c[0];
-            if c.len() > 1 && c[c.len() - 1].1 == first.1 && (1.0 - c[c.len() - 1].0) * p.length() <= 4.0 * tol {
+            if c.len() > 1
+                && c[c.len() - 1].1 == first.1
+                && (1.0 - c[c.len() - 1].0) * p.length() <= 4.0 * tol
+            {
                 c.pop();
             }
             c.push((first.0 + 1.0, first.1));
@@ -533,7 +589,11 @@ pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, u
                 continue;
             }
             same.push(mid);
-            edges.push(Edge { piece: part, from: w[0].1, to: w[1].1 });
+            edges.push(Edge {
+                piece: part,
+                from: w[0].1,
+                to: w[1].1,
+            });
         }
     }
 
@@ -541,9 +601,19 @@ pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, u
     // counter-clockwise by the direction they leave in, then by how they bend
     let half = |h: usize| {
         let e = &edges[h / 2];
-        if h % 2 == 0 { e.piece.clone() } else { e.piece.reversed() }
+        if h % 2 == 0 {
+            e.piece.clone()
+        } else {
+            e.piece.reversed()
+        }
     };
-    let origin = |h: usize| if h % 2 == 0 { edges[h / 2].from } else { edges[h / 2].to };
+    let origin = |h: usize| {
+        if h % 2 == 0 {
+            edges[h / 2].from
+        } else {
+            edges[h / 2].to
+        }
+    };
     let mut around: Vec<Vec<(f64, f64, usize)>> = vec![Vec::new(); vertices.len()];
     for h in 0..2 * edges.len() {
         let piece = half(h);
@@ -559,7 +629,9 @@ pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, u
         // start after the widest gap, so that equal directions are neighbours in the list
         let n = list.len();
         let gap = |k: usize| (list[(k + 1) % n].0 - list[k].0).rem_euclid(TAU);
-        let widest = (0..n).max_by(|&a, &b| gap(a).total_cmp(&gap(b))).unwrap_or(0);
+        let widest = (0..n)
+            .max_by(|&a, &b| gap(a).total_cmp(&gap(b)))
+            .unwrap_or(0);
         list.rotate_left((widest + 1) % n);
         let mut k = 0;
         while k < n {
@@ -582,7 +654,10 @@ pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, u
         list[(k + list.len() - 1) % list.len()].2
     };
 
-    let sized: Vec<(f64, &Loop)> = loops.iter().map(|l| (loop_area(&l.pieces).abs(), l)).collect();
+    let sized: Vec<(f64, &Loop)> = loops
+        .iter()
+        .map(|l| (loop_area(&l.pieces).abs(), l))
+        .collect();
     let mut done = vec![false; 2 * edges.len()];
     let mut out = Vec::new();
     let mut slivers = 0;
@@ -682,11 +757,16 @@ mod tests {
 
     fn square(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<Shape> {
         let c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-        (0..4).map(|i| Shape::Segment(c[i], c[(i + 1) % 4])).collect()
+        (0..4)
+            .map(|i| Shape::Segment(c[i], c[(i + 1) % 4]))
+            .collect()
     }
 
     fn ring(shapes: &[Shape], outer: bool) -> Loop {
-        Loop { pieces: shapes.iter().map(Piece::of).collect(), outer }
+        Loop {
+            pieces: shapes.iter().map(Piece::of).collect(),
+            outer,
+        }
     }
 
     #[test]
@@ -698,7 +778,10 @@ mod tests {
         assert_eq!(got.len(), 1);
         assert!(hypot(got[0][0] - 5.0, got[0][1] - 5.0) > 2.0);
         // without the hole loop the disc belongs to it too
-        assert_eq!(picks(&curves, &[ring(&curves[..4], true)]).unwrap().len(), 2);
+        assert_eq!(
+            picks(&curves, &[ring(&curves[..4], true)]).unwrap().len(),
+            2
+        );
         // the disc alone
         let got = picks(&curves, &[ring(&hole, true)]).unwrap();
         assert_eq!(got.len(), 1);
@@ -709,7 +792,10 @@ mod tests {
     fn loops_that_overlap_are_one_area() {
         // a rectangle with a circle on each end: five regions, all in the profile
         let mut curves = square(-40.0, -20.0, 40.0, 20.0);
-        let (a, b) = ([Shape::Circle([-40.0, 0.0], 20.0)], [Shape::Circle([40.0, 0.0], 20.0)]);
+        let (a, b) = (
+            [Shape::Circle([-40.0, 0.0], 20.0)],
+            [Shape::Circle([40.0, 0.0], 20.0)],
+        );
         curves.extend(a.clone());
         curves.extend(b.clone());
         let loops = [ring(&a, true), ring(&b, true), ring(&curves[..4], true)];
@@ -772,14 +858,33 @@ mod tests {
         use crate::curve::Nurbs;
         use std::f64::consts::TAU;
         // an ellipse (40 x 20) with a line across it: two regions, both in the profile
-        let ellipse = Rc::new(Flat::new(Nurbs::ellipse([0.0, 0.0], [1.0, 0.0], 40.0, 20.0, 0.0, TAU)));
-        let curves = [Shape::Free(ellipse.clone()), Shape::Segment([0.0, -30.0], [0.0, 30.0])];
-        let outline = Loop { pieces: vec![Piece::whole(&ellipse)], outer: true };
+        let ellipse = Rc::new(Flat::new(Nurbs::ellipse(
+            [0.0, 0.0],
+            [1.0, 0.0],
+            40.0,
+            20.0,
+            0.0,
+            TAU,
+        )));
+        let curves = [
+            Shape::Free(ellipse.clone()),
+            Shape::Segment([0.0, -30.0], [0.0, 30.0]),
+        ];
+        let outline = Loop {
+            pieces: vec![Piece::whole(&ellipse)],
+            outer: true,
+        };
         let got = picks(&curves, &[outline]).unwrap();
         assert_eq!(got.len(), 2, "{got:?}");
-        assert!(got.iter().any(|p| p[0] < -1.0) && got.iter().any(|p| p[0] > 1.0), "{got:?}");
+        assert!(
+            got.iter().any(|p| p[0] < -1.0) && got.iter().any(|p| p[0] > 1.0),
+            "{got:?}"
+        );
         for p in &got {
-            assert!((p[0] / 40.0).powi(2) + (p[1] / 20.0).powi(2) < 1.0, "{got:?}");
+            assert!(
+                (p[0] / 40.0).powi(2) + (p[1] / 20.0).powi(2) < 1.0,
+                "{got:?}"
+            );
         }
         // a parabola over a line: one region, between the two
         let arch = Rc::new(Flat::new(Nurbs {
@@ -788,8 +893,14 @@ mod tests {
             weights: vec![],
             points: vec![[0.0, 0.0], [5.0, 10.0], [10.0, 0.0]],
         }));
-        let curves = [Shape::Free(arch.clone()), Shape::Segment([10.0, 0.0], [0.0, 0.0])];
-        let outline = Loop { pieces: curves.iter().map(Piece::of).collect(), outer: true };
+        let curves = [
+            Shape::Free(arch.clone()),
+            Shape::Segment([10.0, 0.0], [0.0, 0.0]),
+        ];
+        let outline = Loop {
+            pieces: curves.iter().map(Piece::of).collect(),
+            outer: true,
+        };
         let got = picks(&curves, &[outline]).unwrap();
         assert_eq!(got.len(), 1, "{got:?}");
         let (x, y) = (got[0][0], got[0][1]);
@@ -802,8 +913,14 @@ mod tests {
         let b = [Shape::Circle([0.0, 0.0], 28.575)];
         let curves = [a[0].clone(), b[0].clone()];
         let loops = [
-            Loop { pieces: vec![Piece::of(&a[0]).reversed()], outer: true },
-            Loop { pieces: vec![Piece::of(&b[0]).reversed()], outer: true },
+            Loop {
+                pieces: vec![Piece::of(&a[0]).reversed()],
+                outer: true,
+            },
+            Loop {
+                pieces: vec![Piece::of(&b[0]).reversed()],
+                outer: true,
+            },
         ];
         assert_eq!(picks(&curves, &loops).unwrap().len(), 2);
     }

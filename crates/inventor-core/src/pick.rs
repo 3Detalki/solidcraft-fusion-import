@@ -44,7 +44,14 @@ pub fn face_point(solid: &Solid, face: &Face) -> Option<V3> {
             }
             _ => nearest(surface, p)?,
         };
-        Some((q, if face.forward { normal } else { mul(normal, -1.0) }))
+        Some((
+            q,
+            if face.forward {
+                normal
+            } else {
+                mul(normal, -1.0)
+            },
+        ))
     };
     let mut curves: Vec<usize> = Vec::new();
     // places on the edges: the point and the direction into the face
@@ -169,7 +176,11 @@ mod tests {
                     }
                 }
             }
-            assert!(picked * 10 >= solid.faces.len() * 9, "{name}: {picked} of {}", solid.faces.len());
+            assert!(
+                picked * 10 >= solid.faces.len() * 9,
+                "{name}: {picked} of {}",
+                solid.faces.len()
+            );
         }
     }
 }

@@ -563,7 +563,9 @@ impl<'a> Reader<'a> {
     fn numbers(&mut self, per_item: usize) -> Result<Vec<f64>, Error> {
         let (count, room, size) = (self.u32()? as usize, self.u32()? as usize, self.u32()?);
         if size != 8 || room < count || count * per_item * 8 > self.c.data.len() {
-            return err(format!("an array of {count} items of {size} bytes with room for {room}"));
+            return err(format!(
+                "an array of {count} items of {size} bytes with room for {room}"
+            ));
         }
         (0..count * per_item).map(|_| self.f64()).collect()
     }
@@ -578,7 +580,15 @@ impl<'a> Reader<'a> {
         self.f64()?;
         self.skip(8)?;
         let range = [self.f64()?, self.f64()?];
-        Ok((Nurbs { degree, knots, weights, points }, range))
+        Ok((
+            Nurbs {
+                degree,
+                knots,
+                weights,
+                points,
+            },
+            range,
+        ))
     }
 
     /// A reader positioned `distance` bytes before the end of the node.
@@ -1082,7 +1092,11 @@ fn decode(type_id: &str, r: &mut Reader) -> Result<Option<Body>, Error> {
             // u32 0, an empty list of kind 7, a u32, a boolean (none on a rail)
             r.skip(20)?;
             r.done()?;
-            Body::LoftSection { condition, weight, angle }
+            Body::LoftSection {
+                condition,
+                weight,
+                angle,
+            }
         }
         LOFT_SECTION_PATCH => {
             r.head_a()?;
@@ -1151,7 +1165,10 @@ fn decode(type_id: &str, r: &mut Reader) -> Result<Option<Body>, Error> {
                     let refs: Vec<u32> = std::iter::once(u(q - 8))
                         .chain((0..n).map(|i| u(q + 4 + 8 * i)))
                         .collect();
-                    if refs.iter().all(|r| r & 0x8000_0000 != 0 && r & 0x7FFF_FFFF == refs[0] & 0x7FFF_FFFF) {
+                    if refs
+                        .iter()
+                        .all(|r| r & 0x8000_0000 != 0 && r & 0x7FFF_FFFF == refs[0] & 0x7FFF_FFFF)
+                    {
                         found.push((u(q - 8) & 0x7FFF_FFFF, u(q - 4)));
                     }
                 }
@@ -1333,7 +1350,10 @@ pub struct Model<'a> {
 impl<'a> Model<'a> {
     /// The bytes of the first node of the type `type_id`, decoded or not.
     pub fn bytes_of(&self, type_id: &str) -> Option<&'a [u8]> {
-        self.raw.iter().find(|n| n.type_id == type_id).map(|n| n.data.as_slice())
+        self.raw
+            .iter()
+            .find(|n| n.type_id == type_id)
+            .map(|n| n.data.as_slice())
     }
 
     pub fn new(raw: &'a [RawNode], layout: &'a Layout) -> Self {
@@ -1420,7 +1440,10 @@ impl<'a> Model<'a> {
             return None;
         }
         let mut r = Reader::new(&n.data, self.layout).at_end(24).ok()?;
-        let v = (0..3).map(|_| r.f64()).collect::<Result<Vec<_>, _>>().ok()?;
+        let v = (0..3)
+            .map(|_| r.f64())
+            .collect::<Result<Vec<_>, _>>()
+            .ok()?;
         Some(three(&v))
     }
 
@@ -1566,7 +1589,11 @@ mod tests {
         let data = (0..hex.len() / 2)
             .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap())
             .collect();
-        RawNode { number: 1, type_id: type_id.into(), data }
+        RawNode {
+            number: 1,
+            type_id: type_id.into(),
+            data,
+        }
     }
 
     /// The nodes of sketch curves, put together here field by field (FORMAT.md "Ellipses and
@@ -1599,7 +1626,11 @@ mod tests {
             d.extend([2, 0, 0, 0x30, 0, 0, 0, 0]);
         }
         d.extend(tail);
-        RawNode { number: 1, type_id: type_id.into(), data: d }
+        RawNode {
+            number: 1,
+            type_id: type_id.into(),
+            data: d,
+        }
     }
 
     fn numbers(count: u32, values: &[f64]) -> Vec<u8> {
@@ -1649,7 +1680,12 @@ mod tests {
                 construction: true,
                 reference: true,
             };
-            assert_eq!(m.get(1).map(|r| &r.body), Some(&want), "{year}: {:?}", m.failed);
+            assert_eq!(
+                m.get(1).map(|r| &r.body),
+                Some(&want),
+                "{year}: {:?}",
+                m.failed
+            );
             assert_eq!(m.get(1).and_then(|r| r.index), Some(7));
 
             // a spline with fit points: two handles, the order of its points, 8 bytes, the curve
@@ -1665,25 +1701,50 @@ mod tests {
             let spline = |curve: Option<Nurbs>, stored: u32| Body::Spline {
                 sketch: 0x20,
                 points: vec![0x21, 0x22],
-                range: if curve.is_some() { [0.0, 1.0] } else { [0.0; 2] },
+                range: if curve.is_some() {
+                    [0.0, 1.0]
+                } else {
+                    [0.0; 2]
+                },
                 curve,
                 stored,
                 construction: true,
                 reference: true,
             };
-            assert_eq!(m.get(1).map(|r| &r.body), Some(&spline(Some(curve.clone()), 0)), "{year}: {:?}", m.failed);
+            assert_eq!(
+                m.get(1).map(|r| &r.body),
+                Some(&spline(Some(curve.clone()), 0)),
+                "{year}: {:?}",
+                m.failed
+            );
 
             // any other curve: in the node (kind 4), or in the store under a number (kind 5)
-            let mut tail = [4u32, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+            let mut tail = [4u32, 0, 0]
+                .iter()
+                .flat_map(|v| v.to_le_bytes())
+                .collect::<Vec<u8>>();
             tail.extend(spline_block());
             tail.extend(numbers(0, &[]));
             let raw = [curve_node(CURVE, year, &tail)];
             let m = Model::new(&raw, &layout);
-            assert_eq!(m.get(1).map(|r| &r.body), Some(&spline(Some(curve.clone()), 0)), "{year}: {:?}", m.failed);
-            let tail: Vec<u8> = [5u32, 0, 0x850].iter().flat_map(|v| v.to_le_bytes()).collect();
+            assert_eq!(
+                m.get(1).map(|r| &r.body),
+                Some(&spline(Some(curve.clone()), 0)),
+                "{year}: {:?}",
+                m.failed
+            );
+            let tail: Vec<u8> = [5u32, 0, 0x850]
+                .iter()
+                .flat_map(|v| v.to_le_bytes())
+                .collect();
             let raw = [curve_node(CURVE, year, &tail)];
             let m = Model::new(&raw, &layout);
-            assert_eq!(m.get(1).map(|r| &r.body), Some(&spline(None, 0x850)), "{year}: {:?}", m.failed);
+            assert_eq!(
+                m.get(1).map(|r| &r.body),
+                Some(&spline(None, 0x850)),
+                "{year}: {:?}",
+                m.failed
+            );
         }
     }
 
@@ -1700,7 +1761,11 @@ mod tests {
         for (year, hex, copies) in cases {
             let (raw, layout) = ([node(LEFT_OUT_COPIES, hex)], Layout::for_year(year));
             let m = Model::new(&raw, &layout);
-            assert_eq!(m.get(1).map(|r| &r.body), Some(&Body::LeftOutCopies { copies }), "{year}");
+            assert_eq!(
+                m.get(1).map(|r| &r.body),
+                Some(&Body::LeftOutCopies { copies }),
+                "{year}"
+            );
         }
     }
 
@@ -1719,7 +1784,11 @@ mod tests {
         for (year, hex, bodies) in cases {
             let (raw, layout) = ([node(BODIES, hex)], Layout::for_year(year));
             let m = Model::new(&raw, &layout);
-            assert_eq!(m.get(1).map(|r| &r.body), Some(&Body::Bodies { bodies }), "{year}");
+            assert_eq!(
+                m.get(1).map(|r| &r.body),
+                Some(&Body::Bodies { bodies }),
+                "{year}"
+            );
         }
     }
     /// The list of sections, one section and the node that ties it to its patch, from
@@ -1742,14 +1811,23 @@ mod tests {
                 (vec![87, 97], (85, 88, 89), (87, 82)),
             ),
         ];
-        for (year, list, section, tie, (sections, (condition, weight, angle), (of, patch))) in cases {
+        for (year, list, section, tie, (sections, (condition, weight, angle), (of, patch))) in cases
+        {
             let layout = Layout::for_year(year);
             let raw = [node(LOFT_SECTIONS, list)];
-            assert_eq!(Model::new(&raw, &layout).get(1).map(|r| &r.body), Some(&Body::LoftSections { sections }), "{year}");
+            assert_eq!(
+                Model::new(&raw, &layout).get(1).map(|r| &r.body),
+                Some(&Body::LoftSections { sections }),
+                "{year}"
+            );
             let raw = [node(LOFT_SECTION, section)];
             assert_eq!(
                 Model::new(&raw, &layout).get(1).map(|r| &r.body),
-                Some(&Body::LoftSection { condition, weight, angle }),
+                Some(&Body::LoftSection {
+                    condition,
+                    weight,
+                    angle
+                }),
                 "{year}"
             );
             let raw = [node(LOFT_SECTION_PATCH, tie)];

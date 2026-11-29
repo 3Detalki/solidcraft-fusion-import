@@ -168,7 +168,10 @@ pub fn refused_loss(name: &str, reason: &str) -> Loss {
     Loss {
         severity: "dropped",
         subject: name.to_string(),
-        message: format!("feature {name} is left out: SolidCraft could not build it ({})", short(reason)),
+        message: format!(
+            "feature {name} is left out: SolidCraft could not build it ({})",
+            short(reason)
+        ),
         code: "feature-refused",
     }
 }
@@ -192,7 +195,10 @@ pub fn refused_sketch_loss(name: &str, reason: &str) -> Loss {
     Loss {
         severity: "dropped",
         subject: name.to_string(),
-        message: format!("sketch {name} is left out: SolidCraft refused a part of it ({})", short(reason)),
+        message: format!(
+            "sketch {name} is left out: SolidCraft refused a part of it ({})",
+            short(reason)
+        ),
         code: "sketch-refused",
     }
 }
@@ -291,7 +297,9 @@ impl Checked {
     pub fn checked(&self) -> oracle::Checked {
         match &self.compared {
             Compared::NoReference(_) => oracle::Checked::NoReference,
-            Compared::NoSolid(got) if oracle::builds_solid(got.as_ref()) => oracle::Checked::SolidWhereNone,
+            Compared::NoSolid(got) if oracle::builds_solid(got.as_ref()) => {
+                oracle::Checked::SolidWhereNone
+            }
             Compared::NoSolid(_) => oracle::Checked::NoSolid,
             Compared::Solid { verdict, .. } => oracle::Checked::Compared(*verdict),
             Compared::Failed(_) | Compared::Skipped => oracle::Checked::Failed,
@@ -320,7 +328,11 @@ impl Checked {
             (_, Compared::Skipped) => return oracle::Given::ExactBodyUnchecked,
             _ => {}
         }
-        oracle::given(self.checked(), !self.lost_that_count().is_empty(), self.part.import_only())
+        oracle::given(
+            self.checked(),
+            !self.lost_that_count().is_empty(),
+            self.part.import_only(),
+        )
     }
 }
 
@@ -333,7 +345,10 @@ pub fn failed_features(reply: &Value) -> Vec<(u64, String, String)> {
         .filter_map(|f| {
             Some((
                 f.get("id")?.as_u64()?,
-                f.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+                f.get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
                 f.get("error")?.as_str()?.to_string(),
             ))
         })
@@ -348,7 +363,10 @@ pub fn unmeasured_bodies(reply: &Value) -> Vec<(String, String)> {
         .flatten()
         .filter_map(|b| {
             Some((
-                b.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+                b.get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
                 b.get("error")?.as_str()?.to_string(),
             ))
         })
@@ -397,7 +415,9 @@ impl Written {
 
     /// The step with the document id `id`.
     fn step(&self, id: u64) -> Option<&Step> {
-        self.part.steps.get(usize::try_from(id).ok()?.checked_sub(1)?)
+        self.part
+            .steps
+            .get(usize::try_from(id).ok()?.checked_sub(1)?)
     }
 }
 
@@ -435,7 +455,8 @@ impl Run<'_> {
         } else {
             return true;
         };
-        self.stopped.get_or_insert_with(|| format!("{undone}: {why}"));
+        self.stopped
+            .get_or_insert_with(|| format!("{undone}: {why}"));
         false
     }
 
@@ -446,7 +467,9 @@ impl Run<'_> {
         self.host.open(&written.document, &written.bytes)?;
         let reply = self.host.look(after);
         // a design that cannot be looked at took its time all the same
-        let ms = reply.as_ref().map_or(self.history_ms, |r| Budget::time(timeline_ms(r), written.bytes.len()));
+        let ms = reply.as_ref().map_or(self.history_ms, |r| {
+            Budget::time(timeline_ms(r), written.bytes.len())
+        });
         self.spent.ms += ms;
         if reply.is_ok() && after.is_none() {
             self.history_ms = ms;
@@ -470,7 +493,11 @@ impl Run<'_> {
         let mut bad = |run: &mut Run<'_>, id: u64| {
             // a look at a design that is open already is cheap: a twentieth is booked
             run.spent.ms += run.history_ms / 20.0;
-            let found = run.host.look(Some(id)).ok().and_then(|r| unmeasured_bodies(&r).into_iter().next());
+            let found = run
+                .host
+                .look(Some(id))
+                .ok()
+                .and_then(|r| unmeasured_bodies(&r).into_iter().next());
             let is = found.is_some();
             if let Some((_, error)) = found {
                 reason = Some(error);
@@ -521,7 +548,11 @@ impl Run<'_> {
         // the body the file had after the fillet, as SolidCraft measures it
         let proof = Budget::proof(self.solid_bytes) + Budget::staging(self.solid_bytes);
         let undone = format!("fillet {fillet} was not asked of SolidCraft another way");
-        if !self.affords(Budget::time_of_solid(self.solid_bytes) + self.history_ms, proof + Budget::design(written.bytes.len()), &undone) {
+        if !self.affords(
+            Budget::time_of_solid(self.solid_bytes) + self.history_ms,
+            proof + Budget::design(written.bytes.len()),
+            &undone,
+        ) {
             return None;
         }
         self.spent.fuel += Budget::proof(self.solid_bytes);
@@ -531,13 +562,19 @@ impl Run<'_> {
         let reply = self.host.solid(&body.step, false);
         self.spent.ms += reply
             .as_ref()
-            .map_or(Budget::time_of_solid(body.step.len()), |r| Budget::time(timeline_ms(r), body.step.len()));
+            .map_or(Budget::time_of_solid(body.step.len()), |r| {
+                Budget::time(timeline_ms(r), body.step.len())
+            });
         let want = Measure::from_reply(&reply.ok()?)
             .filter(|m| oracle::unusable(m, body.solids, body.faces).is_empty())?
             .with_pieces(body.pieces);
         for way in ways {
             // the design asked that way is about as long as the one before
-            if !self.affords(self.history_ms, Budget::design(written.bytes.len()), &undone) {
+            if !self.affords(
+                self.history_ms,
+                Budget::design(written.bytes.len()),
+                &undone,
+            ) {
                 return None;
             }
             let Some(part) = written.part.with_fillet_asked(&fillet, way) else {
@@ -556,9 +593,13 @@ impl Run<'_> {
             let Ok(cut) = self.open(&other, Some(Written::id(end))) else {
                 continue;
             };
-            let built = failed_features(&cut).iter().all(|(id, _, _)| *id > Written::id(end));
+            let built = failed_features(&cut)
+                .iter()
+                .all(|(id, _, _)| *id > Written::id(end));
             // equal, or as equal as a body with approximated faces can be shown to be
-            let equal = oracle::verdict(&want, Measure::from_reply(&cut).as_ref(), &body.tolerance).0 != Verdict::Differs;
+            let equal = oracle::verdict(&want, Measure::from_reply(&cut).as_ref(), &body.tolerance)
+                .0
+                != Verdict::Differs;
             if built && unmeasured_bodies(&cut).is_empty() && equal {
                 let reply = self.host.look(None).ok()?;
                 self.history_ms = Budget::time(timeline_ms(&reply), other.bytes.len());
@@ -599,14 +640,24 @@ fn without(part: &Part, out: &[(usize, Why)]) -> (Part, Vec<LeftOut>) {
     part.steps = kept;
     for l in left.iter().filter(|l| !l.sketch) {
         // the feature of that name is no longer carried over
-        let note = part.features.iter_mut().find(|f| f.name == l.name && f.lost.is_none());
+        let note = part
+            .features
+            .iter_mut()
+            .find(|f| f.name == l.name && f.lost.is_none());
         if let Some(note) = note {
             note.lost = Some(match &l.why {
-                Why::Refused(reason) => format!("SolidCraft could not build it ({})", short(reason)),
-                Why::Unmeasured(reason) => {
-                    format!("SolidCraft cannot measure the body it leaves ({})", short(reason))
+                Why::Refused(reason) => {
+                    format!("SolidCraft could not build it ({})", short(reason))
                 }
-                Why::Needs(other) => format!("it is built from {other}, which SolidCraft could not build"),
+                Why::Unmeasured(reason) => {
+                    format!(
+                        "SolidCraft cannot measure the body it leaves ({})",
+                        short(reason)
+                    )
+                }
+                Why::Needs(other) => {
+                    format!("it is built from {other}, which SolidCraft could not build")
+                }
             });
         }
     }
@@ -615,7 +666,12 @@ fn without(part: &Part, out: &[(usize, Why)]) -> (Part, Vec<LeftOut>) {
 
 /// The history opened and looked at, then helped: see the module's text. `reply` is the
 /// first look at `written`.
-fn helped(run: &mut Run<'_>, mut written: Written, mut reply: Value, checked: &mut Checked) -> (Written, Value) {
+fn helped(
+    run: &mut Run<'_>,
+    mut written: Written,
+    mut reply: Value,
+    checked: &mut Checked,
+) -> (Written, Value) {
     let mut asked: Vec<String> = Vec::new();
     let mut probed = false;
     loop {
@@ -662,16 +718,27 @@ fn helped(run: &mut Run<'_>, mut written: Written, mut reply: Value, checked: &m
         let (part, left) = without(&written.part, &out);
         let other = Written::new(part, run.name);
         checked.left_out.extend(left);
-        let undone = "the design without the features SolidCraft could not build was not opened again";
+        let undone =
+            "the design without the features SolidCraft could not build was not opened again";
         // what is left took its time before, and a feature that fails can take long to fail
         let timeline = reply.get("timeline").and_then(Value::as_array);
         let kept: f64 = timeline
             .into_iter()
             .flatten()
-            .filter(|f| other.part.steps.iter().any(|s| Some(s.name()) == f.get("name").and_then(Value::as_str)))
+            .filter(|f| {
+                other
+                    .part
+                    .steps
+                    .iter()
+                    .any(|s| Some(s.name()) == f.get("name").and_then(Value::as_str))
+            })
             .filter_map(|f| f.get("ms").and_then(Value::as_f64))
             .sum();
-        if !run.affords(Budget::time(kept, other.bytes.len()), Budget::staging(other.bytes.len()), undone) {
+        if !run.affords(
+            Budget::time(kept, other.bytes.len()),
+            Budget::staging(other.bytes.len()),
+            undone,
+        ) {
             // written it is, whatever it cost: it is the design without what is known to fail
             written = other;
             checked.looked_at = false;
@@ -729,7 +796,9 @@ pub fn check(
     };
     let finish = |mut checked: Checked, written: Written, compared: Compared| {
         checked.losses = written.losses;
-        checked.losses.extend(checked.left_out.iter().map(LeftOut::loss));
+        checked
+            .losses
+            .extend(checked.left_out.iter().map(LeftOut::loss));
         checked.part = written.part;
         checked.document = written.document;
         checked.compared = compared;
@@ -761,13 +830,19 @@ pub fn check(
         let solid = run.host.solid(&r.step, true);
         run.spent.ms += solid
             .as_ref()
-            .map_or(Budget::time_of_solid(r.step.len()), |s| Budget::time(timeline_ms(s), r.step.len()));
+            .map_or(Budget::time_of_solid(r.step.len()), |s| {
+                Budget::time(timeline_ms(s), r.step.len())
+            });
         match solid {
             Err(e) => Err(format!("the stored solid could not be measured: {e}")),
-            Ok(s) => Measure::from_reply(&s).ok_or_else(|| "SolidCraft finds no body in the stored solid".to_string()),
+            Ok(s) => Measure::from_reply(&s)
+                .ok_or_else(|| "SolidCraft finds no body in the stored solid".to_string()),
         }
     });
-    let first = run.host.open(&written.document, &written.bytes).and_then(|()| run.host.look(None));
+    let first = run
+        .host
+        .open(&written.document, &written.bytes)
+        .and_then(|()| run.host.look(None));
     let reply = match first {
         Ok(reply) => reply,
         Err(error) => {
@@ -843,8 +918,18 @@ pub fn planned(
     after: &mut dyn FnMut(u32) -> Result<Reference, Vec<String>>,
 ) -> Checked {
     let mut checked = match plan.level {
-        Level::Full | Level::NoProofs => check(part, document, name, reference, host, after, Budget::PLUGIN),
-        Level::NoHelps => check(part, document, name, reference, host, after, Budget::NO_HELPS),
+        Level::Full | Level::NoProofs => {
+            check(part, document, name, reference, host, after, Budget::PLUGIN)
+        }
+        Level::NoHelps => check(
+            part,
+            document,
+            name,
+            reference,
+            host,
+            after,
+            Budget::NO_HELPS,
+        ),
         Level::ExactBody | Level::SketchesOnly => {
             let compared = match reference {
                 _ if plan.level == Level::SketchesOnly => Compared::Skipped,
@@ -891,7 +976,9 @@ pub fn too_large_loss(plan: &budget::Plan) -> Option<Loss> {
 /// they did.
 pub fn stopped_loss(checked: &Checked) -> Option<Loss> {
     let why = checked.stopped.as_ref()?;
-    let message = format!("The check of the rebuilt history did less than it does when it has the time: {why}");
+    let message = format!(
+        "The check of the rebuilt history did less than it does when it has the time: {why}"
+    );
     Some(Loss {
         severity: "info",
         subject: "feature history".into(),
@@ -991,12 +1078,17 @@ mod tests {
 
     /// The features of the design `d` up to the id `after`, as a timeline; `error` gives the
     /// error of a feature.
-    fn timeline(d: &Value, after: Option<u64>, error: impl Fn(&Value) -> Option<&'static str>) -> Vec<Value> {
+    fn timeline(
+        d: &Value,
+        after: Option<u64>,
+        error: impl Fn(&Value) -> Option<&'static str>,
+    ) -> Vec<Value> {
         let features = d["features"].as_array().unwrap().iter();
         features
             .filter(|f| after.map_or(true, |a| f["id"].as_u64().unwrap() <= a))
             .map(|f| {
-                let mut t = json!({ "id": f["id"], "name": f["name"], "type": f["type"], "ms": 10.0 });
+                let mut t =
+                    json!({ "id": f["id"], "name": f["name"], "type": f["type"], "ms": 10.0 });
                 if let Some(e) = error(f) {
                     t["error"] = json!(e);
                 }
@@ -1006,7 +1098,9 @@ mod tests {
     }
 
     fn built(timeline: &[Value], name: &str) -> bool {
-        timeline.iter().any(|t| t["name"] == name && t.get("error").is_none())
+        timeline
+            .iter()
+            .any(|t| t["name"] == name && t.get("error").is_none())
     }
 
     fn sample(feature: Option<u32>, edges: usize) -> Part {
@@ -1033,13 +1127,23 @@ mod tests {
         };
         let document = document::write(&part, "plate");
         let mut after = |_: u32| after.clone().map(stored);
-        let checked = check(part, document, "plate", &Ok(stored(100)), &mut host, &mut after, budget);
+        let checked = check(
+            part,
+            document,
+            "plate",
+            &Ok(stored(100)),
+            &mut host,
+            &mut after,
+            budget,
+        );
         (checked, host.opened)
     }
 
     /// The plate is 100 mm³ and the fillet takes 4 off; SolidCraft refuses the fillet.
     fn refuses_the_fillet(d: &Value, after: Option<u64>) -> Result<Value, String> {
-        let timeline = timeline(d, after, |f| (f["type"] == "fillet").then_some("no edge at the point\nmore"));
+        let timeline = timeline(d, after, |f| {
+            (f["type"] == "fillet").then_some("no edge at the point\nmore")
+        });
         Ok(json!({ "bodies": [body(100.0)], "timeline": timeline }))
     }
 
@@ -1048,7 +1152,10 @@ mod tests {
     /// same part, but for the place of the loss in the list.
     #[test]
     fn a_fillet_asked_another_way_is_the_converters() {
-        let path = format!("{}/../../tests/fixtures/bar.ipt", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../tests/fixtures/bar.ipt",
+            env!("CARGO_MANIFEST_DIR")
+        );
         let data = std::fs::read(path).unwrap();
         let part = crate::import(&data, None).unwrap();
         let fillets: Vec<&Fillet> = part
@@ -1068,7 +1175,8 @@ mod tests {
                     continue;
                 };
                 split += usize::from(way == FilletWay::EdgeByEdge);
-                let mut there = crate::import_with(&data, None, &[], &[(fillet.name.clone(), way)]).unwrap();
+                let mut there =
+                    crate::import_with(&data, None, &[], &[(fillet.name.clone(), way)]).unwrap();
                 assert_eq!(here.steps, there.steps, "{} {way:?}", fillet.name);
                 let key = |l: &Loss| (l.subject.clone(), l.code, l.message.clone());
                 here.losses.sort_by_key(key);
@@ -1081,25 +1189,50 @@ mod tests {
 
     #[test]
     fn a_refused_feature_is_left_out_and_named() {
-        let (checked, opened) = run(sample(None, 1), refuses_the_fillet, Err(vec![]), Budget::NONE);
+        let (checked, opened) = run(
+            sample(None, 1),
+            refuses_the_fillet,
+            Err(vec![]),
+            Budget::NONE,
+        );
         assert_eq!(opened, 2, "the history, and the history without the fillet");
         assert_eq!(
             checked.left_out,
-            [LeftOut { name: "Fillet1".into(), sketch: false, why: Why::Refused("no edge at the point\nmore".into()) }]
+            [LeftOut {
+                name: "Fillet1".into(),
+                sketch: false,
+                why: Why::Refused("no edge at the point\nmore".into())
+            }]
         );
         let features = checked.document["features"].as_array().unwrap();
         assert!(features.iter().all(|f| f["type"] != "fillet"));
         assert!(checked.part.steps.iter().all(|s| s.name() != "Fillet1"));
         let loss = checked.losses.last().unwrap();
-        assert_eq!((loss.code, loss.severity, loss.subject.as_str()), ("feature-refused", "dropped", "Fillet1"));
+        assert_eq!(
+            (loss.code, loss.severity, loss.subject.as_str()),
+            ("feature-refused", "dropped", "Fillet1")
+        );
         assert_eq!(loss.message, "feature Fillet1 is left out: SolidCraft could not build it (no edge at the point\nmore)");
-        assert!(checked.part.features.iter().any(|f| f.name == "Fillet1" && f.lost.is_some()));
+        assert!(checked
+            .part
+            .features
+            .iter()
+            .any(|f| f.name == "Fillet1" && f.lost.is_some()));
         // the design that is handed out holds no failed feature, and the lost one is named
         assert!(checked.failed.is_empty() && checked.looked_at && checked.stopped.is_none());
         assert_eq!(checked.lost_that_count(), ["Fillet1"]);
-        assert!(matches!(&checked.compared, Compared::Solid { verdict: Verdict::Exact, .. }));
+        assert!(matches!(
+            &checked.compared,
+            Compared::Solid {
+                verdict: Verdict::Exact,
+                ..
+            }
+        ));
         assert_eq!(checked.given(), oracle::Given::ExactBodyLost);
-        assert_eq!(facts(&checked)["left_out"][0], json!({ "name": "Fillet1", "why": "refused", "error": "no edge at the point" }));
+        assert_eq!(
+            facts(&checked)["left_out"][0],
+            json!({ "name": "Fillet1", "why": "refused", "error": "no edge at the point" })
+        );
     }
 
     #[test]
@@ -1115,7 +1248,11 @@ mod tests {
         };
         let (checked, opened) = run(sample(None, 1), says, Err(vec![]), Budget::NONE);
         assert_eq!(opened, 2);
-        let left: Vec<(&str, &Why)> = checked.left_out.iter().map(|l| (l.name.as_str(), &l.why)).collect();
+        let left: Vec<(&str, &Why)> = checked
+            .left_out
+            .iter()
+            .map(|l| (l.name.as_str(), &l.why))
+            .collect();
         assert_eq!(
             left,
             [
@@ -1125,11 +1262,21 @@ mod tests {
             ]
         );
         let codes: Vec<&str> = checked.losses.iter().map(|l| l.code).collect();
-        assert_eq!(codes, ["sketch-refused", "feature-refused", "feature-refused"]);
+        assert_eq!(
+            codes,
+            ["sketch-refused", "feature-refused", "feature-refused"]
+        );
         assert!(checked.document["features"].as_array().unwrap().is_empty());
         // without the sketch alone, the extrusion would go too
         let (_, left) = without(&sample(None, 1), &[(0, Why::Refused("x".into()))]);
-        assert_eq!(left[1], LeftOut { name: "Extrusion1".into(), sketch: false, why: Why::Needs("Sketch1".into()) });
+        assert_eq!(
+            left[1],
+            LeftOut {
+                name: "Extrusion1".into(),
+                sketch: false,
+                why: Why::Needs("Sketch1".into())
+            }
+        );
         assert_eq!(left.len(), 2);
     }
 
@@ -1138,9 +1285,14 @@ mod tests {
     fn builds_the_picked(off: f64) -> impl FnMut(&Value, Option<u64>) -> Result<Value, String> {
         move |d, after| {
             let timeline = timeline(d, after, |f| {
-                (f["type"] == "fillet" && f.get("tangent_chain").is_none()).then_some("the chain cannot be rounded")
+                (f["type"] == "fillet" && f.get("tangent_chain").is_none())
+                    .then_some("the chain cannot be rounded")
             });
-            let volume = if built(&timeline, "Fillet1") { 100.0 - off } else { 100.0 };
+            let volume = if built(&timeline, "Fillet1") {
+                100.0 - off
+            } else {
+                100.0
+            };
             Ok(json!({ "bodies": [body(volume)], "timeline": timeline }))
         }
     }
@@ -1149,67 +1301,151 @@ mod tests {
     fn a_fillet_asked_another_way_is_kept_when_its_body_is_the_files() {
         // the file's body after the fillet is 96 mm³, and so is the final solid
         let part = sample(Some(7), 2);
-        let mut host = Stub { says: builds_the_picked(4.0), open: Value::Null, opened: 0 };
+        let mut host = Stub {
+            says: builds_the_picked(4.0),
+            open: Value::Null,
+            opened: 0,
+        };
         let document = document::write(&part, "plate");
         let mut asked = Vec::new();
         let mut after = |feature: u32| {
             asked.push(feature);
             Ok(stored(96))
         };
-        let checked = check(part, document, "plate", &Ok(stored(96)), &mut host, &mut after, Budget::NONE);
+        let checked = check(
+            part,
+            document,
+            "plate",
+            &Ok(stored(96)),
+            &mut host,
+            &mut after,
+            Budget::NONE,
+        );
         assert_eq!(asked, [7]);
-        assert_eq!(checked.ways, [("Fillet1".to_string(), FilletWay::PickedOnly)]);
+        assert_eq!(
+            checked.ways,
+            [("Fillet1".to_string(), FilletWay::PickedOnly)]
+        );
         assert!(checked.left_out.is_empty() && checked.failed.is_empty());
-        assert!(matches!(&checked.part.steps[2], Step::Fillet(Fillet { tangent_chain: false, .. })));
-        assert_eq!(checked.document["features"][2]["tangent_chain"], json!(false));
-        assert!(checked.part.losses.iter().any(|l| l.code == "fillet-way" && l.severity == "degraded"));
-        assert!(matches!(&checked.compared, Compared::Solid { verdict: Verdict::Exact, .. }));
+        assert!(matches!(
+            &checked.part.steps[2],
+            Step::Fillet(Fillet {
+                tangent_chain: false,
+                ..
+            })
+        ));
+        assert_eq!(
+            checked.document["features"][2]["tangent_chain"],
+            json!(false)
+        );
+        assert!(checked
+            .part
+            .losses
+            .iter()
+            .any(|l| l.code == "fillet-way" && l.severity == "degraded"));
+        assert!(matches!(
+            &checked.compared,
+            Compared::Solid {
+                verdict: Verdict::Exact,
+                ..
+            }
+        ));
         assert_eq!(checked.given(), oracle::Given::HistoryExact);
-        assert_eq!(host.opened, 2, "the history, and the history with the fillet asked the other way");
+        assert_eq!(
+            host.opened, 2,
+            "the history, and the history with the fillet asked the other way"
+        );
     }
 
     #[test]
     fn a_fillet_way_that_is_not_proven_is_not_kept() {
         // SolidCraft builds a fillet from the picked edges, but not the file's: 90, not 96
-        let (checked, opened) = run(sample(Some(7), 2), builds_the_picked(10.0), Ok(96), Budget::NONE);
+        let (checked, opened) = run(
+            sample(Some(7), 2),
+            builds_the_picked(10.0),
+            Ok(96),
+            Budget::NONE,
+        );
         assert!(checked.ways.is_empty());
         assert_eq!(checked.left_out.len(), 1);
-        assert_eq!(checked.left_out[0].why, Why::Refused("the chain cannot be rounded".into()));
+        assert_eq!(
+            checked.left_out[0].why,
+            Why::Refused("the chain cannot be rounded".into())
+        );
         // picked only, edge by edge (refused: no tangent_chain key), then without the fillet
         assert_eq!(opened, 4);
         assert!(checked.part.losses.iter().all(|l| l.code != "fillet-way"));
         // nor when the file has no readable body of that moment
-        let (checked, opened) = run(sample(Some(7), 2), builds_the_picked(4.0), Err(vec!["no".into()]), Budget::NONE);
+        let (checked, opened) = run(
+            sample(Some(7), 2),
+            builds_the_picked(4.0),
+            Err(vec!["no".into()]),
+            Budget::NONE,
+        );
         assert!(checked.ways.is_empty() && checked.left_out.len() == 1);
         assert_eq!(opened, 2);
         // nor a fillet of which the file's feature is not known
-        let (checked, _) = run(sample(None, 2), builds_the_picked(4.0), Ok(96), Budget::NONE);
+        let (checked, _) = run(
+            sample(None, 2),
+            builds_the_picked(4.0),
+            Ok(96),
+            Budget::NONE,
+        );
         assert!(checked.ways.is_empty() && checked.left_out.len() == 1);
     }
 
     #[test]
     fn a_used_up_budget_ends_the_helps_with_a_design() {
         for budget in [
-            Budget { rounds: 0, ..Budget::NONE },
-            Budget { ms: 1.0, ..Budget::NONE },
-            Budget { fuel: 1.0, ..Budget::NONE },
+            Budget {
+                rounds: 0,
+                ..Budget::NONE
+            },
+            Budget {
+                ms: 1.0,
+                ..Budget::NONE
+            },
+            Budget {
+                fuel: 1.0,
+                ..Budget::NONE
+            },
         ] {
             let (checked, opened) = run(sample(Some(7), 2), builds_the_picked(4.0), Ok(96), budget);
             assert_eq!(opened, 1, "the history alone");
             assert!(checked.ways.is_empty());
             // what is known to fail is left out and named all the same, and said not to be looked at
             assert_eq!(checked.left_out.len(), 1);
-            assert!(checked.document["features"].as_array().unwrap().iter().all(|f| f["type"] != "fillet"));
+            assert!(checked.document["features"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|f| f["type"] != "fillet"));
             assert!(checked.failed.is_empty() && !checked.looked_at);
             assert!(checked.losses.iter().any(|l| l.code == "feature-refused"));
             let item = stopped_loss(&checked).unwrap();
             assert_eq!((item.code, item.severity), ("check-stopped", "info"));
-            assert!(item.message.contains("fillet Fillet1 was not asked of SolidCraft another way"), "{}", item.message);
+            assert!(
+                item.message
+                    .contains("fillet Fillet1 was not asked of SolidCraft another way"),
+                "{}",
+                item.message
+            );
             assert_eq!(checked.given(), oracle::Given::ExactBodyLost);
         }
         // nothing to help: nothing is said
-        let (checked, opened) = run(sample(None, 1), |d, a| Ok(json!({ "bodies": [body(100.0)], "timeline": timeline(d, a, |_| None) })), Err(vec![]), Budget { rounds: 0, ..Budget::NONE });
-        assert_eq!((opened, checked.stopped.is_none(), checked.given()), (1, true, oracle::Given::HistoryExact));
+        let (checked, opened) = run(
+            sample(None, 1),
+            |d, a| Ok(json!({ "bodies": [body(100.0)], "timeline": timeline(d, a, |_| None) })),
+            Err(vec![]),
+            Budget {
+                rounds: 0,
+                ..Budget::NONE
+            },
+        );
+        assert_eq!(
+            (opened, checked.stopped.is_none(), checked.given()),
+            (1, true, oracle::Given::HistoryExact)
+        );
     }
 
     #[test]
@@ -1227,7 +1463,14 @@ mod tests {
             Ok(json!({ "bodies": bodies, "timeline": timeline }))
         };
         let (checked, _) = run(sample(None, 1), says, Err(vec![]), Budget::NONE);
-        assert_eq!(checked.left_out[0], LeftOut { name: "Extrusion1".into(), sketch: false, why: Why::Unmeasured("the body has no volume".into()) });
+        assert_eq!(
+            checked.left_out[0],
+            LeftOut {
+                name: "Extrusion1".into(),
+                sketch: false,
+                why: Why::Unmeasured("the body has no volume".into())
+            }
+        );
         assert!(checked.losses.iter().any(|l| l.message.starts_with("feature Extrusion1 is left out: SolidCraft built it without an error, but cannot measure the body it leaves (")));
         assert!(checked.unmeasured.is_empty());
     }
@@ -1235,15 +1478,38 @@ mod tests {
     #[test]
     fn no_reference_and_a_history_that_cannot_be_opened_end_with_the_design() {
         let part = sample(None, 1);
-        let mut host = Stub { says: |_: &Value, _| Err("no".to_string()), open: Value::Null, opened: 0 };
+        let mut host = Stub {
+            says: |_: &Value, _| Err("no".to_string()),
+            open: Value::Null,
+            opened: 0,
+        };
         let mut after = |_: u32| Err(vec![]);
         let document = || document::write(&part, "plate");
         let blocked = Err(vec!["a face is not read".to_string()]);
-        let checked = check(part.clone(), document(), "plate", &blocked, &mut host, &mut after, Budget::NONE);
+        let checked = check(
+            part.clone(),
+            document(),
+            "plate",
+            &blocked,
+            &mut host,
+            &mut after,
+            Budget::NONE,
+        );
         assert_eq!((host.opened, &checked.document), (0, &document().json));
         assert_eq!(checked.given(), oracle::Given::HistoryNoReference);
-        let checked = check(part.clone(), document(), "plate", &Ok(stored(100)), &mut host, &mut after, Budget::NONE);
-        assert_eq!(checked.compared, Compared::Failed("the history could not be measured: no".into()));
+        let checked = check(
+            part.clone(),
+            document(),
+            "plate",
+            &Ok(stored(100)),
+            &mut host,
+            &mut after,
+            Budget::NONE,
+        );
+        assert_eq!(
+            checked.compared,
+            Compared::Failed("the history could not be measured: no".into())
+        );
         assert_eq!(checked.document, document().json);
     }
 }

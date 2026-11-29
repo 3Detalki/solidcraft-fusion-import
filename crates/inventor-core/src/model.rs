@@ -102,7 +102,10 @@ pub enum SolidEffect {
 impl SolidEffect {
     /// Whether it is proven that the feature left every solid of the part as it was.
     pub fn unchanged(&self) -> bool {
-        matches!(self, SolidEffect::NoStep | SolidEffect::NoSolidChanged | SolidEffect::FacesDivided)
+        matches!(
+            self,
+            SolidEffect::NoStep | SolidEffect::NoSolidChanged | SolidEffect::FacesDivided
+        )
     }
 
     /// As written in the reports (`solid`): `unchanged`, `changed` or `not known`.
@@ -228,28 +231,42 @@ impl Loss {
             "part-history-items" => "Items of the parts' own histories",
             "part-history-differs" => "Part as its stored solid: the history does not match",
             "part-history-lost-features" => "Part as its stored solid: a feature was lost",
-            "part-history-combined" => "Part as its stored solid: the history fails beside the other parts",
-            "part-history-over-budget" => "Part as its stored solid: no time or memory left for its history",
-            "part-history-unchecked" => "Part as its stored solid: the history could not be checked",
+            "part-history-combined" => {
+                "Part as its stored solid: the history fails beside the other parts"
+            }
+            "part-history-over-budget" => {
+                "Part as its stored solid: no time or memory left for its history"
+            }
+            "part-history-unchecked" => {
+                "Part as its stored solid: the history could not be checked"
+            }
             "part-history-bodies" => "Part as its stored solid: its features name bodies",
             "part-history-unread" => "Part as its stored solid: the history could not be read",
             "part-history-none" => "Part whose history is a body brought in whole",
             "part-history-cancelled" => "Part as its stored solid: the import was ended",
             "assembly-constraints" => "Constraints and joints of the assembly",
             "assembly-constraint-not-imported" => "Assembly constraint not imported",
-            "assembly-constraints-nested" => "Constraints and joints inside sub-assemblies not imported",
-            "assembly-constraint-not-satisfied" => "Assembly constraint that does not hold in the file",
+            "assembly-constraints-nested" => {
+                "Constraints and joints inside sub-assemblies not imported"
+            }
+            "assembly-constraint-not-satisfied" => {
+                "Assembly constraint that does not hold in the file"
+            }
             "assembly-constraint-suppressed" => "Suppressed assembly constraint",
             "assembly-constraint-refused" => "Assembly constraint SolidCraft does not make",
             "assembly-joint-limits" => "Joint written without its limits",
-            "assembly-joint-value" => "Joint written where its parts stand, not at its stored value",
+            "assembly-joint-value" => {
+                "Joint written where its parts stand, not at its stored value"
+            }
             "assembly-features" => "Features of the assembly that cannot be read",
             "assembly-feature-not-imported" => "Assembly feature not imported",
             "assembly-feature-as-solid" => "Assembly feature placed as the solid it made",
             "assembly-weld-as-solid" => "Weld placed as part of the weldment's bead solid",
             "weld-beads-not-placed" => "Weld beads of a weldment not placed",
             "assembly-reference-geometry" => "Work geometry and sketches of the assembly",
-            "assembly-work-geometry" => "Work geometry of the assembly as fixed construction geometry",
+            "assembly-work-geometry" => {
+                "Work geometry of the assembly as fixed construction geometry"
+            }
             "assembly-properties" => "Assembly properties not imported",
             _ => "Not carried over",
         }
@@ -678,7 +695,11 @@ impl Fillet {
         match way {
             FilletWay::EdgeByEdge if self.edges.len() > 1 => {
                 let each = self.edges.iter().enumerate().map(|(i, &edge)| Fillet {
-                    name: if i == 0 { name.clone() } else { format!("{name} edge {}", i + 1) },
+                    name: if i == 0 {
+                        name.clone()
+                    } else {
+                        format!("{name} edge {}", i + 1)
+                    },
                     edges: vec![edge],
                     radius: self.radius.clone(),
                     tangent_chain: true,
@@ -695,7 +716,13 @@ impl Fillet {
                 let said = format!(
                     "{name} rounds exactly the edges the file names and not those that run on smoothly from them: SolidCraft could not build it with them; the body after it was measured equal to the file's body after the fillet"
                 );
-                Some((vec![Fillet { tangent_chain: false, ..self.clone() }], said))
+                Some((
+                    vec![Fillet {
+                        tangent_chain: false,
+                        ..self.clone()
+                    }],
+                    said,
+                ))
             }
         }
     }
@@ -716,7 +743,8 @@ impl Part {
         };
         let (each, said) = asked.asked(way)?;
         let mut part = self.clone();
-        part.steps.splice(at..=at, each.into_iter().map(Step::Fillet));
+        part.steps
+            .splice(at..=at, each.into_iter().map(Step::Fillet));
         part.losses.push(Loss {
             severity: "degraded",
             subject: fillet.to_string(),
@@ -755,12 +783,21 @@ impl Step {
             Step::Extrude(s) => vec![&s.sketch],
             Step::Revolve(s) => vec![&s.sketch],
             Step::Sweep(s) => vec![&s.sketch, &s.path_sketch],
-            Step::Loft(s) => s.sections.iter().map(|section| section.sketch.as_str()).collect(),
+            Step::Loft(s) => s
+                .sections
+                .iter()
+                .map(|section| section.sketch.as_str())
+                .collect(),
             Step::Hole(s) => s.points.iter().map(|(sketch, _)| sketch.as_str()).collect(),
             Step::Mirror(s) => s.features.iter().map(String::as_str).collect(),
             Step::Pattern(s) => s.features.iter().map(String::as_str).collect(),
             Step::Remove(s) => vec![&s.split],
-            Step::Sketch(_) | Step::Fillet(_) | Step::Chamfer(_) | Step::Import(_) | Step::Shell(_) | Step::Split(_) => Vec::new(),
+            Step::Sketch(_)
+            | Step::Fillet(_)
+            | Step::Chamfer(_)
+            | Step::Import(_)
+            | Step::Shell(_)
+            | Step::Split(_) => Vec::new(),
         }
     }
 }
@@ -821,9 +858,15 @@ pub struct Chamfer {
 pub enum HoleForm {
     Plain,
     /// Parameters: diameter and depth of the wider cylinder at the start.
-    Counterbore { diameter: String, depth: String },
+    Counterbore {
+        diameter: String,
+        depth: String,
+    },
     /// Parameters: diameter of the cone at the start and its full angle.
-    Countersink { diameter: String, angle: String },
+    Countersink {
+        diameter: String,
+        angle: String,
+    },
 }
 
 /// Where a hole ends.

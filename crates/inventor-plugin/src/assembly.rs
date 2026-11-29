@@ -23,7 +23,8 @@ use crate::{refuse, run, CHUNK};
 
 /// Whether the file SolidCraft hands over is an assembly, by its name.
 pub fn is_assembly(name: &str) -> bool {
-    name.rsplit_once('.').is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("iam"))
+    name.rsplit_once('.')
+        .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("iam"))
 }
 
 /// The host's `source` interface. `inventor_core::finder::HostSource` asks it only what it
@@ -57,7 +58,11 @@ struct Pieces<F: FnMut(&[u8]) -> Result<(), String>> {
 
 impl<F: FnMut(&[u8]) -> Result<(), String>> Pieces<F> {
     fn new(give: F) -> Self {
-        Pieces { piece: Vec::with_capacity(CHUNK), give, bytes: 0 }
+        Pieces {
+            piece: Vec::with_capacity(CHUNK),
+            give,
+            bytes: 0,
+        }
     }
 
     fn pass(&mut self) -> std::io::Result<()> {
@@ -104,7 +109,8 @@ struct Evaluate;
 impl assembly_check::Host for Evaluate {
     fn open(&mut self, design: &Value) -> Result<Value, String> {
         evaluate::reset();
-        Pieces::new(|piece| evaluate::stage(piece).map_err(|e| format!("{e:?}"))).document(design)?;
+        Pieces::new(|piece| evaluate::stage(piece).map_err(|e| format!("{e:?}")))
+            .document(design)?;
         let mut features = run("document.inspect", r#"{"bodies":false}"#)?;
         let bodies = run("inspect.measure", r#"{"names_only":true}"#)?;
         Ok(json!({ "timeline": features["timeline"].take(), "body_count": bodies["body_count"] }))
@@ -114,7 +120,8 @@ impl assembly_check::Host for Evaluate {
     /// timeline is rolled to the end, not when it is opened (WORKING-NOTES).
     fn settle(&mut self, design: &Value) -> Result<Value, String> {
         evaluate::reset();
-        Pieces::new(|piece| evaluate::stage(piece).map_err(|e| format!("{e:?}"))).document(design)?;
+        Pieces::new(|piece| evaluate::stage(piece).map_err(|e| format!("{e:?}")))
+            .document(design)?;
         run("timeline.roll_to", "{}")?;
         let mut measured = run("inspect.measure", "{}")?;
         let bodies: Vec<Value> = measured["bodies"].as_array_mut().into_iter().flatten().map(|b| json!({ "name": b["name"].take(), "center_of_mass": b["center_of_mass"].take() })).collect();
@@ -141,7 +148,11 @@ struct Parts;
 impl assembly_history::Hosts for Parts {
     fn with(&mut self, name: &str, check: &mut dyn FnMut(&mut dyn inventor_core::selfcheck::Host)) {
         evaluate::reset();
-        check(&mut crate::Evaluate { exact: None, name, rolled: false });
+        check(&mut crate::Evaluate {
+            exact: None,
+            name,
+            rolled: false,
+        });
     }
 
     fn cancelled(&mut self) -> bool {
@@ -160,8 +171,12 @@ impl assembly_check::Host for EachPart {
         let mut timeline = Vec::new();
         for feature in design["features"].as_array().into_iter().flatten() {
             evaluate::reset();
-            let alone = inventor_core::document::body_only(feature["step"].as_str().unwrap_or(""), feature["name"].as_str().unwrap_or(""));
-            Pieces::new(|piece| evaluate::stage(piece).map_err(|e| format!("{e:?}"))).document(&alone)?;
+            let alone = inventor_core::document::body_only(
+                feature["step"].as_str().unwrap_or(""),
+                feature["name"].as_str().unwrap_or(""),
+            );
+            Pieces::new(|piece| evaluate::stage(piece).map_err(|e| format!("{e:?}")))
+                .document(&alone)?;
             let features = run("document.inspect", r#"{"bodies":false}"#)?;
             let mut first = features["timeline"][0].clone();
             first["id"] = feature["id"].clone();
@@ -179,7 +194,10 @@ fn counted_facts(counted: &std::cell::RefCell<Vec<[f64; 4]>>) -> Value {
     #[cfg(feature = "probe-alloc")]
     {
         let mut rows = counted.borrow().clone();
-        rows.push(crate::counting::take(1_000_000, core::arch::wasm32::memory_size(0) as f64 / 16.0));
+        rows.push(crate::counting::take(
+            1_000_000,
+            core::arch::wasm32::memory_size(0) as f64 / 16.0,
+        ));
         return json!(rows);
     }
     #[allow(unreachable_code)]
@@ -200,8 +218,17 @@ fn memory_now() -> f64 {
 /// the mapping file beside the assembly, which holds for every part of it.
 /// `content`: what the parts come in as (the option `content`; `said`: its title and the
 /// choice's, for the report when the parts are their solids on request).
-pub fn import(file: &FileInfo, properties: iprops::Options, _options: &Value, content: Content, said: &str) -> Result<String, PluginError> {
-    let reach = PluginReach { source: HostSource::new(Files, &file.name, file.size), top: Vec::new() };
+pub fn import(
+    file: &FileInfo,
+    properties: iprops::Options,
+    _options: &Value,
+    content: Content,
+    said: &str,
+) -> Result<String, PluginError> {
+    let reach = PluginReach {
+        source: HostSource::new(Files, &file.name, file.size),
+        top: Vec::new(),
+    };
     let at = vec![file.name.clone()];
     #[cfg(all(feature = "probe", target_arch = "wasm32"))]
     let grew: std::cell::RefCell<Vec<(usize, f64)>> = Default::default();
@@ -249,23 +276,44 @@ pub fn import(file: &FileInfo, properties: iprops::Options, _options: &Value, co
     }
     // other limits than the released ones (the copy of the manifest must ask for the same)
     #[cfg(feature = "probe")]
-    if let (Some(fuel), Some(mib)) = (_options["probe_fuel"].as_str().and_then(|f| f.parse::<f64>().ok()), _options["probe_memory_mib"].as_str().and_then(|m| m.parse::<f64>().ok())) {
-        reading.limits = Some(budget::Limits { fuel, memory: mib * 1048576.0, ..budget::Limits::PLUGIN });
+    if let (Some(fuel), Some(mib)) = (
+        _options["probe_fuel"]
+            .as_str()
+            .and_then(|f| f.parse::<f64>().ok()),
+        _options["probe_memory_mib"]
+            .as_str()
+            .and_then(|m| m.parse::<f64>().ok()),
+    ) {
+        reading.limits = Some(budget::Limits {
+            fuel,
+            memory: mib * 1048576.0,
+            ..budget::Limits::PLUGIN
+        });
     }
     // files the host did not give although it named them
     let mut said = || {
         #[cfg(all(feature = "probe", target_arch = "wasm32"))]
-        grew.borrow_mut().push((999_999, core::arch::wasm32::memory_size(0) as f64 / 16.0));
+        grew.borrow_mut()
+            .push((999_999, core::arch::wasm32::memory_size(0) as f64 / 16.0));
         #[cfg(all(feature = "probe-alloc", target_arch = "wasm32"))]
-        counted.borrow_mut().push(crate::counting::take(999_999, core::arch::wasm32::memory_size(0) as f64 / 16.0));
+        counted.borrow_mut().push(crate::counting::take(
+            999_999,
+            core::arch::wasm32::memory_size(0) as f64 / 16.0,
+        ));
         let trouble = reach.source.trouble();
-        let item = |all: &[String]| Loss {
+        let item = |all: &[String]| {
+            Loss {
             severity: "degraded",
             subject: "files".into(),
             message: format!("SolidCraft did not give the plugin {} file(s) it asked for; their parts are left out: {}", all.len(), all.join("; ")),
             code: "files-unread",
+        }
         };
-        Some(trouble).filter(|t| !t.is_empty()).map(|t| item(&t)).into_iter().collect()
+        Some(trouble)
+            .filter(|t| !t.is_empty())
+            .map(|t| item(&t))
+            .into_iter()
+            .collect()
     };
     control::progress(0.02, "Reading the assembly");
     let mut whole = Evaluate;
@@ -279,7 +327,25 @@ pub fn import(file: &FileInfo, properties: iprops::Options, _options: &Value, co
         Some("each") => host = Some(&mut each),
         _ => {}
     }
-    let mut imported = assembly_import::import(&at, &reach, None, &mut reading, host, "the check is switched off", &Budget::PLUGIN, &mut said).map_err(|why| refuse("file", format!("{} cannot be read as an Inventor assembly ({why})", file.name)))?;
+    let mut imported = assembly_import::import(
+        &at,
+        &reach,
+        None,
+        &mut reading,
+        host,
+        "the check is switched off",
+        &Budget::PLUGIN,
+        &mut said,
+    )
+    .map_err(|why| {
+        refuse(
+            "file",
+            format!(
+                "{} cannot be read as an Inventor assembly ({why})",
+                file.name
+            ),
+        )
+    })?;
     evaluate::reset();
     if control::cancelled() {
         return Err(PluginError::Cancelled);
@@ -296,7 +362,9 @@ pub fn import(file: &FileInfo, properties: iprops::Options, _options: &Value, co
         return Err(refuse("probe", format!("PROBE{facts}")));
     }
     control::progress(0.9, "Writing the design");
-    let bytes = Pieces::new(|piece| design::write(piece).map_err(|e| format!("{e:?}"))).document(&imported.checked.written.json).map_err(PluginError::Trap)?;
+    let bytes = Pieces::new(|piece| design::write(piece).map_err(|e| format!("{e:?}")))
+        .document(&imported.checked.written.json)
+        .map_err(PluginError::Trap)?;
     log::log(
         log::Level::Info,
         &format!(

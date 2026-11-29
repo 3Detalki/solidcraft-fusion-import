@@ -237,16 +237,31 @@ impl Surface {
         let hypot = |a: f64, b: f64| (a * a + b * b).sqrt();
         match *self {
             Surface::Plane { origin, normal, .. } => Some(dot(sub(p, origin), normal).abs()),
-            Surface::Cone { centre, axis, major, radius, ratio, sine, cosine } => {
+            Surface::Cone {
+                centre,
+                axis,
+                major,
+                radius,
+                ratio,
+                sine,
+                cosine,
+            } => {
                 let d = sub(p, centre);
                 let h = dot(d, axis);
                 let across = sub(d, mul(axis, h));
                 if ratio != 1.0 {
-                    let (x, y) = (dot(across, major), dot(across, crate::geom::cross(axis, major)));
+                    let (x, y) = (
+                        dot(across, major),
+                        dot(across, crate::geom::cross(axis, major)),
+                    );
                     let (a, b) = (radius.abs(), (radius * ratio).abs());
                     let value = (x / a).powi(2) + (y / b).powi(2) - 1.0;
                     let slope = 2.0 * hypot(x / (a * a), y / (b * b));
-                    return Some(if slope > 0.0 { value.abs() / slope } else { a.min(b) });
+                    return Some(if slope > 0.0 {
+                        value.abs() / slope
+                    } else {
+                        a.min(b)
+                    });
                 }
                 let length = hypot(sine, cosine);
                 let at = radius.abs() + h * sine / cosine;
@@ -256,7 +271,13 @@ impl Surface {
                 let d = sub(p, centre);
                 Some((dot(d, d).sqrt() - radius.abs()).abs())
             }
-            Surface::Torus { centre, axis, major, minor, .. } => {
+            Surface::Torus {
+                centre,
+                axis,
+                major,
+                minor,
+                ..
+            } => {
                 let d = sub(p, centre);
                 let h = dot(d, axis);
                 let across = sub(d, mul(axis, h));
@@ -961,7 +982,8 @@ impl Parsed {
     fn with_history<'a>(&self, node: &'a [u8]) -> Result<(Stream<'a>, &[State]), Blocked> {
         let behind = self.behind.get_or_init(|| {
             let mut p = self.behind_at;
-            let (records, definitions, history) = scan(node, &mut p, true, &mut self.names.borrow_mut())?;
+            let (records, definitions, history) =
+                scan(node, &mut p, true, &mut self.names.borrow_mut())?;
             Ok(Behind {
                 records,
                 definitions,
@@ -995,7 +1017,11 @@ fn records(node: &[u8]) -> Result<Stream<'_>, Blocked> {
 fn records_and_history(node: &[u8]) -> Result<(Stream<'_>, Vec<State>), Blocked> {
     let parsed = Parsed::of(node)?;
     let stream = parsed.with_history(node)?.0;
-    let history = parsed.behind.into_inner().and_then(Result::ok).map(|b| b.history);
+    let history = parsed
+        .behind
+        .into_inner()
+        .and_then(Result::ok)
+        .map(|b| b.history);
     Ok((stream, history.unwrap_or_default()))
 }
 
@@ -1546,8 +1572,7 @@ impl<'a> Reader<'a> {
         tolerant: &str,
         read: impl FnOnce(&mut Fields<'a>, bool) -> Field<T>,
     ) -> Result<T, Stop> {
-        let is_tolerant =
-            self.stream.records.get(number).map(|r| &*r.name) == Some(tolerant);
+        let is_tolerant = self.stream.records.get(number).map(|r| &*r.name) == Some(tolerant);
         let name = if is_tolerant { tolerant } else { plain };
         self.decode(number, name, |f| read(f, is_tolerant))
     }
@@ -1985,13 +2010,23 @@ impl<'a> Reader<'a> {
                         }
                     }
                     let wide = sag + reach;
-                    (points, [[lo[0] - wide, lo[1] - wide, lo[2] - wide], [hi[0] + wide, hi[1] + wide, hi[2] + wide]])
+                    (
+                        points,
+                        [
+                            [lo[0] - wide, lo[1] - wide, lo[2] - wide],
+                            [hi[0] + wide, hi[1] + wide, hi[2] + wide],
+                        ],
+                    )
                 });
             }
             for &i in &edges {
                 for &j in &edges {
                     let (a, b) = (&self.out.edges[i], &self.out.edges[j]);
-                    if i == j || [a.start, a.end].iter().any(|v| *v == b.start || *v == b.end) {
+                    if i == j
+                        || [a.start, a.end]
+                            .iter()
+                            .any(|v| *v == b.start || *v == b.end)
+                    {
                         continue;
                     }
                     let ((pa, ba), (pb, bb)) = (&along[&i], &along[&j]);
@@ -2025,15 +2060,30 @@ impl<'a> Reader<'a> {
             return Vec::new();
         }
         // the knots inside the edge, on a closed curve those of the next turns too
-        let turn = |t: f64| if *closed { ((t - first) / period).floor() } else { 0.0 };
+        let turn = |t: f64| {
+            if *closed {
+                ((t - first) / period).floor()
+            } else {
+                0.0
+            }
+        };
         let mut breaks = vec![lo, hi];
         let mut k = turn(lo);
         while k <= turn(hi) && breaks.len() < 4 * knots.len() + 2 {
-            breaks.extend(knots.iter().map(|t| t + k * period).filter(|t| *t > lo && *t < hi));
+            breaks.extend(
+                knots
+                    .iter()
+                    .map(|t| t + k * period)
+                    .filter(|t| *t > lo && *t < hi),
+            );
             k += 1.0;
         }
         breaks.sort_by(f64::total_cmp);
-        let spans: Vec<(f64, f64)> = breaks.windows(2).map(|w| (w[0], w[1])).filter(|(a, b)| b > a).collect();
+        let spans: Vec<(f64, f64)> = breaks
+            .windows(2)
+            .map(|w| (w[0], w[1]))
+            .filter(|(a, b)| b > a)
+            .collect();
         let stride = spans.len().div_ceil(SPANS_MOST).max(1);
         let mut out = Vec::new();
         for (a, b) in spans.into_iter().step_by(stride) {
@@ -2392,7 +2442,11 @@ impl<'a> Reader<'a> {
                     for &(e, _) in uses {
                         let edge = &self.out.edges[e];
                         let ends = [self.out.points[edge.start], self.out.points[edge.end]];
-                        for p in ends.into_iter().chain(self.edge_points_in(e, OFF_SAMPLES).0).chain(self.edge_span_points(e)) {
+                        for p in ends
+                            .into_iter()
+                            .chain(self.edge_points_in(e, OFF_SAMPLES).0)
+                            .chain(self.edge_span_points(e))
+                        {
                             off = off.max(surface.distance(p).unwrap_or(0.0));
                         }
                     }
@@ -2981,7 +3035,9 @@ pub fn read_as_made_in(parsed: &Parsed, node: &[u8], id: i32) -> Result<Solid, B
     // the newest step that made a body with this identifier
     let made = history.iter().enumerate().find_map(|(i, state)| {
         state.changes.iter().find_map(|&change| match change {
-            (None, Some(n)) if stream.records.get(n).and_then(|r| body_id(stream.data, r)) == Some(id) => {
+            (None, Some(n))
+                if stream.records.get(n).and_then(|r| body_id(stream.data, r)) == Some(id) =>
+            {
                 Some((i, n))
             }
             _ => None,
@@ -2998,7 +3054,9 @@ pub fn read_as_made_in(parsed: &Parsed, node: &[u8], id: i32) -> Result<Solid, B
             if let (Some(before), Some(after)) = change {
                 let (Some(copy), Some(slot)) = (own.get(before), stream.records.get_mut(after))
                 else {
-                    return Err(Blocked::one("malformed history (record outside the stream)"));
+                    return Err(Blocked::one(
+                        "malformed history (record outside the stream)",
+                    ));
                 };
                 *slot = copy.clone();
             }
@@ -3051,7 +3109,11 @@ fn shelled_by(stream: &Stream<'_>, record: &Record) -> Option<u32> {
 /// (docs/FORMAT.md "Shell" and "The history behind the model"). One [`Solid`] for each body
 /// that can be carried over; bodies that cannot (surfaces, faces the reader stops at) are
 /// left out.
-pub fn read_before_shell(parsed: &Parsed, node: &[u8], feature: u32) -> Result<Vec<Solid>, Blocked> {
+pub fn read_before_shell(
+    parsed: &Parsed,
+    node: &[u8],
+    feature: u32,
+) -> Result<Vec<Solid>, Blocked> {
     let (mut stream, history) = parsed.with_history(node)?;
     let at = history.iter().rposition(|state| {
         state.changes.iter().any(|&change| match change {
@@ -3073,7 +3135,9 @@ pub fn read_before_shell(parsed: &Parsed, node: &[u8], feature: u32) -> Result<V
             if let (Some(before), Some(after)) = change {
                 let (Some(copy), Some(slot)) = (own.get(before), stream.records.get_mut(after))
                 else {
-                    return Err(Blocked::one("malformed history (record outside the stream)"));
+                    return Err(Blocked::one(
+                        "malformed history (record outside the stream)",
+                    ));
                 };
                 *slot = copy.clone();
             }
@@ -3162,7 +3226,9 @@ pub fn read_around(parsed: &Parsed, node: &[u8], feature: u32) -> Result<Around,
                 if let (Some(before), Some(now)) = change {
                     let (Some(copy), Some(slot)) = (own.get(before), stream.records.get_mut(now))
                     else {
-                        return Err(Blocked::one("malformed history (record outside the stream)"));
+                        return Err(Blocked::one(
+                            "malformed history (record outside the stream)",
+                        ));
                     };
                     *slot = copy.clone();
                 }
@@ -3263,8 +3329,11 @@ pub fn read_after(
     for state in &history[..at] {
         for &change in state.changes.iter().rev() {
             if let (Some(before), Some(now)) = change {
-                let (Some(copy), Some(slot)) = (own.get(before), stream.records.get_mut(now)) else {
-                    return Err(Blocked::one("malformed history (record outside the stream)"));
+                let (Some(copy), Some(slot)) = (own.get(before), stream.records.get_mut(now))
+                else {
+                    return Err(Blocked::one(
+                        "malformed history (record outside the stream)",
+                    ));
                 };
                 *slot = copy.clone();
             }
@@ -3437,7 +3506,11 @@ pub fn read_given_edges(node: &[u8], feature: u32) -> Result<Vec<GivenEdge>, Blo
 }
 
 /// As [`read_given_edges`], of a node that is already split (`parsed`).
-pub fn read_given_edges_in(parsed: &Parsed, node: &[u8], feature: u32) -> Result<Vec<GivenEdge>, Blocked> {
+pub fn read_given_edges_in(
+    parsed: &Parsed,
+    node: &[u8],
+    feature: u32,
+) -> Result<Vec<GivenEdge>, Blocked> {
     let own = |stream: &Stream<'_>, r: &Record| blended_by(stream, r) == Some(feature);
     Ok(edges_with_ids(parsed, node, Some(&own))?
         .into_iter()
@@ -3459,7 +3532,11 @@ pub fn read_edges_before(node: &[u8], feature: Option<u32>) -> Result<Vec<IdEdge
 }
 
 /// As [`read_edges_before`], of a node that is already split (`parsed`).
-pub fn read_edges_before_in(parsed: &Parsed, node: &[u8], feature: Option<u32>) -> Result<Vec<IdEdge>, Blocked> {
+pub fn read_edges_before_in(
+    parsed: &Parsed,
+    node: &[u8],
+    feature: Option<u32>,
+) -> Result<Vec<IdEdge>, Blocked> {
     let found = match feature {
         Some(feature) => {
             let own = |stream: &Stream<'_>, r: &Record| named_by(stream, r) == Some(feature);
@@ -3508,7 +3585,9 @@ fn edges_with_ids(
             if let (Some(before), Some(after)) = change {
                 let (Some(copy), Some(slot)) = (own.get(before), stream.records.get_mut(after))
                 else {
-                    return Err(Blocked::one("malformed history (record outside the stream)"));
+                    return Err(Blocked::one(
+                        "malformed history (record outside the stream)",
+                    ));
                 };
                 *slot = copy.clone();
             }
@@ -3519,9 +3598,8 @@ fn edges_with_ids(
     for state in history[undone..].iter().rev() {
         for &change in &state.changes {
             let is_link = |n: usize| {
-                own.get(n).is_some_and(|r| {
-                    r.name == CUSTOM_ATTRIBUTE || r.name.starts_with(MATCHED_TAG)
-                })
+                own.get(n)
+                    .is_some_and(|r| r.name == CUSTOM_ATTRIBUTE || r.name.starts_with(MATCHED_TAG))
             };
             match change {
                 (None, Some(n)) if is_link(n) => {
@@ -3677,9 +3755,10 @@ fn same_records(a: &Solid, b: &Solid) -> bool {
         && a.solids == b.solids
         && a.voids == b.voids
         && a.faces.len() == b.faces.len()
-        && a.faces.iter().zip(&b.faces).all(|(x, y)| {
-            x.surface == y.surface && x.forward == y.forward && x.loops == y.loops
-        })
+        && a.faces
+            .iter()
+            .zip(&b.faces)
+            .all(|(x, y)| x.surface == y.surface && x.forward == y.forward && x.loops == y.loops)
 }
 
 /// A point or vector in whole steps of [`OUTLINE_MM`] or [`OUTLINE_DIRECTION`].
@@ -3728,7 +3807,11 @@ fn curve_key(curve: &Curve) -> (String, bool) {
     match curve {
         Curve::Line { origin, direction } => {
             let turned = against(direction);
-            let d = if turned { mul(*direction, -1.0) } else { *direction };
+            let d = if turned {
+                mul(*direction, -1.0)
+            } else {
+                *direction
+            };
             let foot = sub(*origin, mul(d, dot(*origin, d)));
             (
                 format!(
@@ -3774,7 +3857,8 @@ fn curve_key(curve: &Curve) -> (String, bool) {
 /// cover the region that lies to the left of the outline, and edges of a valid body do not
 /// lie on each other, so the runs are told by their ends (a run without ends is a whole
 /// closed curve).
-type Outline = std::collections::BTreeMap<String, std::collections::BTreeMap<(String, bool), Vec<(Q3, i32)>>>;
+type Outline =
+    std::collections::BTreeMap<String, std::collections::BTreeMap<(String, bool), Vec<(Q3, i32)>>>;
 
 fn outline(s: &Solid) -> Outline {
     use std::collections::BTreeMap;
@@ -3792,7 +3876,8 @@ fn outline(s: &Solid) -> Outline {
             match l {
                 Loop::Vertex(p) => {
                     let at = steps3(s.points[*p], OUTLINE_MM);
-                    *of.entry((format!("point {at:?}"), true, at, at)).or_default() += 1;
+                    *of.entry((format!("point {at:?}"), true, at, at))
+                        .or_default() += 1;
                 }
                 Loop::Edges(edges) => {
                     for &(e, along) in edges {
@@ -3819,7 +3904,10 @@ fn outline(s: &Solid) -> Outline {
         let mut runs: BTreeMap<(String, bool), BTreeMap<Q3, i32>> = BTreeMap::new();
         for ((key, rising, from, to), &n) in &of {
             // the same piece of the curve walked the other way: an edge inside the region
-            let back = of.get(&(key.clone(), !rising, *to, *from)).copied().unwrap_or(0);
+            let back = of
+                .get(&(key.clone(), !rising, *to, *from))
+                .copied()
+                .unwrap_or(0);
             if n <= back {
                 continue;
             }
@@ -3836,7 +3924,8 @@ fn outline(s: &Solid) -> Outline {
     out
 }
 
-const CHANGED_SHAPE: &str = "a step that is or may be its own changed the shape of a solid of the part";
+const CHANGED_SHAPE: &str =
+    "a step that is or may be its own changed the shape of a solid of the part";
 
 /// What the features marked as `wanted` did to the solids of the part (the bodies whose
 /// identifier is in `solid_ids`, as they are at the end), as far as the history kept with
@@ -3884,7 +3973,10 @@ pub fn effects_on_solids_in(
     if !features.iter().any(|f| f.wanted) {
         return vec![None; features.len()];
     }
-    let (mut stream, history) = match parsed.map_err(Blocked::clone).and_then(|p| p.with_history(node)) {
+    let (mut stream, history) = match parsed
+        .map_err(Blocked::clone)
+        .and_then(|p| p.with_history(node))
+    {
         Ok(found) => found,
         Err(blocked) => {
             return all(format!(
@@ -3940,9 +4032,9 @@ pub fn effects_on_solids_in(
     }
     let mut solids: Vec<(usize, usize)> = Vec::new();
     for &id in solid_ids {
-        let found = made.iter().find(|&(n, _)| {
-            !removed.contains(n) && body_id(stream.data, &own[*n]) == Some(id)
-        });
+        let found = made
+            .iter()
+            .find(|&(n, _)| !removed.contains(n) && body_id(stream.data, &own[*n]) == Some(id));
         match found {
             Some((&n, &at)) => solids.push((n, at)),
             None => {
@@ -3965,9 +4057,11 @@ pub fn effects_on_solids_in(
         }
         let nobodys = |i: &usize| !begins[*i];
         asked.push(Some(match (f.index, step_of(f)) {
-            (None, _) => Err("the feature could not be read far enough to find it in the \
+            (None, _) => Err(
+                "the feature could not be read far enough to find it in the \
                               history kept with the stored solid"
-                .into()),
+                    .into(),
+            ),
             (Some(index), Some(own_step)) => {
                 let mut steps: Vec<usize> = (0..own_step)
                     .filter(|i| makers[*i].contains(&index))
@@ -3981,13 +4075,22 @@ pub fn effects_on_solids_in(
                 // newer than the first step of the feature before it, older than that of
                 // the feature after it (the newest step is number 0)
                 let listed = |f: &&Placed| f.listed;
-                let before = features[..place].iter().rev().filter(listed).find_map(step_of);
-                let after = features[place + 1..].iter().filter(listed).find_map(step_of);
+                let before = features[..place]
+                    .iter()
+                    .rev()
+                    .filter(listed)
+                    .find_map(step_of);
+                let after = features[place + 1..]
+                    .iter()
+                    .filter(listed)
+                    .find_map(step_of);
                 let (from, to) = (after.map_or(0, |i| i + 1), before.unwrap_or(history.len()));
                 if after.is_some_and(|a| a >= to) {
-                    Err("the steps of the features around it do not stand in the order of \
+                    Err(
+                        "the steps of the features around it do not stand in the order of \
                          the history"
-                        .into())
+                            .into(),
+                    )
                 } else {
                     Ok((from..to).collect())
                 }
@@ -4079,7 +4182,13 @@ pub fn effects_on_solids_in(
             .changes
             .iter()
             .filter_map(|&change| match change {
-                (Some(n), None) if own.get(n).is_some_and(|r| r.name == "face" || r.name == "point") => Some(n),
+                (Some(n), None)
+                    if own
+                        .get(n)
+                        .is_some_and(|r| r.name == "face" || r.name == "point") =>
+                {
+                    Some(n)
+                }
                 _ => None,
             })
             .collect();
@@ -4091,7 +4200,8 @@ pub fn effects_on_solids_in(
         if lost_some {
             undone = step + 1;
             read.clear();
-            let what = "a step that is or may be its own removed faces or vertices of a solid of the part";
+            let what =
+                "a step that is or may be its own removed faces or vertices of a solid of the part";
             did.insert(step, SolidEffect::Changed(what.into()));
             continue;
         }
@@ -4151,7 +4261,10 @@ struct Links {
 
 impl Links {
     fn of(stream: &Stream<'_>) -> Links {
-        let mut links = Links { from: Vec::with_capacity(stream.records.len() + 1), to: Vec::new() };
+        let mut links = Links {
+            from: Vec::with_capacity(stream.records.len() + 1),
+            to: Vec::new(),
+        };
         for record in &stream.records {
             links.from.push(links.to.len());
             if record.name.ends_with("attrib") {
@@ -4290,7 +4403,10 @@ fn band_between(a: &[V3], b: &[V3], curve: &Curve, reach: f64) -> f64 {
     let near: Vec<f64> = a
         .iter()
         .map(|&p| {
-            let pieces = b.windows(2).map(|w| segment_distance(p, w[0], w[1])).fold(f64::INFINITY, f64::min);
+            let pieces = b
+                .windows(2)
+                .map(|w| segment_distance(p, w[0], w[1]))
+                .fold(f64::INFINITY, f64::min);
             if pieces > reach + sag {
                 f64::INFINITY
             } else if exact {
@@ -4300,14 +4416,20 @@ fn band_between(a: &[V3], b: &[V3], curve: &Curve, reach: f64) -> f64 {
             }
         })
         .collect();
-    near.windows(3).map(|w| w[0].max(w[1]).max(w[2])).fold(f64::INFINITY, f64::min)
+    near.windows(3)
+        .map(|w| w[0].max(w[1]).max(w[2]))
+        .fold(f64::INFINITY, f64::min)
 }
 
 /// The distance (mm) of `p` from the straight piece from `a` to `b`.
 fn segment_distance(p: V3, a: V3, b: V3) -> f64 {
     let ab = sub(b, a);
     let length = dot(ab, ab);
-    let t = if length > 0.0 { (dot(sub(p, a), ab) / length).clamp(0.0, 1.0) } else { 0.0 };
+    let t = if length > 0.0 {
+        (dot(sub(p, a), ab) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let off = sub(p, crate::geom::add(a, mul(ab, t)));
     dot(off, off).sqrt()
 }
@@ -4385,14 +4507,20 @@ impl Reader<'_> {
     /// Every attribute on record `number` as (kind, its whole numbers).
     fn all_names(&self, number: usize) -> Vec<(String, Vec<i32>)> {
         let fields = |n: usize| {
-            self.stream.records.get(n).map(|r| Fields { data: self.stream.data, at: r.fields.start, end: r.fields.end })
+            self.stream.records.get(n).map(|r| Fields {
+                data: self.stream.data,
+                at: r.fields.start,
+                end: r.fields.end,
+            })
         };
         let mut out = Vec::new();
         let mut at = fields(number).and_then(|mut f| f.reference().ok().flatten());
         let mut seen = 0;
         while let Some(a) = at {
             seen += 1;
-            let (Some(record), Some(mut f)) = (self.stream.records.get(a), fields(a)) else { break };
+            let (Some(record), Some(mut f)) = (self.stream.records.get(a), fields(a)) else {
+                break;
+            };
             if seen > self.stream.records.len() || !record.name.ends_with("attrib") {
                 break;
             }
@@ -4405,7 +4533,12 @@ impl Reader<'_> {
                 Ok(next)
             };
             let Ok(next) = head() else { break };
-            let mut kind = record.name.split('-').next().unwrap_or_default().to_string();
+            let mut kind = record
+                .name
+                .split('-')
+                .next()
+                .unwrap_or_default()
+                .to_string();
             let mut numbers = Vec::new();
             let mut first = true;
             while let Ok(v) = f.next() {
@@ -4429,7 +4562,10 @@ impl Reader<'_> {
     fn named_edge(&mut self, number: usize) -> NamedEdge {
         let tolerant = self.stream.records.get(number).map(|r| &*r.name) == Some("tedge-edge");
         let Ok(mut f) = self.fields(number, if tolerant { "tedge-edge" } else { "edge" }) else {
-            return NamedEdge { curve: None, ends: None };
+            return NamedEdge {
+                curve: None,
+                ends: None,
+            };
         };
         let mut read = || -> Field<(usize, usize, Option<usize>)> {
             let start = f.reference()?.ok_or(())?;
@@ -4440,9 +4576,14 @@ impl Reader<'_> {
             Ok((start, end, f.reference()?))
         };
         let Ok((start, end, curve)) = read() else {
-            return NamedEdge { curve: None, ends: None };
+            return NamedEdge {
+                curve: None,
+                ends: None,
+            };
         };
-        let curve = curve.and_then(|c| self.curve(c).ok()).map(|i| self.out.curves[i].clone());
+        let curve = curve
+            .and_then(|c| self.curve(c).ok())
+            .map(|i| self.out.curves[i].clone());
         let ends = match (self.vertex(start), self.vertex(end)) {
             (Ok(a), Ok(b)) => Some((self.out.points[a], self.out.points[b])),
             _ => None,
@@ -4462,7 +4603,9 @@ pub fn named(parsed: &Parsed, node: &[u8]) -> Named {
         if reader.stream.records[number].name != "face" {
             continue;
         }
-        let Ok(mut f) = reader.fields(number, "face") else { continue };
+        let Ok(mut f) = reader.fields(number, "face") else {
+            continue;
+        };
         let mut read = || -> Field<(Option<usize>, Option<usize>, bool)> {
             f.reference()?;
             let first_loop = f.reference()?;
@@ -4470,15 +4613,23 @@ pub fn named(parsed: &Parsed, node: &[u8]) -> Named {
             f.reference()?;
             Ok((first_loop, f.reference()?, f.flag()?))
         };
-        let Ok((first_loop, surface, reversed)) = read() else { continue };
-        let surface = surface.and_then(|s| reader.surface(s).ok()).map(|i| reader.out.surfaces[i].clone());
+        let Ok((first_loop, surface, reversed)) = read() else {
+            continue;
+        };
+        let surface = surface
+            .and_then(|s| reader.surface(s).ok())
+            .map(|i| reader.out.surfaces[i].clone());
         let mut edges = Vec::new();
         let mut at = first_loop;
         let mut loops = 0;
         while let Some(l) = at {
             loops += 1;
-            let Ok(mut f) = reader.fields(l, "loop") else { break };
-            let (Ok(next), Ok(Some(first))) = (f.reference(), f.reference()) else { break };
+            let Ok(mut f) = reader.fields(l, "loop") else {
+                break;
+            };
+            let (Ok(next), Ok(Some(first))) = (f.reference(), f.reference()) else {
+                break;
+            };
             let mut coedge = first;
             for _ in 0..=limit {
                 let Ok(c) = reader.coedge(coedge) else { break };
@@ -4498,7 +4649,12 @@ pub fn named(parsed: &Parsed, node: &[u8]) -> Named {
                 out.edges.insert(e, edge);
             }
         }
-        out.faces.push(NamedFace { names: reader.all_names(number), surface, forward: !reversed, edges });
+        out.faces.push(NamedFace {
+            names: reader.all_names(number),
+            surface,
+            forward: !reversed,
+            edges,
+        });
     }
     out
 }
@@ -4509,7 +4665,10 @@ mod named_tests {
 
     #[test]
     fn every_face_of_a_fixture_comes_with_its_names_and_edges() {
-        let path = format!("{}/../../tests/fixtures/seitenteil.ipt", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../tests/fixtures/seitenteil.ipt",
+            env!("CARGO_MANIFEST_DIR")
+        );
         let data = std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
         let file = crate::container::PartFile::open(&data, None).unwrap();
         let nodes = file.segment(crate::SOLID_SEGMENT).unwrap().unwrap();
@@ -4517,17 +4676,33 @@ mod named_tests {
         let named = named(&Parsed::of(&node.data).unwrap(), &node.data);
         // as the solid itself: 21 faces, 57 edges
         assert_eq!((named.faces.len(), named.edges.len()), (21, 57));
-        assert!(named.faces.iter().all(|f| f.surface.is_some() && !f.edges.is_empty()));
-        assert!(named.edges.values().all(|e| e.curve.is_some() && e.ends.is_some()));
+        assert!(named
+            .faces
+            .iter()
+            .all(|f| f.surface.is_some() && !f.edges.is_empty()));
+        assert!(named
+            .edges
+            .values()
+            .all(|e| e.curve.is_some() && e.ends.is_some()));
         // every edge lies between two faces
         for e in named.edges.keys() {
-            assert_eq!(named.faces.iter().filter(|f| f.edges.contains(e)).count(), 2);
+            assert_eq!(
+                named.faces.iter().filter(|f| f.edges.contains(e)).count(),
+                2
+            );
         }
         // a name made from a sketch entity: its numbers start with a version, the count of makers, the makers
-        let made: Vec<&Vec<i32>> =
-            named.faces.iter().flat_map(|f| &f.names).filter(|(kind, _)| kind.contains("GEN") || kind.contains("Generated")).map(|(_, n)| n).collect();
+        let made: Vec<&Vec<i32>> = named
+            .faces
+            .iter()
+            .flat_map(|f| &f.names)
+            .filter(|(kind, _)| kind.contains("GEN") || kind.contains("Generated"))
+            .map(|(_, n)| n)
+            .collect();
         assert!(!made.is_empty());
-        assert!(made.iter().all(|n| n.len() >= 7 && n[1] >= 1 && n.len() >= 2 + 2 * n[1] as usize + 3));
+        assert!(made
+            .iter()
+            .all(|n| n.len() >= 7 && n[1] >= 1 && n.len() >= 2 + 2 * n[1] as usize + 3));
     }
 }
 
@@ -4585,7 +4760,10 @@ mod tests {
     #[test]
     fn edges_a_sketch_projects_are_read_from_the_body_at_its_place() {
         let edges_before = |feature: Option<u32>| {
-            let path = format!("{}/../../tests/fixtures/bar.ipt", env!("CARGO_MANIFEST_DIR"));
+            let path = format!(
+                "{}/../../tests/fixtures/bar.ipt",
+                env!("CARGO_MANIFEST_DIR")
+            );
             let data = std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
             let file = crate::container::PartFile::open(&data, None).unwrap();
             let nodes = file.segment(crate::SOLID_SEGMENT).unwrap().unwrap();
@@ -4639,13 +4817,19 @@ mod tests {
         // the history reaches back to a model with nothing in it, one line of steps
         let (stream, history) = records_and_history(&node.data).unwrap();
         assert!(history.len() > 1, "{name}: steps");
-        assert!(history.last().unwrap().changes.is_empty(), "{name}: first step");
+        assert!(
+            history.last().unwrap().changes.is_empty(),
+            "{name}: first step"
+        );
         let made: usize = history
             .iter()
             .flat_map(|s| &s.changes)
             .filter(|c| c.0.is_none())
             .count();
-        assert!(made > 0 && made < stream.records.len(), "{name}: records made");
+        assert!(
+            made > 0 && made < stream.records.len(),
+            "{name}: records made"
+        );
         assert!(read_as_made(&node.data, -77).is_err());
         read_as_made(&node.data, ids[0])
     }
@@ -5013,7 +5197,12 @@ mod tests {
 
     /// [`stream`] under the text `magic` with the version `version`, its history marker
     /// saying `word`.
-    fn stream_of(records: &[(&[&str], Vec<u8>)], magic: &[u8], version: u32, word: &str) -> Vec<u8> {
+    fn stream_of(
+        records: &[(&[&str], Vec<u8>)],
+        magic: &[u8],
+        version: u32,
+        word: &str,
+    ) -> Vec<u8> {
         let mut out = vec![0; 14];
         out.extend_from_slice(magic);
         for v in [version, 0, 2, 3] {
@@ -5336,7 +5525,12 @@ mod tests {
             f.push(0x0a);
             float(&mut f, end);
         }
-        for v in [[1.0, 2.0, 3.0], [0.0, 4.0, 0.0], [-4.0, 0.0, 0.0], [0.0, 0.0, 1.5]] {
+        for v in [
+            [1.0, 2.0, 3.0],
+            [0.0, 4.0, 0.0],
+            [-4.0, 0.0, 0.0],
+            [0.0, 0.0, 1.5],
+        ] {
             triple(&mut f, v);
         }
         float(&mut f, taper);
@@ -5350,7 +5544,11 @@ mod tests {
     /// The point of that helix at angle `t`, in mm.
     fn helix_point(t: f64) -> V3 {
         let turn = t / std::f64::consts::TAU;
-        [10.0 - 40.0 * t.sin(), 20.0 + 40.0 * t.cos(), 30.0 + 15.0 * turn]
+        [
+            10.0 - 40.0 * t.sin(),
+            20.0 + 40.0 * t.cos(),
+            30.0 + 15.0 * turn,
+        ]
     }
 
     /// Record 1 of a stream with `fields` as a curve.
@@ -5369,7 +5567,14 @@ mod tests {
     fn helix_curves() {
         let distance = |a: V3, b: V3| dot(sub(a, b), sub(a, b)).sqrt();
         let curve = curve_record(spline_record("helix_int_cur", &helix_bytes(0.0))).unwrap();
-        let Curve::Spline { knots, tolerance, closed, weights, .. } = &curve else {
+        let Curve::Spline {
+            knots,
+            tolerance,
+            closed,
+            weights,
+            ..
+        } = &curve
+        else {
             panic!("no spline")
         };
         // the helix's own parameter, and a spline that says how near it stays
@@ -5424,15 +5629,25 @@ mod tests {
         let Ok(Surface::Spline(net)) = line([x, 0.0, -0.5], 0.0) else {
             panic!("no net")
         };
-        assert_eq!((net.degree[0], net.count[0], net.closed), (1, 2, [false, false]));
-        assert_eq!((net.knots[0].clone(), net.knots[1][0]), (vec![0.0, 0.2], 0.5));
+        assert_eq!(
+            (net.degree[0], net.count[0], net.closed),
+            (1, 2, [false, false])
+        );
+        assert_eq!(
+            (net.knots[0].clone(), net.knots[1][0]),
+            (vec![0.0, 0.2], 0.5)
+        );
         assert!(net.forward && net.tolerance > 0.0 && net.tolerance <= crate::helix::FIT);
         let grid = net.grid().unwrap();
         for (u, v) in [(0.0, 0.5), (0.2, 30.0), (0.1, 11.0)] {
             let on = helix_point(v);
             let out = [-v.sin(), v.cos(), 0.0];
             let reach = 10.0 * u * 30f64.to_radians().cos();
-            let want = [on[0] - reach * out[0], on[1] - reach * out[1], on[2] - 5.0 * u];
+            let want = [
+                on[0] - reach * out[0],
+                on[1] - reach * out[1],
+                on[2] - 5.0 * u,
+            ];
             assert!(distance(net.point(&grid, u, v)[0], want) <= net.tolerance);
         }
         // the next turn is 15 mm away: the search for a nearest point must not land on it
@@ -5616,7 +5831,11 @@ mod tests {
                         continue;
                     }
                     // into the face: normal × the direction of the coedge
-                    let along = if reversed { mul(direction, -1.0) } else { direction };
+                    let along = if reversed {
+                        mul(direction, -1.0)
+                    } else {
+                        direction
+                    };
                     let into = cross(*normal, along);
                     let (x, y) = match direction {
                         d if d[0] != 0.0 => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
@@ -5645,7 +5864,11 @@ mod tests {
             (&["shell"], fields(&[-1, -1, 4, -1, 2], &[])),
         ];
         for (f, (normal, origin, uses)) in faces.iter().enumerate() {
-            let next = if f + 1 < faces.len() { n(face_at(f + 1)) } else { -1 };
+            let next = if f + 1 < faces.len() {
+                n(face_at(f + 1))
+            } else {
+                -1
+            };
             let at = n(face_at(f));
             records.push((
                 &["face"],
@@ -5723,30 +5946,53 @@ mod tests {
     /// the distance from the other's endless line).
     #[test]
     fn band_between_two_edges() {
-        let circle = |z: f64, r: f64| Curve::Ellipse { centre: [0.0, 0.0, z], normal: [0.0, 0.0, 1.0], major: [1.0, 0.0, 0.0], radius: r, ratio: 1.0 };
+        let circle = |z: f64, r: f64| Curve::Ellipse {
+            centre: [0.0, 0.0, z],
+            normal: [0.0, 0.0, 1.0],
+            major: [1.0, 0.0, 0.0],
+            radius: r,
+            ratio: 1.0,
+        };
         let on_circle = |z: f64, r: f64| -> Vec<V3> {
-            (0..=64).map(|i| {
-                let t = i as f64 / 64.0 * std::f64::consts::TAU;
-                [r * t.cos(), r * t.sin(), z]
-            }).collect()
+            (0..=64)
+                .map(|i| {
+                    let t = i as f64 / 64.0 * std::f64::consts::TAU;
+                    [r * t.cos(), r * t.sin(), z]
+                })
+                .collect()
         };
         let (a, b) = (on_circle(0.0, 5.0), on_circle(0.001, 5.0));
         assert!((band_between(&a, &b, &circle(0.001, 5.0), 0.1) - 0.001).abs() < 1e-12);
         // a line along y = -5 touching the circle at (0, -5)
-        let line = Curve::Line { origin: [-5.0, -5.0, 0.0], direction: [1.0, 0.0, 0.0] };
-        let on_line: Vec<V3> = (0..=64).map(|i| [-5.0 + 10.0 * i as f64 / 64.0, -5.0, 0.0]).collect();
+        let line = Curve::Line {
+            origin: [-5.0, -5.0, 0.0],
+            direction: [1.0, 0.0, 0.0],
+        };
+        let on_line: Vec<V3> = (0..=64)
+            .map(|i| [-5.0 + 10.0 * i as f64 / 64.0, -5.0, 0.0])
+            .collect();
         assert!(band_between(&a, &on_line, &line, 0.1) > 0.01);
         // two lines one after the other, 0.05 apart and 0.001 off one straight: the other's
         // endless line is near, the edge is not
-        let first: Vec<V3> = (0..=64).map(|i| [-5.0 + 4.975 * i as f64 / 64.0, 0.0, 0.0]).collect();
-        let second: Vec<V3> = (0..=64).map(|i| [0.025 + 4.975 * i as f64 / 64.0, 0.001, 0.0]).collect();
-        let straight = Curve::Line { origin: [0.0, 0.001, 0.0], direction: [1.0, 0.0, 0.0] };
+        let first: Vec<V3> = (0..=64)
+            .map(|i| [-5.0 + 4.975 * i as f64 / 64.0, 0.0, 0.0])
+            .collect();
+        let second: Vec<V3> = (0..=64)
+            .map(|i| [0.025 + 4.975 * i as f64 / 64.0, 0.001, 0.0])
+            .collect();
+        let straight = Curve::Line {
+            origin: [0.0, 0.001, 0.0],
+            direction: [1.0, 0.0, 0.0],
+        };
         assert!(band_between(&first, &second, &straight, 0.1) > 0.05);
         // side by side they are a band
         let beside: Vec<V3> = first.iter().map(|p| [p[0], 0.001, 0.0]).collect();
         assert!((band_between(&first, &beside, &straight, 0.1) - 0.001).abs() < 1e-12);
         // nothing within reach
-        assert_eq!(band_between(&a, &on_circle(1.0, 5.0), &circle(1.0, 5.0), 0.1), f64::INFINITY);
+        assert_eq!(
+            band_between(&a, &on_circle(1.0, 5.0), &circle(1.0, 5.0), 0.1),
+            f64::INFINITY
+        );
     }
 
     #[test]
@@ -5773,28 +6019,99 @@ mod tests {
         let z = [0.0, 0.0, 1.0];
         let x = [1.0, 0.0, 0.0];
         let near = |a: Option<f64>, b: f64| assert!((a.unwrap() - b).abs() < 1e-12, "{a:?} {b}");
-        near(Surface::Plane { origin: [0.0, 0.0, 2.0], normal: z, u: x }.distance([5.0, 7.0, 1.5]), 0.5);
-        let cylinder = Surface::Cone { centre: [1.0, 0.0, 0.0], axis: z, major: x, radius: 2.0, ratio: 1.0, sine: 0.0, cosine: -1.0 };
+        near(
+            Surface::Plane {
+                origin: [0.0, 0.0, 2.0],
+                normal: z,
+                u: x,
+            }
+            .distance([5.0, 7.0, 1.5]),
+            0.5,
+        );
+        let cylinder = Surface::Cone {
+            centre: [1.0, 0.0, 0.0],
+            axis: z,
+            major: x,
+            radius: 2.0,
+            ratio: 1.0,
+            sine: 0.0,
+            cosine: -1.0,
+        };
         near(cylinder.distance([1.0, 2.25, 9.0]), 0.25);
         // a cone of 45 degrees that is 2 wide at its centre: at height 1 the radius is 3
         let h = 0.5f64.sqrt();
-        let cone = Surface::Cone { centre: [0.0; 3], axis: z, major: x, radius: 2.0, ratio: 1.0, sine: h, cosine: h };
+        let cone = Surface::Cone {
+            centre: [0.0; 3],
+            axis: z,
+            major: x,
+            radius: 2.0,
+            ratio: 1.0,
+            sine: h,
+            cosine: h,
+        };
         near(cone.distance([3.0, 0.0, 1.0]), 0.0);
         near(cone.distance([0.0, 3.2, 1.0]), 0.2 * h);
         // an elliptical cylinder with half-axes 4 and 2: first order near the surface
-        let oval = Surface::Cone { centre: [0.0; 3], axis: z, major: x, radius: 4.0, ratio: 0.5, sine: 0.0, cosine: 1.0 };
+        let oval = Surface::Cone {
+            centre: [0.0; 3],
+            axis: z,
+            major: x,
+            radius: 4.0,
+            ratio: 0.5,
+            sine: 0.0,
+            cosine: 1.0,
+        };
         near(oval.distance([4.0, 0.0, 3.0]), 0.0);
         assert!((oval.distance([0.0, 2.001, 0.0]).unwrap() - 0.001).abs() < 1e-6);
-        near(Surface::Sphere { centre: [1.0, 1.0, 1.0], pole: z, u: x, radius: 3.0, outward: false }.distance([1.0, 1.0, 3.5]), 0.5);
-        let torus = Surface::Torus { centre: [0.0; 3], axis: z, u: x, major: 5.0, minor: 1.0, outward: true };
+        near(
+            Surface::Sphere {
+                centre: [1.0, 1.0, 1.0],
+                pole: z,
+                u: x,
+                radius: 3.0,
+                outward: false,
+            }
+            .distance([1.0, 1.0, 3.5]),
+            0.5,
+        );
+        let torus = Surface::Torus {
+            centre: [0.0; 3],
+            axis: z,
+            u: x,
+            major: 5.0,
+            minor: 1.0,
+            outward: true,
+        };
         near(torus.distance([5.0, 0.0, 1.5]), 0.5);
         near(torus.distance([0.0, -3.9, 0.0]), 0.1);
         // a tube that crosses the axis: the inner part (stored with major < 0) passes the
         // axis at height √(3² − 1²) and comes back on the other side
-        let apple = Surface::Torus { centre: [0.0; 3], axis: z, u: x, major: -1.0, minor: 3.0, outward: true };
+        let apple = Surface::Torus {
+            centre: [0.0; 3],
+            axis: z,
+            u: x,
+            major: -1.0,
+            minor: 3.0,
+            outward: true,
+        };
         near(apple.distance([0.0, 0.0, 8f64.sqrt()]), 0.0);
         near(apple.distance([-1.9, 0.0, 0.0]), 0.1);
-        assert_eq!(Surface::Spline(SplineSurface { degree: [1, 1], knots: [vec![], vec![]], multiplicities: [vec![], vec![]], count: [0, 0], points: vec![], weights: None, closed: [false; 2], forward: true, tolerance: 0.0, search: [0; 2] }).distance([0.0; 3]), None);
+        assert_eq!(
+            Surface::Spline(SplineSurface {
+                degree: [1, 1],
+                knots: [vec![], vec![]],
+                multiplicities: [vec![], vec![]],
+                count: [0, 0],
+                points: vec![],
+                weights: None,
+                closed: [false; 2],
+                forward: true,
+                tolerance: 0.0,
+                search: [0; 2]
+            })
+            .distance([0.0; 3]),
+            None
+        );
     }
 
     /// Two boxes of 10 mm that touch along one edge are one shell in which that edge has four
@@ -5832,7 +6149,10 @@ mod tests {
         assert_eq!(boxes, [[0, 0], [1, 1]]);
         // a body that does not touch itself reads as before
         let one = read(&stream(&touching_boxes(&corners[..1], [0, 1, 2, 3])), &[7]).unwrap();
-        assert_eq!((one.faces.len(), one.edges.len(), one.points.len()), (6, 12, 8));
+        assert_eq!(
+            (one.faces.len(), one.edges.len(), one.points.len()),
+            (6, 12, 8)
+        );
         check_closed(&one);
         // partners that do not go round the edge with alternating senses: not carried over
         assert_eq!(
@@ -5849,7 +6169,10 @@ mod tests {
         let pairs = |loops: [i32; 4]| -> Vec<Option<usize>> {
             let mut records: Vec<(&[&str], Vec<u8>)> = vec![(&["asmheader"], vec![])];
             for i in 0..4 {
-                let mut f = fields(&[i + 1, -1, (i + 1) % 4 + 1, 9], &[[0x0a, 0x0b][i as usize % 2]]);
+                let mut f = fields(
+                    &[i + 1, -1, (i + 1) % 4 + 1, 9],
+                    &[[0x0a, 0x0b][i as usize % 2]],
+                );
                 refs(&mut f, &[loops[i as usize]]);
                 int(&mut f, 0x04, 0);
                 refs(&mut f, &[-1]);
@@ -5877,14 +6200,26 @@ mod tests {
                 .collect()
         };
         // four loops: the two faces of each piece of material share an edge
-        assert_eq!(pairs([10, 11, 12, 13]), [Some(1), Some(1), Some(3), Some(3)]);
+        assert_eq!(
+            pairs([10, 11, 12, 13]),
+            [Some(1), Some(1), Some(3), Some(3)]
+        );
         // a face that carries on across the edge with material on its back (a rod lying
         // on it): there and back along the edge of that piece
-        assert_eq!(pairs([10, 10, 12, 13]), [Some(1), Some(1), Some(3), Some(3)]);
+        assert_eq!(
+            pairs([10, 10, 12, 13]),
+            [Some(1), Some(1), Some(3), Some(3)]
+        );
         // one loop on both sides of a gap (a round pocket touching the face below it): the
         // faces on either side of each gap share an edge
-        assert_eq!(pairs([10, 11, 11, 13]), [Some(4), Some(2), Some(2), Some(4)]);
-        assert_eq!(pairs([10, 11, 12, 10]), [Some(4), Some(2), Some(2), Some(4)]);
+        assert_eq!(
+            pairs([10, 11, 11, 13]),
+            [Some(4), Some(2), Some(2), Some(4)]
+        );
+        assert_eq!(
+            pairs([10, 11, 12, 10]),
+            [Some(4), Some(2), Some(2), Some(4)]
+        );
     }
 
     #[test]
@@ -5958,7 +6293,10 @@ mod effect_tests {
         name: &str,
         ask: impl Fn(&[FeatureNote]) -> Vec<Placed>,
     ) -> (Vec<FeatureNote>, Vec<Option<SolidEffect>>) {
-        let path = format!("{}/../../tests/fixtures/{name}.ipt", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../tests/fixtures/{name}.ipt",
+            env!("CARGO_MANIFEST_DIR")
+        );
         let data = std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
         let part = crate::import(&data, None).unwrap();
         let file = crate::container::PartFile::open(&data, None).unwrap();
@@ -5971,12 +6309,20 @@ mod effect_tests {
     }
 
     fn placed(f: &FeatureNote, wanted: bool) -> Placed {
-        Placed { index: f.index, listed: true, wanted }
+        Placed {
+            index: f.index,
+            listed: true,
+            wanted,
+        }
     }
 
     /// A feature that no name in the stored solid lists.
     fn nameless(listed: bool) -> Placed {
-        Placed { index: Some(999_999), listed, wanted: true }
+        Placed {
+            index: Some(999_999),
+            listed,
+            wanted: true,
+        }
     }
 
     /// Every feature of the fixtures shapes the solid, and the history says so: the first
@@ -6011,19 +6357,34 @@ mod effect_tests {
                 all
             });
             let found: Vec<SolidEffect> = effects.into_iter().flatten().collect();
-            assert_eq!(found, [SolidEffect::NoSolidChanged, SolidEffect::NoStep], "{name}");
+            assert_eq!(
+                found,
+                [SolidEffect::NoSolidChanged, SolidEffect::NoStep],
+                "{name}"
+            );
             // with the features between the first and the last unknown, their steps may be
             // its own, and they changed the solid
             let (_, effects) = asked(name, |f| {
-                vec![placed(&f[0], false), nameless(true), placed(f.last().unwrap(), false)]
+                vec![
+                    placed(&f[0], false),
+                    nameless(true),
+                    placed(f.last().unwrap(), false),
+                ]
             });
-            assert!(matches!(effects[1], Some(SolidEffect::Changed(_))), "{name}: {effects:?}");
+            assert!(
+                matches!(effects[1], Some(SolidEffect::Changed(_))),
+                "{name}: {effects:?}"
+            );
             // a feature whose place is not known answers for every step that is no
             // feature's first: here those of the sketches
             let (_, effects) = asked(name, |f| {
                 let mut all: Vec<Placed> = f.iter().map(|f| placed(f, false)).collect();
                 all.push(nameless(false));
-                all.push(Placed { index: None, listed: false, wanted: true });
+                all.push(Placed {
+                    index: None,
+                    listed: false,
+                    wanted: true,
+                });
                 all
             });
             let found: Vec<SolidEffect> = effects.into_iter().flatten().collect();
@@ -6032,21 +6393,34 @@ mod effect_tests {
         }
         // neighbours whose steps stand the other way round: no answer
         let (_, effects) = asked("verbinder", |f| {
-            vec![placed(f.last().unwrap(), false), nameless(true), placed(&f[0], false)]
+            vec![
+                placed(f.last().unwrap(), false),
+                nameless(true),
+                placed(&f[0], false),
+            ]
         });
-        assert!(matches!(effects[1], Some(SolidEffect::NotKnown(_))), "{effects:?}");
+        assert!(
+            matches!(effects[1], Some(SolidEffect::NotKnown(_))),
+            "{effects:?}"
+        );
     }
 
     #[test]
     fn a_stream_without_history_gives_no_answer() {
         let effects = effects_on_solids(b"not a stream", &[1], &[nameless(true)]);
-        assert!(matches!(effects[0], Some(SolidEffect::NotKnown(_))), "{effects:?}");
+        assert!(
+            matches!(effects[0], Some(SolidEffect::NotKnown(_))),
+            "{effects:?}"
+        );
     }
 
     /// A body of flat faces: each face its outward normal and its corners, counter-clockwise
     /// seen from outside. Every edge is a line from its corner with the lower number.
     fn flat(points: &[V3], faces: &[(V3, &[usize])]) -> Solid {
-        let mut s = Solid { points: points.to_vec(), ..Solid::default() };
+        let mut s = Solid {
+            points: points.to_vec(),
+            ..Solid::default()
+        };
         let mut edges: HashMap<(usize, usize), usize> = HashMap::new();
         for &(normal, ring) in faces {
             let mut uses = Vec::new();
@@ -6058,7 +6432,12 @@ mod effect_tests {
                         origin: points[start],
                         direction: unit(sub(points[end], points[start])).unwrap(),
                     });
-                    s.edges.push(Edge { start, end, curve: s.curves.len() - 1, forward: true });
+                    s.edges.push(Edge {
+                        start,
+                        end,
+                        curve: s.curves.len() - 1,
+                        forward: true,
+                    });
                     s.edges.len() - 1
                 });
                 uses.push((e, from == start));
@@ -6092,7 +6471,13 @@ mod effect_tests {
     ];
 
     fn corners(l: f64, w: f64, h: f64) -> Vec<V3> {
-        let at = |i: usize| [[0.0, l][(i & 1) ^ ((i >> 1) & 1)], [0.0, w][(i >> 1) & 1], [0.0, h][i >> 2]];
+        let at = |i: usize| {
+            [
+                [0.0, l][(i & 1) ^ ((i >> 1) & 1)],
+                [0.0, w][(i >> 1) & 1],
+                [0.0, h][i >> 2],
+            ]
+        };
         (0..8).map(at).collect()
     }
 
@@ -6125,9 +6510,21 @@ mod effect_tests {
     fn pieces_of_a_solid() {
         assert_eq!(block(10.0, 10.0, 10.0).pieces(), 1);
         let mut points = corners(10.0, 10.0, 10.0);
-        points.extend(corners(10.0, 10.0, 10.0).iter().map(|p| [p[0] + 10.0, p[1] + 10.0, p[2]]));
-        let rings: Vec<[usize; 4]> = SIDES.iter().map(|(_, r)| *r).chain(SIDES.iter().map(|(_, r)| r.map(|i| i + 8))).collect();
-        let faces: Vec<(V3, &[usize])> = rings.iter().enumerate().map(|(i, r)| (SIDES[i % 6].0, &r[..])).collect();
+        points.extend(
+            corners(10.0, 10.0, 10.0)
+                .iter()
+                .map(|p| [p[0] + 10.0, p[1] + 10.0, p[2]]),
+        );
+        let rings: Vec<[usize; 4]> = SIDES
+            .iter()
+            .map(|(_, r)| *r)
+            .chain(SIDES.iter().map(|(_, r)| r.map(|i| i + 8)))
+            .collect();
+        let faces: Vec<(V3, &[usize])> = rings
+            .iter()
+            .enumerate()
+            .map(|(i, r)| (SIDES[i % 6].0, &r[..]))
+            .collect();
         let apart = flat(&points, &faces);
         assert_eq!((apart.solids.len(), apart.pieces()), (1, 2));
         // the second block's corners on the edge are the first one's: the edge is shared
@@ -6137,7 +6534,11 @@ mod effect_tests {
             _ => i,
         };
         let shared: Vec<[usize; 4]> = rings.iter().map(|r| r.map(same)).collect();
-        let faces: Vec<(V3, &[usize])> = shared.iter().enumerate().map(|(i, r)| (SIDES[i % 6].0, &r[..])).collect();
+        let faces: Vec<(V3, &[usize])> = shared
+            .iter()
+            .enumerate()
+            .map(|(i, r)| (SIDES[i % 6].0, &r[..]))
+            .collect();
         assert_eq!(flat(&points, &faces).pieces(), 1);
     }
 
@@ -6150,7 +6551,9 @@ mod effect_tests {
         // six planes, each with four runs of edges
         let of = outline(&whole);
         assert_eq!(of.len(), 6);
-        assert!(of.values().all(|runs| runs.len() == 4 && runs.values().all(|ends| ends.len() == 2)));
+        assert!(of
+            .values()
+            .all(|runs| runs.len() == 4 && runs.values().all(|ends| ends.len() == 2)));
         let cut = divided(30.0, 20.0, 10.0, 0.5);
         assert_eq!((whole.faces.len(), cut.faces.len()), (6, 7));
         assert!(!same_records(&whole, &cut));
@@ -6174,7 +6577,12 @@ mod effect_tests {
         for p in [5, 6] {
             points[p][2] = 8.0;
         }
-        points.extend([[15.0, 0.0, 10.0], [15.0, 20.0, 10.0], [15.0, 0.0, 8.0], [15.0, 20.0, 8.0]]);
+        points.extend([
+            [15.0, 0.0, 10.0],
+            [15.0, 20.0, 10.0],
+            [15.0, 0.0, 8.0],
+            [15.0, 20.0, 8.0],
+        ]);
         let stepped = flat(
             &points,
             &[
@@ -6191,8 +6599,12 @@ mod effect_tests {
         let lower = outline(&stepped);
         assert_ne!(lower, of);
         // the sides it shares with the block have the block's outlines
-        let shared = |runs: &&String| runs.starts_with("plane [0, 0, -1") || runs.starts_with("plane [-1");
+        let shared =
+            |runs: &&String| runs.starts_with("plane [0, 0, -1") || runs.starts_with("plane [-1");
         assert_eq!(lower.keys().filter(shared).count(), 2);
-        assert!(lower.iter().filter(|(k, _)| shared(k)).all(|(k, runs)| of.get(k) == Some(runs)));
+        assert!(lower
+            .iter()
+            .filter(|(k, _)| shared(k))
+            .all(|(k, runs)| of.get(k) == Some(runs)));
     }
 }

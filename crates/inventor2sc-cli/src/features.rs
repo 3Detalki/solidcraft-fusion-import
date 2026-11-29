@@ -27,8 +27,14 @@ pub fn listed(f: &Features) -> Value {
                 Some(Ok(w)) => {
                     use assembly_features::WorkGeometry as G;
                     v["geometry_mm"] = match w.geometry {
-                        G::Plane { origin, x_dir, y_dir } => json!({ "origin": origin, "x_dir": x_dir, "y_dir": y_dir }),
-                        G::Axis { point, direction } => json!({ "point": point, "direction": direction }),
+                        G::Plane {
+                            origin,
+                            x_dir,
+                            y_dir,
+                        } => json!({ "origin": origin, "x_dir": x_dir, "y_dir": y_dir }),
+                        G::Axis { point, direction } => {
+                            json!({ "point": point, "direction": direction })
+                        }
                         G::Point(p) => json!({ "point": p }),
                     };
                     v["shown"] = json!(w.shown);
@@ -39,25 +45,42 @@ pub fn listed(f: &Features) -> Value {
             v
         })
         .collect();
-    let changed: Vec<Value> = f.changed.iter().map(|c| json!({ "path": c.path, "body_index": c.index })).collect();
-    let unread: Vec<Value> = f.unread.iter().map(|(n, t, why)| json!({ "node": n, "type": t, "why": why })).collect();
+    let changed: Vec<Value> = f
+        .changed
+        .iter()
+        .map(|c| json!({ "path": c.path, "body_index": c.index }))
+        .collect();
+    let unread: Vec<Value> = f
+        .unread
+        .iter()
+        .map(|(n, t, why)| json!({ "node": n, "type": t, "why": why }))
+        .collect();
     json!({ "weldment": f.weldment, "features": features, "reference": reference, "changed": changed, "unread": unread })
 }
 
 pub fn features(args: &Args) -> Result<u8, String> {
-    let name = args.part.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = args
+        .part
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let data = std::fs::read(&args.part).map_err(|e| format!("{}: {e}", args.part.display()))?;
     let read = assembly_features::read(&data)?;
     let mut out = listed(&read);
-    out["assembly"] = json!(args.part.file_name().map(|s| s.to_string_lossy().into_owned()));
+    out["assembly"] = json!(args
+        .part
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned()));
     let stored = assembly_features::stored(&data)?;
     if args.check {
-        std::fs::create_dir_all(&args.outdir).map_err(|e| format!("{}: {e}", args.outdir.display()))?;
+        std::fs::create_dir_all(&args.outdir)
+            .map_err(|e| format!("{}: {e}", args.outdir.display()))?;
     }
     let mut bodies = Vec::new();
     for b in &stored {
         let of = read.changed.iter().find(|c| c.index == b.index);
-        let mut v = json!({ "body_index": b.index, "kind": b.kind, "occurrence": of.map(|c| &c.path) });
+        let mut v =
+            json!({ "body_index": b.index, "kind": b.kind, "occurrence": of.map(|c| &c.path) });
         match &b.solid {
             Ok(solid) => {
                 v["solids"] = json!(solid.solids.len());
@@ -65,7 +88,11 @@ pub fn features(args: &Args) -> Result<u8, String> {
                 v["vertex_box_mm"] = json!(solid.vertex_box());
                 if args.check {
                     let file = format!("{name}.stored-{}.step", b.index);
-                    std::fs::write(args.outdir.join(&file), inventor_core::step::write(solid, &format!("stored-{}", b.index))).map_err(|e| format!("{file}: {e}"))?;
+                    std::fs::write(
+                        args.outdir.join(&file),
+                        inventor_core::step::write(solid, &format!("stored-{}", b.index)),
+                    )
+                    .map_err(|e| format!("{file}: {e}"))?;
                     v["step"] = json!(file);
                 }
             }

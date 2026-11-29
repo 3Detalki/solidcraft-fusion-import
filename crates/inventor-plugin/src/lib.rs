@@ -72,7 +72,11 @@ impl Choice {
     }
 
     fn title(self) -> &'static str {
-        Choice::CHOICES.iter().find(|c| c.2 == self).map(|c| c.1).unwrap_or_default()
+        Choice::CHOICES
+            .iter()
+            .find(|c| c.2 == self)
+            .map(|c| c.1)
+            .unwrap_or_default()
     }
 }
 /// The host takes at most 4096 loss items; the last one says how many were left out.
@@ -132,7 +136,10 @@ fn mapping_file() -> Option<Result<Vec<u8>, String>> {
         Err(e) => return Some(Err(format!("{e:?}"))),
     };
     if size > inventor_core::iprops::MAX_MAPPING_BYTES {
-        return Some(Err(format!("{size} bytes, larger than the {} bytes a mapping file may have", inventor_core::iprops::MAX_MAPPING_BYTES)));
+        return Some(Err(format!(
+            "{size} bytes, larger than the {} bytes a mapping file may have",
+            inventor_core::iprops::MAX_MAPPING_BYTES
+        )));
     }
     let mut data = Vec::new();
     loop {
@@ -142,7 +149,10 @@ fn mapping_file() -> Option<Result<Vec<u8>, String>> {
             Err(e) => return Some(Err(format!("{e:?}"))),
         }
         if data.len() as u64 > inventor_core::iprops::MAX_MAPPING_BYTES {
-            return Some(Err(format!("larger than the {} bytes a mapping file may have", inventor_core::iprops::MAX_MAPPING_BYTES)));
+            return Some(Err(format!(
+                "larger than the {} bytes a mapping file may have",
+                inventor_core::iprops::MAX_MAPPING_BYTES
+            )));
         }
     }
 }
@@ -386,9 +396,17 @@ fn history_unchecked_item(why: &str) -> Loss {
 
 /// The design for a file that holds no solid body (`oracle::no_solid`): the history, with
 /// what the host measured of it (`got`). `given` is the plugin's rule.
-fn no_solid(part: &Part, got: Option<&Measure>, given: impl Fn(oracle::Checked) -> oracle::Given) -> Outcome {
+fn no_solid(
+    part: &Part,
+    got: Option<&Measure>,
+    given: impl Fn(oracle::Checked) -> oracle::Given,
+) -> Outcome {
     let built = oracle::builds_solid(got);
-    let rule = given(if built { oracle::Checked::SolidWhereNone } else { oracle::Checked::NoSolid });
+    let rule = given(if built {
+        oracle::Checked::SolidWhereNone
+    } else {
+        oracle::Checked::NoSolid
+    });
     debug_assert!(!rule.exact_body());
     let check = json!({ "status": if built { "differs" } else { "no solid" }, "reason": rule.reason(),
                         "rebuilt": got.map(Measure::to_json),
@@ -513,7 +531,11 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
     // the lost features that stand in the way of the history, and those of which the stored
     // solid's history proves that they left the solid as it was
     let lost = checked.lost_that_count();
-    let left_out: Vec<String> = checked.lost().into_iter().filter(|name| !lost.contains(name)).collect();
+    let left_out: Vec<String> = checked
+        .lost()
+        .into_iter()
+        .filter(|name| !lost.contains(name))
+        .collect();
     // the rule itself is `oracle::given`, shared with `inventor2sc --as-plugin` (tools/check.py)
     let given = |checked| oracle::given(checked, !lost.is_empty(), part.import_only());
     let lost_words = || {
@@ -541,7 +563,10 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
             code: "features-left-out",
         };
         (
-            format!("; {} feature(s) that did not change the solid are not carried over", left_out.len()),
+            format!(
+                "; {} feature(s) that did not change the solid are not carried over",
+                left_out.len()
+            ),
             Some(item),
         )
     };
@@ -597,7 +622,10 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
         };
         return Outcome {
             design: Design::History,
-            words: format!("not checked: the option \"{IMPORT_AS_TITLE}\" is \"{}\", but {what}", Choice::Exact.title()),
+            words: format!(
+                "not checked: the option \"{IMPORT_AS_TITLE}\" is \"{}\", but {what}",
+                Choice::Exact.title()
+            ),
             check: not_checked(chosen),
             loss: vec![exact_body_unavailable_item(&what, given)],
         };
@@ -606,14 +634,21 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
         // nothing was opened: the part is too large for the check, so the exact body it is
         Compared::Skipped => {
             let why = "the part is too large for the rebuilt history to be checked against the stored solid within the limits SolidCraft sets the plugin".to_string();
-            let check = json!({ "status": "not checked", "reason": "the part is too large for the check" });
+            let check =
+                json!({ "status": "not checked", "reason": "the part is too large for the check" });
             mismatch(why, check, keep_history)
         }
         Compared::NoReference(why) => no_reference(why),
         // the file holds no solid body: nothing to compare with, but whether the history
         // builds one was measured (it then differs; there is no exact body to give instead)
         Compared::NoSolid(got) => no_solid(part, got.as_ref(), given),
-        Compared::Solid { want, got, verdict, differences: d, note } => {
+        Compared::Solid {
+            want,
+            got,
+            verdict,
+            differences: d,
+            note,
+        } => {
             let t = checked.tolerance_mm;
             let pieces = note.as_ref().map(|n| format!("; {n}")).unwrap_or_default();
             let check = json!({ "status": verdict.as_str(), "differences": d, "notes": note.iter().collect::<Vec<_>>(), "tolerance_mm": t,
@@ -622,7 +657,9 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
             if given == oracle::Given::HistoryImportOnly {
                 // nothing was rebuilt: the part's own history is a body brought in whole
                 let names: Vec<&str> = part.imports().map(|i| i.name.as_str()).collect();
-                let words = format!("the body is brought in whole, as in the part; no feature was rebuilt{without}");
+                let words = format!(
+                    "the body is brought in whole, as in the part; no feature was rebuilt{without}"
+                );
                 let item = Loss { severity: "info", subject: "feature history".into(),
                     message: plain(&format!("The part's body is not built by features: {} brings it in whole (an imported file or a body derived from another part). The design holds that body as an import; it equals the solid stored in the part, and no feature was rebuilt", names.join(", ")), 1024),
                     code: "history-import-only" };
@@ -707,14 +744,18 @@ impl Guest for Plugin {
             None => Choice::default(),
             Some(v) => v.as_str().and_then(Choice::of).ok_or_else(|| {
                 let choices: Vec<&str> = Choice::CHOICES.iter().map(|c| c.0).collect();
-                refuse("options.content", format!("must be one of {}", choices.join(", ")))
+                refuse(
+                    "options.content",
+                    format!("must be one of {}", choices.join(", ")),
+                )
             })?,
         };
         let exact_only = choice == Choice::Exact;
         let colors = status_colors(&options)?;
         // the file properties, and the user's mapping from the file beside the part
         // (MAPPING.md "The user's mapping")
-        let mut properties = inventor_core::iprops::Options::of(&options).map_err(|(field, why)| refuse(&field, why))?;
+        let mut properties = inventor_core::iprops::Options::of(&options)
+            .map_err(|(field, why)| refuse(&field, why))?;
         if properties.reads_mapping() {
             if let Some(read) = mapping_file() {
                 properties = properties.with_file(inventor_core::iprops::MAPPING_FILE, read);
@@ -725,7 +766,13 @@ impl Guest for Plugin {
             let (content, said) = match choice {
                 Choice::Checked => (Content::Checked, String::new()),
                 Choice::History => (Content::History, String::new()),
-                Choice::Exact => (Content::Solids, format!("the import option \"{IMPORT_AS_TITLE}\" is \"{}\"", Choice::Exact.title())),
+                Choice::Exact => (
+                    Content::Solids,
+                    format!(
+                        "the import option \"{IMPORT_AS_TITLE}\" is \"{}\"",
+                        Choice::Exact.title()
+                    ),
+                ),
             };
             return assembly::import(&file, properties, &options, content, &said);
         }
@@ -733,7 +780,8 @@ impl Guest for Plugin {
         let data = read_file(file.size)?;
         control::progress(0.35, "Decoding the part");
         // opened once: the conversion, the reference and the bodies of the history all ask it
-        let opened = inventor_core::container::PartFile::open(&data, year).map_err(|e| refuse("file", e.to_string()))?;
+        let opened = inventor_core::container::PartFile::open(&data, year)
+            .map_err(|e| refuse("file", e.to_string()))?;
         let size = data.len();
         drop(data);
         let mut source = inventor_core::Source::of(opened, budget::solid_limit(size, &limits));
@@ -761,10 +809,25 @@ impl Guest for Plugin {
         let reference = source.reference(name);
         source.forget_solid();
         let step = reference.as_ref().map_or(0, |r| r.step.len());
-        let unread = reference.as_ref().is_err_and(|why| why.iter().any(|r| r == budget::TOO_MUCH_WORK));
-        let plan = budget::after_solid(plan, &source.sizes(size), step, unread, budget::over(), &limits);
+        let unread = reference
+            .as_ref()
+            .is_err_and(|why| why.iter().any(|r| r == budget::TOO_MUCH_WORK));
+        let plan = budget::after_solid(
+            plan,
+            &source.sizes(size),
+            step,
+            unread,
+            budget::over(),
+            &limits,
+        );
         // the file is asked again only for the body after a fillet SolidCraft refuses
-        let source = Some(source).filter(|_| !exact_only && part.steps.iter().any(|s| matches!(s, Step::Fillet(f) if f.feature.is_some())));
+        let source = Some(source).filter(|_| {
+            !exact_only
+                && part
+                    .steps
+                    .iter()
+                    .any(|s| matches!(s, Step::Fillet(f) if f.feature.is_some()))
+        });
         if control::cancelled() {
             return Err(PluginError::Cancelled);
         }
@@ -774,11 +837,23 @@ impl Guest for Plugin {
             document.json = inventor_core::document::sketches_only(&document.json);
         }
         let exact = |history: &Value| {
-            reference.as_ref().ok().map(|r| inventor_core::document::exact_body_bytes(history, &r.step, name))
+            reference
+                .as_ref()
+                .ok()
+                .map(|r| inventor_core::document::exact_body_bytes(history, &r.step, name))
         };
         // (no exact body for a part whose stored solid is left out or does not fit)
-        let mut exact_bytes = Some(()).filter(|()| plan.level != Level::SketchesOnly).and_then(|()| exact(&document.json));
-        control::progress(0.85, if exact_only { "Writing the exact body" } else { "Checking the history against the stored solid" });
+        let mut exact_bytes = Some(())
+            .filter(|()| plan.level != Level::SketchesOnly)
+            .and_then(|()| exact(&document.json));
+        control::progress(
+            0.85,
+            if exact_only {
+                "Writing the exact body"
+            } else {
+                "Checking the history against the stored solid"
+            },
+        );
         let mut host = Evaluate {
             exact: exact_bytes.as_deref(),
             name,
@@ -789,8 +864,14 @@ impl Guest for Plugin {
             None => Err(vec!["the file is no longer at hand".to_string()]),
         };
         // with the option nothing is staged and `evaluate` is not called (`budget::exact_only`)
-        let planned = if exact_only { budget::exact_only(&plan) } else { plan.clone() };
-        let mut checked = selfcheck::planned(&planned, part, document, name, &reference, &mut host, &mut after);
+        let planned = if exact_only {
+            budget::exact_only(&plan)
+        } else {
+            plan.clone()
+        };
+        let mut checked = selfcheck::planned(
+            &planned, part, document, name, &reference, &mut host, &mut after,
+        );
         if !exact_only {
             evaluate::reset();
         }
@@ -801,9 +882,15 @@ impl Guest for Plugin {
         // the part's component coloured by how it came in, and the legend as the second item
         let look = part_status(&outcome).filter(|_| colors);
         if colors {
-            let looks: Vec<(u64, Status)> = look.into_iter().filter_map(|s| Some((checked.document["components"][0]["id"].as_u64()?, s))).collect();
+            let looks: Vec<(u64, Status)> = look
+                .into_iter()
+                .filter_map(|s| Some((checked.document["components"][0]["id"].as_u64()?, s)))
+                .collect();
             status_colors::apply(&mut checked.document, &looks);
-            outcome.loss.insert(outcome.loss.len().min(1), status_colors::item(&looks, name, false));
+            outcome.loss.insert(
+                outcome.loss.len().min(1),
+                status_colors::item(&looks, name, false),
+            );
         }
         let bytes = if outcome.design == Design::ExactBody && exact_bytes.is_some() {
             // the sketches of the design as it is now: one SolidCraft refused is not in it;
@@ -843,46 +930,88 @@ mod tests {
     use super::*;
 
     fn part() -> Part {
-        let path = format!("{}/../../tests/fixtures/verbinder.ipt", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../tests/fixtures/verbinder.ipt",
+            env!("CARGO_MANIFEST_DIR")
+        );
         inventor_core::import(&std::fs::read(path).unwrap(), None).unwrap()
     }
 
     #[test]
     fn the_limits_are_the_manifests() {
-        let manifest: Value = serde_json::from_str(include_str!("../../../inventor-import/plugin.json")).unwrap();
+        let manifest: Value =
+            serde_json::from_str(include_str!("../../../inventor-import/plugin.json")).unwrap();
         let asked = &manifest["runtime"]["limits"];
         let limits = budget::Limits::PLUGIN;
         assert_eq!(asked["fuel"].as_f64(), Some(limits.fuel));
-        assert_eq!(asked["memory_mib"].as_f64(), Some(limits.memory / 1048576.0));
+        assert_eq!(
+            asked["memory_mib"].as_f64(),
+            Some(limits.memory / 1048576.0)
+        );
         assert_eq!(asked["deadline_ms"].as_f64(), Some(limits.deadline_ms));
     }
 
     #[test]
     fn a_part_too_large_for_the_check_gets_the_exact_body_or_the_sketches() {
         let part = part();
-        let plan = |level| Plan { level, fuel: 0.0, ms: 0.0, work: 0, why: Some("it is large".into()) };
-        let reference = Ok(inventor_core::Reference { step: String::new(), solids: 1, faces: 6, pieces: 1, tolerance: oracle::Tolerance::default() });
+        let plan = |level| Plan {
+            level,
+            fuel: 0.0,
+            ms: 0.0,
+            work: 0,
+            why: Some("it is large".into()),
+        };
+        let reference = Ok(inventor_core::Reference {
+            step: String::new(),
+            solids: 1,
+            faces: 6,
+            pieces: 1,
+            tolerance: oracle::Tolerance::default(),
+        });
         struct NoHost;
         impl selfcheck::Host for NoHost {
-            fn open(&mut self, _: &Value, _: &[u8]) -> Result<(), String> { panic!("nothing is opened") }
-            fn look(&mut self, _: Option<u64>) -> Result<Value, String> { panic!("nothing is looked at") }
-            fn solid(&mut self, _: &str, _: bool) -> Result<Value, String> { panic!("nothing is measured") }
+            fn open(&mut self, _: &Value, _: &[u8]) -> Result<(), String> {
+                panic!("nothing is opened")
+            }
+            fn look(&mut self, _: Option<u64>) -> Result<Value, String> {
+                panic!("nothing is looked at")
+            }
+            fn solid(&mut self, _: &str, _: bool) -> Result<Value, String> {
+                panic!("nothing is measured")
+            }
         }
         let run = |level| {
             let document = inventor_core::document::write(&part, "verbinder");
-            selfcheck::planned(&plan(level), part.clone(), document, "verbinder", &reference, &mut NoHost, &mut |_| Err(Vec::new()))
+            selfcheck::planned(
+                &plan(level),
+                part.clone(),
+                document,
+                "verbinder",
+                &reference,
+                &mut NoHost,
+                &mut |_| Err(Vec::new()),
+            )
         };
         let exact = run(Level::ExactBody);
         let outcome = decide(&exact, Choice::Checked);
         assert!(outcome.design == Design::ExactBody);
         assert_eq!(outcome.loss[0].code, "exact-body");
-        assert!(outcome.loss[0].message.contains("too large for the rebuilt history to be checked"), "{}", outcome.loss[0].message);
+        assert!(
+            outcome.loss[0]
+                .message
+                .contains("too large for the rebuilt history to be checked"),
+            "{}",
+            outcome.loss[0].message
+        );
         // the user who asks for the history gets it, said to be unchecked
         assert!(decide(&exact, Choice::History).design == Design::HistoryKept);
         let sketches = run(Level::SketchesOnly);
         let outcome = decide(&sketches, Choice::Checked);
         assert!(outcome.design == Design::SketchesOnly);
-        assert_eq!((outcome.loss[0].severity, outcome.loss[0].code), ("dropped", "sketches-only"));
+        assert_eq!(
+            (outcome.loss[0].severity, outcome.loss[0].code),
+            ("dropped", "sketches-only")
+        );
         let told = report(&sketches, &outcome, &plan(Level::SketchesOnly));
         assert_eq!(told["details"]["design"], "parameters and sketches only");
         assert_eq!(told["details"]["over_budget"]["level"], "sketches only");
@@ -892,13 +1021,25 @@ mod tests {
 
     #[test]
     fn the_options_are_the_manifests() {
-        let manifest: Value = serde_json::from_str(include_str!("../../../inventor-import/plugin.json")).unwrap();
+        let manifest: Value =
+            serde_json::from_str(include_str!("../../../inventor-import/plugin.json")).unwrap();
         let options = &manifest["runtime"]["entries"][0]["input_schema"]["properties"];
         // what the import gives: one choice, first in the form, the default first
         // the form lists the options sorted by key, not in the manifest's order (WORKING-NOTES)
-        assert_eq!(options.as_object().unwrap().keys().min().map(String::as_str), Some("content"));
+        assert_eq!(
+            options
+                .as_object()
+                .unwrap()
+                .keys()
+                .min()
+                .map(String::as_str),
+            Some("content")
+        );
         let content = &options["content"];
-        assert_eq!((&content["type"], &content["default"], &content["title"]), (&json!("string"), &json!("checked"), &json!(IMPORT_AS_TITLE)));
+        assert_eq!(
+            (&content["type"], &content["default"], &content["title"]),
+            (&json!("string"), &json!("checked"), &json!(IMPORT_AS_TITLE))
+        );
         let choices: Vec<(&str, &str)> = content["oneOf"]
             .as_array()
             .unwrap()
@@ -910,58 +1051,126 @@ mod tests {
         // the titles say what each choice does; the text above the fields says the rule, and
         // the form cuts a choice's title after about 26 characters (WORKING-NOTES)
         assert!(manifest["description"].as_str().unwrap().chars().count() <= 240);
-        assert!(ours.iter().all(|(_, title)| title.chars().count() <= 24), "{ours:?}");
+        assert!(
+            ours.iter().all(|(_, title)| title.chars().count() <= 24),
+            "{ours:?}"
+        );
         assert!(content.get("description").is_none());
-        assert!(["keep_history", "exact_only"].iter().all(|old| options.get(old).is_none()));
+        assert!(["keep_history", "exact_only"]
+            .iter()
+            .all(|old| options.get(old).is_none()));
         // the file properties: the choices the plugin takes, with their titles, the default first
         let properties = &options["file_properties"];
-        assert_eq!((&properties["type"], &properties["default"]), (&json!("string"), &json!("default")));
+        assert_eq!(
+            (&properties["type"], &properties["default"]),
+            (&json!("string"), &json!("default"))
+        );
         let choices: Vec<(&str, &str)> = properties["oneOf"]
             .as_array()
             .unwrap()
             .iter()
             .map(|c| (c["const"].as_str().unwrap(), c["title"].as_str().unwrap()))
             .collect();
-        let ours: Vec<(&str, &str)> = inventor_core::iprops::Mode::CHOICES.iter().map(|c| (c.0, c.1)).collect();
+        let ours: Vec<(&str, &str)> = inventor_core::iprops::Mode::CHOICES
+            .iter()
+            .map(|c| (c.0, c.1))
+            .collect();
         assert_eq!(choices, ours);
         // one short sentence; the choices are not explained in the tooltip (WORKING-NOTES)
         let description = properties["description"].as_str().unwrap();
-        assert!(description.contains(inventor_core::iprops::KEY) && !description.contains('\n'), "{description}");
+        assert!(
+            description.contains(inventor_core::iprops::KEY) && !description.contains('\n'),
+            "{description}"
+        );
         // every option is one the plugin reads (the mapping is a file, MAPPING.md "The user's
         // mapping"); the permission to read it beside the part
         let read = ["content", "file_properties", "status_colors"];
-        assert_eq!(options.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(), read);
-        assert_eq!(manifest["runtime"]["permissions"], json!({ "input_folder": true }));
+        assert_eq!(
+            options
+                .as_object()
+                .unwrap()
+                .keys()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            read
+        );
+        assert_eq!(
+            manifest["runtime"]["permissions"],
+            json!({ "input_folder": true })
+        );
         // the one entry opens parts and assemblies; an assembly's report names the option
         // its parts follow by its title
-        assert_eq!(manifest["runtime"]["entries"][0]["extensions"], json!(["ipt", "iam"]));
-        assert_eq!(inventor_core::assembly_import::CONTENT_OPTION_TITLE, IMPORT_AS_TITLE);
+        assert_eq!(
+            manifest["runtime"]["entries"][0]["extensions"],
+            json!(["ipt", "iam"])
+        );
+        assert_eq!(
+            inventor_core::assembly_import::CONTENT_OPTION_TITLE,
+            IMPORT_AS_TITLE
+        );
     }
 
     #[test]
     fn colours_by_status_are_off_unless_asked_and_follow_the_design_given() {
-        let manifest: Value = serde_json::from_str(include_str!("../../../inventor-import/plugin.json")).unwrap();
-        let option = &manifest["runtime"]["entries"][0]["input_schema"]["properties"]["status_colors"];
-        assert_eq!((&option["type"], &option["default"]), (&json!("boolean"), &json!(false)));
-        assert!(!status_colors(&json!({})).unwrap() && !status_colors(&json!({ "status_colors": null })).unwrap());
+        let manifest: Value =
+            serde_json::from_str(include_str!("../../../inventor-import/plugin.json")).unwrap();
+        let option =
+            &manifest["runtime"]["entries"][0]["input_schema"]["properties"]["status_colors"];
+        assert_eq!(
+            (&option["type"], &option["default"]),
+            (&json!("boolean"), &json!(false))
+        );
+        assert!(
+            !status_colors(&json!({})).unwrap()
+                && !status_colors(&json!({ "status_colors": null })).unwrap()
+        );
         assert!(status_colors(&json!({ "status_colors": true })).unwrap());
         assert!(status_colors(&json!({ "status_colors": "yes" })).is_err());
         let with = |design, code: &'static str, severity: &'static str| Outcome {
             design,
             words: String::new(),
             check: Value::Null,
-            loss: vec![Loss { severity, subject: String::new(), message: String::new(), code }],
+            loss: vec![Loss {
+                severity,
+                subject: String::new(),
+                message: String::new(),
+                code,
+            }],
         };
         let cases = [
-            (with(Design::History, "history-exact", "info"), Some(Status::Verified)),
-            (with(Design::History, "history-within-tolerance", "info"), Some(Status::Verified)),
-            (with(Design::History, "history-unchecked", "degraded"), Some(Status::Unchecked)),
-            (with(Design::History, "features-left-out", "degraded"), Some(Status::Unchecked)),
-            (with(Design::History, "history-import-only", "info"), Some(Status::ExactSolid)),
-            (with(Design::History, "no-solid", "degraded"), Some(Status::Differs)),
+            (
+                with(Design::History, "history-exact", "info"),
+                Some(Status::Verified),
+            ),
+            (
+                with(Design::History, "history-within-tolerance", "info"),
+                Some(Status::Verified),
+            ),
+            (
+                with(Design::History, "history-unchecked", "degraded"),
+                Some(Status::Unchecked),
+            ),
+            (
+                with(Design::History, "features-left-out", "degraded"),
+                Some(Status::Unchecked),
+            ),
+            (
+                with(Design::History, "history-import-only", "info"),
+                Some(Status::ExactSolid),
+            ),
+            (
+                with(Design::History, "no-solid", "degraded"),
+                Some(Status::Differs),
+            ),
             (with(Design::History, "no-solid", "info"), None),
-            (with(Design::HistoryKept, "history-kept", "degraded"), Some(Status::Differs)),
-            (with(Design::ExactBody, "exact-body", "dropped"), Some(Status::ExactSolid)),
+            (
+                with(Design::HistoryKept, "history-kept", "degraded"),
+                Some(Status::Differs),
+            ),
+            (
+                with(Design::ExactBody, "exact-body", "dropped"),
+                Some(Status::ExactSolid),
+            ),
             (with(Design::SketchesOnly, "sketches-only", "dropped"), None),
         ];
         for (outcome, want) in &cases {
@@ -972,49 +1181,109 @@ mod tests {
     #[test]
     fn the_exact_solid_only_is_given_without_the_check() {
         let part = part();
-        let plan = budget::exact_only(&Plan { level: Level::Full, fuel: 0.0, ms: 0.0, work: 0, why: None });
+        let plan = budget::exact_only(&Plan {
+            level: Level::Full,
+            fuel: 0.0,
+            ms: 0.0,
+            work: 0,
+            why: None,
+        });
         struct NoHost;
         impl selfcheck::Host for NoHost {
-            fn open(&mut self, _: &Value, _: &[u8]) -> Result<(), String> { panic!("nothing is opened") }
-            fn look(&mut self, _: Option<u64>) -> Result<Value, String> { panic!("nothing is looked at") }
-            fn solid(&mut self, _: &str, _: bool) -> Result<Value, String> { panic!("nothing is measured") }
+            fn open(&mut self, _: &Value, _: &[u8]) -> Result<(), String> {
+                panic!("nothing is opened")
+            }
+            fn look(&mut self, _: Option<u64>) -> Result<Value, String> {
+                panic!("nothing is looked at")
+            }
+            fn solid(&mut self, _: &str, _: bool) -> Result<Value, String> {
+                panic!("nothing is measured")
+            }
         }
         let run = |reference: &Result<inventor_core::Reference, Vec<String>>| {
             let document = inventor_core::document::write(&part, "verbinder");
-            selfcheck::planned(&plan, part.clone(), document, "verbinder", reference, &mut NoHost, &mut |_| panic!("no body is asked"))
+            selfcheck::planned(
+                &plan,
+                part.clone(),
+                document,
+                "verbinder",
+                reference,
+                &mut NoHost,
+                &mut |_| panic!("no body is asked"),
+            )
         };
-        let solid = Ok(inventor_core::Reference { step: String::new(), solids: 1, faces: 6, pieces: 1, tolerance: oracle::Tolerance::default() });
+        let solid = Ok(inventor_core::Reference {
+            step: String::new(),
+            solids: 1,
+            faces: 6,
+            pieces: 1,
+            tolerance: oracle::Tolerance::default(),
+        });
         let checked = run(&solid);
         {
             let outcome = decide(&checked, Choice::Exact);
             assert!(outcome.design == Design::ExactBody);
-            assert_eq!((outcome.loss[0].severity, outcome.loss[0].code), ("dropped", "exact-body-chosen"));
+            assert_eq!(
+                (outcome.loss[0].severity, outcome.loss[0].code),
+                ("dropped", "exact-body-chosen")
+            );
             assert!(outcome.loss[0].message.contains("neither built nor checked against it, because the import option \"Feature history\" is \"Leave out (faster)\""), "{}", outcome.loss[0].message);
             assert_eq!(outcome.check["status"], "not checked");
-            let told = report(&checked, &outcome, &Plan { level: Level::Full, fuel: 0.0, ms: 0.0, work: 0, why: None });
+            let told = report(
+                &checked,
+                &outcome,
+                &Plan {
+                    level: Level::Full,
+                    fuel: 0.0,
+                    ms: 0.0,
+                    work: 0,
+                    why: None,
+                },
+            );
             // a choice, not a part too large
             assert!(told["details"]["over_budget"].is_null());
             assert_eq!(told["items"][0]["code"], "exact-body-chosen");
-            assert!(told["items"].as_array().unwrap().iter().all(|i| i["code"] != "too-large"));
+            assert!(told["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|i| i["code"] != "too-large"));
         }
         // no stored solid to give: the history as the import gives it without the check
         let none = run(&Err(vec!["malformed stream".into()]));
         let outcome = decide(&none, Choice::Exact);
         assert!(outcome.design == Design::History);
-        assert_eq!((outcome.loss[0].severity, outcome.loss[0].code), ("degraded", "exact-body-unavailable"));
+        assert_eq!(
+            (outcome.loss[0].severity, outcome.loss[0].code),
+            ("degraded", "exact-body-unavailable")
+        );
         assert!(outcome.loss[0].message.contains("there is no exact body to give: the solid stored in the part cannot be carried over (malformed stream)"), "{}", outcome.loss[0].message);
         let no_solid = run(&Err(vec![inventor_core::brep::NO_SOLID.into()]));
         let outcome = decide(&no_solid, Choice::Exact);
         assert!(outcome.design == Design::History);
-        assert!(outcome.loss[0].message.contains("the part holds no solid body"), "{}", outcome.loss[0].message);
+        assert!(
+            outcome.loss[0]
+                .message
+                .contains("the part holds no solid body"),
+            "{}",
+            outcome.loss[0].message
+        );
     }
 
     #[test]
     fn no_reference_says_the_history_is_not_compared() {
         let item = history_unchecked_item("malformed stream (no ASM BinaryFile4 text)");
-        assert_eq!((item.severity, item.code), ("degraded", "history-unchecked"));
+        assert_eq!(
+            (item.severity, item.code),
+            ("degraded", "history-unchecked")
+        );
         assert!(item.message.starts_with("The rebuilt feature history could not be compared with the solid stored in the part, because that solid cannot be carried over (malformed stream"), "{}", item.message);
-        assert!(item.message.ends_with("it may differ from the part as Inventor stored it"), "{}", item.message);
+        assert!(
+            item.message
+                .ends_with("it may differ from the part as Inventor stored it"),
+            "{}",
+            item.message
+        );
     }
 
     #[test]
@@ -1023,16 +1292,32 @@ mod tests {
         let rule = |checked| oracle::given(checked, false, false);
         let none = no_solid(&part, None, rule);
         assert!(none.design == Design::History);
-        assert_eq!((none.loss[0].severity, none.loss[0].code), ("info", "no-solid"));
-        assert!(none.loss[0].message.contains("nothing could be compared"), "{}", none.loss[0].message);
+        assert_eq!(
+            (none.loss[0].severity, none.loss[0].code),
+            ("info", "no-solid")
+        );
+        assert!(
+            none.loss[0].message.contains("nothing could be compared"),
+            "{}",
+            none.loss[0].message
+        );
         assert_eq!(none.check["status"], "no solid");
         // a solid where the file has none: it differs, and the history is all there is to give
         let solid = Measure::from_reply(&json!({ "bodies": [{ "volume_mm3": 8.0, "area_mm2": 24.0, "faces": 6,
             "center_of_mass": [1.0, 1.0, 1.0], "bbox": { "min": [0.0, 0.0, 0.0], "max": [2.0, 2.0, 2.0] } }] })).unwrap();
         let built = no_solid(&part, Some(&solid), rule);
         assert!(built.design == Design::History);
-        assert_eq!((built.loss[0].severity, built.loss[0].code), ("degraded", "no-solid"));
-        assert!(built.words.starts_with("differs: the history builds 1 solid body (8.0000 mm³)"), "{}", built.words);
+        assert_eq!(
+            (built.loss[0].severity, built.loss[0].code),
+            ("degraded", "no-solid")
+        );
+        assert!(
+            built
+                .words
+                .starts_with("differs: the history builds 1 solid body (8.0000 mm³)"),
+            "{}",
+            built.words
+        );
         assert_eq!(built.check["status"], "differs");
     }
 }

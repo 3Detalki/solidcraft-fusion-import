@@ -48,7 +48,11 @@ pub enum Vertex {
 pub enum Part {
     /// The `piece`th part (counted from the edge's start) of the stored edge `edge`, along it
     /// or against it.
-    Edge { edge: usize, piece: usize, along: bool },
+    Edge {
+        edge: usize,
+        piece: usize,
+        along: bool,
+    },
     /// The seam `seam` of [`Plan::seams`], from its `from` to its `to` or the other way.
     Seam { seam: usize, along: bool },
 }
@@ -152,7 +156,15 @@ struct Spline {
 
 impl Spline {
     fn of(curve: &Curve) -> Option<Spline> {
-        let Curve::Spline { degree, knots, multiplicities, points, weights, .. } = curve else {
+        let Curve::Spline {
+            degree,
+            knots,
+            multiplicities,
+            points,
+            weights,
+            ..
+        } = curve
+        else {
             return None;
         };
         let full: Vec<f64> = knots
@@ -170,14 +182,20 @@ impl Spline {
                 [p[0] * w, p[1] * w, p[2] * w, w]
             })
             .collect();
-        Some(Spline { degree: *degree, full, net })
+        Some(Spline {
+            degree: *degree,
+            full,
+            net,
+        })
     }
 
     fn at(&self, t: f64) -> V3 {
         let (d, n, full) = (self.degree, self.net.len(), &self.full);
         let t = t.clamp(full[d], full[n]);
         // the span with full[k] <= t < full[k + 1]
-        let k = (d + full[d..n].partition_point(|&x| x <= t)).saturating_sub(1).max(d);
+        let k = (d + full[d..n].partition_point(|&x| x <= t))
+            .saturating_sub(1)
+            .max(d);
         let mut work: Vec<[f64; 4]> = self.net[k - d..=k].to_vec();
         for r in 1..=d {
             for j in (r..=d).rev() {
@@ -194,15 +212,35 @@ impl Spline {
 }
 
 fn ellipse_point(curve: &Curve, t: f64) -> V3 {
-    let Curve::Ellipse { centre, normal, major, radius, ratio } = *curve else {
+    let Curve::Ellipse {
+        centre,
+        normal,
+        major,
+        radius,
+        ratio,
+    } = *curve
+    else {
         return [0.0; 3];
     };
     let minor = cross(normal, major);
-    add(centre, add(mul(major, radius * t.cos()), mul(minor, radius * ratio * t.sin())))
+    add(
+        centre,
+        add(
+            mul(major, radius * t.cos()),
+            mul(minor, radius * ratio * t.sin()),
+        ),
+    )
 }
 
 fn ellipse_parameter(curve: &Curve, p: V3) -> f64 {
-    let Curve::Ellipse { centre, normal, major, ratio, .. } = *curve else {
+    let Curve::Ellipse {
+        centre,
+        normal,
+        major,
+        ratio,
+        ..
+    } = *curve
+    else {
         return 0.0;
     };
     let d = sub(p, centre);
@@ -259,7 +297,10 @@ fn path(solid: &Solid, e: usize) -> Option<Path<'_>> {
     let (t0, t1, samples) = match curve {
         Curve::Line { .. } => (0.0, 1.0, 1),
         Curve::Ellipse { .. } => {
-            let (a, b) = (ellipse_parameter(curve, start), ellipse_parameter(curve, end));
+            let (a, b) = (
+                ellipse_parameter(curve, start),
+                ellipse_parameter(curve, end),
+            );
             let span = if edge.forward {
                 (b - a).rem_euclid(TAU)
             } else {
@@ -284,7 +325,15 @@ fn path(solid: &Solid, e: usize) -> Option<Path<'_>> {
             (a, b, spans.max(1) * PER_SPAN)
         }
     };
-    Some(Path { curve, spline: Spline::of(curve), start, end, t0, t1, samples })
+    Some(Path {
+        curve,
+        spline: Spline::of(curve),
+        start,
+        end,
+        t0,
+        t1,
+        samples,
+    })
 }
 
 /// The angle round the axis and the height along it of points near a cylinder or cone.
@@ -382,7 +431,9 @@ pub fn plan(solid: &Solid, keep: &HashSet<usize>) -> Plan {
     let mut taken: HashMap<usize, Vec<(f64, V3, f64)>> = HashMap::new();
     let mut ends: HashMap<usize, (f64, f64)> = HashMap::new();
     for f in 0..solid.faces.len() {
-        let Some(mut p) = face_plan(solid, f, keep) else { continue };
+        let Some(mut p) = face_plan(solid, f, keep) else {
+            continue;
+        };
         // a cut where an earlier face cut the same edge (two faces cut at the same angle) is
         // that cut
         for c in &mut p.crossings {
@@ -408,11 +459,18 @@ pub fn plan(solid: &Solid, keep: &HashSet<usize>) -> Plan {
     }
     // the cuts of one edge are at least SAME_CUT apart
     let index = |e: usize, u: f64| -> usize {
-        along[&e].iter().position(|c| (c.0 - u).abs() < SAME_CUT / 2.0).expect("a cut of this edge")
+        along[&e]
+            .iter()
+            .position(|c| (c.0 - u).abs() < SAME_CUT / 2.0)
+            .expect("a cut of this edge")
     };
     // the parts of a use from the share `wa` to `wb` along it
     let parts_of = |e: usize, forward: bool, wa: f64, wb: f64| -> Vec<Part> {
-        let (ua, ub) = if forward { (wa, wb) } else { (1.0 - wa, 1.0 - wb) };
+        let (ua, ub) = if forward {
+            (wa, wb)
+        } else {
+            (1.0 - wa, 1.0 - wb)
+        };
         let n = along.get(&e).map_or(0, |l| l.len());
         let slot = |u: f64| -> usize {
             if u <= 0.0 {
@@ -425,9 +483,22 @@ pub fn plan(solid: &Solid, keep: &HashSet<usize>) -> Plan {
         };
         let (sa, sb) = (slot(ua), slot(ub));
         if forward {
-            (sa..sb).map(|piece| Part::Edge { edge: e, piece, along: true }).collect()
+            (sa..sb)
+                .map(|piece| Part::Edge {
+                    edge: e,
+                    piece,
+                    along: true,
+                })
+                .collect()
         } else {
-            (sb..sa).rev().map(|piece| Part::Edge { edge: e, piece, along: false }).collect()
+            (sb..sa)
+                .rev()
+                .map(|piece| Part::Edge {
+                    edge: e,
+                    piece,
+                    along: false,
+                })
+                .collect()
         }
     };
     for p in &plans {
@@ -436,7 +507,10 @@ pub fn plan(solid: &Solid, keep: &HashSet<usize>) -> Plan {
         // the seam each crossing begins or ends, and whether it is the lower end
         let mut seam_of: HashMap<usize, (usize, bool)> = HashMap::new();
         for (i, &(lo, hi)) in p.seams.iter().enumerate() {
-            out.seams.push(Seam { from: vertex(&p.crossings[lo]), to: vertex(&p.crossings[hi]) });
+            out.seams.push(Seam {
+                from: vertex(&p.crossings[lo]),
+                to: vertex(&p.crossings[hi]),
+            });
             seam_of.insert(lo, (base + i, true));
             seam_of.insert(hi, (base + i, false));
         }
@@ -513,7 +587,16 @@ pub fn plan(solid: &Solid, keep: &HashSet<usize>) -> Plan {
 /// own: the same curve, its knots there raised to the degree by inserting them (exact up to
 /// rounding).
 pub fn spline_between(curve: &Curve, a: f64, b: f64) -> Option<Curve> {
-    let Curve::Spline { degree, knots, multiplicities, points, weights, tolerance, .. } = curve else {
+    let Curve::Spline {
+        degree,
+        knots,
+        multiplicities,
+        points,
+        weights,
+        tolerance,
+        ..
+    } = curve
+    else {
         return None;
     };
     let p = *degree;
@@ -600,7 +683,10 @@ pub fn spline_between(curve: &Curve, a: f64, b: f64) -> Option<Curve> {
         degree: p,
         knots: distinct,
         multiplicities: counts,
-        points: net.iter().map(|q| [q[0] / q[3], q[1] / q[3], q[2] / q[3]]).collect(),
+        points: net
+            .iter()
+            .map(|q| [q[0] / q[3], q[1] / q[3], q[2] / q[3]])
+            .collect(),
         weights: weights.as_ref().map(|_| net.iter().map(|q| q[3]).collect()),
         closed: false,
         tolerance: *tolerance,
@@ -612,14 +698,26 @@ pub fn spline_between(curve: &Curve, a: f64, b: f64) -> Option<Curve> {
 /// an edge that cannot be followed, or cuts that do not give pieces of half a turn.
 fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan> {
     let face = &solid.faces[f];
-    let Surface::Cone { centre, axis, major, ratio, .. } = solid.surfaces[face.surface] else {
+    let Surface::Cone {
+        centre,
+        axis,
+        major,
+        ratio,
+        ..
+    } = solid.surfaces[face.surface]
+    else {
         return None;
     };
     if ratio != 1.0 || face.loops.is_empty() {
         return None;
     }
     let x = unit(sub(major, mul(axis, dot(major, axis))))?;
-    let frame = Frame { centre, axis, x, y: cross(axis, x) };
+    let frame = Frame {
+        centre,
+        axis,
+        x,
+        y: cross(axis, x),
+    };
     if !may_wind(solid, face, &frame) {
         return None;
     }
@@ -634,7 +732,12 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
                 return None;
             }
             let path = path(solid, e)?;
-            let mut u = Use { edge: e, along, path, samples: Vec::new() };
+            let mut u = Use {
+                edge: e,
+                along,
+                path,
+                samples: Vec::new(),
+            };
             let n = u.path.samples;
             for i in 0..=n {
                 let w = i as f64 / n as f64;
@@ -657,13 +760,16 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
         let (lo, hi) = range(l);
         hi - lo
     };
-    let outer = (0..loops.len()).max_by(|&a, &b| extent(&loops[a]).total_cmp(&extent(&loops[b])))?;
+    let outer =
+        (0..loops.len()).max_by(|&a, &b| extent(&loops[a]).total_cmp(&extent(&loops[b])))?;
     if extent(&loops[outer]) <= ONE_TURN {
         return None;
     }
     // every other loop turned by whole turns to lie inside the outer one
     let polygon = |l: &[Use]| -> Vec<[f64; 2]> {
-        l.iter().flat_map(|u| u.samples.iter().map(|s| [s.1, s.2])).collect()
+        l.iter()
+            .flat_map(|u| u.samples.iter().map(|s| [s.1, s.2]))
+            .collect()
     };
     let outline = polygon(&loops[outer]);
     let (lo, hi) = range(&loops[outer]);
@@ -672,11 +778,14 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
             continue;
         }
         let (a, h) = (loops[i][0].samples[0].1, loops[i][0].samples[0].2);
-        let turns: Vec<f64> = (((lo - a) / TAU).floor() as i64 - 1..=((hi - a) / TAU).ceil() as i64 + 1)
+        let turns: Vec<f64> = (((lo - a) / TAU).floor() as i64 - 1
+            ..=((hi - a) / TAU).ceil() as i64 + 1)
             .map(|k| k as f64 * TAU)
             .filter(|&shift| crate::geom::inside(&outline, [a + shift, h]))
             .collect();
-        let &[shift] = turns.as_slice() else { return None };
+        let &[shift] = turns.as_slice() else {
+            return None;
+        };
         for u in &mut loops[i] {
             for s in &mut u.samples {
                 s.1 += shift;
@@ -704,7 +813,9 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
             })
             .fold(f64::INFINITY, f64::min)
     };
-    let candidates: Vec<f64> = (0..CANDIDATES).map(|j| j as f64 * PI / CANDIDATES as f64).collect();
+    let candidates: Vec<f64> = (0..CANDIDATES)
+        .map(|j| j as f64 * PI / CANDIDATES as f64)
+        .collect();
     let first = candidates
         .iter()
         .copied()
@@ -721,7 +832,10 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
     for (lp, l) in loops.iter().enumerate() {
         for (ui, u) in l.iter().enumerate() {
             for s in u.samples.windows(2) {
-                let (k0, k1) = (((s[0].1 - first) / PI).floor(), ((s[1].1 - first) / PI).floor());
+                let (k0, k1) = (
+                    ((s[0].1 - first) / PI).floor(),
+                    ((s[1].1 - first) / PI).floor(),
+                );
                 if k0 == k1 {
                     continue;
                 }
@@ -778,7 +892,11 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
     lines.sort_by_key(|l| l.0);
     for (_, mut on) in lines {
         on.sort_by(|&a, &b| crossings[a].height.total_cmp(&crossings[b].height));
-        if on.len() % 2 != 0 || on.windows(2).any(|w| crossings[w[0]].height == crossings[w[1]].height) {
+        if on.len() % 2 != 0
+            || on
+                .windows(2)
+                .any(|w| crossings[w[0]].height == crossings[w[1]].height)
+        {
             return None;
         }
         for pair in on.chunks(2) {
@@ -853,7 +971,9 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
                 crate::geom::inside(&outline, [a, h])
             })
             .collect();
-        let &[holder] = holders.as_slice() else { return None };
+        let &[holder] = holders.as_slice() else {
+            return None;
+        };
         pieces[holder].2.push(lp);
     }
     let loops_uses = face
@@ -864,7 +984,15 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
             Loop::Vertex(_) => Vec::new(),
         })
         .collect();
-    Some(FacePlan { face: f, crossings, pieces, seams, loops: loops_uses, frame, first })
+    Some(FacePlan {
+        face: f,
+        crossings,
+        pieces,
+        seams,
+        loops: loops_uses,
+        frame,
+        first,
+    })
 }
 
 /// Whether a loop of the face may reach round more than a turn, from a quick look: the
@@ -884,7 +1012,9 @@ fn may_wind(solid: &Solid, face: &crate::brep::Face, frame: &Frame) -> bool {
             let edge = &solid.edges[e];
             let mut points = vec![solid.points[edge.start]];
             match &solid.curves[edge.curve] {
-                Curve::Spline { points: net, .. } if edge.forward => points.extend(net.iter().copied()),
+                Curve::Spline { points: net, .. } if edge.forward => {
+                    points.extend(net.iter().copied())
+                }
                 Curve::Spline { points: net, .. } => points.extend(net.iter().rev().copied()),
                 Curve::Ellipse { .. } => {
                     if let Some(path) = path(solid, e) {
@@ -907,7 +1037,9 @@ fn may_wind(solid: &Solid, face: &crate::brep::Face, frame: &Frame) -> bool {
 fn range(l: &[Use]) -> (f64, f64) {
     l.iter()
         .flat_map(|u| u.samples.iter().map(|s| s.1))
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), a| (lo.min(a), hi.max(a)))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), a| {
+            (lo.min(a), hi.max(a))
+        })
 }
 
 /// The points (angle, height) of the arc of a loop from crossing `a` to crossing `b`.
@@ -918,7 +1050,12 @@ fn arc_points(loops: &[Vec<Use>], crossings: &[Crossing], a: usize, b: usize) ->
     let (mut i, mut w) = (ca.use_, ca.w);
     loop {
         let to = if i == cb.use_ && cb.w > w { cb.w } else { 2.0 };
-        out.extend(l[i].samples.iter().filter(|s| s.0 > w && s.0 < to).map(|s| [s.1, s.2]));
+        out.extend(
+            l[i].samples
+                .iter()
+                .filter(|s| s.0 > w && s.0 < to)
+                .map(|s| [s.1, s.2]),
+        );
         if to < 2.0 {
             break;
         }
@@ -933,7 +1070,13 @@ fn arc_points(loops: &[Vec<Use>], crossings: &[Crossing], a: usize, b: usize) ->
 }
 
 /// The slab (the cut line below it) an arc lies in, or `None` when it leaves it.
-fn arc_slab(loops: &[Vec<Use>], crossings: &[Crossing], a: usize, b: usize, first: f64) -> Option<i64> {
+fn arc_slab(
+    loops: &[Vec<Use>],
+    crossings: &[Crossing],
+    a: usize,
+    b: usize,
+    first: f64,
+) -> Option<i64> {
     let points = arc_points(loops, crossings, a, b);
     let inner = &points[1..points.len() - 1];
     let lines = (crossings[a].line, crossings[b].line);
@@ -974,7 +1117,11 @@ mod tests {
             let tangent = |t: f64| {
                 let (z, a) = (h * t / total, from + t);
                 let dr = (r1 - r0) / total;
-                [dr * a.cos() - radius(z) * a.sin(), dr * a.sin() + radius(z) * a.cos(), h / total]
+                [
+                    dr * a.cos() - radius(z) * a.sin(),
+                    dr * a.sin() + radius(z) * a.cos(),
+                    h / total,
+                ]
             };
             let n = (turns * per_turn as f64).ceil() as usize;
             let step = total / n as f64;
@@ -1008,17 +1155,45 @@ mod tests {
         let on = |z: f64, a: f64| [radius(z) * a.cos(), radius(z) * a.sin(), z];
         let mut s = Solid::default();
         // v0, v1: the helices' starts; v2, v3: their ends
-        s.points = vec![on(0.0, phase), on(0.0, phase + PI), on(h, phase + total), on(h, phase + total + PI)];
+        s.points = vec![
+            on(0.0, phase),
+            on(0.0, phase + PI),
+            on(h, phase + total),
+            on(h, phase + total + PI),
+        ];
         s.curves = vec![circle(0.0), circle(h), helix(phase), helix(phase + PI)];
-        let edge = |start, end, curve| Edge { start, end, curve, forward: true };
+        let edge = |start, end, curve| Edge {
+            start,
+            end,
+            curve,
+            forward: true,
+        };
         // e0, e1: bottom arcs; e2, e3: top arcs; e4, e5: the helices
-        s.edges = vec![edge(0, 1, 0), edge(1, 0, 0), edge(2, 3, 1), edge(3, 2, 1), edge(0, 2, 2), edge(1, 3, 3)];
+        s.edges = vec![
+            edge(0, 1, 0),
+            edge(1, 0, 0),
+            edge(2, 3, 1),
+            edge(3, 2, 1),
+            edge(0, 2, 2),
+            edge(1, 3, 3),
+        ];
         s.inner = vec![[[0.0; 3]; 3]; 6];
         let slope = (r1 - r0) / h;
-        let (sine, cosine) = (slope / (1.0 + slope * slope).sqrt(), 1.0 / (1.0 + slope * slope).sqrt());
+        let (sine, cosine) = (
+            slope / (1.0 + slope * slope).sqrt(),
+            1.0 / (1.0 + slope * slope).sqrt(),
+        );
         s.surfaces = vec![
-            Surface::Plane { origin: [0.0; 3], normal: [0.0, 0.0, -1.0], u: [1.0, 0.0, 0.0] },
-            Surface::Plane { origin: [0.0, 0.0, h], normal: [0.0, 0.0, 1.0], u: [1.0, 0.0, 0.0] },
+            Surface::Plane {
+                origin: [0.0; 3],
+                normal: [0.0, 0.0, -1.0],
+                u: [1.0, 0.0, 0.0],
+            },
+            Surface::Plane {
+                origin: [0.0, 0.0, h],
+                normal: [0.0, 0.0, 1.0],
+                u: [1.0, 0.0, 0.0],
+            },
             Surface::Cone {
                 centre: [0.0; 3],
                 axis: [0.0, 0.0, 1.0],
@@ -1050,14 +1225,23 @@ mod tests {
     /// Every loop of every piece is closed, each part starting where the one before it
     /// ends; every piece lies within half a turn; every seam is used once each way.
     fn check(s: &Solid, plan: &Plan) {
-        let frame = Frame { centre: [0.0; 3], axis: [0.0, 0.0, 1.0], x: [1.0, 0.0, 0.0], y: [0.0, 1.0, 0.0] };
+        let frame = Frame {
+            centre: [0.0; 3],
+            axis: [0.0, 0.0, 1.0],
+            x: [1.0, 0.0, 0.0],
+            y: [0.0, 1.0, 0.0],
+        };
         let mut seam_uses: HashMap<(usize, bool), usize> = HashMap::new();
         for pieces in plan.faces.values() {
             for piece in pieces {
                 for l in &piece.loops {
                     for (i, &part) in l.iter().enumerate() {
                         let next = l[(i + 1) % l.len()];
-                        assert_eq!(plan.ends(s, part).1, plan.ends(s, next).0, "loop not closed");
+                        assert_eq!(
+                            plan.ends(s, part).1,
+                            plan.ends(s, next).0,
+                            "loop not closed"
+                        );
                         if let Part::Seam { seam, along } = part {
                             *seam_uses.entry((seam, along)).or_default() += 1;
                         }
@@ -1067,13 +1251,19 @@ mod tests {
                     for &part in l {
                         let p = plan.point(s, plan.ends(s, part).0);
                         let off = unwrap(frame.angle(p), back + PI) - back;
-                        assert!((PI / 2.0 - 1e-9..=1.5 * PI + 1e-9).contains(&off), "piece wider than half a turn");
+                        assert!(
+                            (PI / 2.0 - 1e-9..=1.5 * PI + 1e-9).contains(&off),
+                            "piece wider than half a turn"
+                        );
                     }
                 }
             }
         }
         for seam in 0..plan.seams.len() {
-            assert_eq!((seam_uses.get(&(seam, true)), seam_uses.get(&(seam, false))), (Some(&1), Some(&1)));
+            assert_eq!(
+                (seam_uses.get(&(seam, true)), seam_uses.get(&(seam, false))),
+                (Some(&1), Some(&1))
+            );
         }
         // the cut points lie on their edges' curves at a cut angle
         for (&e, cuts) in &plan.cuts {
@@ -1174,7 +1364,13 @@ mod same {
             degree: 2,
             knots: vec![0.0, 1.0, 2.0],
             multiplicities: vec![3, 2, 3],
-            points: vec![[1.0, 0.0, 0.0], [1.0, 1.0, 0.1], [0.0, 1.0, 0.2], [-1.0, 1.0, 0.3], [-1.0, 0.0, 0.4]],
+            points: vec![
+                [1.0, 0.0, 0.0],
+                [1.0, 1.0, 0.1],
+                [0.0, 1.0, 0.2],
+                [-1.0, 1.0, 0.3],
+                [-1.0, 0.0, 0.4],
+            ],
             weights: Some(vec![1.0, w, 1.0, w, 1.0]),
             closed: false,
             tolerance: 0.0,
@@ -1199,15 +1395,28 @@ mod between {
             degree: 2,
             knots: vec![0.0, 1.0, 2.0],
             multiplicities: vec![3, 2, 3],
-            points: vec![[1.0, 0.0, 0.0], [1.0, 1.0, 0.1], [0.0, 1.0, 0.2], [-1.0, 1.0, 0.3], [-1.0, 0.0, 0.4]],
+            points: vec![
+                [1.0, 0.0, 0.0],
+                [1.0, 1.0, 0.1],
+                [0.0, 1.0, 0.2],
+                [-1.0, 1.0, 0.3],
+                [-1.0, 0.0, 0.4],
+            ],
             weights: Some(vec![1.0, w, 1.0, w, 1.0]),
             closed: false,
             tolerance: 0.0,
         };
-        for (curve, a, b) in [(&s.curves[2], 1.234, 7.5), (&s.curves[2], 0.0, 3.0), (&rational, 0.3, 1.0), (&rational, 1.7, 0.25)] {
+        for (curve, a, b) in [
+            (&s.curves[2], 1.234, 7.5),
+            (&s.curves[2], 0.0, 3.0),
+            (&rational, 0.3, 1.0),
+            (&rational, 1.7, 0.25),
+        ] {
             let piece = spline_between(curve, a, b).unwrap();
             let (whole, part) = (Spline::of(curve).unwrap(), Spline::of(&piece).unwrap());
-            let Curve::Spline { knots, .. } = &piece else { unreachable!() };
+            let Curve::Spline { knots, .. } = &piece else {
+                unreachable!()
+            };
             let (lo, hi) = (a.min(b), a.max(b));
             assert_eq!((knots[0], *knots.last().unwrap()), (lo, hi));
             for i in 0..=100 {
@@ -1216,7 +1425,12 @@ mod between {
             }
         }
         // a cut a rounding off a knot is cut at the knot: no knot span of almost nothing
-        let Some(Curve::Spline { knots, multiplicities, .. }) = spline_between(&rational, 0.3, 1.0 + 2e-16) else {
+        let Some(Curve::Spline {
+            knots,
+            multiplicities,
+            ..
+        }) = spline_between(&rational, 0.3, 1.0 + 2e-16)
+        else {
             unreachable!()
         };
         assert_eq!((knots, multiplicities), (vec![0.3, 1.0], vec![3, 3]));

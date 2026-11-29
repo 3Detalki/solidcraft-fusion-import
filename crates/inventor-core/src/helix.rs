@@ -173,7 +173,8 @@ fn turn_of(from: f64, to: f64, phase: f64, spans: usize) -> Turn {
                 c += v * cos[first + i];
                 s += v * sin[first + i];
             }
-            worst = worst.max(((c - (t + phase).cos()).powi(2) + (s - (t + phase).sin()).powi(2)).sqrt());
+            worst = worst
+                .max(((c - (t + phase).cos()).powi(2) + (s - (t + phase).sin()).powi(2)).sqrt());
         }
     }
     Turn {
@@ -343,7 +344,13 @@ mod tests {
         let p = h.point(PI / 2.0);
         assert!(distance(p, [-30.0, 20.0, 30.0 + 15.0 / 4.0]) < 1e-12);
         let c = curve(&h);
-        let Curve::Spline { knots, tolerance, points, .. } = &c else {
+        let Curve::Spline {
+            knots,
+            tolerance,
+            points,
+            ..
+        } = &c
+        else {
             panic!()
         };
         assert_eq!((knots[0], knots[knots.len() - 1]), (0.5, 30.0));
@@ -355,7 +362,10 @@ mod tests {
             let t = 0.5 + 29.5 * i as f64 / 5000.0;
             worst = worst.max(distance(c.spline_point(t).unwrap(), h.point(t)));
         }
-        assert!(worst <= *tolerance && worst > *tolerance / 100.0, "{worst} {tolerance}");
+        assert!(
+            worst <= *tolerance && worst > *tolerance / 100.0,
+            "{worst} {tolerance}"
+        );
         assert!(distance(c.spline_point(0.5).unwrap(), h.point(0.5)) < 1e-11);
     }
 
@@ -367,8 +377,14 @@ mod tests {
             s.helix(10.0).err()
         };
         assert_eq!(with(|s| s.taper = 0.1), Some("tapered"));
-        assert_eq!(with(|s| s.minor = [-3.0, 0.0, 0.0]), Some("not a circular helix about its axis"));
-        assert_eq!(with(|s| s.pitch = [0.1, 0.0, 1.5]), Some("not a circular helix about its axis"));
+        assert_eq!(
+            with(|s| s.minor = [-3.0, 0.0, 0.0]),
+            Some("not a circular helix about its axis")
+        );
+        assert_eq!(
+            with(|s| s.pitch = [0.1, 0.0, 1.5]),
+            Some("not a circular helix about its axis")
+        );
         assert_eq!(with(|s| s.range = (2.0, 2.0)), Some("no helix"));
         assert_eq!(with(|_| ()), None);
     }
@@ -381,7 +397,10 @@ mod tests {
         let mut worst: f64 = 0.0;
         for i in 0..=60 {
             for j in 0..=600 {
-                let (u, v) = (u0 + (u1 - u0) * i as f64 / 60.0, v0 + (v1 - v0) * j as f64 / 600.0);
+                let (u, v) = (
+                    u0 + (u1 - u0) * i as f64 / 60.0,
+                    v0 + (v1 - v0) * j as f64 / 600.0,
+                );
                 worst = worst.max(distance(net.point(&grid, u, v)[0], exact(u, v)));
             }
         }
@@ -394,13 +413,20 @@ mod tests {
         let h = stored().helix(10.0).unwrap();
         let (x, z) = (30f64.to_radians().cos() / 40.0, -0.5);
         let net = surface(&h, Profile::Line { x, z }, (0.0, 2.0), (0.5, 30.0)).unwrap();
-        assert_eq!((net.degree, net.count[0], net.closed), ([1, 7], 2, [false, false]));
+        assert_eq!(
+            (net.degree, net.count[0], net.closed),
+            ([1, 7], 2, [false, false])
+        );
         let exact = |u: f64, v: f64| {
             let out = [-v.sin(), v.cos(), 0.0];
             add(h.point(v), add(mul(out, u * x * 40.0), [0.0, 0.0, u * z]))
         };
         let worst = off(&net, exact);
-        assert!(worst <= net.tolerance && net.tolerance <= FIT, "{worst} {}", net.tolerance);
+        assert!(
+            worst <= net.tolerance && net.tolerance <= FIT,
+            "{worst} {}",
+            net.tolerance
+        );
         // the normal ∂/∂u × ∂/∂v at the start: out × (around + up), i.e. upwards and outwards
         let grid = net.grid().unwrap();
         let [_, su, sv] = net.point(&grid, 1.0, 0.5);
@@ -412,7 +438,10 @@ mod tests {
     fn circle_along_a_helix() {
         // a spring wire of radius 3 mm; u = 0 lies towards the axis for angle 0
         let h = stored().helix(10.0).unwrap();
-        let profile = Profile::Circle { radius: 3.0, angle: 0.25 };
+        let profile = Profile::Circle {
+            radius: 3.0,
+            angle: 0.25,
+        };
         let net = surface(&h, profile, (-PI, PI), (0.5, 30.0)).unwrap();
         assert_eq!((net.degree, net.closed), ([7, 7], [true, false]));
         let exact = |u: f64, v: f64| {
@@ -421,7 +450,11 @@ mod tests {
             add(h.point(v), add(mul(out, -3.0 * c), [0.0, 0.0, 3.0 * s]))
         };
         let worst = off(&net, exact);
-        assert!(worst <= net.tolerance && net.tolerance <= FIT, "{worst} {}", net.tolerance);
+        assert!(
+            worst <= net.tolerance && net.tolerance <= FIT,
+            "{worst} {}",
+            net.tolerance
+        );
         // closed around the wire, and the normal points away from the helix
         let grid = net.grid().unwrap();
         assert!(distance(net.point(&grid, -PI, 7.0)[0], net.point(&grid, PI, 7.0)[0]) < 1e-9);
@@ -435,7 +468,16 @@ mod tests {
         let mut left = stored();
         left.minor = [4.0, 0.0, 0.0];
         let left = left.helix(10.0).unwrap();
-        assert_eq!(surface(&left, profile, (0.0, 1.0), (0.5, 30.0)), Err("left-handed frame"));
-        assert!(surface(&left, Profile::Line { x: 0.01, z: 0.5 }, (0.0, 1.0), (0.5, 30.0)).is_ok());
+        assert_eq!(
+            surface(&left, profile, (0.0, 1.0), (0.5, 30.0)),
+            Err("left-handed frame")
+        );
+        assert!(surface(
+            &left,
+            Profile::Line { x: 0.01, z: 0.5 },
+            (0.0, 1.0),
+            (0.5, 30.0)
+        )
+        .is_ok());
     }
 }

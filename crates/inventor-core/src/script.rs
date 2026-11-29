@@ -326,7 +326,10 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
     // the file properties first (MAPPING.md "File properties"): the design carries them
     // whatever a later command does
     if !part.metadata.is_empty() {
-        out.push(command("document.metadata.set", json!({ "values": part.metadata })));
+        out.push(command(
+            "document.metadata.set",
+            json!({ "values": part.metadata }),
+        ));
     }
     for p in &part.parameters {
         let mut params = object(json!({ "name": p.name, "expression": p.expression }));
@@ -355,11 +358,8 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
                 sketch(s, &mut out)
             }
             Step::Extrude(e) => {
-                let profiles: Vec<Value> = e
-                    .profiles
-                    .iter()
-                    .map(|p| json!({ "point": p }))
-                    .collect();
+                let profiles: Vec<Value> =
+                    e.profiles.iter().map(|p| json!({ "point": p })).collect();
                 let operation = match e.operation {
                     Operation::New => "new",
                     Operation::Cut => "cut",
@@ -399,11 +399,8 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
                 out.push(command("solid.extrude", Value::Object(params)));
             }
             Step::Revolve(r) => {
-                let profiles: Vec<Value> = r
-                    .profiles
-                    .iter()
-                    .map(|p| json!({ "point": p }))
-                    .collect();
+                let profiles: Vec<Value> =
+                    r.profiles.iter().map(|p| json!({ "point": p })).collect();
                 let operation = match r.operation {
                     Operation::New => "new",
                     Operation::Cut => "cut",
@@ -454,9 +451,15 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
                     "component.move_features",
                     json!({ "features": [inserted], "component": PART_COMPONENT }),
                 ));
-                out.push(command("component.delete", json!({ "component": inserted })));
+                out.push(command(
+                    "component.delete",
+                    json!({ "component": inserted }),
+                ));
                 if inserted != i.name {
-                    out.push(command("timeline.rename", json!({ "feature": inserted, "name": i.name })));
+                    out.push(command(
+                        "timeline.rename",
+                        json!({ "feature": inserted, "name": i.name }),
+                    ));
                 }
             }
             Step::Fillet(f) => {
@@ -469,11 +472,8 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
                 out.push(command("solid.fillet", params));
             }
             Step::Sweep(s) => {
-                let profiles: Vec<Value> = s
-                    .profiles
-                    .iter()
-                    .map(|p| json!({ "point": p }))
-                    .collect();
+                let profiles: Vec<Value> =
+                    s.profiles.iter().map(|p| json!({ "point": p })).collect();
                 let operation = match s.operation {
                     Operation::New => "new",
                     Operation::Cut => "cut",
@@ -494,7 +494,8 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
                     .sections
                     .iter()
                     .map(|s| {
-                        let profiles: Vec<Value> = s.profiles.iter().map(|p| json!({ "point": p })).collect();
+                        let profiles: Vec<Value> =
+                            s.profiles.iter().map(|p| json!({ "point": p })).collect();
                         json!({ "sketch": s.sketch, "profiles": profiles })
                     })
                     .collect();
@@ -504,8 +505,13 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
                     Operation::Join => "join",
                     Operation::Intersect => "intersect",
                 };
-                let mut params = object(json!({ "sections": sections, "name": l.name, "operation": operation }));
-                if l.operation == Operation::Join && l.sections.iter().any(|s| on_face.contains(&s.sketch.as_str())) {
+                let mut params =
+                    object(json!({ "sections": sections, "name": l.name, "operation": operation }));
+                if l.operation == Operation::Join
+                    && l.sections
+                        .iter()
+                        .any(|s| on_face.contains(&s.sketch.as_str()))
+                {
                     params.insert("targets".into(), every_body());
                 }
                 bodies(part, &l.name, &mut params);
@@ -518,7 +524,10 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
                 ));
             }
             Step::Remove(r) => {
-                out.push(command("solid.remove", json!({ "bodies": r.bodies, "name": r.name })));
+                out.push(command(
+                    "solid.remove",
+                    json!({ "bodies": r.bodies, "name": r.name }),
+                ));
             }
             Step::Shell(s) => {
                 let mut params = Map::new();
@@ -669,8 +678,14 @@ mod tests {
                 { "command": "timeline.rename", "params": { "feature": inserted, "name": "Base1" } },
             ])
         };
-        assert_eq!(json!(super::write(&part, "Base1")[1..]), renamed("Base1 (import)"));
-        assert_eq!(json!(super::write(&part, " Base1 ")[1..]), renamed("Base1 (import)"));
+        assert_eq!(
+            json!(super::write(&part, "Base1")[1..]),
+            renamed("Base1 (import)")
+        );
+        assert_eq!(
+            json!(super::write(&part, " Base1 ")[1..]),
+            renamed("Base1 (import)")
+        );
         assert_eq!(super::write(&part, " Base1 ")[0]["params"]["name"], "Base1");
     }
 
@@ -684,25 +699,54 @@ mod tests {
         let mut part = crate::model::tests::sample();
         part.parameters.clear();
         let import = |name: &str| {
-            crate::model::Step::Import(crate::model::Import { name: name.into(), file: "imported/1.step".into(), step: "ISO-10303-21;".into() })
+            crate::model::Step::Import(crate::model::Import {
+                name: name.into(),
+                file: "imported/1.step".into(),
+                step: "ISO-10303-21;".into(),
+            })
         };
         part.steps = vec![import("1"), import("2 "), import("")];
         part.component = json!({ "part_number": "3" }).as_object().unwrap().clone();
         let script = super::write(&part, "3");
-        assert_eq!(script[0], json!({ "command": "component.create", "params": { "name": "3" } }));
-        assert_eq!(script[1], json!({ "command": "component.metadata.set", "params": { "component": 1, "part_number": "3" } }));
-        let inserted: Vec<&str> = script.iter().filter(|c| c["command"] == "file.insert_step").map(|c| c["params"]["name"].as_str().unwrap()).collect();
+        assert_eq!(
+            script[0],
+            json!({ "command": "component.create", "params": { "name": "3" } })
+        );
+        assert_eq!(
+            script[1],
+            json!({ "command": "component.metadata.set", "params": { "component": 1, "part_number": "3" } })
+        );
+        let inserted: Vec<&str> = script
+            .iter()
+            .filter(|c| c["command"] == "file.insert_step")
+            .map(|c| c["params"]["name"].as_str().unwrap())
+            .collect();
         assert_eq!(inserted, ["1 (import)", "2 (import)", "(import)"]);
         let renamed: Vec<(&str, &str)> = script
             .iter()
             .filter(|c| c["command"] == "timeline.rename")
-            .map(|c| (c["params"]["feature"].as_str().unwrap(), c["params"]["name"].as_str().unwrap()))
+            .map(|c| {
+                (
+                    c["params"]["feature"].as_str().unwrap(),
+                    c["params"]["name"].as_str().unwrap(),
+                )
+            })
             .collect();
-        assert_eq!(renamed, [("1 (import)", "1"), ("2 (import)", "2 "), ("(import)", "")]);
-        assert!(script.iter().filter(|c| c["command"] == "component.move_features").all(|c| c["params"]["component"] == 1));
+        assert_eq!(
+            renamed,
+            [("1 (import)", "1"), ("2 (import)", "2 "), ("(import)", "")]
+        );
+        assert!(script
+            .iter()
+            .filter(|c| c["command"] == "component.move_features")
+            .all(|c| c["params"]["component"] == 1));
         // a stand-in name taken by another feature or by the part takes one more suffix
         part.steps = vec![import("7"), import("7 (import)")];
-        let inserted: Vec<String> = super::write(&part, "x").iter().filter(|c| c["command"] == "file.insert_step").map(|c| c["params"]["name"].as_str().unwrap().to_string()).collect();
+        let inserted: Vec<String> = super::write(&part, "x")
+            .iter()
+            .filter(|c| c["command"] == "file.insert_step")
+            .map(|c| c["params"]["name"].as_str().unwrap().to_string())
+            .collect();
         assert_eq!(inserted, ["7 (import) (import)", "7 (import)"]);
     }
 
@@ -919,10 +963,16 @@ mod tests {
     fn writes_a_loft() {
         use crate::model::{Loft, LoftSection, Operation, Step};
         let mut part = crate::model::tests::sample();
-        let section = |sketch: &str, at: [f64; 2]| LoftSection { sketch: sketch.into(), profiles: vec![at] };
+        let section = |sketch: &str, at: [f64; 2]| LoftSection {
+            sketch: sketch.into(),
+            profiles: vec![at],
+        };
         part.steps.push(Step::Loft(Loft {
             name: "Loft1".into(),
-            sections: vec![section("Sketch2", [0.0, 1.5]), section("Sketch3", [2.0, 0.0])],
+            sections: vec![
+                section("Sketch2", [0.0, 1.5]),
+                section("Sketch3", [2.0, 0.0]),
+            ],
             operation: Operation::Cut,
         }));
         let last = super::write(&part, "p").pop().unwrap();
@@ -997,12 +1047,18 @@ mod tests {
         // in a part of several bodies the file's own bodies come first
         part.bodies.insert(
             "boss".into(),
-            crate::model::StepBodies { makes: None, works_on: vec!["Solid2".into()] },
+            crate::model::StepBodies {
+                makes: None,
+                works_on: vec!["Solid2".into()],
+            },
         );
         assert_eq!(last(&part)["params"]["targets"], json!(["Solid2"]));
         part.bodies.insert(
             "boss".into(),
-            crate::model::StepBodies { makes: Some("Solid3".into()), works_on: Vec::new() },
+            crate::model::StepBodies {
+                makes: Some("Solid3".into()),
+                works_on: Vec::new(),
+            },
         );
         assert_eq!(last(&part)["params"]["body_name"], json!("Solid3"));
         assert_eq!(last(&part)["params"]["targets"], json!(["*"]));
@@ -1174,7 +1230,10 @@ mod tests {
     /// against the sketch normal.
     #[test]
     fn the_hole_of_the_bar_fixture() {
-        let path = format!("{}/../../tests/fixtures/bar.ipt", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../tests/fixtures/bar.ipt",
+            env!("CARGO_MANIFEST_DIR")
+        );
         let part = crate::import(&std::fs::read(path).unwrap(), None).unwrap();
         assert_eq!(part.counts.hole, 1);
         let script = super::write(&part, "p");

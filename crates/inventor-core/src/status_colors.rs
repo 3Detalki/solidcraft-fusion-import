@@ -23,7 +23,12 @@ pub enum Status {
 }
 
 impl Status {
-    pub const ALL: [Status; 4] = [Status::Verified, Status::Unchecked, Status::ExactSolid, Status::Differs];
+    pub const ALL: [Status; 4] = [
+        Status::Verified,
+        Status::Unchecked,
+        Status::ExactSolid,
+        Status::Differs,
+    ];
 
     /// The colour: the Okabe-Ito palette (told apart with the common colour blindnesses).
     pub fn color(self) -> [u8; 3] {
@@ -51,7 +56,9 @@ impl Status {
             Status::Verified => "green: feature history that equals the solid stored in the file",
             Status::Unchecked => "yellow: feature history not compared with the stored solid",
             Status::ExactSolid => "orange: the exact stored solid, without the feature history",
-            Status::Differs => "red: feature history kept although it differs from the stored solid",
+            Status::Differs => {
+                "red: feature history kept although it differs from the stored solid"
+            }
         }
     }
 }
@@ -68,9 +75,13 @@ pub fn apply(document: &mut Value, looks: &[(u64, Status)]) {
     if !document["appearances"]["components"].is_object() {
         document["appearances"]["components"] = Value::Object(Map::new());
     }
-    let components = document["appearances"]["components"].as_object_mut().expect("an object, made above");
+    let components = document["appearances"]["components"]
+        .as_object_mut()
+        .expect("an object, made above");
     for (id, status) in looks {
-        components.entry(id.to_string()).or_insert_with(|| json!({ "color": status.color(), "name": status.name(), "opacity": 1.0 }));
+        components.entry(id.to_string()).or_insert_with(
+            || json!({ "color": status.color(), "name": status.name(), "opacity": 1.0 }),
+        );
     }
 }
 
@@ -81,11 +92,18 @@ pub fn item(looks: &[(u64, Status)], subject: &str, count: bool) -> Loss {
         .iter()
         .filter_map(|&s| {
             let n = looks.iter().filter(|(_, l)| *l == s).count();
-            (n > 0).then(|| if count { format!("{} ({n})", s.words()) } else { s.words().to_string() })
+            (n > 0).then(|| {
+                if count {
+                    format!("{} ({n})", s.words())
+                } else {
+                    s.words().to_string()
+                }
+            })
         })
         .collect();
     let message = if used.is_empty() {
-        "The option to colour parts by the import result is on, but no part has a body to colour".to_string()
+        "The option to colour parts by the import result is on, but no part has a body to colour"
+            .to_string()
     } else {
         format!(
             "Coloured by the import result, as the appearance of {}: {}. The colours of the other results: {}. Change or remove them with Appearance like any other",
@@ -94,7 +112,12 @@ pub fn item(looks: &[(u64, Status)], subject: &str, count: bool) -> Loss {
             Status::ALL.iter().filter(|s| !looks.iter().any(|(_, l)| l == *s)).map(|s| s.words()).collect::<Vec<_>>().join("; ")
         )
     };
-    Loss { severity: "info", subject: subject.to_string(), message, code: "status-colors" }
+    Loss {
+        severity: "info",
+        subject: subject.to_string(),
+        message,
+        code: "status-colors",
+    }
 }
 
 #[cfg(test)]
@@ -104,8 +127,18 @@ mod tests {
     #[test]
     fn a_component_gets_its_status_as_its_appearance_and_one_already_there_stays() {
         let mut d = json!({ "components": [{ "id": 4 }, { "id": 5 }], "appearances": { "components": { "5": { "color": [1, 2, 3], "name": "mine", "opacity": 1.0 } } } });
-        apply(&mut d, &[(4, Status::Verified), (4, Status::Differs), (5, Status::ExactSolid)]);
-        assert_eq!(d["appearances"]["components"]["4"], json!({ "color": [0, 158, 115], "name": "Inventor import: history matches", "opacity": 1.0 }));
+        apply(
+            &mut d,
+            &[
+                (4, Status::Verified),
+                (4, Status::Differs),
+                (5, Status::ExactSolid),
+            ],
+        );
+        assert_eq!(
+            d["appearances"]["components"]["4"],
+            json!({ "color": [0, 158, 115], "name": "Inventor import: history matches", "opacity": 1.0 })
+        );
         assert_eq!(d["appearances"]["components"]["5"]["name"], "mine");
         let mut plain = json!({ "features": [] });
         apply(&mut plain, &[]);
@@ -115,8 +148,19 @@ mod tests {
     #[test]
     fn the_colours_differ_and_the_legend_names_those_in_use_first() {
         let colors: Vec<[u8; 3]> = Status::ALL.iter().map(|s| s.color()).collect();
-        assert!(colors.iter().enumerate().all(|(i, c)| !colors[..i].contains(c)));
-        let told = item(&[(1, Status::Verified), (2, Status::ExactSolid), (3, Status::ExactSolid)], "top", true);
+        assert!(colors
+            .iter()
+            .enumerate()
+            .all(|(i, c)| !colors[..i].contains(c)));
+        let told = item(
+            &[
+                (1, Status::Verified),
+                (2, Status::ExactSolid),
+                (3, Status::ExactSolid),
+            ],
+            "top",
+            true,
+        );
         assert_eq!((told.code, told.severity), ("status-colors", "info"));
         assert!(told.message.contains("green: feature history that equals the solid stored in the file (1); orange: the exact stored solid, without the feature history (2). The colours of the other results: yellow"), "{}", told.message);
         assert!(item(&[], "p", false).message.contains("no part has a body"));

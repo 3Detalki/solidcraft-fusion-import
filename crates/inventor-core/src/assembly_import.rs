@@ -30,7 +30,10 @@ pub const MAX_SUMMARY: usize = 240;
 
 /// Text the host accepts in a report: printable, at most `max` characters and bytes.
 pub fn plain(text: &str, max: usize) -> String {
-    let clean: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let clean: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
     if clean.len() <= max {
         return clean;
     }
@@ -69,20 +72,30 @@ pub fn report(summary: &str, losses: &[&Loss], details: Value) -> Value {
     if losses.len() > MAX_ITEMS {
         items.push(cut_item(losses.len() - MAX_ITEMS));
     }
-    let mut out = json!({ "summary": plain(summary, MAX_SUMMARY), "items": items, "details": details });
+    let mut out =
+        json!({ "summary": plain(summary, MAX_SUMMARY), "items": items, "details": details });
     let size = |v: &Value| serde_json::to_vec(v).map_or(usize::MAX, |b| b.len());
     if size(&out) <= MAX_REPORT_BYTES {
         return out;
     }
     // the lists of the details first: they repeat what the items say
-    let lists: Vec<String> = out["details"].as_object().into_iter().flatten().filter(|(_, v)| v.is_array()).map(|(k, _)| k.clone()).collect();
+    let lists: Vec<String> = out["details"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, v)| v.is_array())
+        .map(|(k, _)| k.clone())
+        .collect();
     for key in &lists {
         out["details"][key] = Value::Null;
     }
     out["details"]["cut"] = json!(lists);
     let mut total = size(&out);
     if total > MAX_REPORT_BYTES {
-        let mut items = out["items"].as_array_mut().map(std::mem::take).unwrap_or_default();
+        let mut items = out["items"]
+            .as_array_mut()
+            .map(std::mem::take)
+            .unwrap_or_default();
         let mut gone = losses.len().saturating_sub(MAX_ITEMS);
         if losses.len() > MAX_ITEMS {
             total -= items.pop().map_or(0, |i| size(&i) + 1);
@@ -127,7 +140,10 @@ pub struct Imported {
 /// `history_parts` is verified, or differs where it is kept on request; a component with an
 /// import feature (a part as its solid, a changed solid, the weld beads) is its exact solid.
 pub(crate) fn looks(written: &assembly_design::Written, plan: &Plan) -> Vec<(u64, Status)> {
-    let features = written.json["features"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let features = written.json["features"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
     let mut looks: Vec<(u64, Status)> = Vec::new();
     let mut at = 0;
     for &(i, n) in &written.history_parts {
@@ -135,7 +151,9 @@ pub(crate) fn looks(written: &assembly_design::Written, plan: &Plan) -> Vec<(u64
         at += n;
         let status = match plan.parts.get(i).map(|p| &p.kept) {
             Some(Kept::History { although: None, .. }) => Status::Verified,
-            Some(Kept::History { although: Some(_), .. }) => Status::Differs,
+            Some(Kept::History {
+                although: Some(_), ..
+            }) => Status::Differs,
             _ => continue,
         };
         if let Some(c) = component.filter(|c| looks.iter().all(|(l, _)| l != c)) {
@@ -143,7 +161,10 @@ pub(crate) fn looks(written: &assembly_design::Written, plan: &Plan) -> Vec<(u64
         }
     }
     for f in features.iter().filter(|f| f["type"] == "import") {
-        if let Some(c) = f["component"].as_u64().filter(|c| looks.iter().all(|(l, _)| l != c)) {
+        if let Some(c) = f["component"]
+            .as_u64()
+            .filter(|c| looks.iter().all(|(l, _)| l != c))
+        {
             looks.push((c, Status::ExactSolid));
         }
     }
@@ -154,12 +175,24 @@ pub(crate) fn looks(written: &assembly_design::Written, plan: &Plan) -> Vec<(u64
 /// the legend as the report's second item.
 pub fn color_by_status(imported: &mut Imported) {
     status_colors::apply(&mut imported.checked.written.json, &imported.looks);
-    let top = imported.checked.written.json["name"].as_str().unwrap_or("").to_string();
+    let top = imported.checked.written.json["name"]
+        .as_str()
+        .unwrap_or("")
+        .to_string();
     let at = imported.losses.len().min(1);
-    imported.losses.insert(at, status_colors::item(&imported.looks, &top, true));
-    let summary = imported.report["summary"].as_str().unwrap_or("").to_string();
+    imported
+        .losses
+        .insert(at, status_colors::item(&imported.looks, &top, true));
+    let summary = imported.report["summary"]
+        .as_str()
+        .unwrap_or("")
+        .to_string();
     let details = imported.report["details"].take();
-    imported.report = report(&summary, &imported.losses.iter().collect::<Vec<_>>(), details);
+    imported.report = report(
+        &summary,
+        &imported.losses.iter().collect::<Vec<_>>(),
+        details,
+    );
 }
 
 /// Imports the assembly at `assembly` in `folder` (the plugin's reach; `wider`: what else is
@@ -224,8 +257,21 @@ pub fn part_facts(plan: &Plan) -> Vec<Value> {
 /// The second half of [`import`], for a plan that is read (or written by hand, for tests):
 /// the design checked with `host` and the report. `year`: the release that saved the
 /// assembly; `said`: more loss items.
-pub fn hand_over(mut plan: Plan, year: u32, said: Vec<Loss>, host: Option<&mut dyn Host>, why_no_host: &str, budget: &Budget) -> Imported {
-    let mut checked = assembly_check::check(&mut plan, host, why_no_host, budget, assembly_check::Constraints::ByHand);
+pub fn hand_over(
+    mut plan: Plan,
+    year: u32,
+    said: Vec<Loss>,
+    host: Option<&mut dyn Host>,
+    why_no_host: &str,
+    budget: &Budget,
+) -> Imported {
+    let mut checked = assembly_check::check(
+        &mut plan,
+        host,
+        why_no_host,
+        budget,
+        assembly_check::Constraints::ByHand,
+    );
     // (the features of the histories are in the design: counted before they are given back)
     let history_features: Vec<usize> = checked.written.history_parts.iter().map(|h| h.1).collect();
     let mut parts = part_facts(&plan);
@@ -238,17 +284,31 @@ pub fn hand_over(mut plan: Plan, year: u32, said: Vec<Loss>, host: Option<&mut d
         .written
         .history_parts
         .iter()
-        .filter_map(|&(i, _)| Some((checked.written.step_files.get(i)?.clone()?, std::mem::take(&mut plan.parts[i].body.as_mut().ok()?.step))))
+        .filter_map(|&(i, _)| {
+            Some((
+                checked.written.step_files.get(i)?.clone()?,
+                std::mem::take(&mut plan.parts[i].body.as_mut().ok()?.step),
+            ))
+        })
         .collect();
     let looks = looks(&checked.written, &plan);
     drop(plan);
     let totals = checked.written.totals.clone();
-    let top = checked.written.json["name"].as_str().unwrap_or("").to_string();
+    let top = checked.written.json["name"]
+        .as_str()
+        .unwrap_or("")
+        .to_string();
     let n = |key: &str| totals[key].as_u64().unwrap_or(0);
     let refused = checked.refused.len();
     let over_budget = n("parts_over_budget");
     // the first item: what is given, and whether SolidCraft has opened it
-    let named_below = |count: usize| format!("{count} part{} whose solid SolidCraft does not import {} left out (named below)", if count == 1 { "" } else { "s" }, if count == 1 { "is" } else { "are" });
+    let named_below = |count: usize| {
+        format!(
+            "{count} part{} whose solid SolidCraft does not import {} left out (named below)",
+            if count == 1 { "" } else { "s" },
+            if count == 1 { "is" } else { "are" }
+        )
+    };
     let (gives, words, first) = match &checked.outcome {
         Outcome::Opened => (
             "assembly",
@@ -314,7 +374,11 @@ pub fn hand_over(mut plan: Plan, year: u32, said: Vec<Loss>, host: Option<&mut d
     if !checked.as_surfaces.is_empty() {
         let all = &checked.as_surfaces;
         let names: Vec<&str> = all.iter().take(5).map(|(name, _)| name.as_str()).collect();
-        let more = if all.len() > 5 { format!(", and {} more", all.len() - 5) } else { String::new() };
+        let more = if all.len() > 5 {
+            format!(", and {} more", all.len() - 5)
+        } else {
+            String::new()
+        };
         losses.push(Loss {
             severity: "info",
             subject: all[0].0.clone(),
@@ -329,13 +393,26 @@ pub fn hand_over(mut plan: Plan, year: u32, said: Vec<Loss>, host: Option<&mut d
     }
     losses.append(&mut checked.written.losses);
     losses.extend(said);
-    let left: u64 = totals["left_out"].as_object().into_iter().flatten().filter(|(code, _)| code.as_str() != "occurrence-suppressed").filter_map(|(_, v)| v.as_u64()).sum();
+    let left: u64 = totals["left_out"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(code, _)| code.as_str() != "occurrence-suppressed")
+        .filter_map(|(_, v)| v.as_u64())
+        .sum();
     let with_history = n("parts_with_history");
     let how = match (content, with_history) {
         (Content::Solids, _) => format!("{} parts as their exact solids", n("parts")),
-        (_, h) => format!("{h} parts with their feature history, {} as exact solids", n("parts") - h),
+        (_, h) => format!(
+            "{h} parts with their feature history, {} as exact solids",
+            n("parts") - h
+        ),
     };
-    let mut summary = format!("Inventor {year} assembly: {} of {} occurrences placed, {how}; {words}", n("placed"), n("occurrences"));
+    let mut summary = format!(
+        "Inventor {year} assembly: {} of {} occurrences placed, {how}; {words}",
+        n("placed"),
+        n("occurrences")
+    );
     if left > 0 {
         summary += &format!("; {left} occurrences left out");
     }
@@ -392,7 +469,16 @@ pub fn hand_over(mut plan: Plan, year: u32, said: Vec<Loss>, host: Option<&mut d
         }).collect::<Vec<_>>(),
     });
     let report = report(&summary, &losses.iter().collect::<Vec<_>>(), details);
-    Imported { checked, report, losses, parts, year, gives, solids, looks }
+    Imported {
+        checked,
+        report,
+        losses,
+        parts,
+        year,
+        gives,
+        solids,
+        looks,
+    }
 }
 
 #[cfg(test)]
@@ -400,7 +486,12 @@ mod tests {
     use super::*;
 
     fn loss(n: usize, message: String) -> Loss {
-        Loss { severity: "dropped", subject: format!("part {n}"), message, code: "part-not-found" }
+        Loss {
+            severity: "dropped",
+            subject: format!("part {n}"),
+            message,
+            code: "part-not-found",
+        }
     }
 
     fn within(report: &Value) {
@@ -409,7 +500,13 @@ mod tests {
         assert!(serde_json::to_vec(report).unwrap().len() <= 1 << 20);
         for i in items {
             let len = |key: &str| i[key].as_str().unwrap().chars().count();
-            assert!(len("message") <= MAX_MESSAGE && len("subject") <= MAX_SUBJECT && len("title") <= MAX_TITLE && len("code") <= MAX_CODE, "{i}");
+            assert!(
+                len("message") <= MAX_MESSAGE
+                    && len("subject") <= MAX_SUBJECT
+                    && len("title") <= MAX_TITLE
+                    && len("code") <= MAX_CODE,
+                "{i}"
+            );
         }
         assert!(report["summary"].as_str().unwrap().chars().count() <= MAX_SUMMARY);
     }
@@ -417,7 +514,11 @@ mod tests {
     #[test]
     fn a_small_report_is_kept_whole() {
         let losses: Vec<Loss> = (0..3).map(|n| loss(n, "not found".into())).collect();
-        let r = report("three", &losses.iter().collect::<Vec<_>>(), json!({ "parts": [1, 2, 3], "totals": { "placed": 3 } }));
+        let r = report(
+            "three",
+            &losses.iter().collect::<Vec<_>>(),
+            json!({ "parts": [1, 2, 3], "totals": { "placed": 3 } }),
+        );
         within(&r);
         assert_eq!(r["items"].as_array().unwrap().len(), 3);
         assert_eq!(r["details"]["parts"], json!([1, 2, 3]));
@@ -444,15 +545,27 @@ mod tests {
         within(&r);
         let items = r["items"].as_array().unwrap();
         assert_eq!(items.len(), MAX_ITEMS + 1);
-        assert_eq!((&items[MAX_ITEMS]["code"], &items[MAX_ITEMS]["message"]), (&json!("report-cut"), &json!("1000 more items are not listed")));
+        assert_eq!(
+            (&items[MAX_ITEMS]["code"], &items[MAX_ITEMS]["message"]),
+            (
+                &json!("report-cut"),
+                &json!("1000 more items are not listed")
+            )
+        );
     }
 
     #[test]
     fn a_report_over_a_megabyte_loses_its_lists_then_its_last_items() {
         // 3000 items of about 1.1 KB and a long list in the details: about 3.5 MB
         let losses: Vec<Loss> = (0..3000).map(|n| loss(n, "m".repeat(1000))).collect();
-        let parts: Vec<Value> = (0..3000).map(|n| json!({ "name": format!("part {n}"), "file": "f".repeat(80) })).collect();
-        let r = report("large", &losses.iter().collect::<Vec<_>>(), json!({ "parts": parts, "totals": { "placed": 1 } }));
+        let parts: Vec<Value> = (0..3000)
+            .map(|n| json!({ "name": format!("part {n}"), "file": "f".repeat(80) }))
+            .collect();
+        let r = report(
+            "large",
+            &losses.iter().collect::<Vec<_>>(),
+            json!({ "parts": parts, "totals": { "placed": 1 } }),
+        );
         within(&r);
         assert!(serde_json::to_vec(&r).unwrap().len() <= MAX_REPORT_BYTES);
         assert_eq!(r["details"]["cut"], json!(["parts"]));
@@ -462,7 +575,10 @@ mod tests {
         assert_eq!(last["code"], "report-cut");
         let kept = items.len() - 1;
         assert!(kept > 700 && kept < 3000, "{kept}");
-        assert_eq!(last["message"], format!("{} more items are not listed", 3000 - kept));
+        assert_eq!(
+            last["message"],
+            format!("{} more items are not listed", 3000 - kept)
+        );
         // the first items stay: they say what is given
         assert_eq!(items[0]["subject"], "part 0");
     }

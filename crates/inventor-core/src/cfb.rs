@@ -85,16 +85,26 @@ pub fn streams(data: &[u8]) -> Result<Vec<Stream>, Error> {
 
 /// The streams of the compound file in `data` whose path `keep` accepts; `keep` is asked for
 /// every stream, so it also learns the paths of those it leaves out.
-pub fn streams_where(data: &[u8], keep: &mut dyn FnMut(&str) -> bool) -> Result<Vec<Stream>, Error> {
+pub fn streams_where(
+    data: &[u8],
+    keep: &mut dyn FnMut(&str) -> bool,
+) -> Result<Vec<Stream>, Error> {
     streams_of(data, keep).map_err(|e| match e {
         // a chain that fails in a file whose sectors are mostly zeros: the file was cut or wiped
         Error::Format(why) if !why.contains("signature") && data.len() >= 1024 => {
             // the run of zeros at its end, in whole sectors of 512 bytes
-            let tail = data.chunks(512).rev().take_while(|c| c.iter().all(|&b| b == 0)).count();
+            let tail = data
+                .chunks(512)
+                .rev()
+                .take_while(|c| c.iter().all(|&b| b == 0))
+                .count();
             let sectors = data.chunks(512).count();
             if tail >= 64 || tail * 2 > sectors {
                 let from = (sectors - tail) * 512;
-                Error::Format(format!("{why} (the file is damaged: zeros from byte {from} to its end, {} bytes)", data.len()))
+                Error::Format(format!(
+                    "{why} (the file is damaged: zeros from byte {from} to its end, {} bytes)",
+                    data.len()
+                ))
             } else {
                 Error::Format(why)
             }
@@ -295,14 +305,27 @@ pub(crate) mod tests {
         let mut fork = vec![0, 5, 0x16, 7, 0, 2, 0, 0];
         fork.extend_from_slice(b"Mac OS X        ");
         fork.resize(4096, 0);
-        assert!(why(&fork).contains("a macOS resource fork (AppleDouble)"), "{}", why(&fork));
+        assert!(
+            why(&fork).contains("a macOS resource fork (AppleDouble)"),
+            "{}",
+            why(&fork)
+        );
         assert!(why(&[0u8; 65536]).ends_with("the file is all zeros (damaged)"));
         // the header of a file whose other sectors are zeros: its chains lead nowhere
         let built = build(&[("RSeStorage/RSeDb", &[1u8; 5000])]);
         let mut cut = built[..512].to_vec();
         cut.resize(2048, 0);
-        assert!(why(&cut).ends_with("(the file is damaged: zeros from byte 512 to its end, 2048 bytes)"), "{}", why(&cut));
-        assert!(!why(&built[..1024]).contains("damaged"), "{}", why(&built[..1024]));
+        assert!(
+            why(&cut)
+                .ends_with("(the file is damaged: zeros from byte 512 to its end, 2048 bytes)"),
+            "{}",
+            why(&cut)
+        );
+        assert!(
+            !why(&built[..1024]).contains("damaged"),
+            "{}",
+            why(&built[..1024])
+        );
     }
 
     /// A compound file with 512-byte sectors holding the given streams (all in regular sectors or

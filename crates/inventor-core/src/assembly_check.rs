@@ -12,9 +12,9 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use crate::assembly_constraints::{self, Prepared};
-use crate::assembly_joints;
 use crate::assembly_design::{self, Content, Leave, Plan, Written, SOLID_REFUSED};
 use crate::assembly_history;
+use crate::assembly_joints;
 use crate::budget;
 use crate::selfcheck;
 
@@ -75,9 +75,15 @@ pub struct Budget {
 impl Budget {
     /// The plugin's, and so `inventor2sc --as-plugin`'s: SolidCraft stops the plugin after 600 s,
     /// its time inside `evaluate` counted, and the plugin's own work takes up to a minute.
-    pub const PLUGIN: Budget = Budget { ms: 400_000.0, rounds: 3 };
+    pub const PLUGIN: Budget = Budget {
+        ms: 400_000.0,
+        rounds: 3,
+    };
     /// No limit (the command line, tests).
-    pub const NONE: Budget = Budget { ms: f64::INFINITY, rounds: usize::MAX };
+    pub const NONE: Budget = Budget {
+        ms: f64::INFINITY,
+        rounds: usize::MAX,
+    };
 }
 
 /// What becomes of the assembly's constraints and joints in the check.
@@ -203,9 +209,14 @@ const AS_SURFACES: &str = "imported as surfaces";
 /// Grounds every occurrence of `design` and gives back their flags as they were; with
 /// `again`, puts those flags back.
 fn ground_all(design: &mut Value, again: Option<Vec<Value>>) -> Vec<Value> {
-    let Some(list) = design["occurrences"].as_array_mut() else { return Vec::new() };
+    let Some(list) = design["occurrences"].as_array_mut() else {
+        return Vec::new();
+    };
     match again {
-        None => list.iter_mut().map(|o| std::mem::replace(&mut o["grounded"], Value::Bool(true))).collect(),
+        None => list
+            .iter_mut()
+            .map(|o| std::mem::replace(&mut o["grounded"], Value::Bool(true)))
+            .collect(),
         Some(flags) => {
             for (o, g) in list.iter_mut().zip(flags) {
                 o["grounded"] = g;
@@ -218,7 +229,11 @@ fn ground_all(design: &mut Value, again: Option<Vec<Value>>) -> Vec<Value> {
 /// The time the features of a reply's timeline took, ms.
 fn timeline_ms(reply: &Value) -> f64 {
     let timeline = reply.get("timeline").and_then(Value::as_array);
-    timeline.into_iter().flatten().filter_map(|f| f.get("ms").and_then(Value::as_f64)).sum()
+    timeline
+        .into_iter()
+        .flatten()
+        .filter_map(|f| f.get("ms").and_then(Value::as_f64))
+        .sum()
 }
 
 /// After a refused constraint of a sub-assembly file in an opening whose answer holds the
@@ -226,20 +241,42 @@ fn timeline_ms(reply: &Value) -> f64 {
 /// constraints of sub-assemblies are no longer asked now (the opening's own time, refusals), the
 /// commands of the opened assembly's alone and the opening's answer for them, so that the design
 /// is not opened again for them. The commands must be exactly those made before the checkpoint.
-fn taken_before(plan: &Plan, out: &mut Checked, prepared: &Prepared, reply: &Value, next_ms: f64) -> Option<(Prepared, Value)> {
+fn taken_before(
+    plan: &Plan,
+    out: &mut Checked,
+    prepared: &Prepared,
+    reply: &Value,
+    next_ms: f64,
+) -> Option<(Prepared, Value)> {
     let partial = reply.get("partial")?;
     let made = partial["replies"].as_array()?.len();
     let refused = reply["refused"]["index"].as_u64()? as usize;
     let top = assembly_constraints::top_len(plan);
-    if out.inner_off.is_some() || refused < made || prepared.asks.get(refused)?.constraint < top || reply.get("timeline").is_none() {
+    if out.inner_off.is_some()
+        || refused < made
+        || prepared.asks.get(refused)?.constraint < top
+        || reply.get("timeline").is_none()
+    {
         return None;
     }
-    let open_ms = selfcheck::Budget::time_of_solid(out.written.step_bytes()).max(out.refused_open_ms);
+    let open_ms =
+        selfcheck::Budget::time_of_solid(out.written.step_bytes()).max(out.refused_open_ms);
     let next = next_ms.max(out.refused_open_ms);
-    let asking = out.refused_constraints.is_empty() || (out.refused_constraints.len() < assembly_constraints::MOST_REFUSED && out.refusals_ms + next <= assembly_constraints::MOST_REFUSED_MS);
+    let asking = out.refused_constraints.is_empty()
+        || (out.refused_constraints.len() < assembly_constraints::MOST_REFUSED
+            && out.refusals_ms + next <= assembly_constraints::MOST_REFUSED_MS);
     let off = assembly_constraints::inner_off(&out.written, open_ms, asking)?;
-    let alone = assembly_constraints::prepare(plan, &out.written, &out.refused_constraints, !out.stopped_asking, Some(&off));
-    let before: Vec<Value> = prepared.asks[..made].iter().map(|a| a.command.clone()).collect();
+    let alone = assembly_constraints::prepare(
+        plan,
+        &out.written,
+        &out.refused_constraints,
+        !out.stopped_asking,
+        Some(&off),
+    );
+    let before: Vec<Value> = prepared.asks[..made]
+        .iter()
+        .map(|a| a.command.clone())
+        .collect();
     if alone.commands() != before {
         return None;
     }
@@ -268,7 +305,11 @@ pub fn slow_words(ms: f64) -> String {
 fn nested_off_by_size(plan: &Plan, written: &Written) -> Option<assembly_constraints::Left> {
     match plan.nested.is_empty() {
         true => None,
-        false => assembly_constraints::inner_off(written, selfcheck::Budget::time_of_solid(written.step_bytes()), true),
+        false => assembly_constraints::inner_off(
+            written,
+            selfcheck::Budget::time_of_solid(written.step_bytes()),
+            true,
+        ),
     }
 }
 
@@ -294,28 +335,51 @@ pub fn refused_leave(name: &str, file: &str, reason: &str) -> Leave {
 /// With [`Constraints::ByHand`] (the plugin) the joints are written without SolidCraft making
 /// them and proved on a stand-in design (`assembly_joints`), and go into the design before it
 /// is opened; the constraints are not written.
-pub fn check(plan: &mut Plan, mut host: Option<&mut dyn Host>, why_no_host: &str, budget: &Budget, mode: Constraints) -> Checked {
+pub fn check(
+    plan: &mut Plan,
+    mut host: Option<&mut dyn Host>,
+    why_no_host: &str,
+    budget: &Budget,
+    mode: Constraints,
+) -> Checked {
     let constraints = mode == Constraints::Made;
     let mut out = run(plan, host.as_deref_mut(), why_no_host, budget, mode);
-    if out.written.history_features > 0 && !out.histories_proved && plan.content == Content::Checked {
+    if out.written.history_features > 0 && !out.histories_proved && plan.content == Content::Checked
+    {
         // histories that were not seen to hold beside each other are not handed over: the
         // design is then the one of the parts' solids, as it would be without them
         let why = match &out.outcome {
-            Outcome::LeftOutUnopened(why) | Outcome::Unchecked(why) => why.lines().next().unwrap_or("").to_string(),
+            Outcome::LeftOutUnopened(why) | Outcome::Unchecked(why) => {
+                why.lines().next().unwrap_or("").to_string()
+            }
             _ => String::new(),
         };
         let written = std::mem::replace(&mut out.written, Written::empty());
         written.give_back(plan);
         for p in plan.parts.iter_mut().filter(|p| p.history.is_some()) {
-            p.back_to_solid(assembly_history::UNCHECKED, format!("the assembled design was not opened with it: {why}"));
+            p.back_to_solid(
+                assembly_history::UNCHECKED,
+                format!("the assembled design was not opened with it: {why}"),
+            );
         }
         out.written = assembly_design::write(plan);
     }
     if mode == Constraints::ByHand {
         let said = match &out.outcome {
-            _ if out.constraints_failed.is_some() => Some(format!("SolidCraft did not open the design with them ({})", out.constraints_failed.as_deref().unwrap_or("").lines().next().unwrap_or(""))),
+            _ if out.constraints_failed.is_some() => Some(format!(
+                "SolidCraft did not open the design with them ({})",
+                out.constraints_failed
+                    .as_deref()
+                    .unwrap_or("")
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+            )),
             Outcome::NothingPlaced => Some("no part is placed".to_string()),
-            Outcome::LeftOutUnopened(why) | Outcome::Unchecked(why) => Some(format!("SolidCraft did not open the design with them ({})", why.lines().next().unwrap_or(""))),
+            Outcome::LeftOutUnopened(why) | Outcome::Unchecked(why) => Some(format!(
+                "SolidCraft did not open the design with them ({})",
+                why.lines().next().unwrap_or("")
+            )),
             Outcome::Opened => None,
         };
         if let Some(j) = out.written.json["assembly"].as_object_mut() {
@@ -334,19 +398,44 @@ pub fn check(plan: &mut Plan, mut host: Option<&mut dyn Host>, why_no_host: &str
     }
     let said = match &out.outcome {
         _ if !constraints => Some("not written here yet".to_string()),
-        _ if out.constraints_failed.is_some() => Some(format!("SolidCraft gave no answer when asked to make them ({})", out.constraints_failed.as_deref().unwrap_or("").lines().next().unwrap_or(""))),
+        _ if out.constraints_failed.is_some() => Some(format!(
+            "SolidCraft gave no answer when asked to make them ({})",
+            out.constraints_failed
+                .as_deref()
+                .unwrap_or("")
+                .lines()
+                .next()
+                .unwrap_or("")
+        )),
         _ if out.slow_open.is_some() => Some(slow_words(out.slow_open.unwrap_or(0.0))),
         Outcome::Opened => None,
-        Outcome::LeftOutUnopened(why) | Outcome::Unchecked(why) => Some(format!("SolidCraft did not open the design with them ({})", why.lines().next().unwrap_or(""))),
+        Outcome::LeftOutUnopened(why) | Outcome::Unchecked(why) => Some(format!(
+            "SolidCraft did not open the design with them ({})",
+            why.lines().next().unwrap_or("")
+        )),
         Outcome::NothingPlaced => Some("no part is placed".to_string()),
     };
-    let inner_off = out.inner_off.clone().or_else(|| nested_off_by_size(plan, &out.written));
+    let inner_off = out
+        .inner_off
+        .clone()
+        .or_else(|| nested_off_by_size(plan, &out.written));
     let prepared = match (out.prepared.take(), &out.answer) {
         (Some(p), Some(_)) => p,
-        _ => assembly_constraints::prepare(plan, &out.written, &out.refused_constraints, !out.stopped_asking, inner_off.as_ref()),
+        _ => assembly_constraints::prepare(
+            plan,
+            &out.written,
+            &out.refused_constraints,
+            !out.stopped_asking,
+            inner_off.as_ref(),
+        ),
     };
     let answer = out.answer.take();
-    let mut outcome = assembly_constraints::adopt(plan, &prepared, answer.as_ref(), said.as_deref().unwrap_or(""));
+    let mut outcome = assembly_constraints::adopt(
+        plan,
+        &prepared,
+        answer.as_ref(),
+        said.as_deref().unwrap_or(""),
+    );
     if !outcome.joints.is_empty() {
         // the proof: the design as it is handed over, opened with its joints
         let design = assembly_constraints::with_joints(&out.written, &outcome);
@@ -364,7 +453,12 @@ pub fn check(plan: &mut Plan, mut host: Option<&mut dyn Host>, why_no_host: &str
 /// The STEP texts held for the parts that come in with their history: what the design of the
 /// solids holds beside the one written.
 fn held_for_histories(plan: &Plan) -> usize {
-    plan.parts.iter().filter(|p| p.history.is_some()).filter_map(|p| p.body.as_ref().ok()).map(|b| b.step.len()).sum()
+    plan.parts
+        .iter()
+        .filter(|p| p.history.is_some())
+        .filter_map(|p| p.body.as_ref().ok())
+        .map(|b| b.step.len())
+        .sum()
 }
 
 /// Which of the parts' histories hold beside each other, found on the design of the
@@ -386,17 +480,28 @@ fn histories_alone(plan: &mut Plan, host: &mut dyn Host, out: &mut Checked, budg
         if out.written.history_parts.len() < 2 || host.cancelled() {
             return;
         }
-        let whole = selfcheck::Budget::time_of_solid(out.written.step_bytes()) + out.written.history_ms;
-        let after = selfcheck::Budget::time_of_solid(out.written.step_bytes() + held_for_histories(plan));
+        let whole =
+            selfcheck::Budget::time_of_solid(out.written.step_bytes()) + out.written.history_ms;
+        let after =
+            selfcheck::Budget::time_of_solid(out.written.step_bytes() + held_for_histories(plan));
         if plan.checks_ms + out.estimated_ms + out.written.history_ms + whole + after > budget.ms {
             return;
         }
         // the design without the import features (their texts are not copied)
         let all = out.written.json["features"].take();
         let mut design = out.written.json.clone();
-        design["features"] = Value::Array(all.as_array().map(|a| a[..histories.min(a.len())].to_vec()).unwrap_or_default());
+        design["features"] = Value::Array(
+            all.as_array()
+                .map(|a| a[..histories.min(a.len())].to_vec())
+                .unwrap_or_default(),
+        );
         out.written.json["features"] = all;
-        let ids: Vec<Option<u64>> = design["features"].as_array().into_iter().flatten().map(|f| f["id"].as_u64()).collect();
+        let ids: Vec<Option<u64>> = design["features"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|f| f["id"].as_u64())
+            .collect();
         let reply = host.open(&design);
         drop(design);
         out.history_proofs += 1;
@@ -405,26 +510,51 @@ fn histories_alone(plan: &mut Plan, host: &mut dyn Host, out: &mut Checked, budg
             Ok(reply) => {
                 out.estimated_ms += selfcheck::Budget::time(timeline_ms(&reply), 0);
                 for (id, name, error) in selfcheck::failed_features(&reply) {
-                    let part = ids.iter().position(|i| *i == Some(id)).and_then(|k| out.written.feature_parts.get(k).copied());
+                    let part = ids
+                        .iter()
+                        .position(|i| *i == Some(id))
+                        .and_then(|k| out.written.feature_parts.get(k).copied());
                     if let Some(part) = part.filter(|p| !back.iter().any(|b| b.0 == *p)) {
-                        back.push((part, format!("its feature {name} fails beside the other parts' histories: {}", error.lines().next().unwrap_or(""))));
+                        back.push((
+                            part,
+                            format!(
+                                "its feature {name} fails beside the other parts' histories: {}",
+                                error.lines().next().unwrap_or("")
+                            ),
+                        ));
                     }
                 }
                 if back.is_empty() {
                     let last = ids.last().copied().flatten().unwrap_or(0);
-                    match host.history_bodies(last).and_then(|m| assembly_history::not_as_alone(plan, &out.written, &m)) {
+                    match host
+                        .history_bodies(last)
+                        .and_then(|m| assembly_history::not_as_alone(plan, &out.written, &m))
+                    {
                         Ok(differ) => back = differ,
                         Err(e) => {
                             let why = format!("the bodies of the parts' histories beside each other could not be compared with those of the parts alone ({})", e.lines().next().unwrap_or(""));
-                            back = out.written.history_parts.iter().map(|h| (h.0, why.clone())).collect();
+                            back = out
+                                .written
+                                .history_parts
+                                .iter()
+                                .map(|h| (h.0, why.clone()))
+                                .collect();
                         }
                     }
                 }
             }
             Err(e) => {
                 out.estimated_ms += out.written.history_ms;
-                let why = format!("SolidCraft did not open the parts' histories beside each other ({})", e.lines().next().unwrap_or(""));
-                back = out.written.history_parts.iter().map(|h| (h.0, why.clone())).collect();
+                let why = format!(
+                    "SolidCraft did not open the parts' histories beside each other ({})",
+                    e.lines().next().unwrap_or("")
+                );
+                back = out
+                    .written
+                    .history_parts
+                    .iter()
+                    .map(|h| (h.0, why.clone()))
+                    .collect();
             }
         }
         if back.is_empty() {
@@ -444,7 +574,13 @@ fn histories_alone(plan: &mut Plan, host: &mut dyn Host, out: &mut Checked, budg
     }
 }
 
-fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host: &str, budget: &Budget, mode: Constraints) -> Checked {
+fn run<'h>(
+    plan: &mut Plan,
+    mut host: Option<&mut (dyn Host + 'h)>,
+    why_no_host: &str,
+    budget: &Budget,
+    mode: Constraints,
+) -> Checked {
     let constraints = mode == Constraints::Made;
     // the plugin's joints: whether each (by the plan's constraint) holds on the stand-in design
     let mut held: Option<Result<HashMap<(usize, usize), bool>, String>> = None;
@@ -480,11 +616,15 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
         histories_alone(plan, host, &mut out, budget);
     }
     // the time the next open is taken to cost: before anything is known, from the size
-    let mut next_ms = selfcheck::Budget::time_of_solid(out.written.step_bytes()) + out.written.history_ms;
+    let mut next_ms =
+        selfcheck::Budget::time_of_solid(out.written.step_bytes()) + out.written.history_ms;
     // the checks of the parts' histories took of the same time
     let before_ms = plan.checks_ms;
     loop {
-        if out.written.feature_parts.is_empty() && out.written.changed_features.is_empty() && out.written.bead_features.is_empty() {
+        if out.written.feature_parts.is_empty()
+            && out.written.changed_features.is_empty()
+            && out.written.bead_features.is_empty()
+        {
             if out.refused.is_empty() {
                 out.outcome = Outcome::NothingPlaced;
             }
@@ -506,7 +646,9 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
         // of the solids after it, should the histories not hold beside each other: so the
         // histories never cost the user the opened design
         if out.written.history_features > 0 && plan.content == Content::Checked {
-            let after = selfcheck::Budget::time_of_solid(out.written.step_bytes() + held_for_histories(plan));
+            let after = selfcheck::Budget::time_of_solid(
+                out.written.step_bytes() + held_for_histories(plan),
+            );
             let spent = before_ms + out.estimated_ms;
             if spent + next_ms + after > budget.ms {
                 let why = format!(
@@ -525,7 +667,9 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
             }
         }
         // (a design opened for the histories does not count among the designs opened for refused solids)
-        if out.opened.saturating_sub(out.history_rounds) >= budget.rounds || before_ms + out.estimated_ms + next_ms > budget.ms {
+        if out.opened.saturating_sub(out.history_rounds) >= budget.rounds
+            || before_ms + out.estimated_ms + next_ms > budget.ms
+        {
             let why = format!(
                 "opening a design of {:.1} MB is estimated to take SolidCraft {:.0} s, after {:.0} s for {} opened before{}, and the import has {:.0} s for it",
                 out.written.step_bytes() as f64 / 1e6,
@@ -538,31 +682,55 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
             out.outcome = stop(why, &out.refused);
             return out;
         }
-        let prepared = match constraints && out.constraints_failed.is_none() && out.slow_open.is_none() {
-            true => {
-                // the opened assembly's own by its own refusals; those of sub-assembly files by
-                // all refusals and the estimate of this design's opening, so that they never
-                // cost the opened assembly its constraints; for those of sub-assembly files the
-                // estimate is the time SolidCraft took for an opening that ended in a refusal,
-                // when that was longer (one part can take far longer than its size tells)
-                let within = |refused: usize, ms: f64, next: f64| refused == 0 || (refused < assembly_constraints::MOST_REFUSED && ms + next <= assembly_constraints::MOST_REFUSED_MS);
-                let asking = within(out.top_refusals, out.top_refusals_ms, next_ms);
-                out.stopped_asking |= !asking;
-                if out.inner_off.is_none() && !plan.nested.is_empty() {
-                    let open_ms = selfcheck::Budget::time_of_solid(out.written.step_bytes()).max(out.refused_open_ms);
-                    out.inner_off = assembly_constraints::inner_off(&out.written, open_ms, within(out.refused_constraints.len(), out.refusals_ms, next_ms.max(out.refused_open_ms)));
+        let prepared =
+            match constraints && out.constraints_failed.is_none() && out.slow_open.is_none() {
+                true => {
+                    // the opened assembly's own by its own refusals; those of sub-assembly files by
+                    // all refusals and the estimate of this design's opening, so that they never
+                    // cost the opened assembly its constraints; for those of sub-assembly files the
+                    // estimate is the time SolidCraft took for an opening that ended in a refusal,
+                    // when that was longer (one part can take far longer than its size tells)
+                    let within = |refused: usize, ms: f64, next: f64| {
+                        refused == 0
+                            || (refused < assembly_constraints::MOST_REFUSED
+                                && ms + next <= assembly_constraints::MOST_REFUSED_MS)
+                    };
+                    let asking = within(out.top_refusals, out.top_refusals_ms, next_ms);
+                    out.stopped_asking |= !asking;
+                    if out.inner_off.is_none() && !plan.nested.is_empty() {
+                        let open_ms = selfcheck::Budget::time_of_solid(out.written.step_bytes())
+                            .max(out.refused_open_ms);
+                        out.inner_off = assembly_constraints::inner_off(
+                            &out.written,
+                            open_ms,
+                            within(
+                                out.refused_constraints.len(),
+                                out.refusals_ms,
+                                next_ms.max(out.refused_open_ms),
+                            ),
+                        );
+                    }
+                    assembly_constraints::prepare(
+                        plan,
+                        &out.written,
+                        &out.refused_constraints,
+                        !out.stopped_asking,
+                        out.inner_off.as_ref(),
+                    )
                 }
-                assembly_constraints::prepare(plan, &out.written, &out.refused_constraints, !out.stopped_asking, out.inner_off.as_ref())
-            }
-            false => Prepared::default(),
-        };
+                false => Prepared::default(),
+            };
         // the opened assembly's constraints first (each part in its own order), then a checkpoint
         // before those of sub-assemblies
         let mut prepared = prepared;
         let top_len = assembly_constraints::top_len(plan);
         prepared.asks.sort_by_key(|a| a.constraint >= top_len);
         let mut commands = prepared.commands();
-        let top = prepared.asks.iter().take_while(|a| a.constraint < top_len).count();
+        let top = prepared
+            .asks
+            .iter()
+            .take_while(|a| a.constraint < top_len)
+            .count();
         if top > 0 && top < commands.len() {
             commands.insert(top, serde_json::json!({ "command": CHECKPOINT }));
         }
@@ -570,22 +738,40 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
         let mut hand = None;
         if mode == Constraints::ByHand && out.constraints_failed.is_none() {
             let prepared = assembly_constraints::prepare(plan, &out.written, &[], true, None);
-            let joints: Vec<((usize, usize), Value)> = prepared.asks.iter().filter(|a| a.command["command"] == "joint.create").map(|a| ((a.constraint, a.copy), a.command.clone())).collect();
+            let joints: Vec<((usize, usize), Value)> = prepared
+                .asks
+                .iter()
+                .filter(|a| a.command["command"] == "joint.create")
+                .map(|a| ((a.constraint, a.copy), a.command.clone()))
+                .collect();
             if held.is_none() && !joints.is_empty() {
                 let commands: Vec<Value> = joints.iter().map(|j| j.1.clone()).collect();
                 let proof = assembly_joints::proof(&commands, &out.written.json);
                 out.proof_ms = proof_ms(commands.len());
                 out.estimated_ms += out.proof_ms;
                 out.proof_opened = true;
-                held = Some(host.settle(&proof.design).and_then(|m| assembly_joints::held(&proof, &m)).map(|ok| joints.iter().map(|j| j.0).zip(ok).collect()));
+                held = Some(
+                    host.settle(&proof.design)
+                        .and_then(|m| assembly_joints::held(&proof, &m))
+                        .map(|ok| joints.iter().map(|j| j.0).zip(ok).collect()),
+                );
             }
             let empty = HashMap::new();
             let outcome = match &held {
-                Some(Ok(h)) => assembly_constraints::by_hand(plan, &prepared, &out.written.json, Ok(h)),
-                None => assembly_constraints::by_hand(plan, &prepared, &out.written.json, Ok(&empty)),
+                Some(Ok(h)) => {
+                    assembly_constraints::by_hand(plan, &prepared, &out.written.json, Ok(h))
+                }
+                None => {
+                    assembly_constraints::by_hand(plan, &prepared, &out.written.json, Ok(&empty))
+                }
                 Some(Err(e)) => {
                     out.proof_failed = Some(format!("not proved: SolidCraft gave no answer when it opened the joints on a stand-in design ({})", e.lines().next().unwrap_or("")));
-                    assembly_constraints::by_hand(plan, &prepared, &out.written.json, Err(out.proof_failed.as_deref().unwrap_or("")))
+                    assembly_constraints::by_hand(
+                        plan,
+                        &prepared,
+                        &out.written.json,
+                        Err(out.proof_failed.as_deref().unwrap_or("")),
+                    )
                 }
             };
             if !outcome.joints.is_empty() {
@@ -625,7 +811,10 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
                 continue;
             }
             Err(e) => {
-                out.outcome = stop(format!("SolidCraft gave no answer on the design ({e})"), &out.refused);
+                out.outcome = stop(
+                    format!("SolidCraft gave no answer on the design ({e})"),
+                    &out.refused,
+                );
                 return out;
             }
         };
@@ -636,7 +825,10 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
             let at = refused["index"].as_u64().map(|i| i as usize);
             match at.and_then(|i| prepared.asks.get(i)) {
                 Some(ask) => {
-                    out.refused_constraints.push((ask.constraint, assembly_constraints::refusal(refused["why"].as_str().unwrap_or(""))));
+                    out.refused_constraints.push((
+                        ask.constraint,
+                        assembly_constraints::refusal(refused["why"].as_str().unwrap_or("")),
+                    ));
                     let took = timeline_ms(&reply);
                     out.constraints_open_ms = Some(took);
                     out.refused_open_ms = out.refused_open_ms.max(took);
@@ -647,7 +839,13 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
                     }
                 }
                 None => {
-                    out.outcome = stop(format!("SolidCraft refused a command that is none of the constraints ({})", refused["why"].as_str().unwrap_or("")), &out.refused);
+                    out.outcome = stop(
+                        format!(
+                            "SolidCraft refused a command that is none of the constraints ({})",
+                            refused["why"].as_str().unwrap_or("")
+                        ),
+                        &out.refused,
+                    );
                     return out;
                 }
             }
@@ -664,16 +862,16 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
                 reply = plain;
             } else {
                 match taken_before(plan, &mut out, &prepared, &reply, next_ms) {
-                // the constraints of sub-assemblies are given up: the opening's answer for the
-                // opened assembly's is the answer, as if they had been asked alone
-                Some((alone, answer)) => {
-                    prepared = alone;
-                    reply = answer;
-                }
-                None => {
-                    out.estimated_ms += next_ms;
-                    continue;
-                }
+                    // the constraints of sub-assemblies are given up: the opening's answer for the
+                    // opened assembly's is the answer, as if they had been asked alone
+                    Some((alone, answer)) => {
+                        prepared = alone;
+                        reply = answer;
+                    }
+                    None => {
+                        out.estimated_ms += next_ms;
+                        continue;
+                    }
                 }
             }
         } else if !prepared.asks.is_empty() {
@@ -696,17 +894,34 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
         };
         // the features that failed, by their ids: an import feature's part is left out, a
         // part whose history fails beside the others comes in as its solid
-        let ids: Vec<Option<u64>> = out.written.json["features"].as_array().into_iter().flatten().map(|f| f["id"].as_u64()).collect();
-        let at = |id: u64| ids.iter().position(|i| *i == Some(id)).filter(|k| *k < out.written.feature_parts.len());
+        let ids: Vec<Option<u64>> = out.written.json["features"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|f| f["id"].as_u64())
+            .collect();
+        let at = |id: u64| {
+            ids.iter()
+                .position(|i| *i == Some(id))
+                .filter(|k| *k < out.written.feature_parts.len())
+        };
         // a changed solid's import feature (after those of the parts): its entry of `plan.changed`
         let changed_at = |id: u64| {
             let k = ids.iter().position(|i| *i == Some(id))?;
-            out.written.changed_features.get(k.checked_sub(out.written.feature_parts.len())?).copied()
+            out.written
+                .changed_features
+                .get(k.checked_sub(out.written.feature_parts.len())?)
+                .copied()
         };
         // a weldment's beads (after the changed solids): its entry of `plan.beads`
         let bead_at = |id: u64| {
             let k = ids.iter().position(|i| *i == Some(id))?;
-            out.written.bead_features.get(k.checked_sub(out.written.feature_parts.len() + out.written.changed_features.len())?).copied()
+            out.written
+                .bead_features
+                .get(k.checked_sub(
+                    out.written.feature_parts.len() + out.written.changed_features.len(),
+                )?)
+                .copied()
         };
         let histories = out.written.history_features;
         let all_failed = selfcheck::failed_features(&reply);
@@ -716,11 +931,26 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
         let mut failed_beads: Vec<(usize, String)> = Vec::new();
         for (id, name, error) in &all_failed {
             match at(*id) {
-                None if bead_at(*id).is_some() => failed_beads.push((bead_at(*id).unwrap_or(0), error.clone())),
-                None if changed_at(*id).is_some() => failed_changed.push((changed_at(*id).unwrap_or(0), error.clone())),
-                Some(k) if k >= histories => failed.push((out.written.feature_parts[k], error.clone())),
-                Some(k) if plan.content == Content::Checked && !back.iter().any(|b| b.0 == out.written.feature_parts[k]) => {
-                    back.push((out.written.feature_parts[k], format!("its feature {name} fails in the assembled design: {}", error.lines().next().unwrap_or(""))));
+                None if bead_at(*id).is_some() => {
+                    failed_beads.push((bead_at(*id).unwrap_or(0), error.clone()))
+                }
+                None if changed_at(*id).is_some() => {
+                    failed_changed.push((changed_at(*id).unwrap_or(0), error.clone()))
+                }
+                Some(k) if k >= histories => {
+                    failed.push((out.written.feature_parts[k], error.clone()))
+                }
+                Some(k)
+                    if plan.content == Content::Checked
+                        && !back.iter().any(|b| b.0 == out.written.feature_parts[k]) =>
+                {
+                    back.push((
+                        out.written.feature_parts[k],
+                        format!(
+                            "its feature {name} fails in the assembled design: {}",
+                            error.lines().next().unwrap_or("")
+                        ),
+                    ));
                 }
                 _ => {}
             }
@@ -730,13 +960,28 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
         let mut noted: Vec<(usize, String)> = Vec::new();
         if plan.content == Content::History {
             for (id, name, error) in &all_failed {
-                if let Some(k) = at(*id).filter(|k| *k < histories && !noted.iter().any(|n| n.0 == out.written.feature_parts[*k])) {
-                    noted.push((out.written.feature_parts[k], format!("its feature {name} fails: {}", error.lines().next().unwrap_or(""))));
+                if let Some(k) = at(*id).filter(|k| {
+                    *k < histories && !noted.iter().any(|n| n.0 == out.written.feature_parts[*k])
+                }) {
+                    noted.push((
+                        out.written.feature_parts[k],
+                        format!(
+                            "its feature {name} fails: {}",
+                            error.lines().next().unwrap_or("")
+                        ),
+                    ));
                 }
             }
         }
-        if failed.is_empty() && back.is_empty() && failed_changed.is_empty() && failed_beads.is_empty() {
-            if let Some((_, name, error)) = all_failed.iter().find(|f| at(f.0).is_none() && changed_at(f.0).is_none() && bead_at(f.0).is_none()) {
+        if failed.is_empty()
+            && back.is_empty()
+            && failed_changed.is_empty()
+            && failed_beads.is_empty()
+        {
+            if let Some((_, name, error)) = all_failed
+                .iter()
+                .find(|f| at(f.0).is_none() && changed_at(f.0).is_none() && bead_at(f.0).is_none())
+            {
                 // a failed feature that is no part's: nothing to leave out for it
                 out.outcome = stop(format!("SolidCraft reports a failed feature that is none of the parts ({name}: {error})"), &out.refused);
                 return out;
@@ -744,22 +989,41 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
             if !proved {
                 // the proof that the histories hold beside each other: their bodies as alone
                 let last = ids.get(histories - 1).copied().flatten().unwrap_or(0);
-                match host.history_bodies(last).and_then(|m| assembly_history::not_as_alone(plan, &out.written, &m)) {
+                match host
+                    .history_bodies(last)
+                    .and_then(|m| assembly_history::not_as_alone(plan, &out.written, &m))
+                {
                     Ok(differ) => back = differ,
                     Err(e) => {
                         let why = format!("the bodies of the assembled design could not be compared with those of the parts alone ({})", e.lines().next().unwrap_or(""));
-                        back = out.written.history_parts.iter().map(|h| (h.0, why.clone())).collect();
+                        back = out
+                            .written
+                            .history_parts
+                            .iter()
+                            .map(|h| (h.0, why.clone()))
+                            .collect();
                     }
                 }
                 proved = back.is_empty();
             }
             if plan.content == Content::History && histories > 0 && noted.is_empty() {
                 let last = ids.get(histories - 1).copied().flatten().unwrap_or(0);
-                noted = host.history_bodies(last).and_then(|m| assembly_history::not_as_alone(plan, &out.written, &m)).unwrap_or_default();
+                noted = host
+                    .history_bodies(last)
+                    .and_then(|m| assembly_history::not_as_alone(plan, &out.written, &m))
+                    .unwrap_or_default();
             }
             if !noted.is_empty() {
-                let names: Vec<String> = noted.iter().take(5).map(|(i, why)| format!("{} ({why})", plan.parts[*i].name)).collect();
-                let more = if noted.len() > 5 { format!(", and {} more", noted.len() - 5) } else { String::new() };
+                let names: Vec<String> = noted
+                    .iter()
+                    .take(5)
+                    .map(|(i, why)| format!("{} ({why})", plan.parts[*i].name))
+                    .collect();
+                let more = if noted.len() > 5 {
+                    format!(", and {} more", noted.len() - 5)
+                } else {
+                    String::new()
+                };
                 let top = out.written.json["name"].as_str().unwrap_or("").to_string();
                 out.written.losses.push(crate::model::Loss {
                     severity: "degraded",
@@ -769,7 +1033,11 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
                 });
             }
         }
-        if failed.is_empty() && back.is_empty() && failed_changed.is_empty() && failed_beads.is_empty() {
+        if failed.is_empty()
+            && back.is_empty()
+            && failed_changed.is_empty()
+            && failed_beads.is_empty()
+        {
             out.histories_proved = proved;
             out.bodies = reply.get("body_count").and_then(Value::as_u64);
             out.as_surfaces = timeline
@@ -778,7 +1046,13 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
                     let warning = f.get("warning")?.as_str()?;
                     let said = warning.split("; ").find(|w| w.contains(AS_SURFACES))?;
                     at(f.get("id")?.as_u64()?).filter(|k| *k >= histories)?;
-                    Some((f.get("name").and_then(Value::as_str).unwrap_or("").to_string(), said.to_string()))
+                    Some((
+                        f.get("name")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        said.to_string(),
+                    ))
                 })
                 .collect();
             out.outcome = Outcome::Opened;
@@ -793,7 +1067,11 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
         let failed_ids: Vec<u64> = all_failed.iter().map(|f| f.0).collect();
         let kept_ms: f64 = timeline
             .iter()
-            .filter(|f| f.get("id").and_then(Value::as_u64).is_none_or(|id| !failed_ids.contains(&id)))
+            .filter(|f| {
+                f.get("id")
+                    .and_then(Value::as_u64)
+                    .is_none_or(|id| !failed_ids.contains(&id))
+            })
             .filter_map(|f| f.get("ms").and_then(Value::as_f64))
             .sum();
         let written = std::mem::replace(&mut out.written, Written::empty());
@@ -801,18 +1079,28 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
         for (part, reason) in failed {
             let p = &mut plan.parts[part];
             p.left_out = Some(refused_leave(&p.name, &p.file, &reason));
-            out.refused.push(Refused { part, name: p.name.clone(), reason });
+            out.refused.push(Refused {
+                part,
+                name: p.name.clone(),
+                reason,
+            });
         }
         // a changed solid SolidCraft does not import: its occurrence is placed as its part
         for (c, reason) in failed_changed {
             if let Some(c) = plan.changed.get_mut(c) {
-                c.body = Err(vec![format!("{CHANGED_REFUSED} ({})", reason.lines().next().unwrap_or(""))]);
+                c.body = Err(vec![format!(
+                    "{CHANGED_REFUSED} ({})",
+                    reason.lines().next().unwrap_or("")
+                )]);
             }
         }
         // weld beads SolidCraft does not import: not placed, named
         for (b, reason) in failed_beads {
             if let Some(b) = plan.beads.get_mut(b) {
-                b.body = Err(vec![format!("{CHANGED_REFUSED} ({})", reason.lines().next().unwrap_or(""))]);
+                b.body = Err(vec![format!(
+                    "{CHANGED_REFUSED} ({})",
+                    reason.lines().next().unwrap_or("")
+                )]);
             }
         }
         if !back.is_empty() {
@@ -827,7 +1115,9 @@ fn run<'h>(plan: &mut Plan, mut host: Option<&mut (dyn Host + 'h)>, why_no_host:
             }
         }
         out.written = assembly_design::write(plan);
-        next_ms = selfcheck::Budget::time(kept_ms, out.written.step_bytes()).max(selfcheck::Budget::time_of_solid(out.written.step_bytes()) + out.written.history_ms);
+        next_ms = selfcheck::Budget::time(kept_ms, out.written.step_bytes()).max(
+            selfcheck::Budget::time_of_solid(out.written.step_bytes()) + out.written.history_ms,
+        );
     }
 }
 
@@ -839,11 +1129,29 @@ mod tests {
     use serde_json::json;
 
     fn part(name: &str) -> PartDef {
-        PartDef { body: Ok(Body { step: format!("STEP of {name}"), solids: 1, faces: 0, pieces: 1, tolerance: Default::default() }), ..PartDef::unread(name.into(), format!("{name}.ipt")) }
+        PartDef {
+            body: Ok(Body {
+                step: format!("STEP of {name}"),
+                solids: 1,
+                faces: 0,
+                pieces: 1,
+                tolerance: Default::default(),
+            }),
+            ..PartDef::unread(name.into(), format!("{name}.ipt"))
+        }
     }
 
     fn occ(name: &str, part: usize) -> PlanOcc {
-        PlanOcc { id: 0, name: name.into(), target: Target::Part(part), placement: Ok(Placement::IDENTITY), suppressed: false, grounded: Some(false), pattern: false, weld_beads: false }
+        PlanOcc {
+            id: 0,
+            name: name.into(),
+            target: Target::Part(part),
+            placement: Ok(Placement::IDENTITY),
+            suppressed: false,
+            grounded: Some(false),
+            pattern: false,
+            weld_beads: false,
+        }
     }
 
     /// `good` twice, `bad` twice, `worse` once, `odd` once.
@@ -852,7 +1160,14 @@ mod tests {
             assemblies: vec![AsmDef {
                 name: "top".into(),
                 file: "top.iam".into(),
-                occurrences: Ok(vec![occ("good:1", 0), occ("bad:1", 1), occ("good:2", 0), occ("bad:2", 1), occ("worse:1", 2), occ("odd:1", 3)]),
+                occurrences: Ok(vec![
+                    occ("good:1", 0),
+                    occ("bad:1", 1),
+                    occ("good:2", 0),
+                    occ("bad:2", 1),
+                    occ("worse:1", 2),
+                    occ("odd:1", 3),
+                ]),
             }],
             parts: vec![part("good"), part("bad"), part("worse"), part("odd")],
             losses: Vec::new(),
@@ -882,7 +1197,12 @@ mod tests {
                 return Err("limit-exceeded".into());
             }
             let features = design["features"].as_array().unwrap();
-            self.opened.push(features.iter().map(|f| f["name"].as_str().unwrap().to_string()).collect());
+            self.opened.push(
+                features
+                    .iter()
+                    .map(|f| f["name"].as_str().unwrap().to_string())
+                    .collect(),
+            );
             let timeline: Vec<Value> = features
                 .iter()
                 .map(|f| {
@@ -901,28 +1221,69 @@ mod tests {
     #[test]
     fn a_refused_part_is_left_out_with_its_occurrences_and_the_rest_stays() {
         let mut plan = plan();
-        let mut host = StandIn { refuses: vec!["bad", "worse"], opened: Vec::new(), fails_at: None };
-        let c = check(&mut plan, Some(&mut host), "", &Budget::NONE, Constraints::Off);
+        let mut host = StandIn {
+            refuses: vec!["bad", "worse"],
+            opened: Vec::new(),
+            fails_at: None,
+        };
+        let c = check(
+            &mut plan,
+            Some(&mut host),
+            "",
+            &Budget::NONE,
+            Constraints::Off,
+        );
         // opened whole once, then once without the two parts SolidCraft named together
-        assert_eq!(host.opened, [vec!["good", "bad", "worse", "odd"], vec!["good", "odd"]]);
+        assert_eq!(
+            host.opened,
+            [vec!["good", "bad", "worse", "odd"], vec!["good", "odd"]]
+        );
         assert_eq!(c.outcome, Outcome::Opened);
-        assert_eq!(c.refused.iter().map(|r| (r.name.as_str(), r.reason.as_str())).collect::<Vec<_>>(), [("bad", "STEP import: no bodies (bad)"), ("worse", "STEP import: no bodies (worse)")]);
+        assert_eq!(
+            c.refused
+                .iter()
+                .map(|r| (r.name.as_str(), r.reason.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("bad", "STEP import: no bodies (bad)"),
+                ("worse", "STEP import: no bodies (worse)")
+            ]
+        );
         assert_eq!(c.bodies, Some(3));
         assert_eq!(c.opened, 2);
         // the design: the two parts are no components, their three occurrences are counted
-        let names: Vec<&str> = c.written.json["components"].as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap()).collect();
+        let names: Vec<&str> = c.written.json["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x["name"].as_str().unwrap())
+            .collect();
         assert_eq!(names, ["top", "good", "odd"]);
         assert_eq!(c.written.totals["placed"], 3);
-        assert_eq!(c.written.totals["left_out"], json!({ "part-solid-refused": 3 }));
+        assert_eq!(
+            c.written.totals["left_out"],
+            json!({ "part-solid-refused": 3 })
+        );
         assert_eq!(c.written.totals["parts_refused"], 2);
-        let item = c.written.losses.iter().find(|l| l.code == SOLID_REFUSED && l.subject == "bad").unwrap();
+        let item = c
+            .written
+            .losses
+            .iter()
+            .find(|l| l.code == SOLID_REFUSED && l.subject == "bad")
+            .unwrap();
         assert_eq!(item.message, "part bad.ipt: SolidCraft does not import its stored solid (STEP import: no bodies (bad)); 2 occurrences left out: bad:1, bad:2");
         // the texts are held once: those of the parts that stay are in the document again
         assert_eq!(c.written.json["features"][0]["step"], "STEP of good");
         assert_eq!(plan.parts[0].body.as_ref().unwrap().step, "");
         assert_eq!(plan.parts[1].body.as_ref().unwrap().step, "STEP of bad");
         // a solid that comes in as surfaces stays, and is named
-        assert_eq!(c.as_surfaces, [("odd".to_string(), "solid #1: imported as surfaces: pcurves failed on 2 of 22 faces".to_string())]);
+        assert_eq!(
+            c.as_surfaces,
+            [(
+                "odd".to_string(),
+                "solid #1: imported as surfaces: pcurves failed on 2 of 22 faces".to_string()
+            )]
+        );
     }
 
     /// A changed solid that SolidCraft does not import: its occurrence is placed as its part
@@ -932,15 +1293,47 @@ mod tests {
         use crate::assembly_design::ChangedSolid;
         let mut plan = plan();
         plan.assemblies[0].occurrences.as_mut().unwrap()[0].id = 1;
-        plan.changed = vec![ChangedSolid { assembly: 0, path: vec![1], body: Ok(Body { step: "STEP of bad".into(), solids: 1, faces: 0, pieces: 1, tolerance: Default::default() }), index: 0 }];
-        let mut host = StandIn { refuses: vec!["bad"], opened: Vec::new(), fails_at: None };
-        let c = check(&mut plan, Some(&mut host), "", &Budget::NONE, Constraints::Off);
+        plan.changed = vec![ChangedSolid {
+            assembly: 0,
+            path: vec![1],
+            body: Ok(Body {
+                step: "STEP of bad".into(),
+                solids: 1,
+                faces: 0,
+                pieces: 1,
+                tolerance: Default::default(),
+            }),
+            index: 0,
+        }];
+        let mut host = StandIn {
+            refuses: vec!["bad"],
+            opened: Vec::new(),
+            fails_at: None,
+        };
+        let c = check(
+            &mut plan,
+            Some(&mut host),
+            "",
+            &Budget::NONE,
+            Constraints::Off,
+        );
         // the changed solid (named after good:1) and bad refused; then good placed whole
-        assert_eq!(host.opened, [vec!["good", "bad", "worse", "odd", "good:1"], vec!["good", "worse", "odd"]]);
+        assert_eq!(
+            host.opened,
+            [
+                vec!["good", "bad", "worse", "odd", "good:1"],
+                vec!["good", "worse", "odd"]
+            ]
+        );
         assert_eq!(c.outcome, Outcome::Opened);
         assert!(c.written.changed_features.is_empty());
         assert_eq!(c.written.instances[0].placed_as, None);
-        assert_eq!(plan.changed[0].body.as_ref().unwrap_err(), &vec![format!("{CHANGED_REFUSED} (STEP import: no bodies (good:1))")]);
+        assert_eq!(
+            plan.changed[0].body.as_ref().unwrap_err(),
+            &vec![format!(
+                "{CHANGED_REFUSED} (STEP import: no bodies (good:1))"
+            )]
+        );
     }
 
     /// Weld beads that SolidCraft does not import: the design is opened again without them,
@@ -949,23 +1342,78 @@ mod tests {
     fn refused_weld_beads_are_left_out_and_the_parts_stay() {
         use crate::assembly_design::{no_document, BeadSolid, BEADS_NOT_PLACED};
         let mut plan = plan();
-        plan.assemblies[0].occurrences.as_mut().unwrap().push(PlanOcc { id: 9, target: no_document(""), weld_beads: true, ..occ("", 0) });
-        plan.beads = vec![BeadSolid { assembly: 0, occurrence: Ok(9), name: "Welds".into(), body: Ok(Body { step: "STEP of bad".into(), solids: 1, faces: 0, pieces: 1, tolerance: Default::default() }), index: 1 }];
-        let mut host = StandIn { refuses: vec!["bad"], opened: Vec::new(), fails_at: None };
-        let c = check(&mut plan, Some(&mut host), "", &Budget::NONE, Constraints::Off);
-        assert_eq!(host.opened, [vec!["good", "bad", "worse", "odd", "Welds"], vec!["good", "worse", "odd"]]);
+        plan.assemblies[0]
+            .occurrences
+            .as_mut()
+            .unwrap()
+            .push(PlanOcc {
+                id: 9,
+                target: no_document(""),
+                weld_beads: true,
+                ..occ("", 0)
+            });
+        plan.beads = vec![BeadSolid {
+            assembly: 0,
+            occurrence: Ok(9),
+            name: "Welds".into(),
+            body: Ok(Body {
+                step: "STEP of bad".into(),
+                solids: 1,
+                faces: 0,
+                pieces: 1,
+                tolerance: Default::default(),
+            }),
+            index: 1,
+        }];
+        let mut host = StandIn {
+            refuses: vec!["bad"],
+            opened: Vec::new(),
+            fails_at: None,
+        };
+        let c = check(
+            &mut plan,
+            Some(&mut host),
+            "",
+            &Budget::NONE,
+            Constraints::Off,
+        );
+        assert_eq!(
+            host.opened,
+            [
+                vec!["good", "bad", "worse", "odd", "Welds"],
+                vec!["good", "worse", "odd"]
+            ]
+        );
         assert_eq!(c.outcome, Outcome::Opened);
         assert!(c.written.bead_features.is_empty() && c.written.bead_instances.is_empty());
-        assert_eq!(plan.beads[0].body.as_ref().unwrap_err(), &vec![format!("{CHANGED_REFUSED} (STEP import: no bodies (Welds))")]);
+        assert_eq!(
+            plan.beads[0].body.as_ref().unwrap_err(),
+            &vec![format!(
+                "{CHANGED_REFUSED} (STEP import: no bodies (Welds))"
+            )]
+        );
         assert_eq!(c.written.totals["left_out"][BEADS_NOT_PLACED], 1);
     }
 
     #[test]
     fn a_design_without_a_refused_part_is_opened_once() {
         let mut plan = plan();
-        let mut host = StandIn { refuses: Vec::new(), opened: Vec::new(), fails_at: None };
-        let c = check(&mut plan, Some(&mut host), "", &Budget::PLUGIN, Constraints::Off);
-        assert_eq!((c.outcome, c.opened, host.opened.len()), (Outcome::Opened, 1, 1));
+        let mut host = StandIn {
+            refuses: Vec::new(),
+            opened: Vec::new(),
+            fails_at: None,
+        };
+        let c = check(
+            &mut plan,
+            Some(&mut host),
+            "",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
+        assert_eq!(
+            (c.outcome, c.opened, host.opened.len()),
+            (Outcome::Opened, 1, 1)
+        );
         assert!(c.refused.is_empty());
         // 4 features of 100 ms: twice their time and a millisecond for each KB
         assert!((c.estimated_ms - 800.0).abs() < 1.0, "{}", c.estimated_ms);
@@ -975,20 +1423,57 @@ mod tests {
     fn a_host_that_cannot_be_asked_leaves_the_design_and_says_so() {
         // no host at all
         let mut p = plan();
-        let c = check(&mut p, None, "the check is switched off", &Budget::PLUGIN, Constraints::Off);
-        assert_eq!(c.outcome, Outcome::Unchecked("the check is switched off".into()));
+        let c = check(
+            &mut p,
+            None,
+            "the check is switched off",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
+        assert_eq!(
+            c.outcome,
+            Outcome::Unchecked("the check is switched off".into())
+        );
         assert_eq!(c.written.json["features"].as_array().unwrap().len(), 4);
         // the host fails on the first design
         let mut p = plan();
-        let mut host = StandIn { refuses: vec!["bad"], opened: Vec::new(), fails_at: Some(0) };
-        let c = check(&mut p, Some(&mut host), "", &Budget::PLUGIN, Constraints::Off);
-        assert!(matches!(&c.outcome, Outcome::Unchecked(why) if why.contains("limit-exceeded")), "{:?}", c.outcome);
+        let mut host = StandIn {
+            refuses: vec!["bad"],
+            opened: Vec::new(),
+            fails_at: Some(0),
+        };
+        let c = check(
+            &mut p,
+            Some(&mut host),
+            "",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
+        assert!(
+            matches!(&c.outcome, Outcome::Unchecked(why) if why.contains("limit-exceeded")),
+            "{:?}",
+            c.outcome
+        );
         assert_eq!(c.written.totals["placed"], 6);
         // the host fails on the second: the refused part stays out, the design is not opened again
         let mut p = plan();
-        let mut host = StandIn { refuses: vec!["bad"], opened: Vec::new(), fails_at: Some(1) };
-        let c = check(&mut p, Some(&mut host), "", &Budget::PLUGIN, Constraints::Off);
-        assert!(matches!(&c.outcome, Outcome::LeftOutUnopened(why) if why.contains("limit-exceeded")), "{:?}", c.outcome);
+        let mut host = StandIn {
+            refuses: vec!["bad"],
+            opened: Vec::new(),
+            fails_at: Some(1),
+        };
+        let c = check(
+            &mut p,
+            Some(&mut host),
+            "",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
+        assert!(
+            matches!(&c.outcome, Outcome::LeftOutUnopened(why) if why.contains("limit-exceeded")),
+            "{:?}",
+            c.outcome
+        );
         assert_eq!(c.written.totals["placed"], 4);
         assert_eq!(c.refused.len(), 1);
     }
@@ -997,24 +1482,57 @@ mod tests {
     fn a_used_up_budget_ends_the_check_with_a_design() {
         // no time for a first design
         let mut p = plan();
-        let mut host = StandIn { refuses: vec!["bad"], opened: Vec::new(), fails_at: None };
-        let c = check(&mut p, Some(&mut host), "", &Budget { ms: 0.0, rounds: 3 }, Constraints::Off);
-        assert!(matches!(&c.outcome, Outcome::Unchecked(why) if why.contains("is estimated to take SolidCraft")), "{:?}", c.outcome);
+        let mut host = StandIn {
+            refuses: vec!["bad"],
+            opened: Vec::new(),
+            fails_at: None,
+        };
+        let c = check(
+            &mut p,
+            Some(&mut host),
+            "",
+            &Budget { ms: 0.0, rounds: 3 },
+            Constraints::Off,
+        );
+        assert!(
+            matches!(&c.outcome, Outcome::Unchecked(why) if why.contains("is estimated to take SolidCraft")),
+            "{:?}",
+            c.outcome
+        );
         assert!(host.opened.is_empty());
         // one design only: the refused part is left out, the rest not opened again
         let mut p = plan();
-        let c = check(&mut p, Some(&mut host), "", &Budget { ms: f64::INFINITY, rounds: 1 }, Constraints::Off);
+        let c = check(
+            &mut p,
+            Some(&mut host),
+            "",
+            &Budget {
+                ms: f64::INFINITY,
+                rounds: 1,
+            },
+            Constraints::Off,
+        );
         assert!(matches!(c.outcome, Outcome::LeftOutUnopened(_)));
-        assert_eq!((host.opened.len(), c.written.totals["placed"].as_u64()), (1, Some(4)));
+        assert_eq!(
+            (host.opened.len(), c.written.totals["placed"].as_u64()),
+            (1, Some(4))
+        );
     }
 
     #[test]
     fn the_constraints_of_sub_assemblies_are_not_counted_to_make_in_a_design_too_large_for_them() {
         use crate::assembly_constraints::PlanConstraints;
-        let of = || PlanConstraints { read: Ok(Vec::new()), unread: 0, picks: HashMap::new() };
+        let of = || PlanConstraints {
+            read: Ok(Vec::new()),
+            unread: 0,
+            picks: HashMap::new(),
+        };
         let mut w = Written::empty();
         let mut p = plan();
-        assert!(nested_off_by_size(&p, &w).is_none(), "no constraints of sub-assemblies");
+        assert!(
+            nested_off_by_size(&p, &w).is_none(),
+            "no constraints of sub-assemblies"
+        );
         p.nested = vec![(1, of())];
         assert!(nested_off_by_size(&p, &w).is_none(), "a small design");
         // 17 MB of solids: 51 s estimated, above the 50 s
@@ -1029,8 +1547,18 @@ mod tests {
         for part in &mut p.parts {
             part.body = Err(vec!["no solid".into()]);
         }
-        let mut host = StandIn { refuses: Vec::new(), opened: Vec::new(), fails_at: None };
-        let c = check(&mut p, Some(&mut host), "", &Budget::PLUGIN, Constraints::Off);
+        let mut host = StandIn {
+            refuses: Vec::new(),
+            opened: Vec::new(),
+            fails_at: None,
+        };
+        let c = check(
+            &mut p,
+            Some(&mut host),
+            "",
+            &Budget::PLUGIN,
+            Constraints::Off,
+        );
         assert_eq!(c.outcome, Outcome::NothingPlaced);
         assert!(host.opened.is_empty());
     }

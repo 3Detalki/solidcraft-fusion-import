@@ -376,11 +376,19 @@ impl PartFile {
     /// segment is then as if the file had none of that name. For a file of which little is
     /// needed (a part of an assembly: its stored solid; an assembly: its occurrences), so
     /// that the rest of it is not held a second time.
-    pub fn open_segments(data: &[u8], year: Option<u32>, segments: &[&str]) -> Result<PartFile, Error> {
+    pub fn open_segments(
+        data: &[u8],
+        year: Option<u32>,
+        segments: &[&str],
+    ) -> Result<PartFile, Error> {
         PartFile::open_with(data, year, Some(segments))
     }
 
-    fn open_with(data: &[u8], year: Option<u32>, segments: Option<&[&str]>) -> Result<PartFile, Error> {
+    fn open_with(
+        data: &[u8],
+        year: Option<u32>,
+        segments: Option<&[&str]>,
+    ) -> Result<PartFile, Error> {
         // the streams of the storage `RSeStorage`: the database header, and per segment a
         // small stream `M…` (its name and tables) and its data `B…`
         let mut storage = false;
@@ -388,7 +396,10 @@ impl PartFile {
             let rest = path.strip_prefix("RSeStorage/")?;
             let db = rest == "RSeDb" || rest.ends_with("/RSeDb");
             let top = !rest.contains('/');
-            Some((db || top && rest.starts_with('M'), top && rest.starts_with('B')))
+            Some((
+                db || top && rest.starts_with('M'),
+                top && rest.starts_with('B'),
+            ))
         };
         let mut all = cfb::streams_where(data, &mut |path| {
             if path.starts_with('\u{5}') {
@@ -409,11 +420,15 @@ impl PartFile {
                 .filter_map(|s| {
                     let ident = s.path.strip_prefix("RSeStorage/M")?;
                     let (name, _, _) = read_meta(&s.data).ok()?;
-                    wanted.contains(&name.as_str()).then(|| format!("RSeStorage/B{ident}"))
+                    wanted
+                        .contains(&name.as_str())
+                        .then(|| format!("RSeStorage/B{ident}"))
                 })
                 .collect();
             if !idents.is_empty() {
-                all.extend(cfb::streams_where(data, &mut |path| idents.iter().any(|i| i == path))?);
+                all.extend(cfb::streams_where(data, &mut |path| {
+                    idents.iter().any(|i| i == path)
+                })?);
             }
         }
         let mut db = None;
@@ -545,7 +560,10 @@ pub(crate) mod tests {
     #[test]
     fn a_zstandard_stream_too_large_is_not_decoded() {
         let data: Vec<u8> = (0..100_000u32).map(|i| (i % 251) as u8).collect();
-        let packed = ruzstd::encoding::compress_to_vec(&data[..], ruzstd::encoding::CompressionLevel::Fastest);
+        let packed = ruzstd::encoding::compress_to_vec(
+            &data[..],
+            ruzstd::encoding::CompressionLevel::Fastest,
+        );
         assert_eq!(inflate_within(&packed, 100_000).unwrap(), Some(data));
         assert_eq!(inflate_within(&packed, 99_999).unwrap(), None);
     }
@@ -681,18 +699,31 @@ pub(crate) mod tests {
         let all = PartFile::open(&file, None).unwrap();
         assert_eq!(all.segment_names(), vec!["AmBREPSegment", "AmDcSegment"]);
         // the wanted one is read as before; the other is as if the file had none of that name
-        let mut lean = PartFile::open_segments(&file, None, &["AmDcSegment", "AmRxSegment"]).unwrap();
+        let mut lean =
+            PartFile::open_segments(&file, None, &["AmDcSegment", "AmRxSegment"]).unwrap();
         assert_eq!(lean.release, all.release);
         assert_eq!(lean.segment_names(), vec!["AmDcSegment"]);
-        assert_eq!(lean.segment("AmDcSegment").unwrap().unwrap()[0].data, vec![1, 2, 3]);
+        assert_eq!(
+            lean.segment("AmDcSegment").unwrap().unwrap()[0].data,
+            vec![1, 2, 3]
+        );
         assert!(lean.segment("AmBREPSegment").unwrap().is_none());
-        assert!(matches!(lean.inflated_within("AmBREPSegment", 1 << 20), Ok(Unpacked::None)));
+        assert!(matches!(
+            lean.inflated_within("AmBREPSegment", 1 << 20),
+            Ok(Unpacked::None)
+        ));
         assert!(!lean.streams.contains_key("B0002"));
         // the properties are taken either way
         assert_eq!(lean.take_property_streams(), vec![vec![9u8; 40]]);
         // no segment wanted, or none of that name in the file: the file opens without any
-        assert!(PartFile::open_segments(&file, None, &[]).unwrap().segment_names().is_empty());
-        assert!(PartFile::open_segments(&file, None, &["PmBRepSegment"]).unwrap().segment_names().is_empty());
+        assert!(PartFile::open_segments(&file, None, &[])
+            .unwrap()
+            .segment_names()
+            .is_empty());
+        assert!(PartFile::open_segments(&file, None, &["PmBRepSegment"])
+            .unwrap()
+            .segment_names()
+            .is_empty());
     }
 
     #[test]

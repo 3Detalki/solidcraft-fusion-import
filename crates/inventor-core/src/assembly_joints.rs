@@ -29,11 +29,23 @@ struct Motion {
 }
 
 impl Motion {
-    const IDENTITY: Motion = Motion { rows: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], at: [0.0; 3] };
+    const IDENTITY: Motion = Motion {
+        rows: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        at: [0.0; 3],
+    };
 
     fn of(transform: &Value) -> Option<Motion> {
-        let row = |i: usize| -> Option<V3> { Some([transform[i][0].as_f64()?, transform[i][1].as_f64()?, transform[i][2].as_f64()?]) };
-        Some(Motion { rows: [row(0)?, row(1)?, row(2)?], at: row(3)? })
+        let row = |i: usize| -> Option<V3> {
+            Some([
+                transform[i][0].as_f64()?,
+                transform[i][1].as_f64()?,
+                transform[i][2].as_f64()?,
+            ])
+        };
+        Some(Motion {
+            rows: [row(0)?, row(1)?, row(2)?],
+            at: row(3)?,
+        })
     }
 
     fn direction(&self, v: V3) -> V3 {
@@ -48,7 +60,10 @@ impl Motion {
 
     /// `self` after `inner`: a point of the inner occurrence's component carried out.
     fn then(&self, inner: &Motion) -> Motion {
-        Motion { rows: inner.rows.map(|r| self.direction(r)), at: self.point(inner.at) }
+        Motion {
+            rows: inner.rows.map(|r| self.direction(r)),
+            at: self.point(inner.at),
+        }
     }
 
     /// A world direction in the moved coordinates.
@@ -62,7 +77,12 @@ impl Motion {
 
     fn transform(&self) -> Value {
         let r = &self.rows;
-        json!([[r[0][0], r[0][1], r[0][2], 0.0], [r[1][0], r[1][1], r[1][2], 0.0], [r[2][0], r[2][1], r[2][2], 0.0], [self.at[0], self.at[1], self.at[2], 1.0]])
+        json!([
+            [r[0][0], r[0][1], r[0][2], 0.0],
+            [r[1][0], r[1][1], r[1][2], 0.0],
+            [r[2][0], r[2][1], r[2][2], 0.0],
+            [self.at[0], self.at[1], self.at[2], 1.0]
+        ])
     }
 }
 
@@ -76,10 +96,17 @@ struct Tree {
 
 impl Tree {
     fn of(json: &Value) -> Tree {
-        let mut t = Tree { motion: HashMap::new(), component: HashMap::new(), first: BTreeMap::new() };
+        let mut t = Tree {
+            motion: HashMap::new(),
+            component: HashMap::new(),
+            first: BTreeMap::new(),
+        };
         for o in json["occurrences"].as_array().into_iter().flatten() {
-            let (Some(id), Some(c)) = (o["id"].as_u64(), o["component"].as_u64()) else { continue };
-            t.motion.insert(id, Motion::of(&o["transform"]).unwrap_or(Motion::IDENTITY));
+            let (Some(id), Some(c)) = (o["id"].as_u64(), o["component"].as_u64()) else {
+                continue;
+            };
+            t.motion
+                .insert(id, Motion::of(&o["transform"]).unwrap_or(Motion::IDENTITY));
             t.component.insert(id, c);
             t.first.entry(c).or_insert(id);
         }
@@ -132,8 +159,16 @@ struct Origin {
 
 impl Origin {
     fn of(side: &Value) -> Result<Origin, String> {
-        let path: Vec<u64> = side["path"].as_array().ok_or("a side without a path")?.iter().filter_map(Value::as_u64).collect();
-        let (Some(at), Some(z), Some(x)) = (v3(&side["point"]), v3(&side["z"]), v3(&side["x"])) else { return Err("a side without its frame".into()) };
+        let path: Vec<u64> = side["path"]
+            .as_array()
+            .ok_or("a side without a path")?
+            .iter()
+            .filter_map(Value::as_u64)
+            .collect();
+        let (Some(at), Some(z), Some(x)) = (v3(&side["point"]), v3(&side["z"]), v3(&side["x"]))
+        else {
+            return Err("a side without its frame".into());
+        };
         Ok(Origin { path, at, z, x })
     }
 }
@@ -159,7 +194,9 @@ fn saved_on(command: &Value, tree: &Tree) -> Result<Value, String> {
     }
     let mut sides = Vec::new();
     for o in [&a, &b] {
-        let m = tree.world(&o.path).ok_or("a side's occurrence is not in the design")?;
+        let m = tree
+            .world(&o.path)
+            .ok_or("a side's occurrence is not in the design")?;
         let (occurrence, inside) = tree.side(&o.path);
         let mut side = json!({ "occurrence": occurrence, "snap": { "type": "point", "point": point(m.point_back(o.at)), "z": point(m.direction_back(o.z)), "x": point(m.direction_back(o.x)) } });
         if !inside.is_empty() {
@@ -173,7 +210,11 @@ fn saved_on(command: &Value, tree: &Tree) -> Result<Value, String> {
     let (xb, zb) = (b.x, if flip { b.z } else { neg(b.z) });
     let yb = cross(zb, xb);
     let r = |i: V3, j: V3| dot(i, j);
-    let rot = [[r(a.x, xb), r(a.x, yb), r(a.x, zb)], [r(ya, xb), r(ya, yb), r(ya, zb)], [r(a.z, xb), r(a.z, yb), r(a.z, zb)]];
+    let rot = [
+        [r(a.x, xb), r(a.x, yb), r(a.x, zb)],
+        [r(ya, xb), r(ya, yb), r(ya, zb)],
+        [r(a.z, xb), r(a.z, yb), r(a.z, zb)],
+    ];
     let d = sub(b.at, a.at);
     let at = [dot(d, a.x), dot(d, ya), dot(d, a.z)];
     let turn = rot[1][0].atan2(rot[0][0]);
@@ -188,11 +229,19 @@ fn saved_on(command: &Value, tree: &Tree) -> Result<Value, String> {
             // z on z (or against it): only the sum (the difference) of the two z turns is
             // given; SolidCraft halves it (tested: 50° aligned gives 25° and 25°)
             if rot[0][2].hypot(rot[1][2]) < 1e-7 {
-                let half = if rot[2][2] > 0.0 { turn / 2.0 } else { (-rot[1][0]).atan2(-rot[0][0]) / 2.0 };
+                let half = if rot[2][2] > 0.0 {
+                    turn / 2.0
+                } else {
+                    (-rot[1][0]).atan2(-rot[0][0]) / 2.0
+                };
                 let gamma = if rot[2][2] > 0.0 { half } else { -half };
                 vec![half, beta, gamma]
             } else {
-                vec![rot[1][2].atan2(rot[0][2]), beta, rot[2][1].atan2(-rot[2][0])]
+                vec![
+                    rot[1][2].atan2(rot[0][2]),
+                    beta,
+                    rot[2][1].atan2(-rot[2][0]),
+                ]
             }
         }
         other => return Err(format!("{other}: not a joint written by hand")),
@@ -209,10 +258,17 @@ fn saved_on(command: &Value, tree: &Tree) -> Result<Value, String> {
     let limits: Vec<Value> = angular
         .iter()
         .enumerate()
-        .map(|(k, &angle)| match given.get(k).and_then(|l| Some([l[0].as_f64()?, l[1].as_f64()?])) {
-            Some([low, high]) if angle => json!([num(low.to_radians()), num(high.to_radians())]),
-            Some([low, high]) => json!([num(low), num(high)]),
-            None => Value::Null,
+        .map(|(k, &angle)| {
+            match given
+                .get(k)
+                .and_then(|l| Some([l[0].as_f64()?, l[1].as_f64()?]))
+            {
+                Some([low, high]) if angle => {
+                    json!([num(low.to_radians()), num(high.to_radians())])
+                }
+                Some([low, high]) => json!([num(low), num(high)]),
+                None => Value::Null,
+            }
         })
         .collect();
     let f = |key: &str| p[key].as_f64().unwrap_or(0.0);
@@ -228,7 +284,8 @@ fn saved_on(command: &Value, tree: &Tree) -> Result<Value, String> {
 }
 
 /// Why a joint with both sides on one occurrence is not written (SolidCraft refuses to make it).
-pub const SAME_OCCURRENCE: &str = "a joint needs two different occurrences: both of its sides are on one";
+pub const SAME_OCCURRENCE: &str =
+    "a joint needs two different occurrences: both of its sides are on one";
 
 fn neg(v: V3) -> V3 {
     [-v[0], -v[1], -v[2]]
@@ -271,7 +328,9 @@ pub fn proof(commands: &[Value], json: &Value) -> Proof {
         };
         for o in [&a, &b] {
             if !flat.contains_key(&o.path) {
-                let Some(m) = tree.world(&o.path) else { continue };
+                let Some(m) = tree.world(&o.path) else {
+                    continue;
+                };
                 flat.insert(o.path.clone(), (next, m, m.point_back(o.at)));
                 next += 1;
             }
@@ -297,8 +356,15 @@ pub fn proof(commands: &[Value], json: &Value) -> Proof {
         let component = id + next;
         components.push(json!({ "id": component, "name": format!("c{id}"), "parent": 0 }));
         occurrences.push(json!({ "id": id, "component": component, "parent": 0, "name": format!("o{id}"), "transform": m.transform(), "grounded": false }));
-        for (k, shift) in [[0.0, 0.0, 0.0], [SPREAD, 0.0, 0.0], [0.0, SPREAD, 0.0]].iter().enumerate() {
-            let centre = [origin[0] + shift[0], origin[1] + shift[1], origin[2] + shift[2]];
+        for (k, shift) in [[0.0, 0.0, 0.0], [SPREAD, 0.0, 0.0], [0.0, SPREAD, 0.0]]
+            .iter()
+            .enumerate()
+        {
+            let centre = [
+                origin[0] + shift[0],
+                origin[1] + shift[1],
+                origin[2] + shift[2],
+            ];
             let corner = centre.map(|c| c - BOX / 2.0);
             let name = format!("o{id}_{k}");
             features.push(json!({ "type": "box", "id": fid, "name": name, "body_names": [name], "corner": point(corner), "length": "1", "width": "1", "height": "1", "operation": "new_body", "component": component }));
@@ -306,7 +372,11 @@ pub fn proof(commands: &[Value], json: &Value) -> Proof {
             boxes.insert(name, (path.clone(), m.point(centre)));
         }
     }
-    let flat_tree = Tree { motion: flat.values().map(|(id, m, _)| (*id, *m)).collect(), component: flat.values().map(|(id, _, _)| (*id, id + next)).collect(), first: flat.values().map(|(id, _, _)| (id + next, *id)).collect() };
+    let flat_tree = Tree {
+        motion: flat.values().map(|(id, m, _)| (*id, *m)).collect(),
+        component: flat.values().map(|(id, _, _)| (*id, id + next)).collect(),
+        first: flat.values().map(|(id, _, _)| (id + next, *id)).collect(),
+    };
     let saved: Vec<Value> = joints
         .iter()
         .filter_map(|c| saved_on(c, &flat_tree).ok())
@@ -318,23 +388,43 @@ pub fn proof(commands: &[Value], json: &Value) -> Proof {
         })
         .collect();
     let design = json!({ "format": crate::document::FORMAT, "name": "joints", "units": "mm", "params": [], "features": features, "components": components, "occurrences": occurrences, "assembly": { "joints": saved } });
-    Proof { design, boxes, sides }
+    Proof {
+        design,
+        boxes,
+        sides,
+    }
 }
 
 /// The joints of `proof` that SolidCraft leaves where the design places their parts, from
 /// `inspect.measure`'s answer on the stand-in design after its joints are solved: `Ok` with,
 /// for each joint, whether it holds; `Err` when the answer does not say for every box.
 pub fn held(proof: &Proof, measured: &Value) -> Result<Vec<bool>, String> {
-    let bodies: HashMap<&str, V3> = measured["bodies"].as_array().into_iter().flatten().filter_map(|b| Some((b["name"].as_str()?, v3(&b["center_of_mass"])?))).collect();
+    let bodies: HashMap<&str, V3> = measured["bodies"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|b| Some((b["name"].as_str()?, v3(&b["center_of_mass"])?)))
+        .collect();
     let mut moved: BTreeSet<&[u64]> = BTreeSet::new();
     for (name, (path, want)) in &proof.boxes {
-        let got = bodies.get(name.as_str()).ok_or_else(|| format!("SolidCraft did not measure the stand-in body {name}"))?;
+        let got = bodies
+            .get(name.as_str())
+            .ok_or_else(|| format!("SolidCraft did not measure the stand-in body {name}"))?;
         let off = sub(*got, *want);
         if dot(off, off).sqrt() > MOVED_MM {
             moved.insert(path.as_slice());
         }
     }
-    Ok(proof.sides.iter().map(|[a, b]| !a.is_empty() && !b.is_empty() && !moved.contains(a.as_slice()) && !moved.contains(b.as_slice())).collect())
+    Ok(proof
+        .sides
+        .iter()
+        .map(|[a, b]| {
+            !a.is_empty()
+                && !b.is_empty()
+                && !moved.contains(a.as_slice())
+                && !moved.contains(b.as_slice())
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -342,7 +432,14 @@ mod tests {
     use super::*;
 
     fn design() -> Value {
-        let t = |x: f64, y: f64, z: f64| json!([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [x, y, z, 1.0]]);
+        let t = |x: f64, y: f64, z: f64| {
+            json!([
+                [1.0, 0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [x, y, z, 1.0]
+            ])
+        };
         // top:1 > S:1, S:2 (component 3) > bar (component 4)
         json!({ "occurrences": [
             { "id": 6, "component": 2, "parent": 0, "transform": t(0.0, 0.0, 0.0) },
@@ -371,9 +468,20 @@ mod tests {
                 "limits": [[-10.0, 90.0], [0.0, 20.0]] } })
         };
         let j = saved(&cmd("cylindrical"), &design()).unwrap();
-        let v: Vec<f64> = j["values"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
-        assert!((v[0] - 30f64.to_radians()).abs() < 1e-12 && (v[1] - 7.0).abs() < 1e-12, "{v:?}");
-        assert_eq!((j["b"]["occurrence"].as_u64(), j["b"]["inside"][0].as_u64()), (Some(9), Some(12)));
+        let v: Vec<f64> = j["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        assert!(
+            (v[0] - 30f64.to_radians()).abs() < 1e-12 && (v[1] - 7.0).abs() < 1e-12,
+            "{v:?}"
+        );
+        assert_eq!(
+            (j["b"]["occurrence"].as_u64(), j["b"]["inside"][0].as_u64()),
+            (Some(9), Some(12))
+        );
         // b's origin in its component: the occurrence stands at (0, 2000, 100)
         assert_eq!(j["b"]["snap"]["point"], json!([0.0, -2000.0, -93.0]));
         assert!((j["limits"][0][1].as_f64().unwrap() - 90f64.to_radians()).abs() < 1e-12);
@@ -385,14 +493,31 @@ mod tests {
     fn a_ball_turns_as_solidcraft_counts() {
         // SolidCraft saved (-70, 35, 90) degrees for b's frame turned 35 about x, then 20 about z
         let (a, b) = (20f64.to_radians(), 35f64.to_radians());
-        let rz = |v: V3| [a.cos() * v[0] - a.sin() * v[1], a.sin() * v[0] + a.cos() * v[1], v[2]];
-        let rx = |v: V3| [v[0], b.cos() * v[1] - b.sin() * v[2], b.sin() * v[1] + b.cos() * v[2]];
+        let rz = |v: V3| {
+            [
+                a.cos() * v[0] - a.sin() * v[1],
+                a.sin() * v[0] + a.cos() * v[1],
+                v[2],
+            ]
+        };
+        let rx = |v: V3| {
+            [
+                v[0],
+                b.cos() * v[1] - b.sin() * v[2],
+                b.sin() * v[1] + b.cos() * v[2],
+            ]
+        };
         let (x, z) = (rz(rx([1.0, 0.0, 0.0])), rz(rx([0.0, 0.0, 1.0])));
         let cmd = json!({ "params": { "type": "ball", "flip": true,
             "a": { "path": [6, 7], "point": [0.0, 0.0, 0.0], "z": [0.0, 0.0, 1.0], "x": [1.0, 0.0, 0.0] },
             "b": { "path": [6, 9, 12], "point": [0.0, 0.0, 0.0], "z": z, "x": x } } });
         let j = saved(&cmd, &design()).unwrap();
-        let v: Vec<f64> = j["values"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap().to_degrees()).collect();
+        let v: Vec<f64> = j["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap().to_degrees())
+            .collect();
         // both sides on one occurrence: SolidCraft refuses it
         let mut same = cmd.clone();
         same["params"]["b"]["path"] = json!([6, 7]);
@@ -410,9 +535,14 @@ mod tests {
         let p = proof(&[cmd], &design());
         assert_eq!(p.boxes.len(), 6);
         assert_eq!(p.design["assembly"]["joints"].as_array().unwrap().len(), 1);
-        let mut bodies: Vec<Value> = p.boxes.iter().map(|(n, (_, c))| json!({ "name": n, "center_of_mass": c })).collect();
+        let mut bodies: Vec<Value> = p
+            .boxes
+            .iter()
+            .map(|(n, (_, c))| json!({ "name": n, "center_of_mass": c }))
+            .collect();
         assert_eq!(held(&p, &json!({ "bodies": bodies })).unwrap(), vec![true]);
-        bodies[4]["center_of_mass"][2] = json!(bodies[4]["center_of_mass"][2].as_f64().unwrap() + 0.01);
+        bodies[4]["center_of_mass"][2] =
+            json!(bodies[4]["center_of_mass"][2].as_f64().unwrap() + 0.01);
         assert_eq!(held(&p, &json!({ "bodies": bodies })).unwrap(), vec![false]);
         bodies.pop();
         assert!(held(&p, &json!({ "bodies": bodies })).is_err());

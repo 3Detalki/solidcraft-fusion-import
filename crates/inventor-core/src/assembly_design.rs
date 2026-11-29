@@ -53,7 +53,20 @@ pub struct PartDef {
 impl PartDef {
     /// A part whose file is not read (yet).
     pub fn unread(name: String, file: String) -> PartDef {
-        PartDef { name, file, body: Err(vec!["the file is not read".to_string()]), properties: Map::new(), left_out: None, bytes: None, work: 0, solid: 0, grids: 0, step: 0, history: None, kept: Kept::NotAsked }
+        PartDef {
+            name,
+            file,
+            body: Err(vec!["the file is not read".to_string()]),
+            properties: Map::new(),
+            left_out: None,
+            bytes: None,
+            work: 0,
+            solid: 0,
+            grids: 0,
+            step: 0,
+            history: None,
+            kept: Kept::NotAsked,
+        }
     }
 
     /// The part comes in as its stored solid after all (`code`, `why`): its history goes.
@@ -120,7 +133,10 @@ pub enum Kept {
     NotAsked,
     /// The part comes in with it: it gives the stored solid (`reason`: exact, within
     /// tolerance), or it does not and is kept on request (`although`: why it does not).
-    History { reason: String, although: Option<String> },
+    History {
+        reason: String,
+        although: Option<String>,
+    },
     /// The part comes in as its stored solid: a code for the report (`part-history-…`) and why.
     Solid { code: &'static str, why: String },
 }
@@ -368,7 +384,11 @@ impl Written {
     /// Moves the STEP texts out of the document back into `plan`, which made it: the plan
     /// can then be written again (without a part SolidCraft refuses, `assembly_check`).
     pub fn give_back(mut self, plan: &mut Plan) {
-        let mut features = self.json["features"].as_array_mut().map(std::mem::take).unwrap_or_default().into_iter();
+        let mut features = self.json["features"]
+            .as_array_mut()
+            .map(std::mem::take)
+            .unwrap_or_default()
+            .into_iter();
         for &(i, n) in &self.history_parts {
             let own: Vec<Value> = features.by_ref().take(n).collect();
             if let Some(h) = plan.parts.get_mut(i).and_then(|p| p.history.as_mut()) {
@@ -386,7 +406,10 @@ impl Written {
             back(features.next(), plan.parts.get_mut(i).map(|p| &mut p.body));
         }
         for &c in &self.changed_features {
-            back(features.next(), plan.changed.get_mut(c).map(|c| &mut c.body));
+            back(
+                features.next(),
+                plan.changed.get_mut(c).map(|c| &mut c.body),
+            );
         }
         for &b in &self.bead_features {
             back(features.next(), plan.beads.get_mut(b).map(|b| &mut b.body));
@@ -396,7 +419,13 @@ impl Written {
     /// The bytes of the STEP texts in the document (a body a part's history brings in whole
     /// counts as well).
     pub fn step_bytes(&self) -> usize {
-        self.json["features"].as_array().into_iter().flatten().filter_map(|f| f["step"].as_str()).map(str::len).sum()
+        self.json["features"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|f| f["step"].as_str())
+            .map(str::len)
+            .sum()
     }
 }
 
@@ -435,13 +464,29 @@ pub fn rigid(p: &Placement) -> Placement {
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let x = n(p.rotation[0]);
     let d = dot(p.rotation[1], x);
-    let y = n([p.rotation[1][0] - d * x[0], p.rotation[1][1] - d * x[1], p.rotation[1][2] - d * x[2]]);
-    let z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
-    Placement { rotation: [x, y, z], translation: p.translation }
+    let y = n([
+        p.rotation[1][0] - d * x[0],
+        p.rotation[1][1] - d * x[1],
+        p.rotation[1][2] - d * x[2],
+    ]);
+    let z = [
+        x[1] * y[2] - x[2] * y[1],
+        x[2] * y[0] - x[0] * y[2],
+        x[0] * y[1] - x[1] * y[0],
+    ];
+    Placement {
+        rotation: [x, y, z],
+        translation: p.translation,
+    }
 }
 
 fn leave(severity: &'static str, code: &'static str, subject: &str, message: String) -> Target {
-    Target::Left(Leave { severity, code, subject: subject.to_string(), message })
+    Target::Left(Leave {
+        severity,
+        code,
+        subject: subject.to_string(),
+        message,
+    })
 }
 
 /// The file name without its extension.
@@ -457,11 +502,23 @@ fn stem(path: &[String]) -> String {
 /// (`properties`: what the user chose for them). A solid segment that unpacks to more than
 /// `solid_limit` bytes is not read ([`crate::SOLID_TOO_LARGE`]). The file's bytes are let
 /// go of as soon as the file is opened.
-pub fn read_part(data: Vec<u8>, name: &str, properties: &iprops::Options, solid_limit: usize) -> (Result<Body, Vec<String>>, Map<String, Value>, Vec<Loss>) {
+pub fn read_part(
+    data: Vec<u8>,
+    name: &str,
+    properties: &iprops::Options,
+    solid_limit: usize,
+) -> (Result<Body, Vec<String>>, Map<String, Value>, Vec<Loss>) {
     // the stored solid and the properties are all that is taken of the file
-    let file = match crate::container::PartFile::open_segments(&data, None, &[crate::SOLID_SEGMENT]) {
+    let file = match crate::container::PartFile::open_segments(&data, None, &[crate::SOLID_SEGMENT])
+    {
         Ok(f) => f,
-        Err(e) => return (Err(vec![format!("the file cannot be read ({e})")]), Map::new(), Vec::new()),
+        Err(e) => {
+            return (
+                Err(vec![format!("the file cannot be read ({e})")]),
+                Map::new(),
+                Vec::new(),
+            )
+        }
     };
     drop(data);
     let mut source = crate::Source::of(file, solid_limit);
@@ -470,7 +527,13 @@ pub fn read_part(data: Vec<u8>, name: &str, properties: &iprops::Options, solid_
     let body = source.reference(name).map(|mut r| {
         // held until the design is handed over: without the room the text grew into
         r.step.shrink_to_fit();
-        Body { step: r.step, solids: r.solids, faces: r.faces, pieces: r.pieces, tolerance: r.tolerance }
+        Body {
+            step: r.step,
+            solids: r.solids,
+            faces: r.faces,
+            pieces: r.pieces,
+            tolerance: r.tolerance,
+        }
     });
     (body, properties, said)
 }
@@ -528,7 +591,12 @@ pub const SOLID_REFUSED: &str = "part-solid-refused";
 /// [`finder::find`] finds them, each file read once): the finder's report and the plan of
 /// the design. Within `reading.limits` the parts are read the smallest file first, and one
 /// the limits do not pay for is left out and named ([`OVER_BUDGET`]; `budget::Assembly`).
-pub fn read(assembly: &[String], folder: &dyn Folder, wider: Option<&dyn Folder>, reading: &mut Reading) -> (Report, Plan) {
+pub fn read(
+    assembly: &[String],
+    folder: &dyn Folder,
+    wider: Option<&dyn Folder>,
+    reading: &mut Reading,
+) -> (Report, Plan) {
     let mut occurrences: Vec<Option<Result<Vec<Occurrence>, String>>> = Vec::new();
     let mut constraints = None;
     let mut nested = Vec::new();
@@ -541,10 +609,21 @@ pub fn read(assembly: &[String], folder: &dyn Folder, wider: Option<&dyn Folder>
         let read = data.map(assembly_features::read);
         if let Some(Ok(f)) = &read {
             let a = features.len();
-            changed.extend(f.changed.iter().map(|c| ChangedSolid { assembly: a, path: c.path.clone(), body: Err(vec![NOT_READ.to_string()]), index: c.index }));
+            changed.extend(f.changed.iter().map(|c| ChangedSolid {
+                assembly: a,
+                path: c.path.clone(),
+                body: Err(vec![NOT_READ.to_string()]),
+                index: c.index,
+            }));
             // a weldment with fillet or groove welds stores their beads as one solid
             if f.weldment && f.features.iter().any(|x| x.kind.effect() == "adds") {
-                beads.push(BeadSolid { assembly: a, occurrence: Err(String::new()), name: BEAD_NAME.to_string(), body: Err(vec![NOT_READ.to_string()]), index: crate::layouts::WELD_BEAD_BODY_INDEX });
+                beads.push(BeadSolid {
+                    assembly: a,
+                    occurrence: Err(String::new()),
+                    name: BEAD_NAME.to_string(),
+                    body: Err(vec![NOT_READ.to_string()]),
+                    index: crate::layouts::WELD_BEAD_BODY_INDEX,
+                });
             }
         }
         features.push(read);
@@ -558,7 +637,11 @@ pub fn read(assembly: &[String], folder: &dyn Folder, wider: Option<&dyn Folder>
                 }
             }
         }
-        occurrences.push(data.map(|d| occurrences::read(d).map_err(|e| e.to_string()).and_then(|a| a.occurrences)));
+        occurrences.push(data.map(|d| {
+            occurrences::read(d)
+                .map_err(|e| e.to_string())
+                .and_then(|a| a.occurrences)
+        }));
     });
     let (mut plan, paths) = targets(&report, occurrences);
     plan.constraints = constraints;
@@ -570,7 +653,11 @@ pub fn read(assembly: &[String], folder: &dyn Folder, wider: Option<&dyn Folder>
         b.name = bead_name(&plan, b.assembly);
     }
     plan.beads = beads;
-    let assembly_bytes = report.assemblies.iter().filter_map(|a| folder.size(&a.path)).sum();
+    let assembly_bytes = report
+        .assemblies
+        .iter()
+        .filter_map(|a| folder.size(&a.path))
+        .sum();
     let mut costs = read_parts(&mut plan, &paths, folder, reading, assembly_bytes);
     if !plan.changed.is_empty() || !plan.beads.is_empty() {
         let files: Vec<finder::Path> = report.assemblies.iter().map(|a| a.path.clone()).collect();
@@ -582,14 +669,25 @@ pub fn read(assembly: &[String], folder: &dyn Folder, wider: Option<&dyn Folder>
         }
     }
     plan.solids_why = reading.solids_why.clone();
-    if let (Some(hosts), true) = (reading.hosts.as_deref_mut(), reading.content != Content::Solids) {
-        let mut asking = crate::assembly_history::Asking { content: reading.content, hosts, ms: reading.ms, memory: reading.memory, progress: &mut *reading.progress };
-        let mut files = |i: usize| match (folder.left(), folder.size(&paths[i])) {
+    if let (Some(hosts), true) = (
+        reading.hosts.as_deref_mut(),
+        reading.content != Content::Solids,
+    ) {
+        let mut asking = crate::assembly_history::Asking {
+            content: reading.content,
+            hosts,
+            ms: reading.ms,
+            memory: reading.memory,
+            progress: &mut *reading.progress,
+        };
+        let mut files = |i: usize| {
+            match (folder.left(), folder.size(&paths[i])) {
             (Some(left), size) if size.is_none_or(|s| s > left) => Err((
                 crate::assembly_history::OVER_BUDGET,
                 format!("reading its file again would pass the {} MB SolidCraft lets a plugin read in one import", finder::HOST_READ_LIMIT >> 20),
             )),
             _ => folder.read(&paths[i]).ok_or((crate::assembly_history::UNREAD, "the file cannot be read again".to_string())),
+        }
         };
         crate::assembly_history::read(&mut plan, &mut files, &mut asking, costs.as_mut());
     }
@@ -624,7 +722,9 @@ fn leaf(plan: &Plan, mut a: usize, path: &[u32]) -> Option<(usize, String)> {
         let k = list.iter().position(|o| o.id == *id)?;
         let o = &list[k];
         match o.target {
-            Target::Part(i) if level + 1 == path.len() => return Some((i, occurrence_name(o, k, &plan.parts, &plan.assemblies))),
+            Target::Part(i) if level + 1 == path.len() => {
+                return Some((i, occurrence_name(o, k, &plan.parts, &plan.assemblies)))
+            }
             Target::Assembly(s) if level + 1 < path.len() => a = s,
             _ => return None,
         }
@@ -634,7 +734,8 @@ fn leaf(plan: &Plan, mut a: usize, path: &[u32]) -> Option<(usize, String)> {
 
 /// Why a changed solid is left out for the plugin's limits: what the report's items say
 /// before the limit's own words.
-pub const CHANGED_OVER_BUDGET: &str = "the limits SolidCraft sets the plugin did not pay for reading it";
+pub const CHANGED_OVER_BUDGET: &str =
+    "the limits SolidCraft sets the plugin did not pay for reading it";
 
 /// Reads the solids the assembly files store for the occurrences their features changed
 /// (`plan.changed`, docs/MAPPING.md "Assemblies: the changed solid placed"), each as STEP
@@ -644,14 +745,24 @@ pub const CHANGED_OVER_BUDGET: &str = "the limits SolidCraft sets the plugin did
 /// do not pay for stays `Err` with why (its occurrence is then placed as its part's file
 /// holds it). Without limits (the command line) every one is read, also of an occurrence not
 /// placed: the report gives them all.
-fn read_changed(plan: &mut Plan, files: &[finder::Path], folder: &dyn Folder, reading: &mut Reading, costs: Option<&mut budget::Assembly>) {
+fn read_changed(
+    plan: &mut Plan,
+    files: &[finder::Path],
+    folder: &dyn Folder,
+    reading: &mut Reading,
+    costs: Option<&mut budget::Assembly>,
+) {
     let within = costs.is_some();
     // per assembly file: the entries to read with their names
     let mut by_file: Vec<(usize, Vec<(usize, String)>)> = Vec::new();
     for c in 0..plan.changed.len() {
         let (a, path) = (plan.changed[c].assembly, plan.changed[c].path.clone());
         let name = match leaf(plan, a, &path) {
-            Some((i, name)) if !within || (plan.parts[i].body.is_ok() && plan.parts[i].left_out.is_none()) => name,
+            Some((i, name))
+                if !within || (plan.parts[i].body.is_ok() && plan.parts[i].left_out.is_none()) =>
+            {
+                name
+            }
             None if !within => "changed".to_string(),
             _ => continue,
         };
@@ -660,7 +771,15 @@ fn read_changed(plan: &mut Plan, files: &[finder::Path], folder: &dyn Folder, re
             None => by_file.push((a, vec![(c, name)])),
         }
     }
-    let by_file = by_file.into_iter().map(|(a, e)| (a, e.into_iter().map(|(c, n)| (Slot::Changed(c), n)).collect())).collect();
+    let by_file = by_file
+        .into_iter()
+        .map(|(a, e)| {
+            (
+                a,
+                e.into_iter().map(|(c, n)| (Slot::Changed(c), n)).collect(),
+            )
+        })
+        .collect();
     read_stored(plan, files, folder, reading, costs, by_file);
 }
 
@@ -697,7 +816,14 @@ impl Slot {
 /// Reads per assembly file of `by_file` the solids its `AmBREPSegment` stores for the slots
 /// given, each as STEP named as given; within `costs` the smallest file first, each counted
 /// as a part's file is ([`read_changed`]).
-fn read_stored(plan: &mut Plan, files: &[finder::Path], folder: &dyn Folder, reading: &mut Reading, mut costs: Option<&mut budget::Assembly>, mut by_file: Vec<(usize, Vec<(Slot, String)>)>) {
+fn read_stored(
+    plan: &mut Plan,
+    files: &[finder::Path],
+    folder: &dyn Folder,
+    reading: &mut Reading,
+    mut costs: Option<&mut budget::Assembly>,
+    mut by_file: Vec<(usize, Vec<(Slot, String)>)>,
+) {
     let within = costs.is_some();
     let size = |a: usize| files.get(a).and_then(|p| folder.size(p)).unwrap_or(0);
     if within {
@@ -751,7 +877,9 @@ fn read_stored(plan: &mut Plan, files: &[finder::Path], folder: &dyn Folder, rea
             };
             let body = match (body, costs.as_deref()) {
                 // whatever was read after the work was ended is worth nothing
-                (_, Some(_)) if budget::stopped() => Err(over("reading it takes more work or memory than the plugin had left".to_string())),
+                (_, Some(_)) if budget::stopped() => Err(over(
+                    "reading it takes more work or memory than the plugin had left".to_string(),
+                )),
                 (Ok(b), Some(costs)) if !costs.holds(kept + b.step.len()) => {
                     texts += b.step.len();
                     Err(over(format!("its solid is {:.1} MB as STEP text, and the design would not fit the memory SolidCraft gives the plugin beside what is read before it", b.step.len() as f64 / 1e6)))
@@ -766,7 +894,14 @@ fn read_stored(plan: &mut Plan, files: &[finder::Path], folder: &dyn Folder, rea
             c.set(plan, body);
         }
         if let Some(costs) = costs.as_deref_mut() {
-            costs.read(bytes, budget::solid_held(), budget::held(), texts, budget::spent(), kept);
+            costs.read(
+                bytes,
+                budget::solid_held(),
+                budget::held(),
+                texts,
+                budget::spent(),
+                kept,
+            );
         }
     }
     budget::allow(None);
@@ -776,8 +911,18 @@ fn read_stored(plan: &mut Plan, files: &[finder::Path], folder: &dyn Folder, rea
 /// weld beads placed"), each as STEP with its name as the product's. Within `costs` after the
 /// changed solids, only those of weldments that are placed and whose beads' occurrence is
 /// known, the smallest file first; without limits every one whose occurrence is known.
-fn read_beads(plan: &mut Plan, files: &[finder::Path], folder: &dyn Folder, reading: &mut Reading, costs: Option<&mut budget::Assembly>) {
-    let placed = if costs.is_some() { placed_files(plan) } else { vec![true; plan.assemblies.len()] };
+fn read_beads(
+    plan: &mut Plan,
+    files: &[finder::Path],
+    folder: &dyn Folder,
+    reading: &mut Reading,
+    costs: Option<&mut budget::Assembly>,
+) {
+    let placed = if costs.is_some() {
+        placed_files(plan)
+    } else {
+        vec![true; plan.assemblies.len()]
+    };
     let mut by_file: Vec<(usize, Vec<(Slot, String)>)> = Vec::new();
     for (b, x) in plan.beads.iter().enumerate() {
         if x.occurrence.is_ok() && placed.get(x.assembly).copied().unwrap_or(false) {
@@ -797,9 +942,13 @@ fn placed_files(plan: &Plan) -> Vec<bool> {
         *p = true;
     }
     while let Some(a) = todo.pop() {
-        let Ok(list) = &plan.assemblies[a].occurrences else { continue };
+        let Ok(list) = &plan.assemblies[a].occurrences else {
+            continue;
+        };
         for o in list {
-            if let (Target::Assembly(s), None) = (&o.target, left_why(&plan.assemblies[a], o, &plan.parts)) {
+            if let (Target::Assembly(s), None) =
+                (&o.target, left_why(&plan.assemblies[a], o, &plan.parts))
+            {
                 if !placed[*s] {
                     placed[*s] = true;
                     todo.push(*s);
@@ -815,8 +964,14 @@ fn placed_files(plan: &Plan) -> Vec<bool> {
 /// the beads' coordinates are proved for that placement only).
 fn bead_occurrence(asm: &AsmDef) -> Result<u32, String> {
     // (the file marks it so, FORMAT.md "The bead occurrence's record")
-    let list = asm.occurrences.as_ref().map_err(|_| "the weldment's occurrences cannot be read".to_string())?;
-    let none: Vec<&PlanOcc> = list.iter().filter(|o| matches!(&o.target, Target::Left(l) if l.code == NO_DOCUMENT)).collect();
+    let list = asm
+        .occurrences
+        .as_ref()
+        .map_err(|_| "the weldment's occurrences cannot be read".to_string())?;
+    let none: Vec<&PlanOcc> = list
+        .iter()
+        .filter(|o| matches!(&o.target, Target::Left(l) if l.code == NO_DOCUMENT))
+        .collect();
     let o = match none.as_slice() {
         [o] => o,
         [] => return Err("the weldment has no occurrence without a document to stand for its weld beads".into()),
@@ -869,12 +1024,17 @@ const AXIS_SECOND_POINT_MM: f64 = 100.0;
 /// rule for a copy: no space after a closing parenthesis).
 fn work_name(name: &str, taken: &[String]) -> String {
     let name = name.trim();
-    let free = |n: &str| !taken.iter().any(|t| t == n) && !ORIGIN_NAMES.iter().any(|o| o.eq_ignore_ascii_case(n));
+    let free = |n: &str| {
+        !taken.iter().any(|t| t == n) && !ORIGIN_NAMES.iter().any(|o| o.eq_ignore_ascii_case(n))
+    };
     if free(name) {
         return name.to_string();
     }
     let gap = if name.ends_with(')') { "" } else { " " };
-    (2u64..).map(|i| format!("{name}{gap}({i})")).find(|n| free(n)).unwrap_or_default()
+    (2u64..)
+        .map(|i| format!("{name}{gap}({i})"))
+        .find(|n| free(n))
+        .unwrap_or_default()
 }
 
 /// A work plane, axis or point of an assembly file as a construction feature of the component
@@ -883,12 +1043,27 @@ fn work_feature(id: u64, name: &str, component: u64, work: &assembly_features::W
     use assembly_features::WorkGeometry as G;
     let point = |p: [f64; 3]| json!({ "type": "point", "p": p });
     let mut f = match work.geometry {
-        G::Plane { origin, x_dir, y_dir } => json!({ "type": "construction_plane", "plane": { "type": "custom", "plane": { "origin": origin, "x_dir": x_dir, "y_dir": y_dir } } }),
-        G::Axis { point: p, direction: d } => {
-            let q = [p[0] + AXIS_SECOND_POINT_MM * d[0], p[1] + AXIS_SECOND_POINT_MM * d[1], p[2] + AXIS_SECOND_POINT_MM * d[2]];
+        G::Plane {
+            origin,
+            x_dir,
+            y_dir,
+        } => {
+            json!({ "type": "construction_plane", "plane": { "type": "custom", "plane": { "origin": origin, "x_dir": x_dir, "y_dir": y_dir } } })
+        }
+        G::Axis {
+            point: p,
+            direction: d,
+        } => {
+            let q = [
+                p[0] + AXIS_SECOND_POINT_MM * d[0],
+                p[1] + AXIS_SECOND_POINT_MM * d[1],
+                p[2] + AXIS_SECOND_POINT_MM * d[2],
+            ];
             json!({ "type": "construction_axis", "def": { "type": "two_points", "a": point(p), "b": point(q) } })
         }
-        G::Point(p) => json!({ "type": "construction_point", "def": { "type": "at", "point": point(p) } }),
+        G::Point(p) => {
+            json!({ "type": "construction_point", "def": { "type": "at", "point": point(p) } })
+        }
     };
     f["id"] = json!(id);
     f["name"] = json!(name);
@@ -908,7 +1083,11 @@ fn path_names(assemblies: &[AsmDef], mut a: usize, path: &[u32]) -> String {
         };
         match found {
             Some(o) => {
-                names.push(if o.name.trim().is_empty() { format!("#{id}") } else { o.name.trim().to_string() });
+                names.push(if o.name.trim().is_empty() {
+                    format!("#{id}")
+                } else {
+                    o.name.trim().to_string()
+                });
                 match o.target {
                     Target::Assembly(s) => a = s,
                     _ => known = false,
@@ -928,9 +1107,17 @@ fn path_names(assemblies: &[AsmDef], mut a: usize, path: &[u32]) -> String {
 /// `shown`: per (assembly file, occurrence path from it) how many of its placements show
 /// the solid that file stores for it (or one an outer assembly made after it), and how
 /// many do not ([`write`]).
-fn feature_losses(plan: &Plan, order: &[usize], shown: &HashMap<(usize, Vec<u32>), (usize, usize)>, bead_placed: &[Option<String>], work_written: &[Vec<(usize, String)>], losses: &mut Vec<Loss>) -> Value {
+fn feature_losses(
+    plan: &Plan,
+    order: &[usize],
+    shown: &HashMap<(usize, Vec<u32>), (usize, usize)>,
+    bead_placed: &[Option<String>],
+    work_written: &[Vec<(usize, String)>],
+    losses: &mut Vec<Loss>,
+) -> Value {
     let (features, assemblies) = (&plan.features, &plan.assemblies);
-    let (mut all, mut removing, mut adding, mut no_body, mut reference, mut unread, mut looked) = (0usize, 0usize, 0usize, 0usize, 0usize, 0usize, false);
+    let (mut all, mut removing, mut adding, mut no_body, mut reference, mut unread, mut looked) =
+        (0usize, 0usize, 0usize, 0usize, 0usize, 0usize, false);
     let (mut as_solid, mut welds_as_solid) = (0usize, 0usize);
     for &a in order {
         let (asm, read) = (&assemblies[a], features.get(a).and_then(Option::as_ref));
@@ -952,7 +1139,11 @@ fn feature_losses(plan: &Plan, order: &[usize], shown: &HashMap<(usize, Vec<u32>
                 assembly_features::Group::Assembly => String::new(),
                 g => format!(", {}", g.word()),
             };
-            let what = format!("{} of the {whose} {}{group}", x.kind.word().to_lowercase(), asm.file);
+            let what = format!(
+                "{} of the {whose} {}{group}",
+                x.kind.word().to_lowercase(),
+                asm.file
+            );
             let (severity, message) = match x.kind.effect() {
                 "adds" => {
                     adding += 1;
@@ -983,22 +1174,38 @@ fn feature_losses(plan: &Plan, order: &[usize], shown: &HashMap<(usize, Vec<u32>
                 }
                 "none" => {
                     no_body += 1;
-                    ("info", format!("{what}: not imported. It marks edges as welded and has no body"))
+                    (
+                        "info",
+                        format!("{what}: not imported. It marks edges as welded and has no body"),
+                    )
                 }
                 _ => {
                     removing += 1;
                     let whom = |list: &[&Vec<u32>]| {
-                        let names: Vec<String> = list.iter().take(5).map(|p| path_names(assemblies, a, p)).collect();
+                        let names: Vec<String> = list
+                            .iter()
+                            .take(5)
+                            .map(|p| path_names(assemblies, a, p))
+                            .collect();
                         let n = list.len();
                         match n {
                             0 => "it names no occurrence".to_string(),
                             1 => format!("occurrence {}", names[0]),
-                            _ => format!("{n} occurrences: {}{}", names.join(", "), if n > 5 { format!(", and {} more", n - 5) } else { String::new() }),
+                            _ => format!(
+                                "{n} occurrences: {}{}",
+                                names.join(", "),
+                                if n > 5 {
+                                    format!(", and {} more", n - 5)
+                                } else {
+                                    String::new()
+                                }
+                            ),
                         }
                     };
                     // whose result the design shows: the occurrences placed with the solid the
                     // assembly stores for them, in every placement
-                    let (mut placed, mut not): (Vec<&Vec<u32>>, Vec<&Vec<u32>>) = (Vec::new(), Vec::new());
+                    let (mut placed, mut not): (Vec<&Vec<u32>>, Vec<&Vec<u32>>) =
+                        (Vec::new(), Vec::new());
                     for p in &x.participants {
                         match shown.get(&(a, p.clone())) {
                             Some(&(yes, 0)) if yes > 0 => placed.push(p),
@@ -1015,7 +1222,11 @@ fn feature_losses(plan: &Plan, order: &[usize], shown: &HashMap<(usize, Vec<u32>
                     });
                     let why = why.map(|w| format!(": {w}")).unwrap_or_default();
                     let lag = "That solid is the occurrence as the assembly was saved last: when the part's file was changed after that, it shows the part as it was then";
-                    let history = if plan.content == Content::Solids { "" } else { "; whatever the option \"Feature history\" says, the occurrence is that solid, without its part's history (which describes the part without the assembly's feature)" };
+                    let history = if plan.content == Content::Solids {
+                        ""
+                    } else {
+                        "; whatever the option \"Feature history\" says, the occurrence is that solid, without its part's history (which describes the part without the assembly's feature)"
+                    };
                     if !placed.is_empty() && not.is_empty() {
                         as_solid += 1;
                         ("degraded", format!("{what}: its result is placed as the exact solid the assembly stores ({}); the feature itself is not imported and cannot be edited{history}. {lag}", whom(&placed)))
@@ -1064,24 +1275,54 @@ fn feature_losses(plan: &Plan, order: &[usize], shown: &HashMap<(usize, Vec<u32>
                         ("sketch", _) => "sketches".to_string(),
                         (w, _) => format!("{w}s"),
                     };
-                    let named = if names.is_empty() { String::new() } else { format!(" ({}{})", names.join(", "), if *n > names.len() { ", ..." } else { "" }) };
+                    let named = if names.is_empty() {
+                        String::new()
+                    } else {
+                        format!(
+                            " ({}{})",
+                            names.join(", "),
+                            if *n > names.len() { ", ..." } else { "" }
+                        )
+                    };
                     format!("{n} {word}{named}")
                 })
                 .collect()
         };
         let is_written = |k: usize| written.iter().any(|w| w.0 == k);
         if !written.is_empty() {
-            let refs: Vec<(&assembly_features::Reference, Option<String>)> = written.iter().map(|(k, _)| (&f.reference[*k], None)).collect();
-            let hidden = written.iter().filter(|(k, _)| matches!(&f.reference[*k].work, Some(Ok(w)) if !w.shown)).count();
+            let refs: Vec<(&assembly_features::Reference, Option<String>)> = written
+                .iter()
+                .map(|(k, _)| (&f.reference[*k], None))
+                .collect();
+            let hidden = written
+                .iter()
+                .filter(|(k, _)| matches!(&f.reference[*k].work, Some(Ok(w)) if !w.shown))
+                .count();
             let hidden = match hidden {
                 0 => String::new(),
-                n if n == written.len() => format!("; {} hidden as the file hides {}", if n == 1 { "it is" } else { "they are" }, if n == 1 { "it" } else { "them" }),
+                n if n == written.len() => format!(
+                    "; {} hidden as the file hides {}",
+                    if n == 1 { "it is" } else { "they are" },
+                    if n == 1 { "it" } else { "them" }
+                ),
                 n => format!("; {n} of them hidden as the file hides them"),
             };
-            let renamed: Vec<String> = written.iter().filter(|(k, name)| f.reference[*k].name.trim() != name).map(|(k, name)| format!("{} as {name}", f.reference[*k].name.trim())).collect();
+            let renamed: Vec<String> = written
+                .iter()
+                .filter(|(k, name)| f.reference[*k].name.trim() != name)
+                .map(|(k, name)| format!("{} as {name}", f.reference[*k].name.trim()))
+                .collect();
             let renamed = match renamed.len() {
                 0 => String::new(),
-                n => format!("; named apart from other features of the design: {}{}", renamed[..n.min(5)].join(", "), if n > 5 { format!(", and {} more", n - 5) } else { String::new() }),
+                n => format!(
+                    "; named apart from other features of the design: {}{}",
+                    renamed[..n.min(5)].join(", "),
+                    if n > 5 {
+                        format!(", and {} more", n - 5)
+                    } else {
+                        String::new()
+                    }
+                ),
             };
             losses.push(loss(
                 "info",
@@ -1102,14 +1343,32 @@ fn feature_losses(plan: &Plan, order: &[usize], shown: &HashMap<(usize, Vec<u32>
             .iter()
             .enumerate()
             .filter(|(k, _)| !is_written(*k))
-            .map(|(_, r)| (r, match &r.work {
-                Some(Err(why)) => Some(format!("not read, {why}")),
-                _ => None,
-            }))
+            .map(|(_, r)| {
+                (
+                    r,
+                    match &r.work {
+                        Some(Err(why)) => Some(format!("not read, {why}")),
+                        _ => None,
+                    },
+                )
+            })
             .collect();
         if !rest.is_empty() {
-            let ucs = if rest.iter().any(|(r, _)| r.what == "UCS") { "; a UCS is a coordinate system of its own (three planes, three axes and a point), which SolidCraft does not have" } else { "" };
-            losses.push(loss("info", "assembly-reference-geometry", &asm.name, format!("work geometry and sketches made in the assembly {} are not imported: {}{ucs}", asm.file, by_kind(&rest).join(", "))));
+            let ucs = if rest.iter().any(|(r, _)| r.what == "UCS") {
+                "; a UCS is a coordinate system of its own (three planes, three axes and a point), which SolidCraft does not have"
+            } else {
+                ""
+            };
+            losses.push(loss(
+                "info",
+                "assembly-reference-geometry",
+                &asm.name,
+                format!(
+                    "work geometry and sketches made in the assembly {} are not imported: {}{ucs}",
+                    asm.file,
+                    by_kind(&rest).join(", ")
+                ),
+            ));
         }
         if !f.unread.is_empty() {
             unread += f.unread.len();
@@ -1130,7 +1389,13 @@ fn feature_losses(plan: &Plan, order: &[usize], shown: &HashMap<(usize, Vec<u32>
 }
 
 /// The parts of `plan` at `paths` read through `folder`, each once.
-fn read_parts(plan: &mut Plan, paths: &[finder::Path], folder: &dyn Folder, reading: &mut Reading, assembly_bytes: u64) -> Option<budget::Assembly> {
+fn read_parts(
+    plan: &mut Plan,
+    paths: &[finder::Path],
+    folder: &dyn Folder,
+    reading: &mut Reading,
+    assembly_bytes: u64,
+) -> Option<budget::Assembly> {
     let sizes: Vec<Option<u64>> = paths.iter().map(|p| folder.size(p)).collect();
     for (part, size) in plan.parts.iter_mut().zip(&sizes) {
         part.bytes = *size;
@@ -1138,10 +1403,17 @@ fn read_parts(plan: &mut Plan, paths: &[finder::Path], folder: &dyn Folder, read
     // within limits: the smallest file first, so that what the limits do not pay for is
     // the largest (the most parts stay)
     let mut order: Vec<usize> = (0..paths.len()).collect();
-    let occurrences = plan.assemblies.iter().map(|a| a.occurrences.as_ref().map_or(0, Vec::len)).sum();
+    let occurrences = plan
+        .assemblies
+        .iter()
+        .map(|a| a.occurrences.as_ref().map_or(0, Vec::len))
+        .sum();
     let mut costs = reading.limits.map(|limits| {
         order.sort_by_key(|&i| (sizes[i].unwrap_or(0), i));
-        (limits, budget::Assembly::new(&limits, assembly_bytes, paths.len(), occurrences))
+        (
+            limits,
+            budget::Assembly::new(&limits, assembly_bytes, paths.len(), occurrences),
+        )
     });
     // the bytes of the part files still to read after each one
     let mut ahead = vec![0u64; order.len()];
@@ -1155,11 +1427,21 @@ fn read_parts(plan: &mut Plan, paths: &[finder::Path], folder: &dyn Folder, read
             break;
         }
         let (part_name, part_file) = (plan.parts[i].name.clone(), plan.parts[i].file.clone());
-        let over = |why: String| Leave { severity: "dropped", code: OVER_BUDGET, subject: part_name.clone(), message: format!("part {part_file}: left out, {why}") };
+        let over = |why: String| Leave {
+            severity: "dropped",
+            code: OVER_BUDGET,
+            subject: part_name.clone(),
+            message: format!("part {part_file}: left out, {why}"),
+        };
         let size = sizes[i].unwrap_or(0);
         let (mut solid_limit, mut allowed, mut by_fuel) = (usize::MAX, 0, false);
         if let Some((_, costs)) = &mut costs {
-            match costs.admit(size, order.len() - done - 1, ahead[done], reading.memory.map(|m| m())) {
+            match costs.admit(
+                size,
+                order.len() - done - 1,
+                ahead[done],
+                reading.memory.map(|m| m()),
+            ) {
                 Ok(allowance) => {
                     allowed = allowance.units;
                     (solid_limit, by_fuel) = (allowance.solid_limit, allowance.solid_by_fuel);
@@ -1177,7 +1459,11 @@ fn read_parts(plan: &mut Plan, paths: &[finder::Path], folder: &dyn Folder, read
         let name = plan.parts[i].name.clone();
         let (body, properties, told) = match folder.read(&paths[i]) {
             Some(data) => read_part(data, &name, &reading.properties, solid_limit),
-            None => (Err(vec!["the file cannot be read".to_string()]), Map::new(), Vec::new()),
+            None => (
+                Err(vec!["the file cannot be read".to_string()]),
+                Map::new(),
+                Vec::new(),
+            ),
         };
         plan.parts[i].work = budget::spent();
         (plan.parts[i].solid, plan.parts[i].grids) = (budget::solid_held(), budget::held());
@@ -1216,15 +1502,29 @@ fn read_parts(plan: &mut Plan, paths: &[finder::Path], folder: &dyn Folder, read
                 )),
                 _ => None,
             };
-            let kept = if why.is_some() { 0 } else { body.as_ref().map_or(0, |b| b.step.len()) };
-            costs.read(size, budget::solid_held(), budget::held(), budget::text_held(), work, kept);
+            let kept = if why.is_some() {
+                0
+            } else {
+                body.as_ref().map_or(0, |b| b.step.len())
+            };
+            costs.read(
+                size,
+                budget::solid_held(),
+                budget::held(),
+                budget::text_held(),
+                work,
+                kept,
+            );
             if let Some(why) = why {
                 plan.parts[i].left_out = Some(over(why));
                 continue;
             }
         }
         for l in told {
-            match said.iter_mut().find(|(k, _)| k.code == l.code && k.subject == l.subject && k.message == l.message) {
+            match said
+                .iter_mut()
+                .find(|(k, _)| k.code == l.code && k.subject == l.subject && k.message == l.message)
+            {
                 Some((_, names)) => names.push(name.clone()),
                 None => said.push((l, vec![name.clone()])),
             }
@@ -1240,8 +1540,17 @@ fn read_parts(plan: &mut Plan, paths: &[finder::Path], folder: &dyn Folder, read
         match names.as_slice() {
             [one] => l.subject = format!("{one}: {}", l.subject),
             many => {
-                let more = if many.len() > 5 { format!(", and {} more", many.len() - 5) } else { String::new() };
-                l.message = format!("{} ({} parts: {}{more})", l.message, many.len(), many[..many.len().min(5)].join(", "));
+                let more = if many.len() > 5 {
+                    format!(", and {} more", many.len() - 5)
+                } else {
+                    String::new()
+                };
+                l.message = format!(
+                    "{} ({} parts: {}{more})",
+                    l.message,
+                    many.len(),
+                    many[..many.len().min(5)].join(", ")
+                );
             }
         }
         plan.losses.push(l);
@@ -1251,7 +1560,10 @@ fn read_parts(plan: &mut Plan, paths: &[finder::Path], folder: &dyn Folder, read
 
 /// The plan of `report` without the parts' files read: which occurrence places what
 /// (`occurrences`: per listed assembly, what its file holds), and the path of each part.
-fn targets(report: &Report, occurrences: Vec<Option<Result<Vec<Occurrence>, String>>>) -> (Plan, Vec<finder::Path>) {
+fn targets(
+    report: &Report,
+    occurrences: Vec<Option<Result<Vec<Occurrence>, String>>>,
+) -> (Plan, Vec<finder::Path>) {
     let mut out = Plan::default();
     let mut paths: Vec<finder::Path> = Vec::new();
     let mut parts: HashMap<String, usize> = HashMap::new();
@@ -1269,7 +1581,12 @@ fn targets(report: &Report, occurrences: Vec<Option<Result<Vec<Occurrence>, Stri
             for o in read {
                 let target = match &o.placed {
                     Placed::NoDocument => no_document(&o.name),
-                    Placed::Unknown(why) => leave("dropped", "occurrence-unknown", &o.name, format!("which document it places is not known ({why})")),
+                    Placed::Unknown(why) => leave(
+                        "dropped",
+                        "occurrence-unknown",
+                        &o.name,
+                        format!("which document it places is not known ({why})"),
+                    ),
                     Placed::Reference(r) => {
                         let reference = &doc.references[*r];
                         let outcome = &listed.outcomes[*r];
@@ -1279,24 +1596,39 @@ fn targets(report: &Report, occurrences: Vec<Option<Result<Vec<Occurrence>, Stri
                                 "dropped",
                                 "assembly-cycle",
                                 &reference.file_name,
-                                format!("sub-assembly {}: it contains the assembly that places it", reference.file_name),
+                                format!(
+                                    "sub-assembly {}: it contains the assembly that places it",
+                                    reference.file_name
+                                ),
                             ),
-                            Outcome::Found { how: How::Inside, .. } => leave(
+                            Outcome::Found {
+                                how: How::Inside, ..
+                            } => leave(
                                 "dropped",
                                 "document-inside",
                                 &reference.file_name,
-                                format!("{}: a document kept inside the assembly is not imported yet", reference.file_name),
+                                format!(
+                                    "{}: a document kept inside the assembly is not imported yet",
+                                    reference.file_name
+                                ),
                             ),
-                            Outcome::Found { path, .. } | Outcome::Ambiguous { chosen: path, .. } => {
+                            Outcome::Found { path, .. }
+                            | Outcome::Ambiguous { chosen: path, .. } => {
                                 if let (Some((code, text)), false) = (&lost, said_ambiguous[*r]) {
                                     said_ambiguous[*r] = true;
-                                    out.losses.push(Loss { severity: "degraded", subject: reference.file_name.clone(), message: text.clone(), code });
+                                    out.losses.push(Loss {
+                                        severity: "degraded",
+                                        subject: reference.file_name.clone(),
+                                        message: text.clone(),
+                                        code,
+                                    });
                                 }
                                 match reference.kind {
                                     crate::assembly::Kind::Part => {
                                         let key = shown(path).to_lowercase();
                                         let at = *parts.entry(key).or_insert_with(|| {
-                                            let (name, renamed) = document::component_name(&stem(path));
+                                            let (name, renamed) =
+                                                document::component_name(&stem(path));
                                             out.losses.extend(renamed);
                                             out.parts.push(PartDef::unread(name, shown(path)));
                                             paths.push(path.clone());
@@ -1310,19 +1642,30 @@ fn targets(report: &Report, occurrences: Vec<Option<Result<Vec<Occurrence>, Stri
                                             "dropped",
                                             "assembly-unread",
                                             &reference.file_name,
-                                            format!("sub-assembly {}: it is not followed", reference.file_name),
+                                            format!(
+                                                "sub-assembly {}: it is not followed",
+                                                reference.file_name
+                                            ),
                                         ),
                                     },
                                     crate::assembly::Kind::Other => leave(
                                         "dropped",
                                         "occurrence-other-document",
                                         &reference.file_name,
-                                        format!("{}: a document that is neither a part nor an assembly", reference.file_name),
+                                        format!(
+                                            "{}: a document that is neither a part nor an assembly",
+                                            reference.file_name
+                                        ),
                                     ),
                                 }
                             }
-                            Outcome::NotReachable { .. } | Outcome::Outside { .. } | Outcome::Missing { .. } => {
-                                let (code, text) = lost.unwrap_or(("part-not-found", format!("{}: not found", reference.file_name)));
+                            Outcome::NotReachable { .. }
+                            | Outcome::Outside { .. }
+                            | Outcome::Missing { .. } => {
+                                let (code, text) = lost.unwrap_or((
+                                    "part-not-found",
+                                    format!("{}: not found", reference.file_name),
+                                ));
                                 leave("dropped", code, &reference.file_name, text)
                             }
                         }
@@ -1341,7 +1684,11 @@ fn targets(report: &Report, occurrences: Vec<Option<Result<Vec<Occurrence>, Stri
             }
             list
         });
-        out.assemblies.push(AsmDef { name: name.0, file: shown(&listed.path), occurrences });
+        out.assemblies.push(AsmDef {
+            name: name.0,
+            file: shown(&listed.path),
+            occurrences,
+        });
     }
     (out, paths)
 }
@@ -1371,13 +1718,23 @@ pub fn over_open_limit(subject: &str, bytes: usize) -> Option<Loss> {
 }
 
 fn loss(severity: &'static str, code: &'static str, subject: &str, message: String) -> Loss {
-    Loss { severity, code, subject: subject.to_string(), message }
+    Loss {
+        severity,
+        code,
+        subject: subject.to_string(),
+        message,
+    }
 }
 
 /// Left-out occurrences of one kind, gathered into one loss item.
 /// Why an occurrence of `asm` is not placed, whatever else is placed; `None`: it is placed.
 fn left_why(asm: &AsmDef, o: &PlanOcc, parts: &[PartDef]) -> Option<Leave> {
-    let left = |severity, code, message: String| Leave { severity, code, subject: asm.name.clone(), message };
+    let left = |severity, code, message: String| Leave {
+        severity,
+        code,
+        subject: asm.name.clone(),
+        message,
+    };
     match (&o.target, &o.placement) {
         (Target::Left(l), _) => Some(l.clone()),
         _ if o.suppressed => Some(left_suppressed(asm)),
@@ -1399,7 +1756,12 @@ fn left_why(asm: &AsmDef, o: &PlanOcc, parts: &[PartDef]) -> Option<Leave> {
 
 /// Why a suppressed occurrence of `asm` is not placed.
 fn left_suppressed(asm: &AsmDef) -> Leave {
-    Leave { severity: "info", code: "occurrence-suppressed", subject: asm.name.clone(), message: "suppressed occurrences are not placed, as Inventor leaves them out".into() }
+    Leave {
+        severity: "info",
+        code: "occurrence-suppressed",
+        subject: asm.name.clone(),
+        message: "suppressed occurrences are not placed, as Inventor leaves them out".into(),
+    }
 }
 
 /// The most placements SolidCraft 0.46.2 walks in a design (`MAX_PLACEMENTS` of its occurrence
@@ -1418,11 +1780,19 @@ pub const OVER_PLACEMENTS: &str = "occurrence-over-placements";
 /// out whole. Nothing is cut below the top: a sub-assembly file is one component, the same at
 /// each of its placements.
 fn over_placements(assemblies: &[AsmDef], parts: &[PartDef]) -> (Vec<bool>, usize) {
-    fn size(a: usize, assemblies: &[AsmDef], parts: &[PartDef], memo: &mut Vec<Option<usize>>, depth: usize) -> usize {
+    fn size(
+        a: usize,
+        assemblies: &[AsmDef],
+        parts: &[PartDef],
+        memo: &mut Vec<Option<usize>>,
+        depth: usize,
+    ) -> usize {
         if let Some(n) = memo[a] {
             return n;
         }
-        let Ok(list) = &assemblies[a].occurrences else { return 0 };
+        let Ok(list) = &assemblies[a].occurrences else {
+            return 0;
+        };
         let mut n = 0usize;
         for o in list {
             if left_why(&assemblies[a], o, parts).is_some() {
@@ -1438,10 +1808,14 @@ fn over_placements(assemblies: &[AsmDef], parts: &[PartDef]) -> (Vec<bool>, usiz
         memo[a] = Some(n);
         n
     }
-    let Some(top) = assemblies.first() else { return (Vec::new(), 0) };
+    let Some(top) = assemblies.first() else {
+        return (Vec::new(), 0);
+    };
     let mut memo = vec![None; assemblies.len()];
     let wanted = size(0, assemblies, parts, &mut memo, 0).saturating_add(2);
-    let Ok(list) = &top.occurrences else { return (Vec::new(), wanted) };
+    let Ok(list) = &top.occurrences else {
+        return (Vec::new(), wanted);
+    };
     let mut cut = vec![false; list.len()];
     if wanted <= MOST_PLACEMENTS {
         return (cut, wanted);
@@ -1501,20 +1875,33 @@ pub fn write(plan: &mut Plan) -> Written {
     // per assembly: per occurrence, whether it is placed
     let mut placed: Vec<Vec<bool>> = assemblies.iter().map(|_| Vec::new()).collect();
     let mut gathered: Vec<Gathered> = Vec::new();
-    let gather = |leave: Leave, name: &str, gathered: &mut Vec<Gathered>| match gathered.iter_mut().find(|g| g.leave == leave) {
+    let gather = |leave: Leave, name: &str, gathered: &mut Vec<Gathered>| match gathered
+        .iter_mut()
+        .find(|g| g.leave == leave)
+    {
         Some(g) => g.names.push(name.to_string()),
-        None => gathered.push(Gathered { leave, names: vec![name.to_string()] }),
+        None => gathered.push(Gathered {
+            leave,
+            names: vec![name.to_string()],
+        }),
     };
     // per assembly file the occurrence that stands for its weld beads, with the entry of
     // `plan.beads` when the beads are read, or why they are not
     let bead_at: Vec<Option<(u32, Result<usize, String>)>> = (0..assemblies.len())
         .map(|a| {
-            let (b, bead) = plan.beads.iter().enumerate().find(|(_, x)| x.assembly == a)?;
+            let (b, bead) = plan
+                .beads
+                .iter()
+                .enumerate()
+                .find(|(_, x)| x.assembly == a)?;
             let id = *bead.occurrence.as_ref().ok()?;
-            Some((id, match &bead.body {
-                Ok(_) => Ok(b),
-                Err(reasons) => Err(reasons.join(", ")),
-            }))
+            Some((
+                id,
+                match &bead.body {
+                    Ok(_) => Ok(b),
+                    Err(reasons) => Err(reasons.join(", ")),
+                },
+            ))
         })
         .collect();
     // per assembly file the occurrence that stands for the weld beads of a weldment without
@@ -1522,8 +1909,13 @@ pub fn write(plan: &mut Plan) -> Written {
     // (MAPPING.md "A weldment without beads")
     let standin_at: Vec<Option<u32>> = (0..assemblies.len())
         .map(|a| {
-            let Some(Some(Ok(f))) = plan.features.get(a) else { return None };
-            if !f.weldment || f.features.iter().any(|x| x.kind.effect() == "adds") || plan.beads.iter().any(|b| b.assembly == a) {
+            let Some(Some(Ok(f))) = plan.features.get(a) else {
+                return None;
+            };
+            if !f.weldment
+                || f.features.iter().any(|x| x.kind.effect() == "adds")
+                || plan.beads.iter().any(|b| b.assembly == a)
+            {
                 return None;
             }
             bead_occurrence(&assemblies[a]).ok()
@@ -1551,7 +1943,15 @@ pub fn write(plan: &mut Plan) -> Written {
         let list = match &asm.occurrences {
             Ok(list) => list,
             Err(why) => {
-                unread.push(loss("dropped", "assembly-unread", &asm.name, format!("the occurrences of {} cannot be read ({why}): it is placed empty", asm.file)));
+                unread.push(loss(
+                    "dropped",
+                    "assembly-unread",
+                    &asm.name,
+                    format!(
+                        "the occurrences of {} cannot be read ({why}): it is placed empty",
+                        asm.file
+                    ),
+                ));
                 continue;
             }
         };
@@ -1611,11 +2011,22 @@ pub fn write(plan: &mut Plan) -> Written {
     // (it is made after it); a solid that is not read changes nothing.
     let changed = &plan.changed;
     let own: Vec<Vec<(Vec<u32>, usize)>> = (0..assemblies.len())
-        .map(|a| changed.iter().enumerate().filter(|(_, c)| c.assembly == a && c.body.is_ok()).map(|(k, c)| (c.path.clone(), k)).collect())
+        .map(|a| {
+            changed
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.assembly == a && c.body.is_ok())
+                .map(|(k, c)| (c.path.clone(), k))
+                .collect()
+        })
         .collect();
     let mut variants: Vec<Variant> = Vec::new();
     if !assemblies.is_empty() {
-        variants.push(Variant { asm: 0, over: Vec::new(), depth: 0 });
+        variants.push(Variant {
+            asm: 0,
+            over: Vec::new(),
+            depth: 0,
+        });
     }
     let mut leads: Vec<Vec<Option<Lead>>> = Vec::new();
     let mut used_part: Vec<Option<usize>> = vec![None; parts.len()];
@@ -1640,9 +2051,12 @@ pub fn write(plan: &mut Plan) -> Written {
                     continue;
                 }
                 mine.push(match o.target {
-                    Target::Part(i) => match over.iter().find(|x| x.0.len() == 1 && x.0[0] == o.id) {
+                    Target::Part(i) => match over.iter().find(|x| x.0.len() == 1 && x.0[0] == o.id)
+                    {
                         Some(&(_, c)) => {
-                            used_changed[c].get_or_insert_with(|| (v, i, occurrence_name(o, k, parts, assemblies)));
+                            used_changed[c].get_or_insert_with(|| {
+                                (v, i, occurrence_name(o, k, parts, assemblies))
+                            });
                             Some(Lead::Changed(c))
                         }
                         None => {
@@ -1652,14 +2066,22 @@ pub fn write(plan: &mut Plan) -> Written {
                     },
                     Target::Assembly(s) => {
                         let mut below: Vec<(Vec<u32>, usize)> = match depth < MAX_DEPTH {
-                            true => over.iter().filter(|x| x.0.len() > 1 && x.0[0] == o.id).map(|x| (x.0[1..].to_vec(), x.1)).collect(),
+                            true => over
+                                .iter()
+                                .filter(|x| x.0.len() > 1 && x.0[0] == o.id)
+                                .map(|x| (x.0[1..].to_vec(), x.1))
+                                .collect(),
                             false => Vec::new(),
                         };
                         below.sort();
                         let w = match variants.iter().position(|x| x.asm == s && x.over == below) {
                             Some(w) => w,
                             None => {
-                                variants.push(Variant { asm: s, over: below, depth: depth + 1 });
+                                variants.push(Variant {
+                                    asm: s,
+                                    over: below,
+                                    depth: depth + 1,
+                                });
                                 variants.len() - 1
                             }
                         };
@@ -1700,8 +2122,16 @@ pub fn write(plan: &mut Plan) -> Written {
     // bodies other histories built before it, comes before the other histories. The import
     // features of the changed solids follow those of the parts.
     let mut next = 1u64;
-    let mut with_history: Vec<usize> = (0..parts.len()).filter(|&i| used_part[i].is_some() && parts[i].history.is_some()).collect();
-    with_history.sort_by_key(|&i| (!parts[i].history.as_ref().is_some_and(|h| h.repeats), parts[i].bytes.unwrap_or(0), i));
+    let mut with_history: Vec<usize> = (0..parts.len())
+        .filter(|&i| used_part[i].is_some() && parts[i].history.is_some())
+        .collect();
+    with_history.sort_by_key(|&i| {
+        (
+            !parts[i].history.as_ref().is_some_and(|h| h.repeats),
+            parts[i].bytes.unwrap_or(0),
+            i,
+        )
+    });
     let mut history_base: Vec<u64> = vec![0; parts.len()];
     for &i in &with_history {
         history_base[i] = next - 1;
@@ -1718,17 +2148,29 @@ pub fn write(plan: &mut Plan) -> Written {
             part_feature[i] = Some(take());
         }
     }
-    let changed_feature: Vec<Option<u64>> = used_changed.iter().map(|u| u.as_ref().map(|_| take())).collect();
+    let changed_feature: Vec<Option<u64>> = used_changed
+        .iter()
+        .map(|u| u.as_ref().map(|_| take()))
+        .collect();
     let bead_feature: Vec<Option<u64>> = used_bead.iter().map(|u| u.map(|_| take())).collect();
     // the shared component of each assembly file placed, in the files' order, then the parts'
     let mut variant_id: Vec<Option<u64>> = vec![None; variants.len()];
     for a in 0..assemblies.len() {
-        if let Some(v) = (0..variants.len()).find(|&v| variants[v].asm == a && variants[v].over.is_empty() && (v == 0 || parent_variant[v].is_some())) {
+        if let Some(v) = (0..variants.len()).find(|&v| {
+            variants[v].asm == a
+                && variants[v].over.is_empty()
+                && (v == 0 || parent_variant[v].is_some())
+        }) {
             variant_id[v] = Some(take());
         }
     }
-    let part_id: Vec<Option<u64>> = (0..parts.len()).map(|i| used_part[i].map(|_| take())).collect();
-    let changed_id: Vec<Option<u64>> = used_changed.iter().map(|u| u.as_ref().map(|_| take())).collect();
+    let part_id: Vec<Option<u64>> = (0..parts.len())
+        .map(|i| used_part[i].map(|_| take()))
+        .collect();
+    let changed_id: Vec<Option<u64>> = used_changed
+        .iter()
+        .map(|u| u.as_ref().map(|_| take()))
+        .collect();
     let bead_id: Vec<Option<u64>> = used_bead.iter().map(|u| u.map(|_| take())).collect();
     for v in 0..variants.len() {
         if variant_id[v].is_none() && parent_variant[v].is_some() {
@@ -1739,14 +2181,22 @@ pub fn write(plan: &mut Plan) -> Written {
     for v in 0..variants.len() {
         let Some(id) = variant_id[v] else { continue };
         let parent = parent_variant[v].and_then(|p| variant_id[p]).unwrap_or(0);
-        components.push(json!({ "id": id, "name": assemblies[variants[v].asm].name, "parent": parent }));
+        components
+            .push(json!({ "id": id, "name": assemblies[variants[v].asm].name, "parent": parent }));
     }
     let mut step_files: Vec<Option<String>> = vec![None; parts.len()];
     let mut files_taken: Vec<String> = Vec::new();
     let mut feature_parts = Vec::new();
     for (i, p) in parts.iter_mut().enumerate() {
-        let (Some(id), Some(by)) = (part_id[i], used_part[i]) else { continue };
-        components.push(document::component_object(id, &p.name, variant_id[by].unwrap_or(0), &p.properties));
+        let (Some(id), Some(by)) = (part_id[i], used_part[i]) else {
+            continue;
+        };
+        components.push(document::component_object(
+            id,
+            &p.name,
+            variant_id[by].unwrap_or(0),
+            &p.properties,
+        ));
         let mut file = format!("{}.step", p.name);
         let mut n = 1;
         while files_taken.iter().any(|f| f.eq_ignore_ascii_case(&file)) {
@@ -1779,9 +2229,27 @@ pub fn write(plan: &mut Plan) -> Written {
     let mut changed_files: Vec<Option<String>> = vec![None; plan.changed.len()];
     let mut changed_features = Vec::new();
     for (c, used) in used_changed.iter().enumerate() {
-        let (Some((by, i, name)), Some(id)) = (used, changed_id[c]) else { continue };
-        components.push(document::component_object(id, name, variant_id[*by].unwrap_or(0), &parts[*i].properties));
-        let stem: String = name.chars().map(|ch| if matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || ch.is_control() { '_' } else { ch }).collect();
+        let (Some((by, i, name)), Some(id)) = (used, changed_id[c]) else {
+            continue;
+        };
+        components.push(document::component_object(
+            id,
+            name,
+            variant_id[*by].unwrap_or(0),
+            &parts[*i].properties,
+        ));
+        let stem: String = name
+            .chars()
+            .map(|ch| {
+                if matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
+                    || ch.is_control()
+                {
+                    '_'
+                } else {
+                    ch
+                }
+            })
+            .collect();
         let mut file = format!("{stem}.step");
         let mut n = 1;
         while files_taken.iter().any(|f| f.eq_ignore_ascii_case(&file)) {
@@ -1809,9 +2277,16 @@ pub fn write(plan: &mut Plan) -> Written {
     let mut bead_files: Vec<Option<String>> = vec![None; plan.beads.len()];
     let mut bead_features = Vec::new();
     for (b, used) in used_bead.iter().enumerate() {
-        let (Some(by), Some(id)) = (used, bead_id[b]) else { continue };
+        let (Some(by), Some(id)) = (used, bead_id[b]) else {
+            continue;
+        };
         let name = plan.beads[b].name.clone();
-        components.push(document::component_object(id, &name, variant_id[*by].unwrap_or(0), &Map::new()));
+        components.push(document::component_object(
+            id,
+            &name,
+            variant_id[*by].unwrap_or(0),
+            &Map::new(),
+        ));
         let mut file = format!("{name}.step");
         let mut n = 1;
         while files_taken.iter().any(|f| f.eq_ignore_ascii_case(&file)) {
@@ -1841,7 +2316,9 @@ pub fn write(plan: &mut Plan) -> Written {
     let mut history_ms = 0.0;
     let mut histories = Vec::new();
     for &i in &with_history {
-        let (Some(id), Some(h)) = (part_id[i], parts[i].history.as_mut()) else { continue };
+        let (Some(id), Some(h)) = (part_id[i], parts[i].history.as_mut()) else {
+            continue;
+        };
         document::rebase(&mut h.features, history_base[i] as i64 - h.base as i64, id);
         h.base = history_base[i];
         history_parts.push((i, h.features.len()));
@@ -1850,7 +2327,10 @@ pub fn write(plan: &mut Plan) -> Written {
         histories.append(&mut h.features);
     }
     let history_features = histories.len();
-    let mut all_parts: Vec<usize> = history_parts.iter().flat_map(|&(i, n)| std::iter::repeat_n(i, n)).collect();
+    let mut all_parts: Vec<usize> = history_parts
+        .iter()
+        .flat_map(|&(i, n)| std::iter::repeat_n(i, n))
+        .collect();
     all_parts.append(&mut feature_parts);
     let feature_parts = all_parts;
     histories.append(&mut features);
@@ -1864,7 +2344,10 @@ pub fn write(plan: &mut Plan) -> Written {
     let mut variant_ids: Vec<(usize, Vec<Option<u64>>)> = Vec::new();
     let mut variant_at: HashMap<u64, usize> = HashMap::new();
     let mut top_occurrence = None;
-    let top_name = assemblies.first().map(|a| format!("{}:1", a.name)).unwrap_or_default();
+    let top_name = assemblies
+        .first()
+        .map(|a| format!("{}:1", a.name))
+        .unwrap_or_default();
     if let Some(Some(top)) = variant_id.first() {
         let id = take();
         top_occurrence = Some(id);
@@ -1904,7 +2387,11 @@ pub fn write(plan: &mut Plan) -> Written {
                 _ => occurrence_name(o, k, parts, assemblies),
             };
             let id = take();
-            let p = rigid(o.placement.as_ref().expect("placed occurrences have a placement"));
+            let p = rigid(
+                o.placement
+                    .as_ref()
+                    .expect("placed occurrences have a placement"),
+            );
             occs.push(json!({ "id": id, "component": component, "parent": variant_id[v], "name": name, "transform": transform(&p), "grounded": o.grounded == Some(true) }));
             members.push(id);
             if let Lead::Variant(w) = lead {
@@ -1918,8 +2405,19 @@ pub fn write(plan: &mut Plan) -> Written {
         variant_ids.push((a, ids));
     }
     // per assembly file the ids in its first component (its shared one, or its first copy)
-    let occurrence_ids: Vec<Vec<Option<u64>>> = (0..assemblies.len()).map(|a| variant_ids.iter().find(|x| x.0 == a).map(|x| x.1.clone()).unwrap_or_default()).collect();
-    let top = assemblies.first().map(|a| a.name.clone()).unwrap_or_default();
+    let occurrence_ids: Vec<Vec<Option<u64>>> = (0..assemblies.len())
+        .map(|a| {
+            variant_ids
+                .iter()
+                .find(|x| x.0 == a)
+                .map(|x| x.1.clone())
+                .unwrap_or_default()
+        })
+        .collect();
+    let top = assemblies
+        .first()
+        .map(|a| a.name.clone())
+        .unwrap_or_default();
     // the lists are moved in: `json!` would copy them, the STEP texts of all parts with them
     let mut json = json!({ "format": FORMAT, "name": top, "units": "mm" });
     json["params"] = Value::Array(params);
@@ -1933,13 +2431,22 @@ pub fn write(plan: &mut Plan) -> Written {
     // copy of it), after every other feature: fixed where the file has them (MAPPING.md
     // "Assemblies: the assembly's own work planes, axes and points")
     let (work_written, work_count) = {
-        let mut taken: Vec<String> = json["features"].as_array().into_iter().flatten().filter_map(|f| f["name"].as_str().map(String::from)).collect();
+        let mut taken: Vec<String> = json["features"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|f| f["name"].as_str().map(String::from))
+            .collect();
         let (mut construction, mut hidden) = (Vec::new(), Vec::new());
         // per assembly file, for its first component: (entry of its references, name given)
         let mut written: Vec<Option<Vec<(usize, String)>>> = vec![None; assemblies.len()];
         for v in 0..variants.len() {
-            let (Some(component), a) = (variant_id[v], variants[v].asm) else { continue };
-            let Some(Some(Ok(f))) = plan.features.get(a) else { continue };
+            let (Some(component), a) = (variant_id[v], variants[v].asm) else {
+                continue;
+            };
+            let Some(Some(Ok(f))) = plan.features.get(a) else {
+                continue;
+            };
             let first = written[a].is_none();
             let mut mine = Vec::new();
             for (k, r) in f.reference.iter().enumerate() {
@@ -1963,7 +2470,13 @@ pub fn write(plan: &mut Plan) -> Written {
         if !hidden.is_empty() {
             json["visibility"] = json!({ "hidden_origin": hidden });
         }
-        (written.into_iter().map(Option::unwrap_or_default).collect::<Vec<_>>(), n)
+        (
+            written
+                .into_iter()
+                .map(Option::unwrap_or_default)
+                .collect::<Vec<_>>(),
+            n,
+        )
     };
     // every body placement, the sub-assemblies followed down; and per (assembly file,
     // occurrence path from it) that a feature may name, how many of its placements show the
@@ -1974,12 +2487,22 @@ pub fn write(plan: &mut Plan) -> Written {
     if !assemblies.is_empty() {
         // (assembly, placement, names, depth, the occurrence ids from the top with their assemblies)
         type Walk = (usize, Placement, Vec<String>, usize, Vec<(usize, u32)>);
-        let mut stack: Vec<Walk> = vec![(0, Placement::IDENTITY, vec![top_name.clone()], 0, Vec::new())];
+        let mut stack: Vec<Walk> = vec![(
+            0,
+            Placement::IDENTITY,
+            vec![top_name.clone()],
+            0,
+            Vec::new(),
+        )];
         while let Some((a, at, path, depth, ids)) = stack.pop() {
-            let Ok(list) = &assemblies[a].occurrences else { continue };
+            let Ok(list) = &assemblies[a].occurrences else {
+                continue;
+            };
             let mut deeper = Vec::new();
             for (k, o) in list.iter().enumerate() {
-                let Some(name) = occ_names[a].get(k).cloned().flatten() else { continue };
+                let Some(name) = occ_names[a].get(k).cloned().flatten() else {
+                    continue;
+                };
                 let p = at.then(&rigid(o.placement.as_ref().expect("placed")));
                 let mut path = path.clone();
                 path.push(name);
@@ -1991,10 +2514,13 @@ pub fn write(plan: &mut Plan) -> Written {
                         // outermost one whose solid is read: the design places that one
                         let entry = |d: usize| {
                             let below: Vec<u32> = ids[d..].iter().map(|x| x.1).collect();
-                            plan.changed.iter().position(|c| c.assembly == ids[d].0 && c.path == below)
+                            plan.changed
+                                .iter()
+                                .position(|c| c.assembly == ids[d].0 && c.path == below)
                         };
                         let changed = (0..ids.len()).find_map(entry);
-                        let at_depth = (0..ids.len()).find(|&d| entry(d).is_some_and(|c| used_changed[c].is_some()));
+                        let at_depth = (0..ids.len())
+                            .find(|&d| entry(d).is_some_and(|c| used_changed[c].is_some()));
                         let placed_as = at_depth.and_then(entry);
                         for d in 0..ids.len() {
                             let key = (ids[d].0, ids[d..].iter().map(|x| x.1).collect());
@@ -2004,12 +2530,24 @@ pub fn write(plan: &mut Plan) -> Written {
                                 _ => n.1 += 1,
                             }
                         }
-                        instances.push(Instance { path, part: i, placement: p, changed, placed_as })
+                        instances.push(Instance {
+                            path,
+                            part: i,
+                            placement: p,
+                            changed,
+                            placed_as,
+                        })
                     }
-                    Target::Assembly(s) if depth < MAX_DEPTH => deeper.push((s, p, path, depth + 1, ids)),
+                    Target::Assembly(s) if depth < MAX_DEPTH => {
+                        deeper.push((s, p, path, depth + 1, ids))
+                    }
                     Target::Left(_) => {
                         if let Some(b) = bead_of(a, o.id) {
-                            bead_instances.push(BeadInstance { path, bead: b, placement: p });
+                            bead_instances.push(BeadInstance {
+                                path,
+                                bead: b,
+                                placement: p,
+                            });
                         }
                     }
                     _ => {}
@@ -2029,11 +2567,35 @@ pub fn write(plan: &mut Plan) -> Written {
     for g in &gathered {
         let n = g.names.len();
         let shown: Vec<&str> = g.names.iter().take(5).map(String::as_str).collect();
-        let more = if n > 5 { format!(", and {} more", n - 5) } else { String::new() };
-        let what = if n == 1 { "occurrence".to_string() } else { format!("{n} occurrences") };
-        let not = if g.leave.code == "occurrence-suppressed" { "not placed" } else { "left out" };
-        losses.push(loss(g.leave.severity, g.leave.code, &g.leave.subject, format!("{}; {what} {not}: {}{more}", g.leave.message, shown.join(", "))));
-        let c = left_out.get(g.leave.code).and_then(Value::as_u64).unwrap_or(0);
+        let more = if n > 5 {
+            format!(", and {} more", n - 5)
+        } else {
+            String::new()
+        };
+        let what = if n == 1 {
+            "occurrence".to_string()
+        } else {
+            format!("{n} occurrences")
+        };
+        let not = if g.leave.code == "occurrence-suppressed" {
+            "not placed"
+        } else {
+            "left out"
+        };
+        losses.push(loss(
+            g.leave.severity,
+            g.leave.code,
+            &g.leave.subject,
+            format!(
+                "{}; {what} {not}: {}{more}",
+                g.leave.message,
+                shown.join(", ")
+            ),
+        ));
+        let c = left_out
+            .get(g.leave.code)
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
         left_out.insert(g.leave.code.to_string(), json!(c + n as u64));
         if matches!(g.leave.code, "part-not-found" | "part-not-reachable") {
             missing += 1;
@@ -2046,7 +2608,10 @@ pub fn write(plan: &mut Plan) -> Written {
         }
     }
     // (each file's occurrences once: a copy of a sub-assembly's component repeats its file's)
-    let placed_n: usize = order.iter().map(|&a| placed[a].iter().filter(|p| **p).count()).sum();
+    let placed_n: usize = order
+        .iter()
+        .map(|&a| placed[a].iter().filter(|p| **p).count())
+        .sum();
     if pattern > 0 {
         losses.push(loss("info", "occurrence-pattern", &top, format!("{pattern} occurrences that are elements of a pattern are placed as plain occurrences where the file has them; the pattern itself is not carried over")));
     }
@@ -2054,14 +2619,33 @@ pub fn write(plan: &mut Plan) -> Written {
         losses.push(loss("info", "occurrence-grounded-presumed", &top, format!("{grounded} occurrences are grounded because their flag says so; that flag is presumed, not confirmed on a file of known state")));
     }
     let defined = used_part.iter().filter(|u| u.is_some()).count();
-    let used: Vec<&PartDef> = parts.iter().zip(&used_part).filter(|(_, u)| u.is_some()).map(|(p, _)| p).collect();
+    let used: Vec<&PartDef> = parts
+        .iter()
+        .zip(&used_part)
+        .filter(|(_, u)| u.is_some())
+        .map(|(p, _)| p)
+        .collect();
     let listed = |names: &[String]| {
-        let more = if names.len() > 5 { format!(", and {} more", names.len() - 5) } else { String::new() };
+        let more = if names.len() > 5 {
+            format!(", and {} more", names.len() - 5)
+        } else {
+            String::new()
+        };
         format!("{}{more}", names[..names.len().min(5)].join(", "))
     };
-    let count = |n: usize| if n == 1 { "1 part".to_string() } else { format!("{n} parts") };
+    let count = |n: usize| {
+        if n == 1 {
+            "1 part".to_string()
+        } else {
+            format!("{n} parts")
+        }
+    };
     if defined > 0 && plan.content == Content::Solids {
-        let why = if plan.solids_why.is_empty() { String::new() } else { format!(": {}", plan.solids_why) };
+        let why = if plan.solids_why.is_empty() {
+            String::new()
+        } else {
+            format!(": {}", plan.solids_why)
+        };
         losses.push(loss("info", "assembly-parts-as-solids", &top, format!("each of the {defined} parts is its stored solid (an import feature in its component); the parts' feature history, parameters and sketches are not carried over{why}")));
     } else if defined > 0 {
         let kept: Vec<&&PartDef> = used.iter().filter(|p| p.history.is_some()).collect();
@@ -2081,10 +2665,17 @@ pub fn write(plan: &mut Plan) -> Written {
             ),
         ));
         // histories kept on request although they do not give the stored solid
-        let although: Vec<String> = used.iter().filter(|p| p.history.is_some()).filter_map(|p| match &p.kept {
-            Kept::History { although: Some(why), .. } => Some(format!("{} ({why})", p.name)),
-            _ => None,
-        }).collect();
+        let although: Vec<String> = used
+            .iter()
+            .filter(|p| p.history.is_some())
+            .filter_map(|p| match &p.kept {
+                Kept::History {
+                    although: Some(why),
+                    ..
+                } => Some(format!("{} ({why})", p.name)),
+                _ => None,
+            })
+            .collect();
         if !although.is_empty() {
             losses.push(loss("degraded", "part-history-kept", &top, format!("{} keep{} the rebuilt feature history on request, although it is not the part as Inventor stored it: {}", count(although.len()), if although.len() == 1 { "s" } else { "" }, listed(&although))));
         }
@@ -2093,7 +2684,11 @@ pub fn write(plan: &mut Plan) -> Written {
         let mut with_items = Vec::new();
         for p in &kept {
             let Some(h) = &p.history else { continue };
-            for code in h.losses.iter().filter(|c| !matches!(**c, "history-exact" | "history-within-tolerance")) {
+            for code in h
+                .losses
+                .iter()
+                .filter(|c| !matches!(**c, "history-exact" | "history-within-tolerance"))
+            {
                 match codes.iter_mut().find(|c| c.0 == *code) {
                     Some(c) => c.1 += 1,
                     None => codes.push((code, 1)),
@@ -2105,33 +2700,61 @@ pub fn write(plan: &mut Plan) -> Written {
         }
         if !codes.is_empty() {
             codes.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
-            let by_code: Vec<String> = codes.iter().map(|(code, n)| format!("{n} {code}")).collect();
+            let by_code: Vec<String> = codes
+                .iter()
+                .map(|(code, n)| format!("{n} {code}"))
+                .collect();
             losses.push(loss("info", "part-history-items", &top, format!("the histories of {} have items of their own that are not listed here ({}): {}. Open a part alone to read its items", count(with_items.len()), by_code.join(", "), listed(&with_items))));
         }
         // why the others are their stored solids, by reason
         for (code, severity, words) in HISTORY_CODES {
-            let named: Vec<String> = used.iter().filter_map(|p| match &p.kept {
-                Kept::Solid { code: c, why } if *c == code => Some(if why.is_empty() { p.name.clone() } else { format!("{} ({why})", p.name) }),
-                _ => None,
-            }).collect();
+            let named: Vec<String> = used
+                .iter()
+                .filter_map(|p| match &p.kept {
+                    Kept::Solid { code: c, why } if *c == code => Some(if why.is_empty() {
+                        p.name.clone()
+                    } else {
+                        format!("{} ({why})", p.name)
+                    }),
+                    _ => None,
+                })
+                .collect();
             if !named.is_empty() {
                 losses.push(loss(severity, code, &top, format!("{} come{} in as the stored solid, without the feature history: {words}: {}", count(named.len()), if named.len() == 1 { "s" } else { "" }, listed(&named))));
             }
         }
     }
     losses.push(loss("degraded", "assembly-constraints", &top, "the assembly's constraints and joints are not imported yet: the occurrences stand where the file has them, held in place by one rigid group".into()));
-    let mut features_total = feature_losses(plan, &order, &shown, &bead_files, &work_written, &mut losses);
+    let mut features_total = feature_losses(
+        plan,
+        &order,
+        &shown,
+        &bead_files,
+        &work_written,
+        &mut losses,
+    );
     if let Some(t) = features_total.as_object_mut() {
         if work_count > 0 {
             t.insert("work_geometry".into(), json!(work_count));
         }
-        t.insert("changed_occurrences".into(), json!(instances.iter().filter(|i| i.changed.is_some()).count()));
-        t.insert("changed_placed".into(), json!(instances.iter().filter(|i| i.placed_as.is_some()).count()));
+        t.insert(
+            "changed_occurrences".into(),
+            json!(instances.iter().filter(|i| i.changed.is_some()).count()),
+        );
+        t.insert(
+            "changed_placed".into(),
+            json!(instances.iter().filter(|i| i.placed_as.is_some()).count()),
+        );
         if !bead_instances.is_empty() {
             t.insert("bead_placements".into(), json!(bead_instances.len()));
         }
     }
-    losses.push(loss("info", "assembly-properties", &top, "the assembly's own file properties are not imported yet".into()));
+    losses.push(loss(
+        "info",
+        "assembly-properties",
+        &top,
+        "the assembly's own file properties are not imported yet".into(),
+    ));
     let ambiguous = losses.iter().filter(|l| l.code == "part-ambiguous").count();
     let mut totals = json!({
         "occurrences": total,
@@ -2197,24 +2820,61 @@ pub fn write(plan: &mut Plan) -> Written {
             v
         })
         .collect();
-    Written { json, losses, totals, instances, step_files, feature_parts, history_features, history_parts, history_ms, top_occurrence, occurrence_ids, changed, changed_features, beads, bead_features, bead_instances, variant_ids, variant_at }
+    Written {
+        json,
+        losses,
+        totals,
+        instances,
+        step_files,
+        feature_parts,
+        history_features,
+        history_parts,
+        history_ms,
+        top_occurrence,
+        occurrence_ids,
+        changed,
+        changed_features,
+        beads,
+        bead_features,
+        bead_instances,
+        variant_ids,
+        variant_at,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const TURN_Z: Placement = Placement { rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]], translation: [10.0, 20.0, 30.0] };
+    const TURN_Z: Placement = Placement {
+        rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+        translation: [10.0, 20.0, 30.0],
+    };
 
     fn occ(name: &str, target: Target, placement: Placement) -> PlanOcc {
-        PlanOcc { id: 0, name: name.into(), target, placement: Ok(placement), suppressed: false, grounded: Some(false), pattern: false, weld_beads: false }
+        PlanOcc {
+            id: 0,
+            name: name.into(),
+            target,
+            placement: Ok(placement),
+            suppressed: false,
+            grounded: Some(false),
+            pattern: false,
+            weld_beads: false,
+        }
     }
 
     fn part(name: &str) -> PartDef {
         PartDef {
             name: name.into(),
             file: format!("{name}.ipt"),
-            body: Ok(Body { step: format!("STEP of {name}"), solids: 1, faces: 0, pieces: 1, tolerance: Default::default() }),
+            body: Ok(Body {
+                step: format!("STEP of {name}"),
+                solids: 1,
+                faces: 0,
+                pieces: 1,
+                tolerance: Default::default(),
+            }),
             properties: Map::new(),
             left_out: None,
             bytes: None,
@@ -2232,7 +2892,11 @@ mod tests {
         assert!(over_open_limit("a", 256 << 20).is_none());
         let l = over_open_limit("a", 289_603_812).expect("named");
         assert_eq!((l.code, l.severity), ("design-over-open-limit", "degraded"));
-        assert!(l.message.starts_with("the design is 276 MB,") && l.message.contains("up to 256 MB"), "{}", l.message);
+        assert!(
+            l.message.starts_with("the design is 276 MB,") && l.message.contains("up to 256 MB"),
+            "{}",
+            l.message
+        );
     }
 
     /// The transform is the transpose: its first three rows are the images of x, y and z.
@@ -2246,7 +2910,9 @@ mod tests {
         assert_eq!(t[3], [10.0, 20.0, 30.0, 1.0]);
         // a row vector p times the transform is rotation · p + translation
         let p = [3.0, 5.0, 7.0];
-        let moved: Vec<f64> = (0..3).map(|j| p[0] * t[0][j] + p[1] * t[1][j] + p[2] * t[2][j] + t[3][j]).collect();
+        let moved: Vec<f64> = (0..3)
+            .map(|j| p[0] * t[0][j] + p[1] * t[1][j] + p[2] * t[2][j] + t[3][j])
+            .collect();
         assert_eq!(moved, TURN_Z.apply(p).to_vec());
     }
 
@@ -2259,7 +2925,12 @@ mod tests {
         let r = rigid(&p);
         assert!(r.off_rigid() < 1e-12);
         assert!((r.determinant() - 1.0).abs() < 1e-12);
-        assert!(r.rotation.iter().flatten().zip(p.rotation.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-6));
+        assert!(r
+            .rotation
+            .iter()
+            .flatten()
+            .zip(p.rotation.iter().flatten())
+            .all(|(a, b)| (a - b).abs() < 1e-6));
     }
 
     /// One definition per file, one occurrence per occurrence, sub-assemblies nested, one
@@ -2282,7 +2953,14 @@ mod tests {
                     file: "sub.iam".into(),
                     occurrences: Ok(vec![
                         occ("pin:1", Target::Part(1), Placement::IDENTITY),
-                        occ("pin:2", Target::Part(1), Placement { translation: [5.0, 0.0, 0.0], ..Placement::IDENTITY }),
+                        occ(
+                            "pin:2",
+                            Target::Part(1),
+                            Placement {
+                                translation: [5.0, 0.0, 0.0],
+                                ..Placement::IDENTITY
+                            },
+                        ),
                     ]),
                 },
             ],
@@ -2306,14 +2984,29 @@ mod tests {
         let comps = d["components"].as_array().unwrap();
         let id = |name: &str| comps.iter().find(|c| c["name"] == name).unwrap()["id"].clone();
         assert_eq!(comps.len(), 4);
-        assert_eq!(comps.iter().find(|c| c["name"] == "top").unwrap()["parent"], 0);
-        assert_eq!(comps.iter().find(|c| c["name"] == "sub").unwrap()["parent"], id("top"));
-        assert_eq!(comps.iter().find(|c| c["name"] == "pin").unwrap()["parent"], id("sub"));
+        assert_eq!(
+            comps.iter().find(|c| c["name"] == "top").unwrap()["parent"],
+            0
+        );
+        assert_eq!(
+            comps.iter().find(|c| c["name"] == "sub").unwrap()["parent"],
+            id("top")
+        );
+        assert_eq!(
+            comps.iter().find(|c| c["name"] == "pin").unwrap()["parent"],
+            id("sub")
+        );
         assert_eq!(features[1]["component"], id("pin"));
         let occs = d["occurrences"].as_array().unwrap();
         assert_eq!(occs.len(), 6);
-        assert_eq!((&occs[0]["name"], &occs[0]["parent"], &occs[0]["grounded"]), (&json!("top:1"), &json!(0), &json!(true)));
-        let pins: Vec<&Value> = occs.iter().filter(|o| o["component"] == id("pin")).collect();
+        assert_eq!(
+            (&occs[0]["name"], &occs[0]["parent"], &occs[0]["grounded"]),
+            (&json!("top:1"), &json!(0), &json!(true))
+        );
+        let pins: Vec<&Value> = occs
+            .iter()
+            .filter(|o| o["component"] == id("pin"))
+            .collect();
         assert_eq!(pins.len(), 2);
         assert!(pins.iter().all(|o| o["parent"] == id("sub")));
         let group = &d["assembly"]["rigid_groups"][0];
@@ -2321,13 +3014,27 @@ mod tests {
         assert_eq!(group["members"].as_array().unwrap().len(), 5);
         // the bodies: bar once, the pin twice per placement of sub
         let paths: Vec<String> = w.instances.iter().map(|i| i.path.join("/")).collect();
-        assert_eq!(paths, ["top:1/bar:1", "top:1/sub:1/pin:1", "top:1/sub:1/pin:2", "top:1/sub:2/pin:1", "top:1/sub:2/pin:2"]);
+        assert_eq!(
+            paths,
+            [
+                "top:1/bar:1",
+                "top:1/sub:1/pin:1",
+                "top:1/sub:1/pin:2",
+                "top:1/sub:2/pin:1",
+                "top:1/sub:2/pin:2"
+            ]
+        );
         // pin:2 in sub:2: first shifted along x, then turned to +y and shifted
         assert_eq!(w.instances[4].placement.apply([0.0; 3]), [10.0, 25.0, 30.0]);
         assert_eq!(w.totals["placed"], 5);
         assert_eq!(w.totals["parts"], 2);
         assert_eq!(w.totals["bodies_placed"], 5);
-        let ids: Vec<u64> = features.iter().chain(comps).chain(occs).filter_map(|v| v["id"].as_u64()).collect();
+        let ids: Vec<u64> = features
+            .iter()
+            .chain(comps)
+            .chain(occs)
+            .filter_map(|v| v["id"].as_u64())
+            .collect();
         let mut unique = ids.clone();
         unique.sort();
         unique.dedup();
@@ -2338,7 +3045,9 @@ mod tests {
     /// times (120004 with the root, the top and the three) fits twice; a part after it fits too.
     #[test]
     fn placements_past_solidcrafts_limit_are_left_out_whole_and_named() {
-        let pins: Vec<PlanOcc> = (1..=40_000).map(|k| occ(&format!("pin:{k}"), Target::Part(1), Placement::IDENTITY)).collect();
+        let pins: Vec<PlanOcc> = (1..=40_000)
+            .map(|k| occ(&format!("pin:{k}"), Target::Part(1), Placement::IDENTITY))
+            .collect();
         let mut plan = Plan {
             assemblies: vec![
                 AsmDef {
@@ -2351,7 +3060,11 @@ mod tests {
                         occ("bar:1", Target::Part(0), Placement::IDENTITY),
                     ]),
                 },
-                AsmDef { name: "sub".into(), file: "sub.iam".into(), occurrences: Ok(pins) },
+                AsmDef {
+                    name: "sub".into(),
+                    file: "sub.iam".into(),
+                    occurrences: Ok(pins),
+                },
             ],
             parts: vec![part("bar"), part("pin")],
             ..Plan::default()
@@ -2359,13 +3072,24 @@ mod tests {
         let w = write(&mut plan);
         assert_eq!(w.totals["left_out"][OVER_PLACEMENTS], 1);
         let item = w.losses.iter().find(|l| l.code == OVER_PLACEMENTS).unwrap();
-        assert!(item.message.contains("this assembly has 120006") && item.message.ends_with("occurrence left out: sub:3"), "{}", item.message);
+        assert!(
+            item.message.contains("this assembly has 120006")
+                && item.message.ends_with("occurrence left out: sub:3"),
+            "{}",
+            item.message
+        );
         // 2 + 2 x 40001 + 1 placements: all of them in the design and in the expectation
         assert_eq!(w.instances.len(), 80_001);
-        assert_eq!(w.json["occurrences"].as_array().unwrap().len(), 1 + 2 + 40_000 + 1);
+        assert_eq!(
+            w.json["occurrences"].as_array().unwrap().len(),
+            1 + 2 + 40_000 + 1
+        );
         // below the limit nothing is cut
         plan.assemblies[0].occurrences.as_mut().unwrap().truncate(2);
-        assert_eq!(write(&mut plan).totals["left_out"].get(OVER_PLACEMENTS), None);
+        assert_eq!(
+            write(&mut plan).totals["left_out"].get(OVER_PLACEMENTS),
+            None
+        );
     }
 
     #[test]
@@ -2375,13 +3099,27 @@ mod tests {
         let mut sup = occ("a:2", Target::Part(0), Placement::IDENTITY);
         sup.suppressed = true;
         let mut mirror = occ("a:3", Target::Part(0), Placement::IDENTITY);
-        mirror.placement = Ok(Placement { rotation: [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], translation: [0.0; 3] });
+        mirror.placement = Ok(Placement {
+            rotation: [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            translation: [0.0; 3],
+        });
         let mut loose = occ("a:4", Target::Part(0), Placement::IDENTITY);
         loose.placement = Err("the file holds no placement for it".into());
         let mut patterned = occ("a:5", Target::Part(0), Placement::IDENTITY);
         patterned.pattern = true;
         patterned.grounded = Some(true);
-        let missing = |n: &str| occ(n, leave("dropped", "part-not-found", "m.ipt", "part m.ipt: not found".into()), Placement::IDENTITY);
+        let missing = |n: &str| {
+            occ(
+                n,
+                leave(
+                    "dropped",
+                    "part-not-found",
+                    "m.ipt",
+                    "part m.ipt: not found".into(),
+                ),
+                Placement::IDENTITY,
+            )
+        };
         let mut plan = Plan {
             assemblies: vec![AsmDef {
                 name: "top".into(),
@@ -2419,17 +3157,45 @@ mod tests {
         assert_eq!(w.totals["parts"], 1);
         assert_eq!(w.totals["files_missing"], 1);
         let codes: Vec<&str> = w.losses.iter().map(|l| l.code).collect();
-        for c in ["occurrence-suppressed", "occurrence-mirrored", "occurrence-no-placement", "part-not-found", "part-no-solid", "occurrence-pattern", "occurrence-grounded-presumed", "assembly-parts-as-solids", "assembly-constraints"] {
+        for c in [
+            "occurrence-suppressed",
+            "occurrence-mirrored",
+            "occurrence-no-placement",
+            "part-not-found",
+            "part-no-solid",
+            "occurrence-pattern",
+            "occurrence-grounded-presumed",
+            "assembly-parts-as-solids",
+            "assembly-constraints",
+        ] {
             assert_eq!(codes.iter().filter(|&&x| x == c).count(), 1, "{c}");
         }
         // (a plan whose assembly files were not looked at says nothing of their features)
-        assert!(codes.iter().all(|c| !c.starts_with("assembly-feature")) && w.totals["assembly_features"].is_null());
-        let nf = w.losses.iter().find(|l| l.code == "part-not-found").unwrap();
-        assert!(nf.message.ends_with("2 occurrences left out: m:1, m:2"), "{}", nf.message);
+        assert!(
+            codes.iter().all(|c| !c.starts_with("assembly-feature"))
+                && w.totals["assembly_features"].is_null()
+        );
+        let nf = w
+            .losses
+            .iter()
+            .find(|l| l.code == "part-not-found")
+            .unwrap();
+        assert!(
+            nf.message.ends_with("2 occurrences left out: m:1, m:2"),
+            "{}",
+            nf.message
+        );
         // the part without a solid is no component, the grounded one is grounded
-        assert!(w.json["components"].as_array().unwrap().iter().all(|c| c["name"] != "gone"));
+        assert!(w.json["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c["name"] != "gone"));
         let occs = w.json["occurrences"].as_array().unwrap();
-        assert_eq!(occs.iter().find(|o| o["name"] == "a:5").unwrap()["grounded"], true);
+        assert_eq!(
+            occs.iter().find(|o| o["name"] == "a:5").unwrap()["grounded"],
+            true
+        );
     }
 
     /// Two files of one name stay two definitions; their STEP files are not written over.
@@ -2442,7 +3208,10 @@ mod tests {
             assemblies: vec![AsmDef {
                 name: "top".into(),
                 file: "top.iam".into(),
-                occurrences: Ok(vec![occ("pin:1", Target::Part(0), Placement::IDENTITY), occ("pin:2", Target::Part(1), Placement::IDENTITY)]),
+                occurrences: Ok(vec![
+                    occ("pin:1", Target::Part(0), Placement::IDENTITY),
+                    occ("pin:2", Target::Part(1), Placement::IDENTITY),
+                ]),
             }],
             parts: vec![part("pin"), second],
             losses: Vec::new(),
@@ -2457,10 +3226,21 @@ mod tests {
             beads: Vec::new(),
         };
         let w = write(&mut plan);
-        let comps: Vec<&Value> = w.json["components"].as_array().unwrap().iter().filter(|c| c["name"] == "pin").collect();
+        let comps: Vec<&Value> = w.json["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["name"] == "pin")
+            .collect();
         assert_eq!(comps.len(), 2);
         assert_ne!(comps[0]["id"], comps[1]["id"]);
-        assert_eq!(w.step_files, [Some("pin.step".to_string()), Some("pin (2).step".to_string())]);
+        assert_eq!(
+            w.step_files,
+            [
+                Some("pin.step".to_string()),
+                Some("pin (2).step".to_string())
+            ]
+        );
         let occs = w.json["occurrences"].as_array().unwrap();
         assert_ne!(occs[1]["component"], occs[2]["component"]);
     }
@@ -2471,30 +3251,101 @@ mod tests {
     /// sub-assembly placed twice, and the outer assembly's solid goes before the inner's.
     #[test]
     fn features_of_the_assembly_are_named_and_changed_occurrences_marked() {
-        use crate::assembly_features::{Changed, Feature, Group, Kind, Reference, Work, WorkGeometry};
-        let o = |id: u32, name: &str, target: Target| PlanOcc { id, ..occ(name, target, Placement::IDENTITY) };
-        let feature = |kind, group, number, renamed: Option<&str>, participants: Vec<Vec<u32>>| Feature { kind, group, number, renamed: renamed.map(String::from), flags: 0, participants, sketches: 0 };
+        use crate::assembly_features::{
+            Changed, Feature, Group, Kind, Reference, Work, WorkGeometry,
+        };
+        let o = |id: u32, name: &str, target: Target| PlanOcc {
+            id,
+            ..occ(name, target, Placement::IDENTITY)
+        };
+        let feature =
+            |kind, group, number, renamed: Option<&str>, participants: Vec<Vec<u32>>| Feature {
+                kind,
+                group,
+                number,
+                renamed: renamed.map(String::from),
+                flags: 0,
+                participants,
+                sketches: 0,
+            };
         let top = Features {
             features: vec![
-                feature(Kind::Hole, Group::Machining, 3, None, vec![vec![2], vec![5, 1]]),
+                feature(
+                    Kind::Hole,
+                    Group::Machining,
+                    3,
+                    None,
+                    vec![vec![2], vec![5, 1]],
+                ),
                 feature(Kind::FilletWeld, Group::Welds, 1, None, vec![]),
                 feature(Kind::CosmeticWeld, Group::Welds, 2, Some("Seam"), vec![]),
             ],
             reference: vec![
-                Reference { what: "work plane", name: "Work Plane1".into(), work: Some(Ok(Work { geometry: WorkGeometry::Point([0.0; 3]), shown: true })) },
-                Reference { what: "work plane", name: "Work Plane2".into(), work: Some(Err("its numbers do not read".into())) },
+                Reference {
+                    what: "work plane",
+                    name: "Work Plane1".into(),
+                    work: Some(Ok(Work {
+                        geometry: WorkGeometry::Point([0.0; 3]),
+                        shown: true,
+                    })),
+                },
+                Reference {
+                    what: "work plane",
+                    name: "Work Plane2".into(),
+                    work: Some(Err("its numbers do not read".into())),
+                },
                 Reference::named("sketch", String::new()),
             ],
-            changed: vec![Changed { path: vec![2], index: 199 }, Changed { path: vec![5, 1], index: 205 }],
+            changed: vec![
+                Changed {
+                    path: vec![2],
+                    index: 199,
+                },
+                Changed {
+                    path: vec![5, 1],
+                    index: 205,
+                },
+            ],
             weldment: true,
             unread: Vec::new(),
         };
-        let sub = Features { features: vec![feature(Kind::Extrusion, Group::Assembly, 1, None, vec![vec![1]])], changed: vec![Changed { path: vec![1], index: 7 }], ..Features::default() };
-        let solid = |assembly, path: &[u32]| ChangedSolid { assembly, path: path.to_vec(), body: Err(vec!["not read".into()]), index: 0 };
+        let sub = Features {
+            features: vec![feature(
+                Kind::Extrusion,
+                Group::Assembly,
+                1,
+                None,
+                vec![vec![1]],
+            )],
+            changed: vec![Changed {
+                path: vec![1],
+                index: 7,
+            }],
+            ..Features::default()
+        };
+        let solid = |assembly, path: &[u32]| ChangedSolid {
+            assembly,
+            path: path.to_vec(),
+            body: Err(vec!["not read".into()]),
+            index: 0,
+        };
         let mut plan = Plan {
             assemblies: vec![
-                AsmDef { name: "top".into(), file: "top.iam".into(), occurrences: Ok(vec![o(2, "bar:1", Target::Part(0)), o(5, "sub:1", Target::Assembly(1)), o(6, "sub:2", Target::Assembly(1)), o(7, "bar:2", Target::Part(0))]) },
-                AsmDef { name: "sub".into(), file: "sub.iam".into(), occurrences: Ok(vec![o(1, "pin:1", Target::Part(1))]) },
+                AsmDef {
+                    name: "top".into(),
+                    file: "top.iam".into(),
+                    occurrences: Ok(vec![
+                        o(2, "bar:1", Target::Part(0)),
+                        o(5, "sub:1", Target::Assembly(1)),
+                        o(6, "sub:2", Target::Assembly(1)),
+                        o(7, "bar:2", Target::Part(0)),
+                    ]),
+                },
+                AsmDef {
+                    name: "sub".into(),
+                    file: "sub.iam".into(),
+                    occurrences: Ok(vec![o(1, "pin:1", Target::Part(1))]),
+                },
             ],
             parts: vec![part("bar"), part("pin")],
             features: vec![Some(Ok(top)), Some(Ok(sub))],
@@ -2503,20 +3354,44 @@ mod tests {
             ..Plan::default()
         };
         let w = write(&mut plan);
-        let said: Vec<(&str, &str, &str, &str)> = w.losses.iter().filter(|l| l.code.starts_with("assembly-feature") || l.code.ends_with("-geometry")).map(|l| (l.severity, l.code, l.subject.as_str(), l.message.as_str())).collect();
+        let said: Vec<(&str, &str, &str, &str)> = w
+            .losses
+            .iter()
+            .filter(|l| l.code.starts_with("assembly-feature") || l.code.ends_with("-geometry"))
+            .map(|l| (l.severity, l.code, l.subject.as_str(), l.message.as_str()))
+            .collect();
         assert_eq!(said.len(), 6, "{said:?}");
-        assert_eq!((said[0].0, said[0].1, said[0].2), ("dropped", "assembly-feature-not-imported", "Hole 3"));
+        assert_eq!(
+            (said[0].0, said[0].1, said[0].2),
+            ("dropped", "assembly-feature-not-imported", "Hole 3")
+        );
         assert_eq!(said[0].3, "hole of the weldment top.iam, machining: not imported. The occurrences it changes are placed as their part files hold them, without it (2 occurrences: bar:1, sub:1/pin:1): the solid the assembly stores for it is not carried over: not read");
         assert_eq!((said[1].0, said[1].2), ("dropped", "Fillet Weld 1"));
-        assert!(said[1].3.contains("weld bead is a body the assembly file stores itself; it is not placed"), "{}", said[1].3);
+        assert!(
+            said[1]
+                .3
+                .contains("weld bead is a body the assembly file stores itself; it is not placed"),
+            "{}",
+            said[1].3
+        );
         assert_eq!((said[2].0, said[2].2), ("info", "Seam"));
         assert_eq!((said[3].0, said[3].1), ("info", "assembly-work-geometry"));
         assert_eq!(said[3].3, "1 work plane (Work Plane1) made in the assembly top.iam is construction geometry of its component, fixed where the file has it: it does not follow the faces, edges, planes or parameters it was defined on in Inventor");
-        assert_eq!((said[4].0, said[4].1), ("info", "assembly-reference-geometry"));
+        assert_eq!(
+            (said[4].0, said[4].1),
+            ("info", "assembly-reference-geometry")
+        );
         assert_eq!(said[4].3, "work geometry and sketches made in the assembly top.iam are not imported: 1 work plane (Work Plane2: not read, its numbers do not read), 1 sketch");
         assert_eq!(said[5].3, "extrusion of the assembly sub.iam: not imported. The occurrences it changes are placed as their part files hold them, without it (occurrence pin:1): the solid the assembly stores for it is not carried over: not read");
-        assert_eq!(w.totals["assembly_features"], json!({ "features": 4, "removing": 2, "adding": 1, "no_body": 1, "reference": 3, "unread": 0, "work_geometry": 1, "changed_occurrences": 3, "changed_placed": 0 }));
-        let marked: Vec<(String, Option<usize>)> = w.instances.iter().map(|i| (i.path.join("/"), i.changed)).collect();
+        assert_eq!(
+            w.totals["assembly_features"],
+            json!({ "features": 4, "removing": 2, "adding": 1, "no_body": 1, "reference": 3, "unread": 0, "work_geometry": 1, "changed_occurrences": 3, "changed_placed": 0 })
+        );
+        let marked: Vec<(String, Option<usize>)> = w
+            .instances
+            .iter()
+            .map(|i| (i.path.join("/"), i.changed))
+            .collect();
         assert_eq!(
             marked,
             vec![
@@ -2527,14 +3402,29 @@ mod tests {
             ]
         );
         assert_eq!(w.changed.len(), 3);
-        assert_eq!(w.changed[2], json!({ "assembly": "top.iam", "path": [5, 1], "blocked": ["not read"] }));
+        assert_eq!(
+            w.changed[2],
+            json!({ "assembly": "top.iam", "path": [5, 1], "blocked": ["not read"] })
+        );
         // an assembly whose features do not read says so, once
-        plan.features = vec![Some(Err("the feature nodes are not decoded for release 2010".into())), None];
+        plan.features = vec![
+            Some(Err(
+                "the feature nodes are not decoded for release 2010".into()
+            )),
+            None,
+        ];
         plan.changed.clear();
         let w = write(&mut plan);
-        let said: Vec<&Loss> = w.losses.iter().filter(|l| l.code.starts_with("assembly-feature")).collect();
+        let said: Vec<&Loss> = w
+            .losses
+            .iter()
+            .filter(|l| l.code.starts_with("assembly-feature"))
+            .collect();
         assert_eq!(said.len(), 1);
-        assert_eq!((said[0].severity, said[0].code), ("dropped", "assembly-features"));
+        assert_eq!(
+            (said[0].severity, said[0].code),
+            ("dropped", "assembly-features")
+        );
         assert!(said[0].message.starts_with("the features made in the assembly top.iam cannot be read (the feature nodes are not decoded for release 2010)"), "{}", said[0].message);
         assert_eq!(w.totals["assembly_features"]["unread"], 1);
     }
@@ -2546,12 +3436,40 @@ mod tests {
     #[test]
     fn work_geometry_is_construction_geometry_of_its_files_component() {
         use crate::assembly_features::{Reference, Work, WorkGeometry};
-        let work = |what: &'static str, name: &str, geometry: WorkGeometry, shown: bool| Reference { what, name: name.into(), work: Some(Ok(Work { geometry, shown })) };
-        let plane = WorkGeometry::Plane { origin: [0.0, 0.0, 5.0], x_dir: [1.0, 0.0, 0.0], y_dir: [0.0, 1.0, 0.0] };
-        let top = Features { reference: vec![work("work plane", "Work Plane1", plane, true), work("work point", "xy", WorkGeometry::Point([1.0, 2.0, 3.0]), true)], ..Features::default() };
+        let work =
+            |what: &'static str, name: &str, geometry: WorkGeometry, shown: bool| Reference {
+                what,
+                name: name.into(),
+                work: Some(Ok(Work { geometry, shown })),
+            };
+        let plane = WorkGeometry::Plane {
+            origin: [0.0, 0.0, 5.0],
+            x_dir: [1.0, 0.0, 0.0],
+            y_dir: [0.0, 1.0, 0.0],
+        };
+        let top = Features {
+            reference: vec![
+                work("work plane", "Work Plane1", plane, true),
+                work(
+                    "work point",
+                    "xy",
+                    WorkGeometry::Point([1.0, 2.0, 3.0]),
+                    true,
+                ),
+            ],
+            ..Features::default()
+        };
         let sub = Features {
             reference: vec![
-                work("work axis", "Work Axis1", WorkGeometry::Axis { point: [1.0, 0.0, 0.0], direction: [0.0, 0.0, 1.0] }, false),
+                work(
+                    "work axis",
+                    "Work Axis1",
+                    WorkGeometry::Axis {
+                        point: [1.0, 0.0, 0.0],
+                        direction: [0.0, 0.0, 1.0],
+                    },
+                    false,
+                ),
                 work("work plane", "Work Plane1", plane, true),
                 Reference::named("UCS", "UCS1".into()),
             ],
@@ -2559,8 +3477,19 @@ mod tests {
         };
         let mut plan = Plan {
             assemblies: vec![
-                AsmDef { name: "top".into(), file: "top.iam".into(), occurrences: Ok(vec![occ("Work Plane1:1", Target::Part(0), Placement::IDENTITY), occ("sub:1", Target::Assembly(1), TURN_Z)]) },
-                AsmDef { name: "sub".into(), file: "sub.iam".into(), occurrences: Ok(vec![occ("pin:1", Target::Part(1), Placement::IDENTITY)]) },
+                AsmDef {
+                    name: "top".into(),
+                    file: "top.iam".into(),
+                    occurrences: Ok(vec![
+                        occ("Work Plane1:1", Target::Part(0), Placement::IDENTITY),
+                        occ("sub:1", Target::Assembly(1), TURN_Z),
+                    ]),
+                },
+                AsmDef {
+                    name: "sub".into(),
+                    file: "sub.iam".into(),
+                    occurrences: Ok(vec![occ("pin:1", Target::Part(1), Placement::IDENTITY)]),
+                },
             ],
             parts: vec![part("Work Plane1"), part("pin")],
             features: vec![Some(Ok(top)), Some(Ok(sub))],
@@ -2568,9 +3497,26 @@ mod tests {
         };
         let w = write(&mut plan);
         let d = &w.json;
-        let id_of = |name: &str| d["components"].as_array().unwrap().iter().find(|c| c["name"] == name).unwrap()["id"].clone();
+        let id_of = |name: &str| {
+            d["components"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["name"] == name)
+                .unwrap()["id"]
+                .clone()
+        };
         let features = d["features"].as_array().unwrap();
-        let shown: Vec<(&str, &str, Value)> = features.iter().map(|f| (f["type"].as_str().unwrap(), f["name"].as_str().unwrap(), f["component"].clone())).collect();
+        let shown: Vec<(&str, &str, Value)> = features
+            .iter()
+            .map(|f| {
+                (
+                    f["type"].as_str().unwrap(),
+                    f["name"].as_str().unwrap(),
+                    f["component"].clone(),
+                )
+            })
+            .collect();
         assert_eq!(
             shown,
             vec![
@@ -2582,14 +3528,30 @@ mod tests {
                 ("construction_plane", "Work Plane1 (3)", id_of("sub")),
             ]
         );
-        assert_eq!(features[2]["plane"], json!({ "type": "custom", "plane": { "origin": [0.0, 0.0, 5.0], "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 1.0, 0.0] } }));
-        assert_eq!(features[3]["def"], json!({ "type": "at", "point": { "type": "point", "p": [1.0, 2.0, 3.0] } }));
-        assert_eq!(features[4]["def"], json!({ "type": "two_points", "a": { "type": "point", "p": [1.0, 0.0, 0.0] }, "b": { "type": "point", "p": [1.0, 0.0, 100.0] } }));
+        assert_eq!(
+            features[2]["plane"],
+            json!({ "type": "custom", "plane": { "origin": [0.0, 0.0, 5.0], "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 1.0, 0.0] } })
+        );
+        assert_eq!(
+            features[3]["def"],
+            json!({ "type": "at", "point": { "type": "point", "p": [1.0, 2.0, 3.0] } })
+        );
+        assert_eq!(
+            features[4]["def"],
+            json!({ "type": "two_points", "a": { "type": "point", "p": [1.0, 0.0, 0.0] }, "b": { "type": "point", "p": [1.0, 0.0, 100.0] } })
+        );
         // after the rigid group, which keeps the id it had without them
         let group = d["assembly"]["rigid_groups"][0]["id"].as_u64().unwrap();
-        assert!(features[2..].iter().all(|f| f["id"].as_u64().unwrap() > group));
+        assert!(features[2..]
+            .iter()
+            .all(|f| f["id"].as_u64().unwrap() > group));
         assert_eq!(d["visibility"], json!({ "hidden_origin": ["Work Axis1"] }));
-        let said: Vec<(&str, &str, &str)> = w.losses.iter().filter(|l| l.code.ends_with("-geometry")).map(|l| (l.code, l.subject.as_str(), l.message.as_str())).collect();
+        let said: Vec<(&str, &str, &str)> = w
+            .losses
+            .iter()
+            .filter(|l| l.code.ends_with("-geometry"))
+            .map(|l| (l.code, l.subject.as_str(), l.message.as_str()))
+            .collect();
         assert_eq!(
             said,
             vec![
@@ -2602,7 +3564,9 @@ mod tests {
         // without work geometry the document has neither the features nor the visibility
         plan.features = vec![Some(Ok(Features::default())), None];
         let w = write(&mut plan);
-        assert!(w.json.get("visibility").is_none() && w.json["features"].as_array().unwrap().len() == 2);
+        assert!(
+            w.json.get("visibility").is_none() && w.json["features"].as_array().unwrap().len() == 2
+        );
         assert_eq!(work_name("Cube (2)", &["Cube (2)".into()]), "Cube (2)(2)");
     }
 
@@ -2614,55 +3578,163 @@ mod tests {
     #[test]
     fn changed_occurrences_are_placed_with_the_stored_solid() {
         use crate::assembly_features::{Changed, Feature, Group, Kind};
-        let o = |id: u32, name: &str, target: Target| PlanOcc { id, ..occ(name, target, Placement::IDENTITY) };
-        let stored = |assembly, path: &[u32], step: &str| ChangedSolid { assembly, path: path.to_vec(), body: Ok(Body { step: step.into(), solids: 1, faces: 0, pieces: 1, tolerance: Default::default() }), index: 0 };
-        let hole = |participants: Vec<Vec<u32>>| Feature { kind: Kind::Hole, group: Group::Assembly, number: 1, renamed: None, flags: 0, participants, sketches: 0 };
+        let o = |id: u32, name: &str, target: Target| PlanOcc {
+            id,
+            ..occ(name, target, Placement::IDENTITY)
+        };
+        let stored = |assembly, path: &[u32], step: &str| ChangedSolid {
+            assembly,
+            path: path.to_vec(),
+            body: Ok(Body {
+                step: step.into(),
+                solids: 1,
+                faces: 0,
+                pieces: 1,
+                tolerance: Default::default(),
+            }),
+            index: 0,
+        };
+        let hole = |participants: Vec<Vec<u32>>| Feature {
+            kind: Kind::Hole,
+            group: Group::Assembly,
+            number: 1,
+            renamed: None,
+            flags: 0,
+            participants,
+            sketches: 0,
+        };
         let mut plan = Plan {
             assemblies: vec![
                 AsmDef {
                     name: "top".into(),
                     file: "top.iam".into(),
-                    occurrences: Ok(vec![o(2, "bar:1", Target::Part(0)), o(7, "bar:2", Target::Part(0)), o(5, "sub:1", Target::Assembly(1)), o(6, "sub:2", Target::Assembly(1)), o(8, "rim:1", Target::Assembly(2)), o(9, "rim:2", Target::Assembly(2))]),
+                    occurrences: Ok(vec![
+                        o(2, "bar:1", Target::Part(0)),
+                        o(7, "bar:2", Target::Part(0)),
+                        o(5, "sub:1", Target::Assembly(1)),
+                        o(6, "sub:2", Target::Assembly(1)),
+                        o(8, "rim:1", Target::Assembly(2)),
+                        o(9, "rim:2", Target::Assembly(2)),
+                    ]),
                 },
-                AsmDef { name: "sub".into(), file: "sub.iam".into(), occurrences: Ok(vec![o(1, "pin:1", Target::Part(1))]) },
-                AsmDef { name: "rim".into(), file: "rim.iam".into(), occurrences: Ok(vec![o(1, "pin:1", Target::Part(1))]) },
+                AsmDef {
+                    name: "sub".into(),
+                    file: "sub.iam".into(),
+                    occurrences: Ok(vec![o(1, "pin:1", Target::Part(1))]),
+                },
+                AsmDef {
+                    name: "rim".into(),
+                    file: "rim.iam".into(),
+                    occurrences: Ok(vec![o(1, "pin:1", Target::Part(1))]),
+                },
             ],
             parts: vec![part("bar"), part("pin")],
             features: vec![
-                Some(Ok(Features { features: vec![hole(vec![vec![2], vec![5, 1]])], changed: vec![Changed { path: vec![2], index: 3 }, Changed { path: vec![5, 1], index: 4 }], ..Features::default() })),
+                Some(Ok(Features {
+                    features: vec![hole(vec![vec![2], vec![5, 1]])],
+                    changed: vec![
+                        Changed {
+                            path: vec![2],
+                            index: 3,
+                        },
+                        Changed {
+                            path: vec![5, 1],
+                            index: 4,
+                        },
+                    ],
+                    ..Features::default()
+                })),
                 Some(Ok(Features::default())),
-                Some(Ok(Features { features: vec![hole(vec![vec![1]])], changed: vec![Changed { path: vec![1], index: 1 }], ..Features::default() })),
+                Some(Ok(Features {
+                    features: vec![hole(vec![vec![1]])],
+                    changed: vec![Changed {
+                        path: vec![1],
+                        index: 1,
+                    }],
+                    ..Features::default()
+                })),
             ],
-            changed: vec![stored(0, &[2], "bar drilled"), stored(0, &[5, 1], "pin drilled by top"), stored(2, &[1], "pin drilled by rim")],
+            changed: vec![
+                stored(0, &[2], "bar drilled"),
+                stored(0, &[5, 1], "pin drilled by top"),
+                stored(2, &[1], "pin drilled by rim"),
+            ],
             ..Plan::default()
         };
         let w = write(&mut plan);
         let comps = w.json["components"].as_array().unwrap();
-        let comp = |id: &Value| comps.iter().find(|c| &c["id"] == id).unwrap()["name"].as_str().unwrap().to_string();
-        let names: Vec<String> = comps.iter().map(|c| c["name"].as_str().unwrap().to_string()).collect();
+        let comp = |id: &Value| {
+            comps.iter().find(|c| &c["id"] == id).unwrap()["name"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        let names: Vec<String> = comps
+            .iter()
+            .map(|c| c["name"].as_str().unwrap().to_string())
+            .collect();
         // top, sub's copy for sub:1, sub, rim (in the order they are placed), the parts, the
         // three changed solids
-        assert_eq!(names, ["top", "sub", "sub", "rim", "bar", "pin", "bar:1", "pin:1", "pin:1"]);
+        assert_eq!(
+            names,
+            ["top", "sub", "sub", "rim", "bar", "pin", "bar:1", "pin:1", "pin:1"]
+        );
         let occs = w.json["occurrences"].as_array().unwrap();
-        let by_name = |parent: &Value, name: &str| occs.iter().find(|x| &x["parent"] == parent && x["name"] == name).unwrap().clone();
+        let by_name = |parent: &Value, name: &str| {
+            occs.iter()
+                .find(|x| &x["parent"] == parent && x["name"] == name)
+                .unwrap()
+                .clone()
+        };
         let top = comps[0]["id"].clone();
         assert_eq!(comp(&by_name(&top, "bar:1")["component"]), "bar:1");
         assert_eq!(comp(&by_name(&top, "bar:2")["component"]), "bar");
-        let (sub1, sub2) = (by_name(&top, "sub:1")["component"].clone(), by_name(&top, "sub:2")["component"].clone());
+        let (sub1, sub2) = (
+            by_name(&top, "sub:1")["component"].clone(),
+            by_name(&top, "sub:2")["component"].clone(),
+        );
         assert_ne!(sub1, sub2);
         assert_eq!((&sub1, &sub2), (&comps[1]["id"], &comps[2]["id"]));
         assert_eq!(comp(&by_name(&sub1, "pin:1")["component"]), "pin:1");
         assert_eq!(by_name(&sub2, "pin:1")["component"], comps[5]["id"]);
         // the rim's own change: one component placed by both rims
-        assert_eq!(by_name(&top, "rim:1")["component"], by_name(&top, "rim:2")["component"]);
-        assert_eq!(by_name(&comps[3]["id"], "pin:1")["component"], comps[8]["id"]);
+        assert_eq!(
+            by_name(&top, "rim:1")["component"],
+            by_name(&top, "rim:2")["component"]
+        );
+        assert_eq!(
+            by_name(&comps[3]["id"], "pin:1")["component"],
+            comps[8]["id"]
+        );
         // the import features: the parts', then the changed solids' named after their occurrence
         let features = w.json["features"].as_array().unwrap();
-        let f: Vec<(&str, &str, &str)> = features.iter().map(|f| (f["name"].as_str().unwrap(), f["file"].as_str().unwrap(), f["step"].as_str().unwrap())).collect();
-        assert_eq!(f, [("bar", "bar.step", "STEP of bar"), ("pin", "pin.step", "STEP of pin"), ("bar:1", "bar_1.step", "bar drilled"), ("pin:1", "pin_1.step", "pin drilled by top"), ("pin:1", "pin_1 (2).step", "pin drilled by rim")]);
+        let f: Vec<(&str, &str, &str)> = features
+            .iter()
+            .map(|f| {
+                (
+                    f["name"].as_str().unwrap(),
+                    f["file"].as_str().unwrap(),
+                    f["step"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            f,
+            [
+                ("bar", "bar.step", "STEP of bar"),
+                ("pin", "pin.step", "STEP of pin"),
+                ("bar:1", "bar_1.step", "bar drilled"),
+                ("pin:1", "pin_1.step", "pin drilled by top"),
+                ("pin:1", "pin_1 (2).step", "pin drilled by rim")
+            ]
+        );
         assert_eq!(w.changed_features, [0, 1, 2]);
         assert_eq!(w.changed[0]["file"], "bar_1.step");
-        let placed: Vec<(String, Option<usize>, Option<usize>)> = w.instances.iter().map(|i| (i.path.join("/"), i.changed, i.placed_as)).collect();
+        let placed: Vec<(String, Option<usize>, Option<usize>)> = w
+            .instances
+            .iter()
+            .map(|i| (i.path.join("/"), i.changed, i.placed_as))
+            .collect();
         assert_eq!(
             placed,
             [
@@ -2677,27 +3749,61 @@ mod tests {
         // the design's ids down the path of the copy, as the constraints follow them
         let sub1_occ = by_name(&top, "sub:1")["id"].as_u64().unwrap();
         let copy = w.variant_at[&sub1_occ];
-        assert_eq!(w.variant_ids[copy].1, [by_name(&sub1, "pin:1")["id"].as_u64()]);
+        assert_eq!(
+            w.variant_ids[copy].1,
+            [by_name(&sub1, "pin:1")["id"].as_u64()]
+        );
         assert_eq!(w.totals["placed"], 8);
         assert_eq!(w.totals["assembly_features"]["changed_placed"], 4);
-        let said: Vec<(&str, &str, &str)> = w.losses.iter().filter(|l| l.code.starts_with("assembly-feature")).map(|l| (l.severity, l.code, l.message.as_str())).collect();
-        assert_eq!((said[0].0, said[0].1), ("degraded", "assembly-feature-as-solid"));
+        let said: Vec<(&str, &str, &str)> = w
+            .losses
+            .iter()
+            .filter(|l| l.code.starts_with("assembly-feature"))
+            .map(|l| (l.severity, l.code, l.message.as_str()))
+            .collect();
+        assert_eq!(
+            (said[0].0, said[0].1),
+            ("degraded", "assembly-feature-as-solid")
+        );
         assert!(said[0].2.starts_with("hole of the assembly top.iam: its result is placed as the exact solid the assembly stores (2 occurrences: bar:1, sub:1/pin:1); the feature itself is not imported and cannot be edited. That solid is"), "{}", said[0].2);
-        assert_eq!((said[1].0, said[1].1), ("degraded", "assembly-feature-as-solid"));
+        assert_eq!(
+            (said[1].0, said[1].1),
+            ("degraded", "assembly-feature-as-solid")
+        );
         // the texts go back into the plan, and a solid not read places the part again
         w.give_back(&mut plan);
-        assert_eq!(plan.changed[1].body.as_ref().unwrap().step, "pin drilled by top");
+        assert_eq!(
+            plan.changed[1].body.as_ref().unwrap().step,
+            "pin drilled by top"
+        );
         plan.changed[1].body = Err(vec!["SolidCraft does not import it (bad face)".into()]);
         let w = write(&mut plan);
         let comps = w.json["components"].as_array().unwrap();
-        assert_eq!(comps.len(), 7, "no copy of sub, no component for that solid");
-        let said: Vec<(&str, &str, &str)> = w.losses.iter().filter(|l| l.code.starts_with("assembly-feature")).map(|l| (l.severity, l.code, l.message.as_str())).collect();
-        assert_eq!((said[0].0, said[0].1), ("dropped", "assembly-feature-not-imported"));
+        assert_eq!(
+            comps.len(),
+            7,
+            "no copy of sub, no component for that solid"
+        );
+        let said: Vec<(&str, &str, &str)> = w
+            .losses
+            .iter()
+            .filter(|l| l.code.starts_with("assembly-feature"))
+            .map(|l| (l.severity, l.code, l.message.as_str()))
+            .collect();
+        assert_eq!(
+            (said[0].0, said[0].1),
+            ("dropped", "assembly-feature-not-imported")
+        );
         assert!(said[0].2.contains("Its result is placed as the exact solid the assembly stores for occurrence bar:1; the others are placed as their part files hold them, without it (occurrence sub:1/pin:1): the solid the assembly stores for it is not carried over: SolidCraft does not import it (bad face)"), "{}", said[0].2);
         // without changed solids the design is the one it was before
         plan.changed.clear();
         let w = write(&mut plan);
-        let names: Vec<&str> = w.json["components"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
+        let names: Vec<&str> = w.json["components"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["name"].as_str().unwrap())
+            .collect();
         assert_eq!(names, ["top", "sub", "rim", "bar", "pin"]);
     }
 
@@ -2708,25 +3814,79 @@ mod tests {
     #[test]
     fn weld_beads_are_placed_as_one_solid_in_the_weldment() {
         use crate::assembly_features::{Feature, Group, Kind};
-        let o = |id: u32, name: &str, target: Target, placement: Placement| PlanOcc { id, ..occ(name, target, placement) };
-        let moved = Placement { rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]], translation: [100.0, 0.0, 0.0] };
-        let weld = |kind, number| Feature { kind, group: Group::Welds, number, renamed: None, flags: 0, participants: vec![], sketches: 0 };
-        let beads = |name: &str| BeadSolid { assembly: 1, occurrence: Ok(1), name: name.into(), body: Ok(Body { step: "STEP of the beads".into(), solids: 3, faces: 0, pieces: 3, tolerance: Default::default() }), index: 1 };
+        let o = |id: u32, name: &str, target: Target, placement: Placement| PlanOcc {
+            id,
+            ..occ(name, target, placement)
+        };
+        let moved = Placement {
+            rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            translation: [100.0, 0.0, 0.0],
+        };
+        let weld = |kind, number| Feature {
+            kind,
+            group: Group::Welds,
+            number,
+            renamed: None,
+            flags: 0,
+            participants: vec![],
+            sketches: 0,
+        };
+        let beads = |name: &str| BeadSolid {
+            assembly: 1,
+            occurrence: Ok(1),
+            name: name.into(),
+            body: Ok(Body {
+                step: "STEP of the beads".into(),
+                solids: 3,
+                faces: 0,
+                pieces: 3,
+                tolerance: Default::default(),
+            }),
+            index: 1,
+        };
         let mut plan = Plan {
             assemblies: vec![
-                AsmDef { name: "top".into(), file: "top.iam".into(), occurrences: Ok(vec![o(1, "frame:1", Target::Assembly(1), Placement::IDENTITY), o(2, "frame:2", Target::Assembly(1), moved)]) },
+                AsmDef {
+                    name: "top".into(),
+                    file: "top.iam".into(),
+                    occurrences: Ok(vec![
+                        o(1, "frame:1", Target::Assembly(1), Placement::IDENTITY),
+                        o(2, "frame:2", Target::Assembly(1), moved),
+                    ]),
+                },
                 AsmDef {
                     name: "frame".into(),
                     file: "frame.iam".into(),
-                    occurrences: Ok(vec![PlanOcc { weld_beads: true, ..o(1, "", no_document(""), Placement::IDENTITY) }, o(2, "Welds:1", Target::Part(0), Placement::IDENTITY), o(3, "bar:1", Target::Part(1), Placement::IDENTITY)]),
+                    occurrences: Ok(vec![
+                        PlanOcc {
+                            weld_beads: true,
+                            ..o(1, "", no_document(""), Placement::IDENTITY)
+                        },
+                        o(2, "Welds:1", Target::Part(0), Placement::IDENTITY),
+                        o(3, "bar:1", Target::Part(1), Placement::IDENTITY),
+                    ]),
                 },
             ],
             parts: vec![part("Welds"), part("bar")],
-            features: vec![Some(Ok(Features::default())), Some(Ok(Features { features: vec![weld(Kind::FilletWeld, 1), weld(Kind::GrooveWeld, 1), weld(Kind::CosmeticWeld, 1)], weldment: true, ..Features::default() }))],
+            features: vec![
+                Some(Ok(Features::default())),
+                Some(Ok(Features {
+                    features: vec![
+                        weld(Kind::FilletWeld, 1),
+                        weld(Kind::GrooveWeld, 1),
+                        weld(Kind::CosmeticWeld, 1),
+                    ],
+                    weldment: true,
+                    ..Features::default()
+                })),
+            ],
             ..Plan::default()
         };
         // a part named Welds: the beads take the next free name
-        plan.beads = vec![BeadSolid { name: bead_name(&plan, 1), ..beads("") }];
+        plan.beads = vec![BeadSolid {
+            name: bead_name(&plan, 1),
+            ..beads("")
+        }];
         assert_eq!(plan.beads[0].name, "Welds (2)");
         assert_eq!(bead_occurrence(&plan.assemblies[1]), Ok(1));
         let w = write(&mut plan);
@@ -2736,36 +3896,94 @@ mod tests {
         assert_eq!(comps[4]["parent"], comps[1]["id"]);
         assert!(comps[4].get("metadata").is_none() && comps[4].get("properties").is_none());
         let features = w.json["features"].as_array().unwrap();
-        let f: Vec<(&str, &str, &str)> = features.iter().map(|f| (f["name"].as_str().unwrap(), f["file"].as_str().unwrap(), f["step"].as_str().unwrap())).collect();
+        let f: Vec<(&str, &str, &str)> = features
+            .iter()
+            .map(|f| {
+                (
+                    f["name"].as_str().unwrap(),
+                    f["file"].as_str().unwrap(),
+                    f["step"].as_str().unwrap(),
+                )
+            })
+            .collect();
         assert_eq!(f[2], ("Welds (2)", "Welds (2).step", "STEP of the beads"));
         assert_eq!(w.bead_features, [0]);
         let occs = w.json["occurrences"].as_array().unwrap();
-        let bead_occ: Vec<&Value> = occs.iter().filter(|x| x["component"] == comps[4]["id"]).collect();
-        assert_eq!(bead_occ.len(), 1, "one occurrence in the weldment's one component");
-        assert_eq!((bead_occ[0]["name"].as_str(), &bead_occ[0]["parent"]), (Some("Welds (2):1"), &comps[1]["id"]));
-        assert!(w.json["assembly"]["rigid_groups"][0]["members"].as_array().unwrap().contains(&bead_occ[0]["id"]));
-        let placed: Vec<(String, [f64; 3])> = w.bead_instances.iter().map(|i| (i.path.join("/"), i.placement.translation)).collect();
-        assert_eq!(placed, [("top:1/frame:1/Welds (2):1".to_string(), [0.0; 3]), ("top:1/frame:2/Welds (2):1".to_string(), [100.0, 0.0, 0.0])]);
+        let bead_occ: Vec<&Value> = occs
+            .iter()
+            .filter(|x| x["component"] == comps[4]["id"])
+            .collect();
+        assert_eq!(
+            bead_occ.len(),
+            1,
+            "one occurrence in the weldment's one component"
+        );
+        assert_eq!(
+            (bead_occ[0]["name"].as_str(), &bead_occ[0]["parent"]),
+            (Some("Welds (2):1"), &comps[1]["id"])
+        );
+        assert!(w.json["assembly"]["rigid_groups"][0]["members"]
+            .as_array()
+            .unwrap()
+            .contains(&bead_occ[0]["id"]));
+        let placed: Vec<(String, [f64; 3])> = w
+            .bead_instances
+            .iter()
+            .map(|i| (i.path.join("/"), i.placement.translation))
+            .collect();
+        assert_eq!(
+            placed,
+            [
+                ("top:1/frame:1/Welds (2):1".to_string(), [0.0; 3]),
+                ("top:1/frame:2/Welds (2):1".to_string(), [100.0, 0.0, 0.0])
+            ]
+        );
         assert_eq!(w.instances.len(), 4, "the parts' bodies only");
         assert_eq!(w.totals["placed"], 5);
         assert!(w.totals["left_out"].as_object().unwrap().is_empty());
         assert_eq!(w.totals["assembly_features"]["welds_as_solid"], 2);
         assert_eq!(w.totals["assembly_features"]["bead_placements"], 2);
         assert_eq!(w.beads[0]["file"], "Welds (2).step");
-        let said: Vec<(&str, &str, &str)> = w.losses.iter().filter(|l| l.code.contains("weld") || l.code.starts_with("assembly-feature")).map(|l| (l.severity, l.code, l.message.as_str())).collect();
-        assert_eq!(said.iter().map(|s| (s.0, s.1)).collect::<Vec<_>>(), [("degraded", "assembly-weld-as-solid"), ("degraded", "assembly-weld-as-solid"), ("info", "assembly-feature-not-imported")]);
+        let said: Vec<(&str, &str, &str)> = w
+            .losses
+            .iter()
+            .filter(|l| l.code.contains("weld") || l.code.starts_with("assembly-feature"))
+            .map(|l| (l.severity, l.code, l.message.as_str()))
+            .collect();
+        assert_eq!(
+            said.iter().map(|s| (s.0, s.1)).collect::<Vec<_>>(),
+            [
+                ("degraded", "assembly-weld-as-solid"),
+                ("degraded", "assembly-weld-as-solid"),
+                ("info", "assembly-feature-not-imported")
+            ]
+        );
         assert!(said[0].2.starts_with("fillet weld of the weldment frame.iam, welds: its bead is placed as part of Welds (2) (the one solid the weldment file stores for all its fillet and groove welds, where the file has it, 3 bodies); the weld itself is not imported"), "{}", said[0].2);
         // the texts go back; beads SolidCraft refuses: the occurrence left out, the welds not imported
         w.give_back(&mut plan);
-        assert_eq!(plan.beads[0].body.as_ref().unwrap().step, "STEP of the beads");
+        assert_eq!(
+            plan.beads[0].body.as_ref().unwrap().step,
+            "STEP of the beads"
+        );
         plan.beads[0].body = Err(vec!["SolidCraft does not import it (bad face)".into()]);
         let w = write(&mut plan);
         assert_eq!(w.json["components"].as_array().unwrap().len(), 4);
-        assert_eq!(w.totals["left_out"][BEADS_NOT_PLACED], 1, "each file's occurrences once");
+        assert_eq!(
+            w.totals["left_out"][BEADS_NOT_PLACED], 1,
+            "each file's occurrences once"
+        );
         assert_eq!(w.totals["placed"], 4);
-        let l = w.losses.iter().find(|l| l.code == BEADS_NOT_PLACED).unwrap();
+        let l = w
+            .losses
+            .iter()
+            .find(|l| l.code == BEADS_NOT_PLACED)
+            .unwrap();
         assert!(l.message.starts_with("the weld beads of the weldment frame.iam, one solid the file stores for all its fillet and groove welds, are not placed: SolidCraft does not import it (bad face)"), "{}", l.message);
-        let l = w.losses.iter().find(|l| l.code == "assembly-feature-not-imported" && l.severity == "dropped").unwrap();
+        let l = w
+            .losses
+            .iter()
+            .find(|l| l.code == "assembly-feature-not-imported" && l.severity == "dropped")
+            .unwrap();
         assert!(l.message.ends_with("that solid is not placed: the solid is not carried over: SolidCraft does not import it (bad face)"), "{}", l.message);
         // without the beads the design is the one it was before
         plan.beads.clear();
@@ -2777,17 +3995,23 @@ mod tests {
         if let Ok(list) = &mut off.occurrences {
             list[0].placement = Ok(moved);
         }
-        assert!(bead_occurrence(&off).unwrap_err().contains("not placed at the weldment's origin"));
+        assert!(bead_occurrence(&off)
+            .unwrap_err()
+            .contains("not placed at the weldment's origin"));
         if let Ok(list) = &mut off.occurrences {
             list[1].target = no_document("");
         }
-        assert!(bead_occurrence(&off).unwrap_err().contains("2 occurrences without a document"));
+        assert!(bead_occurrence(&off)
+            .unwrap_err()
+            .contains("2 occurrences without a document"));
         // nor when the file does not mark it so
         let mut unmarked = plan.assemblies[1].clone();
         if let Ok(list) = &mut unmarked.occurrences {
             list[0].weld_beads = false;
         }
-        assert!(bead_occurrence(&unmarked).unwrap_err().contains("not marked"));
+        assert!(bead_occurrence(&unmarked)
+            .unwrap_err()
+            .contains("not marked"));
     }
 
     /// A weldment without fillet or groove welds (none, or cosmetic ones only): its bead
@@ -2797,13 +4021,48 @@ mod tests {
     #[test]
     fn the_bead_occurrence_of_a_weldment_without_beads_is_no_loss() {
         use crate::assembly_features::{Feature, Group, Kind};
-        let o = |id: u32, name: &str, target: Target| PlanOcc { id, ..occ(name, target, Placement::IDENTITY) };
-        let weld = |kind| Feature { kind, group: Group::Welds, number: 1, renamed: None, flags: 0, participants: vec![], sketches: 0 };
-        let frame = |welds: Vec<Feature>| Some(Ok(Features { features: welds, weldment: true, ..Features::default() }));
+        let o = |id: u32, name: &str, target: Target| PlanOcc {
+            id,
+            ..occ(name, target, Placement::IDENTITY)
+        };
+        let weld = |kind| Feature {
+            kind,
+            group: Group::Welds,
+            number: 1,
+            renamed: None,
+            flags: 0,
+            participants: vec![],
+            sketches: 0,
+        };
+        let frame = |welds: Vec<Feature>| {
+            Some(Ok(Features {
+                features: welds,
+                weldment: true,
+                ..Features::default()
+            }))
+        };
         let mut plan = Plan {
             assemblies: vec![
-                AsmDef { name: "top".into(), file: "top.iam".into(), occurrences: Ok(vec![o(1, "frame:1", Target::Assembly(1)), o(2, "frame:2", Target::Assembly(1)), o(3, "bar:1", Target::Part(0))]) },
-                AsmDef { name: "frame".into(), file: "frame.iam".into(), occurrences: Ok(vec![PlanOcc { weld_beads: true, ..o(1, "", no_document("")) }, o(2, "bar:1", Target::Part(0))]) },
+                AsmDef {
+                    name: "top".into(),
+                    file: "top.iam".into(),
+                    occurrences: Ok(vec![
+                        o(1, "frame:1", Target::Assembly(1)),
+                        o(2, "frame:2", Target::Assembly(1)),
+                        o(3, "bar:1", Target::Part(0)),
+                    ]),
+                },
+                AsmDef {
+                    name: "frame".into(),
+                    file: "frame.iam".into(),
+                    occurrences: Ok(vec![
+                        PlanOcc {
+                            weld_beads: true,
+                            ..o(1, "", no_document(""))
+                        },
+                        o(2, "bar:1", Target::Part(0)),
+                    ]),
+                },
             ],
             parts: vec![part("bar")],
             features: vec![Some(Ok(Features::default())), frame(vec![])],
@@ -2813,15 +4072,35 @@ mod tests {
         for welds in [vec![], vec![weld(Kind::CosmeticWeld)]] {
             plan.features[1] = frame(welds);
             let w = write(&mut plan);
-            assert!(w.totals["left_out"].as_object().unwrap().is_empty(), "{}", w.totals);
-            assert_eq!((&w.totals["bead_standins"], &w.totals["occurrences"], &w.totals["placed"]), (&json!(1), &json!(5), &json!(4)), "each file once");
-            assert!(w.losses.iter().all(|l| l.code != NO_DOCUMENT && l.code != BEADS_NOT_PLACED));
+            assert!(
+                w.totals["left_out"].as_object().unwrap().is_empty(),
+                "{}",
+                w.totals
+            );
+            assert_eq!(
+                (
+                    &w.totals["bead_standins"],
+                    &w.totals["occurrences"],
+                    &w.totals["placed"]
+                ),
+                (&json!(1), &json!(5), &json!(4)),
+                "each file once"
+            );
+            assert!(w
+                .losses
+                .iter()
+                .all(|l| l.code != NO_DOCUMENT && l.code != BEADS_NOT_PLACED));
             assert_eq!(w.json["components"], before.json["components"]);
-            assert_eq!(w.json["occurrences"], before.json["occurrences"], "nothing more is placed");
+            assert_eq!(
+                w.json["occurrences"], before.json["occurrences"],
+                "nothing more is placed"
+            );
             assert!(w.bead_instances.is_empty());
         }
         // not marked, or not a weldment, or in a weldment with a fillet weld: a loss as before
-        let unmarked = |plan: &mut Plan, marked: bool| plan.assemblies[1].occurrences.as_mut().unwrap()[0].weld_beads = marked;
+        let unmarked = |plan: &mut Plan, marked: bool| {
+            plan.assemblies[1].occurrences.as_mut().unwrap()[0].weld_beads = marked
+        };
         for case in 0..3 {
             plan.features[1] = frame(vec![]);
             match case {
@@ -2858,33 +4137,94 @@ mod tests {
                 Some(400_000_000_000)
             }
         }
-        let o = |id: u32, name: &str, target: Target| PlanOcc { id, ..occ(name, target, Placement::IDENTITY) };
+        let o = |id: u32, name: &str, target: Target| PlanOcc {
+            id,
+            ..occ(name, target, Placement::IDENTITY)
+        };
         let mut plan = Plan {
-            assemblies: vec![AsmDef { name: "top".into(), file: "top.iam".into(), occurrences: Ok(vec![o(1, "bar:1", Target::Part(0)), o(2, "gone:1", Target::Part(1))]) }],
-            parts: vec![part("bar"), PartDef::unread("gone".into(), "gone.ipt".into())],
+            assemblies: vec![AsmDef {
+                name: "top".into(),
+                file: "top.iam".into(),
+                occurrences: Ok(vec![
+                    o(1, "bar:1", Target::Part(0)),
+                    o(2, "gone:1", Target::Part(1)),
+                ]),
+            }],
+            parts: vec![
+                part("bar"),
+                PartDef::unread("gone".into(), "gone.ipt".into()),
+            ],
             features: vec![Some(Ok(Features {
-                features: vec![Feature { kind: Kind::Extrusion, group: Group::Assembly, number: 2, renamed: None, flags: 0, participants: vec![vec![1], vec![2]], sketches: 0 }],
-                changed: vec![Changed { path: vec![1], index: 1 }, Changed { path: vec![2], index: 2 }],
+                features: vec![Feature {
+                    kind: Kind::Extrusion,
+                    group: Group::Assembly,
+                    number: 2,
+                    renamed: None,
+                    flags: 0,
+                    participants: vec![vec![1], vec![2]],
+                    sketches: 0,
+                }],
+                changed: vec![
+                    Changed {
+                        path: vec![1],
+                        index: 1,
+                    },
+                    Changed {
+                        path: vec![2],
+                        index: 2,
+                    },
+                ],
                 ..Features::default()
             }))],
             changed: vec![
-                ChangedSolid { assembly: 0, path: vec![1], body: Err(vec![NOT_READ.into()]), index: 1 },
-                ChangedSolid { assembly: 0, path: vec![2], body: Err(vec![NOT_READ.into()]), index: 2 },
+                ChangedSolid {
+                    assembly: 0,
+                    path: vec![1],
+                    body: Err(vec![NOT_READ.into()]),
+                    index: 1,
+                },
+                ChangedSolid {
+                    assembly: 0,
+                    path: vec![2],
+                    body: Err(vec![NOT_READ.into()]),
+                    index: 2,
+                },
             ],
             ..Plan::default()
         };
         let mut every = |_: usize, _: usize| true;
-        let mut reading = Reading { limits: Some(budget::Limits::PLUGIN), ..Reading::plain(&mut every) };
+        let mut reading = Reading {
+            limits: Some(budget::Limits::PLUGIN),
+            ..Reading::plain(&mut every)
+        };
         let mut costs = budget::Assembly::new(&budget::Limits::PLUGIN, 1000, 2, 2);
-        read_changed(&mut plan, &[vec!["top.iam".to_string()]], &Huge, &mut reading, Some(&mut costs));
+        read_changed(
+            &mut plan,
+            &[vec!["top.iam".to_string()]],
+            &Huge,
+            &mut reading,
+            Some(&mut costs),
+        );
         let why = plan.changed[0].body.as_ref().unwrap_err()[0].clone();
-        assert!(why.starts_with(&format!("{CHANGED_OVER_BUDGET}: reading the assembly file top.iam again for them: ")), "{why}");
+        assert!(
+            why.starts_with(&format!(
+                "{CHANGED_OVER_BUDGET}: reading the assembly file top.iam again for them: "
+            )),
+            "{why}"
+        );
         // the occurrence whose part is not placed: not read at all
-        assert_eq!(plan.changed[1].body.as_ref().unwrap_err(), &vec![NOT_READ.to_string()]);
+        assert_eq!(
+            plan.changed[1].body.as_ref().unwrap_err(),
+            &vec![NOT_READ.to_string()]
+        );
         let w = write(&mut plan);
         assert_eq!(w.instances[0].placed_as, None);
         assert_eq!(w.instances[0].changed, Some(0));
-        let item = w.losses.iter().find(|l| l.code == "assembly-feature-not-imported").unwrap();
+        let item = w
+            .losses
+            .iter()
+            .find(|l| l.code == "assembly-feature-not-imported")
+            .unwrap();
         assert!(item.message.contains(&format!("(2 occurrences: bar:1, gone:1): the solid the assembly stores for it is not carried over: {why}")), "{}", item.message);
     }
 }

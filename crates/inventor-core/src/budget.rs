@@ -11,7 +11,8 @@
 
 /// Why what a lost feature did to the solid is not known when the proofs are left out
 /// ([`Level::NoProofs`], `Source::without_proofs`).
-pub const NO_PROOFS: &str = "the part is too large for the plugin to read the history kept with its stored solid";
+pub const NO_PROOFS: &str =
+    "the part is too large for the plugin to read the history kept with its stored solid";
 
 thread_local! {
     /// Spline work done so far and the most allowed ([`spend`], [`allow`]).
@@ -120,7 +121,11 @@ pub fn stopped_for_memory() -> bool {
 /// of spline work). A body is then not read further (reason [`TOO_MUCH_WORK`]).
 pub fn over() -> bool {
     let (spent, allowed) = WORK.with(|w| w.get());
-    let extra = if HARD.with(|h| h.get()) { part_fuel_extra(solid_held(), text_held()) / ASSEMBLY_FUEL_PER_UNIT } else { 0.0 };
+    let extra = if HARD.with(|h| h.get()) {
+        part_fuel_extra(solid_held(), text_held()) / ASSEMBLY_FUEL_PER_UNIT
+    } else {
+        0.0
+    };
     spent as f64 + extra > allowed as f64
 }
 
@@ -307,14 +312,19 @@ pub const NO_PROOFS_CHOSEN: &str = "the history was not checked against the stor
 /// so the level is at least [`Level::ExactBody`]. `why` stays the plan's own: it is the
 /// reason the part is too large, which the choice is not.
 pub fn exact_only(plan: &Plan) -> Plan {
-    Plan { level: plan.level.max(Level::ExactBody), ..plan.clone() }
+    Plan {
+        level: plan.level.max(Level::ExactBody),
+        ..plan.clone()
+    }
 }
 
 /// The estimated fuel of what grows with the size in an import done to `level`.
 pub fn fuel_at(level: Level, sizes: &Sizes) -> f64 {
     let bytes = (sizes.file + sizes.solid) as f64;
     match level {
-        Level::Full => FUEL_PER_BYTE * bytes + PROOFS_FUEL_PER_BYTE * sizes.solid as f64 + HELPS_FUEL,
+        Level::Full => {
+            FUEL_PER_BYTE * bytes + PROOFS_FUEL_PER_BYTE * sizes.solid as f64 + HELPS_FUEL
+        }
         Level::NoProofs => FUEL_PER_BYTE * bytes + HELPS_FUEL,
         Level::NoHelps | Level::ExactBody => FUEL_PER_BYTE * bytes,
         Level::SketchesOnly => FUEL_PER_BYTE * sizes.file as f64,
@@ -340,13 +350,23 @@ pub fn plan(sizes: &Sizes, solid_left_out: bool, limits: &Limits) -> Plan {
             megabytes(limits.memory),
             megabytes(sizes.file as f64)
         );
-        return Plan { level: Level::SketchesOnly, fuel, ms, work: 0, why: Some(why) };
+        return Plan {
+            level: Level::SketchesOnly,
+            fuel,
+            ms,
+            work: 0,
+            why: Some(why),
+        };
     }
     let by_fuel = Level::ALL
         .into_iter()
         .find(|&level| fuel_at(level, sizes) <= within)
         .unwrap_or(Level::SketchesOnly);
-    let by_time = if ms > limits.deadline_ms { Level::ExactBody } else { Level::Full };
+    let by_time = if ms > limits.deadline_ms {
+        Level::ExactBody
+    } else {
+        Level::Full
+    };
     let level = by_fuel.max(by_time);
     let why = match level {
         Level::Full => None,
@@ -365,7 +385,13 @@ pub fn plan(sizes: &Sizes, solid_left_out: bool, limits: &Limits) -> Plan {
         )),
     };
     let work = ((WORK_FILL * limits.fuel - fuel_at(level, sizes)) / FUEL_PER_UNIT).max(0.0) as u64;
-    Plan { level, fuel, ms, work, why }
+    Plan {
+        level,
+        fuel,
+        ms,
+        work,
+        why,
+    }
 }
 
 /// `plan` looked at again once the stored solid is read and written as STEP. `step`: the
@@ -379,7 +405,14 @@ pub fn plan(sizes: &Sizes, solid_left_out: bool, limits: &Limits) -> Plan {
 ///   brought in or left behind, the proofs for lost features, which come last): what was
 ///   still asked then is not known, and the import goes on at least as
 ///   [`Level::NoProofs`].
-pub fn after_solid(plan: Plan, sizes: &Sizes, step: usize, unread: bool, over: bool, limits: &Limits) -> Plan {
+pub fn after_solid(
+    plan: Plan,
+    sizes: &Sizes,
+    step: usize,
+    unread: bool,
+    over: bool,
+    limits: &Limits,
+) -> Plan {
     if plan.level == Level::SketchesOnly {
         return plan;
     }
@@ -390,7 +423,11 @@ pub fn after_solid(plan: Plan, sizes: &Sizes, step: usize, unread: bool, over: b
     );
     if unread {
         let why = format!("reading the solid stored in it {used_up}");
-        return Plan { level: Level::SketchesOnly, why: Some(why), ..plan };
+        return Plan {
+            level: Level::SketchesOnly,
+            why: Some(why),
+            ..plan
+        };
     }
     let memory = MEMORY_BASE
         + MEMORY_PER_FILE_BYTE * sizes.file as f64
@@ -403,11 +440,19 @@ pub fn after_solid(plan: Plan, sizes: &Sizes, step: usize, unread: bool, over: b
             memory / 1e6,
             limits.memory / 1e6
         );
-        return Plan { level: Level::SketchesOnly, why: Some(why), ..plan };
+        return Plan {
+            level: Level::SketchesOnly,
+            why: Some(why),
+            ..plan
+        };
     }
     if over && plan.level < Level::NoProofs {
         let why = format!("reading the history kept with its stored solid {used_up}");
-        return Plan { level: Level::NoProofs, why: Some(why), ..plan };
+        return Plan {
+            level: Level::NoProofs,
+            why: Some(why),
+            ..plan
+        };
     }
     plan
 }
@@ -540,7 +585,9 @@ pub const DESIGN_OPEN_LIMIT_BYTES: usize = 256 << 20;
 
 /// The time a part's check is taken to need before it is asked, ms ([`HISTORY_MS_PER_FILE_KB`]).
 pub fn history_ms(file: u64, step: usize) -> f64 {
-    2.0 * MS_PER_SOLID_BYTE * step as f64 + HISTORY_MS_PER_FILE_KB * file as f64 / 1000.0 + HISTORY_MS_PER_PART
+    2.0 * MS_PER_SOLID_BYTE * step as f64
+        + HISTORY_MS_PER_FILE_KB * file as f64 / 1000.0
+        + HISTORY_MS_PER_PART
 }
 
 /// What a part's history may use ([`Assembly::admit_history`]).
@@ -557,12 +604,15 @@ pub struct HistoryAllowance {
 /// The memory a part takes with a solid of `solid` bytes, `grids` bytes of search grids and
 /// `step` bytes of STEP text, without its file and the 1 MiB ([`ASSEMBLY_MEMORY_PART`]).
 fn part_memory(solid: usize, grids: u64, step: usize) -> f64 {
-    ASSEMBLY_MEMORY_PER_SOLID_BYTE * solid as f64 + ASSEMBLY_MEMORY_PER_GRID_BYTE * grids as f64 + ASSEMBLY_MEMORY_PER_STEP_BYTE * step as f64
+    ASSEMBLY_MEMORY_PER_SOLID_BYTE * solid as f64
+        + ASSEMBLY_MEMORY_PER_GRID_BYTE * grids as f64
+        + ASSEMBLY_MEMORY_PER_STEP_BYTE * step as f64
 }
 
 /// The fuel of a part's solid and STEP text (counted against its allowance with its work).
 fn part_fuel_extra(solid: usize, step: usize) -> f64 {
-    ASSEMBLY_FUEL_PER_SOLID_BYTE * solid as f64 + (ASSEMBLY_FUEL_PER_STEP_BYTE + ASSEMBLY_FUEL_PER_DESIGN_BYTE) * step as f64
+    ASSEMBLY_FUEL_PER_SOLID_BYTE * solid as f64
+        + (ASSEMBLY_FUEL_PER_STEP_BYTE + ASSEMBLY_FUEL_PER_DESIGN_BYTE) * step as f64
 }
 
 /// What a part of an assembly may use ([`Assembly::admit`]).
@@ -615,7 +665,20 @@ impl Assembly {
     pub fn new(limits: &Limits, assembly_bytes: u64, parts: usize, occurrences: usize) -> Assembly {
         let fuel = ASSEMBLY_FUEL_BASE + ASSEMBLY_FUEL_PER_ASSEMBLY_BYTE * assembly_bytes as f64;
         let live = ASSEMBLY_LIVE_BASE + ASSEMBLY_LIVE_PER_PART * parts as f64;
-        Assembly { limits: *limits, fuel, held: 0, work: 0, parts, occurrences, estimated_memory: live, memory: None, ahead: 0.0, room: f64::MAX, histories: 0, history_bytes: 0 }
+        Assembly {
+            limits: *limits,
+            fuel,
+            held: 0,
+            work: 0,
+            parts,
+            occurrences,
+            estimated_memory: live,
+            memory: None,
+            ahead: 0.0,
+            room: f64::MAX,
+            histories: 0,
+            history_bytes: 0,
+        }
     }
 
     /// The memory in use besides a part being read.
@@ -625,7 +688,8 @@ impl Assembly {
 
     /// The fuel of the end with `held` bytes of STEP text.
     fn end_fuel(&self, held: usize) -> f64 {
-        ASSEMBLY_FUEL_PER_DESIGN_BYTE * (held as f64 + ASSEMBLY_DESIGN_BYTES_PER_OCCURRENCE * self.occurrences as f64)
+        ASSEMBLY_FUEL_PER_DESIGN_BYTE
+            * (held as f64 + ASSEMBLY_DESIGN_BYTES_PER_OCCURRENCE * self.occurrences as f64)
     }
 
     /// The fuel left for the parts and the end within the share of the limit the estimates
@@ -647,7 +711,13 @@ impl Assembly {
     /// still to read after it: what it may use ([`allow_at_most`] and the solid's limit), or
     /// why the limits do not pay for it. `memory_now`: the plugin's memory now (bytes) where
     /// it can read it; else the estimate is used.
-    pub fn admit(&mut self, file: u64, ahead: usize, ahead_bytes: u64, memory_now: Option<f64>) -> Result<Allowance, String> {
+    pub fn admit(
+        &mut self,
+        file: u64,
+        ahead: usize,
+        ahead_bytes: u64,
+        memory_now: Option<f64>,
+    ) -> Result<Allowance, String> {
         if let Some(m) = memory_now {
             self.memory = Some(self.memory.unwrap_or(0.0).max(m));
         }
@@ -661,7 +731,8 @@ impl Assembly {
                 file as f64 / 1e6
             ));
         }
-        let room = self.part_room(memory_now.unwrap_or(self.estimated_memory)) - ASSEMBLY_MEMORY_PART;
+        let room =
+            self.part_room(memory_now.unwrap_or(self.estimated_memory)) - ASSEMBLY_MEMORY_PART;
         let file_phase = ASSEMBLY_MEMORY_PER_FILE_BYTE * file as f64;
         if file_phase > room {
             return Err(format!(
@@ -671,7 +742,8 @@ impl Assembly {
                 self.limits.memory / 1e6
             ));
         }
-        self.ahead = ASSEMBLY_FUEL_PER_PART * ahead as f64 + ASSEMBLY_FUEL_TYPICAL_PER_FILE_BYTE * ahead_bytes as f64;
+        self.ahead = ASSEMBLY_FUEL_PER_PART * ahead as f64
+            + ASSEMBLY_FUEL_TYPICAL_PER_FILE_BYTE * ahead_bytes as f64;
         let share = (left - self.ahead).max(ASSEMBLY_WORK_SHARE * left);
         let units = ((share - opening) / ASSEMBLY_FUEL_PER_UNIT).max(0.0);
         let solid_by_fuel = (share - opening) / ASSEMBLY_FUEL_PER_SOLID_BYTE;
@@ -679,7 +751,8 @@ impl Assembly {
         // data is held: 2.5 times the limit and the file at most (measured 38 MiB for a file
         // of 14.7 MB stopped at 7.6 MB), 3 times taken
         let packed = ASSEMBLY_MEMORY_PACKED_PER_FILE_BYTE * file as f64;
-        let solid_by_memory = (room / ASSEMBLY_MEMORY_PER_SOLID_BYTE).min((room - packed) / ASSEMBLY_MEMORY_UNPACKING);
+        let solid_by_memory = (room / ASSEMBLY_MEMORY_PER_SOLID_BYTE)
+            .min((room - packed) / ASSEMBLY_MEMORY_UNPACKING);
         self.room = room + ASSEMBLY_MEMORY_PART;
         Ok(Allowance {
             units: units as u64,
@@ -692,7 +765,15 @@ impl Assembly {
     /// After a part is read: its file of `file` bytes, its solid of `solid` bytes, `grids`
     /// bytes of search grids, `text` bytes of STEP text written and `work` counted; `step`
     /// bytes of STEP text are held for it (0: none, it is left out or has no solid).
-    pub fn read(&mut self, file: u64, solid: usize, grids: u64, text: usize, work: u64, step: usize) {
+    pub fn read(
+        &mut self,
+        file: u64,
+        solid: usize,
+        grids: u64,
+        text: usize,
+        work: u64,
+        step: usize,
+    ) {
         let live = self.live();
         self.fuel += ASSEMBLY_FUEL_PER_PART
             + ASSEMBLY_FUEL_PER_FILE_BYTE * file as f64
@@ -700,10 +781,14 @@ impl Assembly {
             + ASSEMBLY_FUEL_PER_STEP_BYTE * text as f64
             + ASSEMBLY_FUEL_PER_UNIT * work as f64;
         // a part ended where it passed its room counted the grid it did not make
-        let took = (ASSEMBLY_MEMORY_PART + (ASSEMBLY_MEMORY_PER_FILE_BYTE * file as f64).max(part_memory(solid, grids, text))).min(self.room);
+        let took = (ASSEMBLY_MEMORY_PART
+            + (ASSEMBLY_MEMORY_PER_FILE_BYTE * file as f64).max(part_memory(solid, grids, text)))
+        .min(self.room);
         // where the plugin cannot read its memory: the growth over what is in use, freed
         // memory used again
-        self.estimated_memory = self.estimated_memory.max(live + ASSEMBLY_GROWTH_OVER_LIVE * took + ASSEMBLY_GROWTH_EXTRA);
+        self.estimated_memory = self
+            .estimated_memory
+            .max(live + ASSEMBLY_GROWTH_OVER_LIVE * took + ASSEMBLY_GROWTH_EXTRA);
         self.held += step;
         self.work += work;
     }
@@ -712,20 +797,29 @@ impl Assembly {
     /// the end (the design written in pieces, the report) must fit beside all the texts.
     pub fn holds(&self, step: usize) -> bool {
         let top = self.limits.memory - ASSEMBLY_MEMORY_SLACK;
-        self.live() + step as f64 + ASSEMBLY_MEMORY_END <= top && self.fuel_left() - ASSEMBLY_FUEL_PER_DESIGN_BYTE * step as f64 >= 0.0
+        self.live() + step as f64 + ASSEMBLY_MEMORY_END <= top
+            && self.fuel_left() - ASSEMBLY_FUEL_PER_DESIGN_BYTE * step as f64 >= 0.0
     }
 
     /// The fuel of a part's history without its counted work and its helps: the file opened
     /// whole and converted, the proofs, and the designs staged for its check.
     fn history_fuel(file: u64, solid: usize, step: usize) -> f64 {
-        FUEL_PER_BYTE * (file as f64 + solid as f64) + PROOFS_FUEL_PER_BYTE * solid as f64 + 2.0 * ASSEMBLY_FUEL_PER_DESIGN_BYTE * step as f64
+        FUEL_PER_BYTE * (file as f64 + solid as f64)
+            + PROOFS_FUEL_PER_BYTE * solid as f64
+            + 2.0 * ASSEMBLY_FUEL_PER_DESIGN_BYTE * step as f64
     }
 
     /// Before the history of a part is read (its file of `file` bytes, its solid of `solid`
     /// bytes unpacked, `step` bytes of STEP text held for it): what it may use, or why the
     /// limits do not pay for it. Everything read before stays paid: the fuel left is what
     /// the parts' solids and the design's end leave.
-    pub fn admit_history(&mut self, file: u64, solid: usize, step: usize, memory_now: Option<f64>) -> Result<HistoryAllowance, String> {
+    pub fn admit_history(
+        &mut self,
+        file: u64,
+        solid: usize,
+        step: usize,
+        memory_now: Option<f64>,
+    ) -> Result<HistoryAllowance, String> {
         if let Some(m) = memory_now {
             self.memory = Some(self.memory.unwrap_or(0.0).max(m));
         }
@@ -738,8 +832,11 @@ impl Assembly {
                 self.limits.fuel / 1e9
             ));
         }
-        let room = self.part_room(memory_now.unwrap_or(self.estimated_memory)) - ASSEMBLY_MEMORY_PART;
-        let takes = MEMORY_PER_FILE_BYTE * file as f64 + MEMORY_PER_SOLID_BYTE * solid as f64 + HISTORY_MEMORY_PER_STEP_BYTE * step as f64;
+        let room =
+            self.part_room(memory_now.unwrap_or(self.estimated_memory)) - ASSEMBLY_MEMORY_PART;
+        let takes = MEMORY_PER_FILE_BYTE * file as f64
+            + MEMORY_PER_SOLID_BYTE * solid as f64
+            + HISTORY_MEMORY_PER_STEP_BYTE * step as f64;
         if takes > room {
             return Err(format!(
                 "reading this part again for its history is estimated to take {:.0} MB of memory, and the plugin has {:.0} MB left of the {:.0} MB SolidCraft gives it",
@@ -750,17 +847,39 @@ impl Assembly {
         }
         self.room = room + ASSEMBLY_MEMORY_PART;
         let helps = HELPS_FUEL.min(left - need);
-        Ok(HistoryAllowance { units: (HISTORY_WORK_SHARE * left / FUEL_PER_UNIT) as u64, memory: room as u64, helps })
+        Ok(HistoryAllowance {
+            units: (HISTORY_WORK_SHARE * left / FUEL_PER_UNIT) as u64,
+            memory: room as u64,
+            helps,
+        })
     }
 
     /// After a part's history is read and checked: `work` counted, `helps` fuel of its
     /// check's helps, `staged` bytes of designs staged for it, and `kept` bytes of features
     /// held for it from now on (0: it comes in as its solid).
-    pub fn history(&mut self, file: u64, solid: usize, step: usize, work: u64, helps: f64, staged: usize, kept: usize) {
+    pub fn history(
+        &mut self,
+        file: u64,
+        solid: usize,
+        step: usize,
+        work: u64,
+        helps: f64,
+        staged: usize,
+        kept: usize,
+    ) {
         let live = self.live();
-        self.fuel += Self::history_fuel(file, solid, step) + FUEL_PER_UNIT * work as f64 + helps + ASSEMBLY_FUEL_PER_DESIGN_BYTE * staged as f64;
-        let took = (ASSEMBLY_MEMORY_PART + MEMORY_PER_FILE_BYTE * file as f64 + MEMORY_PER_SOLID_BYTE * solid as f64 + HISTORY_MEMORY_PER_STEP_BYTE * step as f64).min(self.room);
-        self.estimated_memory = self.estimated_memory.max(live + ASSEMBLY_GROWTH_OVER_LIVE * took + ASSEMBLY_GROWTH_EXTRA);
+        self.fuel += Self::history_fuel(file, solid, step)
+            + FUEL_PER_UNIT * work as f64
+            + helps
+            + ASSEMBLY_FUEL_PER_DESIGN_BYTE * staged as f64;
+        let took = (ASSEMBLY_MEMORY_PART
+            + MEMORY_PER_FILE_BYTE * file as f64
+            + MEMORY_PER_SOLID_BYTE * solid as f64
+            + HISTORY_MEMORY_PER_STEP_BYTE * step as f64)
+            .min(self.room);
+        self.estimated_memory = self
+            .estimated_memory
+            .max(live + ASSEMBLY_GROWTH_OVER_LIVE * took + ASSEMBLY_GROWTH_EXTRA);
         self.held += (HISTORY_MEMORY_PER_FEATURE_BYTE * kept as f64) as usize;
         self.histories += usize::from(kept > 0);
         self.history_bytes += kept;
@@ -775,7 +894,8 @@ impl Assembly {
     /// For a report: the estimates, and the plugin's memory at its highest where it was read.
     pub fn facts(&self) -> serde_json::Value {
         let fuel = self.fuel + self.end_fuel(self.held);
-        let step = self.held - (HISTORY_MEMORY_PER_FEATURE_BYTE * self.history_bytes as f64) as usize;
+        let step =
+            self.held - (HISTORY_MEMORY_PER_FEATURE_BYTE * self.history_bytes as f64) as usize;
         let mut facts = serde_json::json!({ "estimated_fuel": fuel.round(), "work": self.work, "step_bytes": step, "estimated_memory": self.estimated_memory.round(),
             "memory": self.memory.map(f64::round), "fuel_limit": self.limits.fuel, "memory_limit": self.limits.memory });
         if self.histories > 0 {
@@ -821,7 +941,9 @@ mod tests {
         let mut a = Assembly::new(&limits, 0, 2, 1);
         let before = a.admit(1_000_000, 1, 1_000_000, None).unwrap();
         // file 1 MB, solid 2 MB, grids 0.5 MB, text 3 MB, work 10 million units; its text is held
-        a.read(1_000_000, 2_000_000, 500_000, 3_000_000, 10_000_000, 3_000_000);
+        a.read(
+            1_000_000, 2_000_000, 500_000, 3_000_000, 10_000_000, 3_000_000,
+        );
         assert_eq!(a.fuel, 0.1e9 + 9e6 + 15e6 + 180e6 + 750e6 + 5e9);
         assert_eq!((a.held, a.work), (3_000_000, 10_000_000));
         // the text held is in use: the next part has less memory, and the fuel spent and
@@ -831,8 +953,14 @@ mod tests {
         assert!(after.units < before.units + 3_000_000);
         // the estimate of the memory: what was in use and 1.4 of what the part took, and 5 MiB
         let took = MIB + 4.0 * 2e6 + 0.7 * 5e5 + 1.7 * 3e6;
-        assert_eq!(a.estimated_memory, 2.0 * MIB + 5120.0 + 1.4 * took + 5.0 * MIB);
-        assert_eq!(a.facts()["estimated_fuel"], (a.fuel + 100.0 * (3e6 + 1000.0)).round());
+        assert_eq!(
+            a.estimated_memory,
+            2.0 * MIB + 5120.0 + 1.4 * took + 5.0 * MIB
+        );
+        assert_eq!(
+            a.facts()["estimated_fuel"],
+            (a.fuel + 100.0 * (3e6 + 1000.0)).round()
+        );
     }
 
     #[test]
@@ -848,7 +976,10 @@ mod tests {
         // a large file beside a solid segment that may not unpack whole: the segment is
         // unpacked up to its limit while the file's data is held, so the limit leaves room for it
         let large = a.admit(14_700_000, 0, 0, Some(90.0 * MIB)).unwrap();
-        assert_eq!(large.solid_limit, ((large.memory as f64 - 1.2 * 14.7e6) / 3.0) as usize);
+        assert_eq!(
+            large.solid_limit,
+            ((large.memory as f64 - 1.2 * 14.7e6) / 3.0) as usize
+        );
         // and a file opened takes 3 bytes a byte (its bytes and its packed segment copied out)
         assert!(a.admit(14_700_000, 0, 0, Some(105.0 * MIB)).is_err());
         assert!(large.solid_limit < (large.memory / 4) as usize);
@@ -866,7 +997,10 @@ mod tests {
         assert!(a.admit(1_000, 0, 0, None).is_ok());
         a.read(0, 0, 0, 0, 10_000_000, 0);
         let why = a.admit(1_000, 0, 0, None).unwrap_err();
-        assert!(why.contains("of the 100 billion units") && why.contains("0.0 MB"), "{why}");
+        assert!(
+            why.contains("of the 100 billion units") && why.contains("0.0 MB"),
+            "{why}"
+        );
         // memory: the texts held and the end must fit 124 MiB
         let b = Assembly::new(&limits, 0, 3, 1);
         assert!(b.holds(100 * MIB_U as usize) && !b.holds(120 * MIB_U as usize));
@@ -911,42 +1045,91 @@ mod tests {
     const MB: usize = 1_000_000;
 
     fn level(file: usize, solid: usize, fuel: f64) -> Level {
-        plan(&Sizes { file, solid }, false, &Limits { fuel, ..Limits::PLUGIN }).level
+        plan(
+            &Sizes { file, solid },
+            false,
+            &Limits {
+                fuel,
+                ..Limits::PLUGIN
+            },
+        )
+        .level
     }
 
     #[test]
     fn what_is_left_out_grows_with_the_part() {
         // nearly every part: everything is done
-        let small = plan(&Sizes { file: MB, solid: 3 * MB }, false, &Limits::PLUGIN);
-        assert_eq!((small.level, small.over_budget(), small.words(), small.facts().is_null()), (Level::Full, false, None, true));
+        let small = plan(
+            &Sizes {
+                file: MB,
+                solid: 3 * MB,
+            },
+            false,
+            &Limits::PLUGIN,
+        );
+        assert_eq!(
+            (
+                small.level,
+                small.over_budget(),
+                small.words(),
+                small.facts().is_null()
+            ),
+            (Level::Full, false, None, true)
+        );
         // (75 - 1.6 - 0.3 - 0.5) billion at 520 a unit
         assert_eq!(small.work, 139_615_384);
         // the largest parts of the corpus (file 5.5 to 15 MB, solid 17 to 37 MB) by their size
         assert_eq!(level(15 * MB, 17 * MB, 100e9), Level::Full);
         assert_eq!(level(7 * MB, 37 * MB, 100e9), Level::Full);
         // with less fuel, one thing after the other
-        let levels: Vec<Level> = [25e9, 21e9, 20e9, 19e9].iter().map(|&fuel| level(7 * MB, 37 * MB, fuel)).collect();
-        assert_eq!(levels, [Level::Full, Level::NoProofs, Level::NoHelps, Level::SketchesOnly]);
+        let levels: Vec<Level> = [25e9, 21e9, 20e9, 19e9]
+            .iter()
+            .map(|&fuel| level(7 * MB, 37 * MB, fuel))
+            .collect();
+        assert_eq!(
+            levels,
+            [
+                Level::Full,
+                Level::NoProofs,
+                Level::NoHelps,
+                Level::SketchesOnly
+            ]
+        );
         // the levels are in the order of what they leave out, each one thing more
-        assert!(Level::ALL.windows(2).all(|w| w[0] < w[1] && w[0].skipped().len() + 1 == w[1].skipped().len()));
+        assert!(Level::ALL
+            .windows(2)
+            .all(|w| w[0] < w[1] && w[0].skipped().len() + 1 == w[1].skipped().len()));
         assert_eq!(Level::NoHelps.skipped().len(), 2);
     }
 
     #[test]
     fn the_estimate_never_falls_with_the_level_left_out() {
-        let sizes = Sizes { file: 4 * MB, solid: 20 * MB };
+        let sizes = Sizes {
+            file: 4 * MB,
+            solid: 20 * MB,
+        };
         let fuel: Vec<f64> = Level::ALL.iter().map(|&l| fuel_at(l, &sizes)).collect();
         assert!(fuel.windows(2).all(|w| w[0] >= w[1]), "{fuel:?}");
     }
 
     #[test]
     fn a_smaller_limit_leaves_out_more_and_says_why() {
-        let old = Limits { fuel: 5e9, ..Limits::PLUGIN };
-        let sizes = Sizes { file: 5 * MB, solid: 5 * MB + MB / 2 };
+        let old = Limits {
+            fuel: 5e9,
+            ..Limits::PLUGIN
+        };
+        let sizes = Sizes {
+            file: 5 * MB,
+            solid: 5 * MB + MB / 2,
+        };
         let plan = plan(&sizes, false, &old);
         assert_eq!(plan.level, Level::NoHelps);
         let words = plan.words().unwrap();
-        assert!(words.contains("estimated at 5 billion units of work") && words.contains("stops the plugin at 5 billion"), "{words}");
+        assert!(
+            words.contains("estimated at 5 billion units of work")
+                && words.contains("stops the plugin at 5 billion"),
+            "{words}"
+        );
         assert!(words.ends_with("Left out: the proofs of what lost features did to the solid; the helps of the check (features SolidCraft refuses left out, fillets asked another way)"), "{words}");
         assert_eq!(plan.facts()["level"], "no helps");
         assert_eq!(plan.facts()["skipped"].as_array().unwrap().len(), 2);
@@ -958,30 +1141,57 @@ mod tests {
         // 128 MiB less 8 MiB, less twice the file, by 4.3
         assert_eq!(solid_limit(5 * MB, &limits), 26_937_004);
         assert!(solid_limit(100 * MB, &limits) == 0);
-        let plan = plan(&Sizes { file: 5 * MB, solid: 0 }, true, &limits);
+        let plan = plan(
+            &Sizes {
+                file: 5 * MB,
+                solid: 0,
+            },
+            true,
+            &limits,
+        );
         assert_eq!((plan.level, plan.work), (Level::SketchesOnly, 0));
-        assert!(plan.words().unwrap().contains("unpacks to more than 27 MB"), "{:?}", plan.words());
+        assert!(
+            plan.words().unwrap().contains("unpacks to more than 27 MB"),
+            "{:?}",
+            plan.words()
+        );
         assert_eq!(plan.level.skipped().len(), 4);
         // the largest solid of the corpus (37 MB in a file of 6.8 MB) does not fit, the next (24 MB in 5.5 MB) does
-        assert!(solid_limit(6_754_816, &limits) < 37_121_560 && solid_limit(5_493_248, &limits) > 24_117_306);
+        assert!(
+            solid_limit(6_754_816, &limits) < 37_121_560
+                && solid_limit(5_493_248, &limits) > 24_117_306
+        );
     }
 
     #[test]
     fn a_step_text_too_large_for_the_design_leaves_the_sketches() {
         let limits = Limits::PLUGIN;
-        let sizes = Sizes { file: 15 * MB, solid: 17 * MB };
+        let sizes = Sizes {
+            file: 15 * MB,
+            solid: 17 * MB,
+        };
         let full = plan(&sizes, false, &limits);
         // the largest file of the corpus: 17.4 MB of STEP fits (measured: 122 of 128 MiB)
-        assert_eq!(after_solid(full.clone(), &sizes, 17_400_000, false, false, &limits), full);
+        assert_eq!(
+            after_solid(full.clone(), &sizes, 17_400_000, false, false, &limits),
+            full
+        );
         let large = after_solid(full.clone(), &sizes, 30 * MB, false, false, &limits);
         assert_eq!(large.level, Level::SketchesOnly);
-        assert!(large.words().unwrap().contains("30 MB as STEP text"), "{:?}", large.words());
+        assert!(
+            large.words().unwrap().contains("30 MB as STEP text"),
+            "{:?}",
+            large.words()
+        );
     }
 
     #[test]
     fn work_used_up_leaves_out_what_was_still_to_read() {
         let limits = Limits::PLUGIN;
-        let sizes = Sizes { file: MB, solid: 3 * MB };
+        let sizes = Sizes {
+            file: MB,
+            solid: 3 * MB,
+        };
         let full = plan(&sizes, false, &limits);
         // on the history: the proofs (they come last) and what else was still asked
         let later = after_solid(full.clone(), &sizes, 4 * MB, false, true, &limits);
@@ -991,22 +1201,46 @@ mod tests {
         // on the stored solid itself: nothing to give but the sketches
         let unread = after_solid(full.clone(), &sizes, 0, true, true, &limits);
         assert_eq!(unread.level, Level::SketchesOnly);
-        assert!(unread.words().unwrap().contains("reading the solid stored in it used up the work"));
+        assert!(unread
+            .words()
+            .unwrap()
+            .contains("reading the solid stored in it used up the work"));
         // a level that leaves out more already stays
-        let no_helps = Plan { level: Level::NoHelps, why: Some("x".into()), ..full };
-        assert_eq!(after_solid(no_helps.clone(), &sizes, 4 * MB, false, true, &limits), no_helps);
+        let no_helps = Plan {
+            level: Level::NoHelps,
+            why: Some("x".into()),
+            ..full
+        };
+        assert_eq!(
+            after_solid(no_helps.clone(), &sizes, 4 * MB, false, true, &limits),
+            no_helps
+        );
     }
 
     #[test]
     fn the_exact_solid_only_leaves_out_the_check_and_says_no_more() {
         let limits = Limits::PLUGIN;
-        let full = plan(&Sizes { file: MB, solid: 3 * MB }, false, &limits);
+        let full = plan(
+            &Sizes {
+                file: MB,
+                solid: 3 * MB,
+            },
+            false,
+            &limits,
+        );
         let chosen = exact_only(&full);
         assert_eq!((chosen.level, chosen.work), (Level::ExactBody, full.work));
         // a choice, not a part too large: no `too-large` words of its own
         assert_eq!(chosen.words(), None);
         // a level that leaves out more stays, with its reason
-        let sketches = plan(&Sizes { file: 5 * MB, solid: 0 }, true, &limits);
+        let sketches = plan(
+            &Sizes {
+                file: 5 * MB,
+                solid: 0,
+            },
+            true,
+            &limits,
+        );
         assert_eq!(exact_only(&sketches), sketches);
     }
 
@@ -1028,9 +1262,26 @@ mod tests {
     #[test]
     fn a_check_that_would_run_into_the_deadline_is_left_out() {
         // 120 MB of solid: 2 x 3 ms per KB = 720 s
-        let limits = Limits { fuel: 1e15, memory: 1e12, ..Limits::PLUGIN };
-        let plan = plan(&Sizes { file: MB, solid: 120 * MB }, false, &limits);
+        let limits = Limits {
+            fuel: 1e15,
+            memory: 1e12,
+            ..Limits::PLUGIN
+        };
+        let plan = plan(
+            &Sizes {
+                file: MB,
+                solid: 120 * MB,
+            },
+            false,
+            &limits,
+        );
         assert_eq!(plan.level, Level::ExactBody);
-        assert!(plan.words().unwrap().contains("estimated to take SolidCraft 720 s"), "{:?}", plan.words());
+        assert!(
+            plan.words()
+                .unwrap()
+                .contains("estimated to take SolidCraft 720 s"),
+            "{:?}",
+            plan.words()
+        );
     }
 }

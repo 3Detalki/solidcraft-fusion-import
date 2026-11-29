@@ -269,7 +269,9 @@ pub fn rounded_edge(solid: &Solid, feature: u32, key: u32, radius: f64) -> Resul
     for blend in faces {
         let own = &solid.surfaces[solid.faces[blend].surface];
         let fits = match own {
-            Surface::Cone { radius: r, sine, .. } => *sine == 0.0 && close(*r, radius),
+            Surface::Cone {
+                radius: r, sine, ..
+            } => *sine == 0.0 && close(*r, radius),
             Surface::Torus { minor, .. } => close(minor.abs(), radius),
             Surface::Sphere { radius: r, .. } => close(r.abs(), radius),
             Surface::Spline(_) => true,
@@ -563,13 +565,18 @@ impl Between {
 
 /// The edge of `solid` whose middle is `at`, when it lies between exactly two faces.
 pub fn edge_at(solid: &Solid, at: V3) -> Option<Between> {
-    let edge = (0..solid.edges.len())
-        .find(|&e| solid.inner.get(e).is_some_and(|m| length(sub(m[1], at)) <= 1e-9))?;
+    let edge = (0..solid.edges.len()).find(|&e| {
+        solid
+            .inner
+            .get(e)
+            .is_some_and(|m| length(sub(m[1], at)) <= 1e-9)
+    })?;
     let users: Vec<usize> = (0..solid.faces.len())
         .filter(|&f| {
-            solid.faces[f].loops.iter().any(
-                |l| matches!(l, Loop::Edges(uses) if uses.iter().any(|&(e, _)| e == edge)),
-            )
+            solid.faces[f]
+                .loops
+                .iter()
+                .any(|l| matches!(l, Loop::Edges(uses) if uses.iter().any(|&(e, _)| e == edge)))
         })
         .collect();
     let [first, second] = users[..] else {
@@ -579,10 +586,12 @@ pub fn edge_at(solid: &Solid, at: V3) -> Option<Between> {
     let mut places = solid.inner[edge].to_vec();
     places.push(solid.points[e.start]);
     places.push(solid.points[e.end]);
-    let lead = places.iter().try_fold((f64::MAX, f64::MIN), |(low, high), &p| {
-        let d = outward(solid, first, p)?[2] - outward(solid, second, p)?[2];
-        Some((low.min(d), high.max(d)))
-    });
+    let lead = places
+        .iter()
+        .try_fold((f64::MAX, f64::MIN), |(low, high), &p| {
+            let d = outward(solid, first, p)?[2] - outward(solid, second, p)?[2];
+            Some((low.min(d), high.max(d)))
+        });
     Some(Between {
         at,
         faces: [first, second],
@@ -657,12 +666,14 @@ pub fn cut_edge(solid: &Solid, feature: u32, key: u32) -> Result<Vec<Cut>, Strin
                 let (Some(a1), Some(a2)) = (angle(first), angle(second)) else {
                     continue;
                 };
-                let lead = places.iter().try_fold((f64::MAX, f64::MIN), |(low, high), &p| {
-                    let (_, n1) = sides.outward(first, p)?;
-                    let (_, n2) = sides.outward(second, p)?;
-                    let d = n1[2] - n2[2];
-                    Some((low.min(d), high.max(d)))
-                });
+                let lead = places
+                    .iter()
+                    .try_fold((f64::MAX, f64::MIN), |(low, high), &p| {
+                        let (_, n1) = sides.outward(first, p)?;
+                        let (_, n2) = sides.outward(second, p)?;
+                        let d = n1[2] - n2[2];
+                        Some((low.min(d), high.max(d)))
+                    });
                 let side = |b: &Beside, distance: f64, angle: f64| CutSide {
                     distance,
                     angle,
@@ -799,7 +810,9 @@ mod tests {
                 })
                 .count()
         };
-        let e = (0..solid.edges.len()).find(|&e| users(e) == 2).expect("an edge");
+        let e = (0..solid.edges.len())
+            .find(|&e| users(e) == 2)
+            .expect("an edge");
         let found = edge_at(&solid, solid.inner[e][1]).expect("found");
         assert_ne!(found.faces[0], found.faces[1]);
         assert_eq!(found.whole, solid.edges[e].start == solid.edges[e].end);
@@ -815,7 +828,10 @@ mod tests {
         assert!(solid.faces.iter().filter(|f| !f.blends.is_empty()).count() >= 20);
         let p = rounded_edge(&solid, 4067, 16966, 5.0).expect("located");
         let off = [p[0] + 250.0, p[1] - 96.98334190946949, 0.0];
-        assert!((length(off) - 7.5).abs() < 1e-9 && (p[2] + 15.0).abs() < 1e-9, "{p:?}");
+        assert!(
+            (length(off) - 7.5).abs() < 1e-9 && (p[2] + 15.0).abs() < 1e-9,
+            "{p:?}"
+        );
         // another radius than the round has, and an edge that left no face
         assert!(rounded_edge(&solid, 4067, 16966, 4.0).is_err());
         assert_eq!(rounded_edge(&solid, 4067, 1, 5.0), Err(none_left()));
@@ -849,7 +865,10 @@ mod tests {
         let p = rounded_between(&solid, 4067, 16966, 5.0, &face, &hole(7.5)).expect("located");
         let by_sides = rounded_edge(&solid, 4067, 16966, 5.0).expect("located");
         let off = [p[0] + 250.0, p[1] - 96.98334190946949, 0.0];
-        assert!((length(off) - 7.5).abs() < 1e-9 && (p[2] + 15.0).abs() < 1e-9, "{p:?}");
+        assert!(
+            (length(off) - 7.5).abs() < 1e-9 && (p[2] + 15.0).abs() < 1e-9,
+            "{p:?}"
+        );
         assert!((p[2] - by_sides[2]).abs() < 1e-9);
         // a wall the ball of the round does not touch, the other side of the plate, another
         // radius, an edge that left no round
@@ -867,7 +886,15 @@ mod tests {
         );
         // nothing may be picked on a face where the round took its place
         let round = &solid.faces[left_by(&solid, 4067, 16966)[0]];
-        assert!(in_round(&solid, round, [-250.0 + 9.0, 96.98334190946949, -15.0]));
-        assert!(!in_round(&solid, round, [-250.0 + 30.0, 96.98334190946949, -15.0]));
+        assert!(in_round(
+            &solid,
+            round,
+            [-250.0 + 9.0, 96.98334190946949, -15.0]
+        ));
+        assert!(!in_round(
+            &solid,
+            round,
+            [-250.0 + 30.0, 96.98334190946949, -15.0]
+        ));
     }
 }

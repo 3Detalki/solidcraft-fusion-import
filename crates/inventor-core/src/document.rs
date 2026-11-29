@@ -113,7 +113,9 @@ impl Tables {
             // search of the edge points for each of them is most of a large sketch)
             let near = |o: usize| {
                 let (dx, dy) = (self.positions[o][0] - at[0], self.positions[o][1] - at[1]);
-                dx.abs() < 2.0 * CONNECT_TOLERANCE && dy.abs() < 2.0 * CONNECT_TOLERANCE && dx.hypot(dy) < CONNECT_TOLERANCE
+                dx.abs() < 2.0 * CONNECT_TOLERANCE
+                    && dy.abs() < 2.0 * CONNECT_TOLERANCE
+                    && dx.hypot(dy) < CONNECT_TOLERANCE
             };
             let hit = (0..first).find(|&o| near(o) && !self.edge_points.contains(&o));
             if let Some(o) = hit {
@@ -345,7 +347,10 @@ fn sketch(s: &Sketch, sketches: &HashMap<&str, u64>, losses: &mut Vec<Loss>) -> 
                     // without a body named SolidCraft takes the body nearest the point
                     ProjectionSource::Edge(at) => {
                         t.edge_lines.push(t.curves.len());
-                        (json!({ "type": "edge", "body": body_of(body), "at": at }), *ends)
+                        (
+                            json!({ "type": "edge", "body": body_of(body), "at": at }),
+                            *ends,
+                        )
                     }
                 };
                 t.links
@@ -418,8 +423,12 @@ fn sketch(s: &Sketch, sketches: &HashMap<&str, u64>, losses: &mut Vec<Loss>) -> 
             } => {
                 let link = format!("j{}", t.links.len() + 1);
                 let source = match source {
-                    ArcSource::Sketch { sketch, curve } => json!({ "type": "sketch_curve", "sketch": sketches.get(sketch.as_str()).copied().unwrap_or(0), "curve": curve }),
-                    ArcSource::Edge(at) => json!({ "type": "edge", "body": body_of(body), "at": at }),
+                    ArcSource::Sketch { sketch, curve } => {
+                        json!({ "type": "sketch_curve", "sketch": sketches.get(sketch.as_str()).copied().unwrap_or(0), "curve": curve })
+                    }
+                    ArcSource::Edge(at) => {
+                        json!({ "type": "edge", "body": body_of(body), "at": at })
+                    }
                 };
                 t.links
                     .push(json!({ "id": link, "kind": "project", "source": source }));
@@ -451,7 +460,12 @@ fn sketch(s: &Sketch, sketches: &HashMap<&str, u64>, losses: &mut Vec<Loss>) -> 
                 let link = format!("j{}", t.links.len() + 1);
                 t.links.push(json!({ "id": link, "kind": "project", "source": { "type": "edge", "body": body_of(body), "at": at } }));
                 t.linked_points += 1;
-                let c = t.add_point(&format!("p{}", t.linked_points), *center_at, true, Some(&link));
+                let c = t.add_point(
+                    &format!("p{}", t.linked_points),
+                    *center_at,
+                    true,
+                    Some(&link),
+                );
                 t.add_curve(
                     id,
                     json!({ "type": "circle", "c": c, "r": radius }),
@@ -490,7 +504,9 @@ fn sketch(s: &Sketch, sketches: &HashMap<&str, u64>, losses: &mut Vec<Loss>) -> 
                 let pts: Vec<usize> = points
                     .iter()
                     .map(|(place, at)| match place {
-                        Place::Id(existing) if t.point_index.contains_key(existing) => t.point_index[existing],
+                        Place::Id(existing) if t.point_index.contains_key(existing) => {
+                            t.point_index[existing]
+                        }
                         Place::Id(existing) => t.add_point(existing, *at, false, None),
                         Place::At(_) => {
                             t.linked_points += 1;
@@ -511,7 +527,8 @@ fn sketch(s: &Sketch, sketches: &HashMap<&str, u64>, losses: &mut Vec<Loss>) -> 
                 );
             }
             Item::Fix { curve } => {
-                if let Some(Value::Object(c)) = t.curve_index.get(curve).map(|&i| &mut t.curves[i]) {
+                if let Some(Value::Object(c)) = t.curve_index.get(curve).map(|&i| &mut t.curves[i])
+                {
                     c.insert("fixed".into(), json!(true));
                 }
             }
@@ -679,7 +696,8 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
                 object(json!({ "type": "import", "file": i.file, "step": i.step })),
             ),
             Step::Fillet(f) => {
-                let mut feature = object(json!({ "type": "fillet", "edges": f.edges, "radius": f.radius }));
+                let mut feature =
+                    object(json!({ "type": "fillet", "edges": f.edges, "radius": f.radius }));
                 if !f.tangent_chain {
                     feature.insert("tangent_chain".into(), json!(false));
                 }
@@ -719,20 +737,28 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
                         })
                     })
                     .collect();
-                (&l.name, object(json!({ "type": "loft", "sections": sections, "operation": operation })))
-            }
-            Step::Split(s) => {
-                let plane = plane_from_normal(s.origin, s.normal).map(|p| json!({ "type": "custom", "plane": p }));
                 (
-                    &s.name,
-                    object(json!({ "type": "split", "body": s.body, "body_names": [s.piece], "plane": plane })),
+                    &l.name,
+                    object(json!({ "type": "loft", "sections": sections, "operation": operation })),
                 )
             }
-            Step::Remove(r) => (&r.name, object(json!({ "type": "remove", "bodies": r.bodies }))),
+            Step::Split(s) => {
+                let plane = plane_from_normal(s.origin, s.normal)
+                    .map(|p| json!({ "type": "custom", "plane": p }));
+                (
+                    &s.name,
+                    object(
+                        json!({ "type": "split", "body": s.body, "body_names": [s.piece], "plane": plane }),
+                    ),
+                )
+            }
+            Step::Remove(r) => (
+                &r.name,
+                object(json!({ "type": "remove", "bodies": r.bodies })),
+            ),
             Step::Shell(s) => {
-                let mut feature = object(
-                    json!({ "type": "shell", "faces": s.faces, "thickness": s.thickness }),
-                );
+                let mut feature =
+                    object(json!({ "type": "shell", "faces": s.faces, "thickness": s.thickness }));
                 if s.outside {
                     feature.insert("direction".into(), json!("outside"));
                 }
@@ -809,7 +835,9 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
                     .collect();
                 let pattern = match &p.kind {
                     PatternKind::Rectangular { first, second } => {
-                        let mut o = object(json!({ "type": "rectangular", "dir1": first.direction, "count1": first.count, "spacing1": first.spacing }));
+                        let mut o = object(
+                            json!({ "type": "rectangular", "dir1": first.direction, "count1": first.count, "spacing1": first.spacing }),
+                        );
                         if let Some(row) = second {
                             o.insert("dir2".into(), json!(row.direction));
                             o.insert("count2".into(), json!(row.count));
@@ -825,7 +853,9 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
                         reversed,
                     } => {
                         let angle = angle.clone().unwrap_or_else(|| "360 deg".to_string());
-                        let mut o = object(json!({ "type": "circular", "origin": origin, "axis": direction, "count": count, "angle": angle }));
+                        let mut o = object(
+                            json!({ "type": "circular", "origin": origin, "axis": direction, "count": count, "angle": angle }),
+                        );
                         if *reversed {
                             o.insert("reversed".into(), json!(true));
                         }
@@ -886,7 +916,12 @@ pub fn rebase(features: &mut [Value], by: i64, component: u64) {
                 moved(v);
             }
         }
-        for section in f.get_mut("sections").and_then(Value::as_array_mut).into_iter().flatten() {
+        for section in f
+            .get_mut("sections")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
             if let Some(v) = section.get_mut("sketch") {
                 moved(v);
             }
@@ -894,14 +929,25 @@ pub fn rebase(features: &mut [Value], by: i64, component: u64) {
         if let Some(v) = f.get_mut("points").and_then(|p| p.get_mut("sketch")) {
             moved(v);
         }
-        let repeats = matches!(f.get("type").and_then(Value::as_str), Some("mirror" | "pattern"));
+        let repeats = matches!(
+            f.get("type").and_then(Value::as_str),
+            Some("mirror" | "pattern")
+        );
         if repeats {
-            for v in f.get_mut("features").and_then(Value::as_array_mut).into_iter().flatten() {
+            for v in f
+                .get_mut("features")
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+            {
                 moved(v);
             }
         }
         // (a sketch's own tables are under the key `sketch`, an object)
-        let links = f.get_mut("sketch").and_then(|s| s.get_mut("links")).and_then(Value::as_array_mut);
+        let links = f
+            .get_mut("sketch")
+            .and_then(|s| s.get_mut("links"))
+            .and_then(Value::as_array_mut);
         for link in links.into_iter().flatten() {
             if link["source"]["type"] == "sketch_curve" {
                 moved(&mut link["source"]["sketch"]);
@@ -929,7 +975,8 @@ pub fn parameter_prefix(name: &str, taken: &mut Vec<String>) -> String {
     if !base.starts_with(|c: char| c.is_ascii_alphabetic()) {
         base = format!("p_{base}").trim_end_matches('_').to_string();
     }
-    let is_taken = |prefix: &str, taken: &[String]| taken.iter().any(|t| t.eq_ignore_ascii_case(prefix));
+    let is_taken =
+        |prefix: &str, taken: &[String]| taken.iter().any(|t| t.eq_ignore_ascii_case(prefix));
     let mut prefix = format!("{base}__");
     let mut n = 1;
     while is_taken(&prefix, taken) {
@@ -954,14 +1001,21 @@ pub fn component_name(name: &str) -> (String, Option<Loss>) {
     let loss = Loss {
         severity: "info",
         subject: given.into(),
-        message: format!("the part's file name {name:?} is blank, so its component is named {given}"),
+        message: format!(
+            "the part's file name {name:?} is blank, so its component is named {given}"
+        ),
         code: "component-name",
     };
     (given.into(), Some(loss))
 }
 
 /// The identity placement of the part's one occurrence.
-const IDENTITY: [[f64; 4]; 4] = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+const IDENTITY: [[f64; 4]; 4] = [
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 0.0],
+    [0.0, 0.0, 0.0, 1.0],
+];
 
 /// The part as one component (MAPPING.md "Output"), as SolidCraft's own STEP import makes a
 /// one-part file: a component named `name` holding every feature, sketches included, with
@@ -983,13 +1037,25 @@ fn in_component(json: &mut Value, name: &str, properties: &Map<String, Value>) {
 /// A component `{id, name, parent}` with a part's component properties as the part importer
 /// sets them (`model::Part::component`): its own fields in `metadata`, the free ones in
 /// `properties`, each left out when empty.
-pub fn component_object(id: u64, name: &str, parent: u64, properties: &Map<String, Value>) -> Value {
+pub fn component_object(
+    id: u64,
+    name: &str,
+    parent: u64,
+    properties: &Map<String, Value>,
+) -> Value {
     let mut component = object(json!({ "id": id, "name": name, "parent": parent }));
-    let fields: Map<String, Value> = properties.iter().filter(|(k, _)| *k != "properties").map(|(k, v)| (k.clone(), v.clone())).collect();
+    let fields: Map<String, Value> = properties
+        .iter()
+        .filter(|(k, _)| *k != "properties")
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
     if !fields.is_empty() {
         component.insert("metadata".into(), Value::Object(fields));
     }
-    if let Some(free) = properties.get("properties").filter(|p| p.as_object().is_some_and(|p| !p.is_empty())) {
+    if let Some(free) = properties
+        .get("properties")
+        .filter(|p| p.as_object().is_some_and(|p| !p.is_empty()))
+    {
         component.insert("properties".into(), free.clone());
     }
     Value::Object(component)
@@ -1088,7 +1154,10 @@ pub(crate) mod tests {
         let mut d = super::write(part, name);
         let id = d.json["components"][0]["id"].clone();
         for f in d.json["features"].as_array_mut().unwrap() {
-            assert_eq!(f.as_object_mut().unwrap().shift_remove("component"), Some(id.clone()));
+            assert_eq!(
+                f.as_object_mut().unwrap().shift_remove("component"),
+                Some(id.clone())
+            );
         }
         let o = d.json.as_object_mut().unwrap();
         o.shift_remove("components");
@@ -1100,21 +1169,39 @@ pub(crate) mod tests {
     #[test]
     fn features_moved_by_ids_are_those_written_from_there() {
         let folder = format!("{}/../../tests/fixtures", env!("CARGO_MANIFEST_DIR"));
-        let mut files: Vec<std::path::PathBuf> = ["bar.ipt", "seitenteil.ipt", "verbinder.ipt"].iter().map(|f| std::path::Path::new(&folder).join(f)).collect();
-        files.extend(std::fs::read_dir(format!("{folder}/nist")).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "ipt")));
+        let mut files: Vec<std::path::PathBuf> = ["bar.ipt", "seitenteil.ipt", "verbinder.ipt"]
+            .iter()
+            .map(|f| std::path::Path::new(&folder).join(f))
+            .collect();
+        files.extend(
+            std::fs::read_dir(format!("{folder}/nist"))
+                .unwrap()
+                .filter_map(|e| e.ok())
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|e| e == "ipt")),
+        );
         assert!(files.len() >= 14);
         let mut references = 0;
         for file in files {
             let part = crate::import(&std::fs::read(&file).unwrap(), None).unwrap();
-            let mut moved = super::write(&part, "p").json["features"].as_array().unwrap().clone();
+            let mut moved = super::write(&part, "p").json["features"]
+                .as_array()
+                .unwrap()
+                .clone();
             super::rebase(&mut moved, 1000, 7);
-            let mut there = super::write_from(&part, "p", 1000).json["features"].as_array().unwrap().clone();
+            let mut there = super::write_from(&part, "p", 1000).json["features"]
+                .as_array()
+                .unwrap()
+                .clone();
             for f in &mut there {
                 f["component"] = json!(7);
             }
             assert_eq!(moved, there, "{}", file.display());
             assert!(moved.iter().all(|f| f["id"].as_u64().unwrap() > 1000));
-            references += moved.iter().filter(|f| f["sketch"].is_u64() || f["type"] == "mirror").count();
+            references += moved
+                .iter()
+                .filter(|f| f["sketch"].is_u64() || f["type"] == "mirror")
+                .count();
             // and back
             super::rebase(&mut moved, -1000, 3);
             assert_eq!(moved[0]["id"], 1);
@@ -1126,19 +1213,32 @@ pub(crate) mod tests {
     fn a_parts_parameter_prefix_keeps_the_names_of_two_parts_apart() {
         let mut taken = Vec::new();
         assert_eq!(super::parameter_prefix("bar", &mut taken), "bar__");
-        assert_eq!(super::parameter_prefix("6703-ZZ Bearing", &mut taken), "p_6703_ZZ_Bearing__");
-        assert_eq!(super::parameter_prefix("Gehäuse  (alt)", &mut taken), "Geh_use_alt__");
+        assert_eq!(
+            super::parameter_prefix("6703-ZZ Bearing", &mut taken),
+            "p_6703_ZZ_Bearing__"
+        );
+        assert_eq!(
+            super::parameter_prefix("Gehäuse  (alt)", &mut taken),
+            "Geh_use_alt__"
+        );
         // a second file of the name; a name that begins with another part's
         assert_eq!(super::parameter_prefix("BAR", &mut taken), "BAR_2__");
         assert_eq!(super::parameter_prefix("bar_x", &mut taken), "bar_x__");
         assert_eq!(super::parameter_prefix("bar__x", &mut taken), "bar_x_2__");
         assert_eq!(super::parameter_prefix("   ", &mut taken), "p__");
-        assert_eq!(super::parameter_prefix(&"x".repeat(50), &mut taken).len(), 34);
+        assert_eq!(
+            super::parameter_prefix(&"x".repeat(50), &mut taken).len(),
+            34
+        );
         // bar's `x__d0` and bar_x's `d0` stay two names
         assert_ne!(format!("{}x__d0", taken[0]), format!("{}d0", taken[4]));
         for a in &taken {
             let base = a.strip_suffix("__").unwrap();
-            assert!(base.chars().next().unwrap().is_ascii_alphabetic() && base.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'), "{a}");
+            assert!(
+                base.chars().next().unwrap().is_ascii_alphabetic()
+                    && base.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'),
+                "{a}"
+            );
             assert!(!base.contains("__") && !base.ends_with('_'), "{a}");
         }
     }
@@ -1147,7 +1247,11 @@ pub(crate) mod tests {
     fn the_exact_body_written_in_place_is_the_same_bytes() {
         let d = json!({ "format": super::FORMAT, "name": "p \"q\"", "params": [{ "name": "L", "expr": "10 mm" }],
             "features": [{ "type": "sketch", "id": 1, "name": "S1" }, { "type": "extrude", "id": 2, "name": "E1" }] });
-        for step in ["ISO-10303-21;\nDATA;\n#1=PRODUCT('a \"b\" \\ c','é',$);\tENDSEC;\n", "", "\u{1}the exact body goes here\u{1}"] {
+        for step in [
+            "ISO-10303-21;\nDATA;\n#1=PRODUCT('a \"b\" \\ c','é',$);\tENDSEC;\n",
+            "",
+            "\u{1}the exact body goes here\u{1}",
+        ] {
             let plain = serde_json::to_vec(&super::with_exact_body(&d, step, "p \"q\"")).unwrap();
             assert_eq!(super::exact_body_bytes(&d, step, "p \"q\""), plain);
         }
@@ -1163,8 +1267,16 @@ pub(crate) mod tests {
             "features": [{ "type": "sketch", "id": 1, "name": "S1" }, { "type": "extrude", "id": 2, "name": "E1" },
                          { "type": "import", "id": 3, "name": "B" }, { "type": "sketch", "id": 4, "name": "S2" }] });
         let out = super::sketches_only(&d);
-        assert_eq!((&out["params"], &out["format"], &out["name"]), (&d["params"], &d["format"], &d["name"]));
-        let names: Vec<&str> = out["features"].as_array().unwrap().iter().filter_map(|f| f["name"].as_str()).collect();
+        assert_eq!(
+            (&out["params"], &out["format"], &out["name"]),
+            (&d["params"], &d["format"], &d["name"])
+        );
+        let names: Vec<&str> = out["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|f| f["name"].as_str())
+            .collect();
         assert_eq!(names, ["S1", "S2"]);
     }
 
@@ -1195,13 +1307,22 @@ pub(crate) mod tests {
     fn both_writers_carry_the_metadata() {
         let mut part = crate::model::tests::sample();
         assert!(write(&part, "p").json.get("metadata").is_none());
-        assert_ne!(crate::script::write(&part, "p")[0]["command"], "document.metadata.set");
+        assert_ne!(
+            crate::script::write(&part, "p")[0]["command"],
+            "document.metadata.set"
+        );
         let meta = json!({ "part_number": "P-1", "com.autodesk.inventor": { "iproperties": { "Design Tracking Properties": { "Part Number": "P-1" } } } });
         part.metadata = meta.as_object().unwrap().clone();
         let d = write(&part, "p").json;
         assert_eq!(d["metadata"], meta);
-        assert_eq!(crate::script::write(&part, "p")[0], json!({ "command": "document.metadata.set", "params": { "values": meta } }));
-        assert_eq!(super::with_exact_body(&d, "ISO-10303-21;", "p")["metadata"], meta);
+        assert_eq!(
+            crate::script::write(&part, "p")[0],
+            json!({ "command": "document.metadata.set", "params": { "values": meta } })
+        );
+        assert_eq!(
+            super::with_exact_body(&d, "ISO-10303-21;", "p")["metadata"],
+            meta
+        );
         assert_eq!(super::sketches_only(&d)["metadata"], meta);
     }
 
@@ -1217,7 +1338,11 @@ pub(crate) mod tests {
         part.metadata = json!({ "part_number": "P-1" }).as_object().unwrap().clone();
         let d = super::write(&part, "plate").json;
         let features = d["features"].as_array().unwrap();
-        let top = features.iter().map(|f| f["id"].as_u64().unwrap()).max().unwrap();
+        let top = features
+            .iter()
+            .map(|f| f["id"].as_u64().unwrap())
+            .max()
+            .unwrap();
         assert_eq!(
             d["components"],
             json!([{ "id": top + 1, "name": "plate", "parent": 0, "metadata": { "part_number": "P-1", "material": "Steel" },
@@ -1229,26 +1354,57 @@ pub(crate) mod tests {
                      "transform": [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]], "grounded": true }])
         );
         assert!(features.iter().all(|f| f["component"] == json!(top + 1)));
-        assert!(d["params"].as_array().unwrap().iter().all(|p| p.get("component").is_none()));
+        assert!(d["params"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|p| p.get("component").is_none()));
         assert_eq!(d["metadata"], json!({ "part_number": "P-1" }));
         // the exact body goes into the component, with an id of its own; the sketches stay in it
         let exact = super::with_exact_body(&d, "ISO-10303-21;", "plate");
-        assert_eq!((&exact["components"], &exact["occurrences"]), (&d["components"], &d["occurrences"]));
+        assert_eq!(
+            (&exact["components"], &exact["occurrences"]),
+            (&d["components"], &d["occurrences"])
+        );
         let body = &exact["features"][0];
-        assert_eq!((body["type"].as_str(), body["id"].as_u64(), &body["component"]), (Some("import"), Some(top + 3), &json!(top + 1)));
-        assert!(exact["features"].as_array().unwrap().iter().all(|f| f["component"] == json!(top + 1)));
+        assert_eq!(
+            (
+                body["type"].as_str(),
+                body["id"].as_u64(),
+                &body["component"]
+            ),
+            (Some("import"), Some(top + 3), &json!(top + 1))
+        );
+        assert!(exact["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|f| f["component"] == json!(top + 1)));
         let sketches = super::sketches_only(&d);
-        assert_eq!((&sketches["components"], &sketches["occurrences"]), (&d["components"], &d["occurrences"]));
+        assert_eq!(
+            (&sketches["components"], &sketches["occurrences"]),
+            (&d["components"], &d["occurrences"])
+        );
         // a part without properties is a component all the same
         part.component.clear();
         let bare = super::write(&part, "plate").json;
-        assert_eq!(bare["components"], json!([{ "id": top + 1, "name": "plate", "parent": 0 }]));
+        assert_eq!(
+            bare["components"],
+            json!([{ "id": top + 1, "name": "plate", "parent": 0 }])
+        );
         // the script: the same component, made after the parameters, its properties set at once
         part.component = fields.as_object().unwrap().clone();
         let script = crate::script::write(&part, "plate");
-        let at = script.iter().position(|c| c["command"] == "component.create").unwrap();
-        assert!(script[..at].iter().all(|c| c["command"] == "parameters.add" || c["command"] == "document.metadata.set"));
-        assert!(script[at + 2..].iter().all(|c| !c["command"].as_str().unwrap().starts_with("component.")));
+        let at = script
+            .iter()
+            .position(|c| c["command"] == "component.create")
+            .unwrap();
+        assert!(script[..at]
+            .iter()
+            .all(|c| c["command"] == "parameters.add" || c["command"] == "document.metadata.set"));
+        assert!(script[at + 2..]
+            .iter()
+            .all(|c| !c["command"].as_str().unwrap().starts_with("component.")));
         assert_eq!(script[at]["params"], json!({ "name": "plate" }));
         assert_eq!(
             script[at + 1],
@@ -1256,7 +1412,10 @@ pub(crate) mod tests {
                     "properties": { "Designer": "Ann", "Density": "0.63" } } })
         );
         part.component.clear();
-        assert_ne!(crate::script::write(&part, "plate")[at + 1]["command"], "component.metadata.set");
+        assert_ne!(
+            crate::script::write(&part, "plate")[at + 1]["command"],
+            "component.metadata.set"
+        );
     }
 
     /// The component is named as SolidCraft holds the name: without white space at its ends
@@ -1265,16 +1424,35 @@ pub(crate) mod tests {
     #[test]
     fn the_component_is_named_as_solidcraft_holds_it() {
         let part = crate::model::tests::sample();
-        for (given, held) in [("Hex Spacer 1-2 ", "Hex Spacer 1-2"), ("\u{a0} 3\t", "3"), ("in  ner", "in  ner"), ("zw\u{200b}", "zw\u{200b}")] {
+        for (given, held) in [
+            ("Hex Spacer 1-2 ", "Hex Spacer 1-2"),
+            ("\u{a0} 3\t", "3"),
+            ("in  ner", "in  ner"),
+            ("zw\u{200b}", "zw\u{200b}"),
+        ] {
             let d = super::write(&part, given);
-            assert_eq!((d.json["components"][0]["name"].as_str(), d.json["occurrences"][0]["name"].as_str()), (Some(held), Some(format!("{held}:1").as_str())));
+            assert_eq!(
+                (
+                    d.json["components"][0]["name"].as_str(),
+                    d.json["occurrences"][0]["name"].as_str()
+                ),
+                (Some(held), Some(format!("{held}:1").as_str()))
+            );
             assert!(d.losses.iter().all(|l| l.code != "component-name"));
             let script = crate::script::write(&part, given);
-            assert!(script.iter().any(|c| c == &json!({ "command": "component.create", "params": { "name": held } })));
+            assert!(script.iter().any(
+                |c| c == &json!({ "command": "component.create", "params": { "name": held } })
+            ));
         }
         let d = super::write(&part, "  ");
         assert_eq!(d.json["components"][0]["name"], "Component1");
-        assert_eq!(d.losses.iter().filter(|l| l.code == "component-name").count(), 1);
+        assert_eq!(
+            d.losses
+                .iter()
+                .filter(|l| l.code == "component-name")
+                .count(),
+            1
+        );
     }
 
     /// A body brought in whole is an import feature that carries the STEP text; the exact
@@ -1295,8 +1473,18 @@ pub(crate) mod tests {
         let d = write(&part, "p").json;
         let first = &d["features"][0];
         assert_eq!(
-            (&first["type"], &first["name"], &first["file"], &first["step"]),
-            (&json!("import"), &json!("Base1"), &json!("imported/1.step"), &json!("ISO-10303-21;"))
+            (
+                &first["type"],
+                &first["name"],
+                &first["file"],
+                &first["step"]
+            ),
+            (
+                &json!("import"),
+                &json!("Base1"),
+                &json!("imported/1.step"),
+                &json!("ISO-10303-21;")
+            )
         );
         let exact = super::with_exact_body(&d, "ISO-10303-21;whole", "p");
         let imports: Vec<_> = exact["features"]
@@ -1576,7 +1764,10 @@ pub(crate) mod tests {
             both["axis"],
             json!({ "type": "line", "origin": [1.0, 2.0, 0.0], "dir": [0.0, 1.0, 0.0] })
         );
-        assert_eq!((&both["angle"], &both["symmetric"]), (&json!("d3"), &json!(true)));
+        assert_eq!(
+            (&both["angle"], &both["symmetric"]),
+            (&json!("d3"), &json!(true))
+        );
     }
 
     #[test]
@@ -1648,7 +1839,10 @@ pub(crate) mod tests {
             Step::Sketch(s) => s.name.clone(),
             _ => panic!("the sample starts with a sketch"),
         };
-        let section = |at: [f64; 2]| crate::model::LoftSection { sketch: sketch.clone(), profiles: vec![at] };
+        let section = |at: [f64; 2]| crate::model::LoftSection {
+            sketch: sketch.clone(),
+            profiles: vec![at],
+        };
         part.steps.push(Step::Loft(crate::model::Loft {
             name: "Loft1".into(),
             sections: vec![section([0.0, 1.5]), section([2.0, 0.0])],
@@ -1694,13 +1888,19 @@ pub(crate) mod tests {
         // a part of several bodies: as SolidCraft 0.45.0 saves `targets` and `body_name`
         part.bodies.insert(
             "axle".into(),
-            crate::model::StepBodies { makes: None, works_on: vec!["Solid2".into()] },
+            crate::model::StepBodies {
+                makes: None,
+                works_on: vec!["Solid2".into()],
+            },
         );
         let d = write(&part, "plate").json;
         assert_eq!(d["features"][3]["participants"], json!(["Solid2"]));
         part.bodies.insert(
             "axle".into(),
-            crate::model::StepBodies { makes: Some("Solid3".into()), works_on: Vec::new() },
+            crate::model::StepBodies {
+                makes: Some("Solid3".into()),
+                works_on: Vec::new(),
+            },
         );
         let d = write(&part, "plate").json;
         assert_eq!(d["features"][3]["body_names"], json!(["Solid3"]));

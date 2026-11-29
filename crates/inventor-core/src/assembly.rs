@@ -2,7 +2,9 @@
 //! "Reading it", "After the list"): the document's own record, the list of the files it
 //! refers to and the blocks that tie each occurrence to one of them.
 
-use crate::layouts::{self, AssemblyLayout, BlockEnd, BlockHead, BlockLayout, EmptyListAt, SectionValue};
+use crate::layouts::{
+    self, AssemblyLayout, BlockEnd, BlockHead, BlockLayout, EmptyListAt, SectionValue,
+};
 use crate::{cfb, Error};
 
 /// What a reference is, by the extension of its file name.
@@ -133,7 +135,14 @@ pub struct Own {
 fn guid_text(g: &[u8]) -> String {
     let h = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
     let rev = |b: &[u8]| h(&b.iter().rev().copied().collect::<Vec<u8>>());
-    format!("{}-{}-{}-{}-{}", rev(&g[0..4]), rev(&g[4..6]), rev(&g[6..8]), h(&g[8..10]), h(&g[10..16]))
+    format!(
+        "{}-{}-{}-{}-{}",
+        rev(&g[0..4]),
+        rev(&g[4..6]),
+        rev(&g[6..8]),
+        h(&g[8..10]),
+        h(&g[10..16])
+    )
 }
 
 /// Reads at an offset; every read answers `None` past the end, so a guess at a wrong offset
@@ -142,13 +151,19 @@ struct At<'a>(&'a [u8]);
 
 impl At<'_> {
     fn u16(&self, at: usize) -> Option<u16> {
-        self.0.get(at..at.checked_add(2)?).map(|b| u16::from_le_bytes([b[0], b[1]]))
+        self.0
+            .get(at..at.checked_add(2)?)
+            .map(|b| u16::from_le_bytes([b[0], b[1]]))
     }
     fn u32(&self, at: usize) -> Option<u32> {
-        self.0.get(at..at.checked_add(4)?).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        self.0
+            .get(at..at.checked_add(4)?)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
     fn u64(&self, at: usize) -> Option<u64> {
-        self.0.get(at..at.checked_add(8)?).map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+        self.0
+            .get(at..at.checked_add(8)?)
+            .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
     }
     fn guid(&self, at: usize) -> Option<String> {
         self.0.get(at..at.checked_add(16)?).map(guid_text)
@@ -183,7 +198,10 @@ fn stamp(d: &At, at: usize, layout: &AssemblyLayout) -> bool {
         return false;
     };
     let n = (head & 0xFF) as u32;
-    head & 0xFF00 == layout.stamp_mark && n >= 1 && n <= layout.major && (time == 0 || time >> 56 == 1)
+    head & 0xFF00 == layout.stamp_mark
+        && n >= 1
+        && n <= layout.major
+        && (time == 0 || time >> 56 == 1)
 }
 
 /// The own record, and the offset after it.
@@ -206,8 +224,15 @@ fn own_record(d: &At, layout: &AssemblyLayout) -> Result<(Own, usize), String> {
     let gap = layout.own_gap;
     let revision = d.guid(at).ok_or("ends inside its own record")?;
     let internal_name = d.guid(at + 16 + gap).ok_or("ends inside its own record")?;
-    let (stored_path, end) = d.text(at + 32 + gap, TEXT_MAX, false).ok_or("its own stored path does not read")?;
-    let own = Own { year: layout.year, revision, internal_name, stored_path };
+    let (stored_path, end) = d
+        .text(at + 32 + gap, TEXT_MAX, false)
+        .ok_or("its own stored path does not read")?;
+    let own = Own {
+        year: layout.year,
+        revision,
+        internal_name,
+        stored_path,
+    };
     Ok((own, end))
 }
 
@@ -269,7 +294,9 @@ fn embedded_name(path: &str) -> Option<(String, String)> {
     let rest = path.strip_prefix("**")?;
     let parts: Vec<&str> = rest.split('*').collect();
     match parts.as_slice() {
-        [_, "LocalDocs", key, name] if !key.is_empty() && !name.is_empty() => Some((key.to_string(), name.to_string())),
+        [_, "LocalDocs", key, name] if !key.is_empty() && !name.is_empty() => {
+            Some((key.to_string(), name.to_string()))
+        }
         _ => None,
     }
 }
@@ -341,7 +368,10 @@ impl Walk<'_> {
     fn count(&mut self, least: usize, what: &str) -> Result<usize, String> {
         let n = self.u32()? as usize;
         if n > self.d.0.len().saturating_sub(self.at) / least {
-            return Err(format!("{what}: a count of {n} at offset {:#x}", self.at - 4));
+            return Err(format!(
+                "{what}: a count of {n} at offset {:#x}",
+                self.at - 4
+            ));
         }
         Ok(n)
     }
@@ -350,17 +380,26 @@ impl Walk<'_> {
     fn section(&mut self) -> Result<(), String> {
         let n = self.count(11, "section")?;
         if self.u32()? as usize != n {
-            return Err(format!("section: its two counts differ at offset {:#x}", self.at - 8));
+            return Err(format!(
+                "section: its two counts differ at offset {:#x}",
+                self.at - 8
+            ));
         }
         for _ in 0..n {
             if self.u8()? > 1 {
-                return Err(format!("section: an entry starts with neither 0 nor 1 at offset {:#x}", self.at - 1));
+                return Err(format!(
+                    "section: an entry starts with neither 0 nor 1 at offset {:#x}",
+                    self.at - 1
+                ));
             }
             let key = self.u8()?;
             let values = self.count(2, "section entry")?;
             for _ in 0..values {
                 if self.u8()? != key {
-                    return Err(format!("section: a value without its key {key:#04x} at offset {:#x}", self.at - 1));
+                    return Err(format!(
+                        "section: a value without its key {key:#04x} at offset {:#x}",
+                        self.at - 1
+                    ));
                 }
                 match layouts::section_value(key) {
                     SectionValue::Byte => self.skip(1)?,
@@ -425,7 +464,10 @@ impl Walk<'_> {
                     }
                     if extra > 0 {
                         if self.u8()? > 1 {
-                            return Err(fail(format!("head: f above 1 at offset {:#x}", self.at - 1)));
+                            return Err(fail(format!(
+                                "head: f above 1 at offset {:#x}",
+                                self.at - 1
+                            )));
                         }
                         self.zeros(extra - 1, "head").map_err(fail)?;
                     }
@@ -434,12 +476,17 @@ impl Walk<'_> {
                 BlockHead::Flags => {
                     let flags = self.u32()?;
                     if flags & !layouts::BLOCK_FLAGS_MAY != layouts::BLOCK_FLAGS_ALWAYS {
-                        return Err(fail(format!("head: flags {flags:#010x} at offset {:#x}", self.at - 4)));
+                        return Err(fail(format!(
+                            "head: flags {flags:#010x} at offset {:#x}",
+                            self.at - 4
+                        )));
                     }
                     self.u32()?;
                     let has = self.u8()?;
                     if has > 1 {
-                        return Err(fail(format!("head: {has} where 0 or 1 says whether sections follow")));
+                        return Err(fail(format!(
+                            "head: {has} where 0 or 1 says whether sections follow"
+                        )));
                     }
                     self.zeros(7, "head").map_err(fail)?;
                     has == 1
@@ -470,7 +517,14 @@ impl Walk<'_> {
                 }
             }
             longer = kind == 1 && reference_id == 0;
-            out.push(Block { kind, reference_id, occurrence_id, instance, name, member });
+            out.push(Block {
+                kind,
+                reference_id,
+                occurrence_id,
+                instance,
+                name,
+                member,
+            });
         }
         Ok(out)
     }
@@ -479,7 +533,13 @@ impl Walk<'_> {
 /// The count of other files and the blocks that follow the list ending at `at`.
 fn after_list(d: &At, at: usize, layout: &AssemblyLayout) -> (usize, Result<Vec<Block>, String>) {
     let Some(blocks) = &layout.blocks else {
-        return (0, Err(format!("the blocks after the list of references are not decoded for release {}", layout.year)));
+        return (
+            0,
+            Err(format!(
+                "the blocks after the list of references are not decoded for release {}",
+                layout.year
+            )),
+        );
     };
     let mut w = Walk { d, at };
     match w.other_files(blocks) {
@@ -492,13 +552,18 @@ fn after_list(d: &At, at: usize, layout: &AssemblyLayout) -> (usize, Result<Vec<
 fn empty_place(d: &At, at: usize, layout: &AssemblyLayout) -> bool {
     let check = || -> Option<bool> {
         Some(match layout.empty_list {
-            EmptyListAt::AfterStamp => d.u16(at.checked_sub(2)?)? != 0 && stamp(d, at.checked_sub(16)?, layout),
+            EmptyListAt::AfterStamp => {
+                d.u16(at.checked_sub(2)?)? != 0 && stamp(d, at.checked_sub(16)?, layout)
+            }
             EmptyListAt::After54 => {
                 let s = d.u16(at.checked_sub(54)?)?;
                 (0x10..0x30).contains(&s) && d.u16(at - 38)? == 0 && d.u32(at - 4)? == 0
             }
             EmptyListAt::After22 => {
-                d.u32(at.checked_sub(18)?)? == 0 && d.u16(at - 14)? == 1 && d.u16(at - 6)? == 0 && d.u32(at - 4)? == 0
+                d.u32(at.checked_sub(18)?)? == 0
+                    && d.u16(at - 14)? == 1
+                    && d.u16(at - 6)? == 0
+                    && d.u32(at - 4)? == 0
             }
         })
     };
@@ -516,11 +581,17 @@ fn split_windows(path: &str) -> Option<(String, Vec<&str>)> {
         let mut parts = rest.split(['\\', '/']).filter(|p| !p.is_empty());
         let server = parts.next()?;
         let share = parts.next()?;
-        return Some((format!("\\\\{server}\\{share}").to_lowercase(), parts.collect()));
+        return Some((
+            format!("\\\\{server}\\{share}").to_lowercase(),
+            parts.collect(),
+        ));
     }
     let b = path.as_bytes();
     if b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic() {
-        let names = path[2..].split(['\\', '/']).filter(|p| !p.is_empty()).collect();
+        let names = path[2..]
+            .split(['\\', '/'])
+            .filter(|p| !p.is_empty())
+            .collect();
         return Some((path[..2].to_lowercase(), names));
     }
     None
@@ -540,7 +611,8 @@ pub fn relative(own: &str, target: &str) -> Option<Vec<String>> {
         .zip(&names)
         .take_while(|(a, b)| a.to_lowercase() == b.to_lowercase())
         .count();
-    let mut out: Vec<String> = std::iter::repeat_n("..".to_string(), folder.len() - common).collect();
+    let mut out: Vec<String> =
+        std::iter::repeat_n("..".to_string(), folder.len() - common).collect();
     out.extend(names[common..].iter().map(|s| s.to_string()));
     Some(out)
 }
@@ -557,7 +629,9 @@ fn open(data: &[u8]) -> Result<(u32, Vec<u8>, Vec<String>), Error> {
             }
             return false;
         }
-        path == "UFRxDoc" || path == "RSeStorage/RSeDb" || path.ends_with("/RSeDb") && !path.contains("LocalDocs")
+        path == "UFRxDoc"
+            || path == "RSeStorage/RSeDb"
+            || path.ends_with("/RSeDb") && !path.contains("LocalDocs")
     })?;
     let fail = |why: &str| Error::Format(why.to_string());
     let db = streams
@@ -565,11 +639,19 @@ fn open(data: &[u8]) -> Result<(u32, Vec<u8>, Vec<String>), Error> {
         .find(|s| s.path == "RSeStorage/RSeDb")
         .or_else(|| streams.iter().find(|s| s.path.ends_with("/RSeDb")))
         .ok_or_else(|| fail("not an Inventor file: no database header (RSeDb)"))?;
-    let major = *db.data.get(22).ok_or_else(|| fail("database header (RSeDb) too short"))? as u32;
+    let major = *db
+        .data
+        .get(22)
+        .ok_or_else(|| fail("database header (RSeDb) too short"))? as u32;
     let ufr = streams
         .into_iter()
         .find(|s| s.path == "UFRxDoc")
-        .ok_or_else(|| fail(&format!("release {}: no document stream (UFRxDoc)", major + 1996)))?;
+        .ok_or_else(|| {
+            fail(&format!(
+                "release {}: no document stream (UFRxDoc)",
+                major + 1996
+            ))
+        })?;
     Ok((major + 1996, ufr.data, local))
 }
 
@@ -583,7 +665,11 @@ fn own_of(ufr: &[u8], year: u32) -> Result<Own, Error> {
     let layout = AssemblyLayout::for_year(year);
     own_record(&At(ufr), &layout)
         .map(|(own, _)| own)
-        .map_err(|why| Error::Format(format!("document stream (UFRxDoc) of release {year}: {why}")))
+        .map_err(|why| {
+            Error::Format(format!(
+                "document stream (UFRxDoc) of release {year}: {why}"
+            ))
+        })
 }
 
 /// The document of the assembly in `data`: its own record and its list of references.
@@ -596,7 +682,11 @@ pub fn read(data: &[u8]) -> Result<Document, Error> {
 pub fn read_stream(ufr: &[u8], year: u32, local_docs: Vec<String>) -> Result<Document, Error> {
     let layout = AssemblyLayout::for_year(year);
     let d = At(ufr);
-    let fail = |why: &str| Error::Format(format!("document stream (UFRxDoc) of release {year}: {why}"));
+    let fail = |why: &str| {
+        Error::Format(format!(
+            "document stream (UFRxDoc) of release {year}: {why}"
+        ))
+    };
     let (own, start) = own_record(&d, &layout).map_err(|why| fail(&why))?;
     for at in start..ufr.len().saturating_sub(11) {
         let Some(count) = d.u32(at) else { break };
@@ -652,13 +742,24 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn entry(path: &str, internal: u8) -> Entry<'_> {
-        Entry { path, internal, kind_flags: 1, member: None }
+        Entry {
+            path,
+            internal,
+            kind_flags: 1,
+            member: None,
+        }
     }
 
     /// A `UFRxDoc` of release `year` as FORMAT.md section 8 describes it: head, own record
     /// with internal name `[own; 16]`, representation names, the list at the place an
     /// empty list stands (or after `filler` bytes), then a little more.
-    pub(crate) fn ufrxdoc(year: u32, own: u8, own_path: &str, entries: &[Entry], filler: usize) -> Vec<u8> {
+    pub(crate) fn ufrxdoc(
+        year: u32,
+        own: u8,
+        own_path: &str,
+        entries: &[Entry],
+        filler: usize,
+    ) -> Vec<u8> {
         let n = (year - 1996) as u16;
         let mark = if year >= 2012 { 0x4000 } else { 0x8000 };
         let time = 0x01d7_0000_0000_0000u64;
@@ -666,13 +767,20 @@ pub(crate) mod tests {
         stamp_bytes(&mut d, mark + n, time);
         d.extend([0, 0]);
         stamp_bytes(&mut d, mark + n, time);
-        text(&mut d, "Document N:\\Templates\\Standard.iam was created using in-development software\r\n");
+        text(
+            &mut d,
+            "Document N:\\Templates\\Standard.iam was created using in-development software\r\n",
+        );
         d.extend([0, 0]);
         stamp_bytes(&mut d, mark + 1, 0);
         d.extend([0, 0]);
         stamp_bytes(&mut d, mark + n, time);
         d.extend([0x11; 16]); // revision
-        d.extend(if year <= 2007 { vec![0u8; 2] } else { vec![0u8; 4] });
+        d.extend(if year <= 2007 {
+            vec![0u8; 2]
+        } else {
+            vec![0u8; 4]
+        });
         d.extend([own; 16]);
         text(&mut d, own_path);
         d.extend([0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
@@ -689,8 +797,12 @@ pub(crate) mod tests {
             for u in [0x18u16, 1, 0, 0, 1, 1, 0, 0, 0] {
                 d.extend(u.to_le_bytes());
             }
-            d.extend([0xe1, 0x81, 0x0f, 0xe6, 0xd0, 0x11, 0xb3, 0x49, 0x07, 0x7e, 0xc3, 0x93, 0, 0, 0, 6]);
-            d.extend([0xe1, 0x81, 0x0f, 0xe6, 0xd0, 0x11, 0xb3, 0x49, 0x07, 0x7e, 0xc3, 0x93, 0, 0, 0, 6]);
+            d.extend([
+                0xe1, 0x81, 0x0f, 0xe6, 0xd0, 0x11, 0xb3, 0x49, 0x07, 0x7e, 0xc3, 0x93, 0, 0, 0, 6,
+            ]);
+            d.extend([
+                0xe1, 0x81, 0x0f, 0xe6, 0xd0, 0x11, 0xb3, 0x49, 0x07, 0x7e, 0xc3, 0x93, 0, 0, 0, 6,
+            ]);
             d.extend(0u32.to_le_bytes());
         } else {
             for u in [0x17u16, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0] {
@@ -743,13 +855,25 @@ pub(crate) mod tests {
             assert_eq!(doc.year, year);
             assert_eq!(doc.stored_path, "C:\\Work\\Box\\Box.iam");
             assert_eq!(doc.internal_name, guid_text(&[5; 16]));
-            let names: Vec<_> = doc.references.iter().map(|r| (r.file_name.as_str(), r.kind)).collect();
+            let names: Vec<_> = doc
+                .references
+                .iter()
+                .map(|r| (r.file_name.as_str(), r.kind))
+                .collect();
             assert_eq!(
                 names,
-                [("Lid.ipt", Kind::Part), ("Screw.IPT", Kind::Part), ("Inner.iam", Kind::Assembly)],
+                [
+                    ("Lid.ipt", Kind::Part),
+                    ("Screw.IPT", Kind::Part),
+                    ("Inner.iam", Kind::Assembly)
+                ],
                 "{year}"
             );
-            let rel: Vec<_> = doc.references.iter().map(|r| r.relative.clone().unwrap().join("/")).collect();
+            let rel: Vec<_> = doc
+                .references
+                .iter()
+                .map(|r| r.relative.clone().unwrap().join("/"))
+                .collect();
             assert_eq!(rel, ["Lid.ipt", "../Parts/Screw.IPT", "Sub/Inner.iam"]);
             assert_eq!(doc.references[1].internal_name, guid_text(&[8; 16]));
             assert_eq!(doc.references[2].id, 3);
@@ -770,7 +894,10 @@ pub(crate) mod tests {
             broken[at - 2] = 0;
             broken[at - 3] = 0x55;
             let e = read(&file(year, &broken, &[])).unwrap_err().to_string();
-            assert!(e.contains("no list of referenced files found"), "{year}: {e}");
+            assert!(
+                e.contains("no list of referenced files found"),
+                "{year}: {e}"
+            );
         }
     }
 
@@ -788,12 +915,25 @@ pub(crate) mod tests {
         member.kind_flags = 0x21;
         member.member = Some("Bolt-01");
         let inside = entry("**C:\\A\\a.iam*LocalDocs*xKey1*Inner.ipt", 4);
-        let ufr = ufrxdoc(2022, 5, "C:\\A\\a.iam", &[member, inside, entry("C:\\A\\Bolt.ipt", 6)], 0);
+        let ufr = ufrxdoc(
+            2022,
+            5,
+            "C:\\A\\a.iam",
+            &[member, inside, entry("C:\\A\\Bolt.ipt", 6)],
+            0,
+        );
         let doc = read(&file(2022, &ufr, &[("LocalDocs/xKey1", b"x")])).unwrap();
         let r = &doc.references;
         assert_eq!(r.len(), 3);
         assert_eq!(r[0].member.as_deref(), Some("Bolt-01"));
-        assert_eq!((r[1].file_name.as_str(), r[1].embedded.as_deref(), r[1].relative.is_none()), ("Inner.ipt", Some("xKey1"), true));
+        assert_eq!(
+            (
+                r[1].file_name.as_str(),
+                r[1].embedded.as_deref(),
+                r[1].relative.is_none()
+            ),
+            ("Inner.ipt", Some("xKey1"), true)
+        );
         assert_eq!(doc.local_docs, ["xKey1"]);
         assert_eq!(r[2].file_name, "Bolt.ipt");
     }
@@ -803,7 +943,10 @@ pub(crate) mod tests {
         let e = read(b"not a compound file").unwrap_err().to_string();
         assert!(e.contains("compound file"), "{e}");
         let no_ufr = crate::cfb::tests::build(&[("RSeStorage/RSeDb", &[0u8; 32])]);
-        assert!(read(&no_ufr).unwrap_err().to_string().contains("no document stream (UFRxDoc)"));
+        assert!(read(&no_ufr)
+            .unwrap_err()
+            .to_string()
+            .contains("no document stream (UFRxDoc)"));
         let e = read(&file(2019, &[0u8; 300], &[])).unwrap_err().to_string();
         assert!(e.contains("release 2019: no version stamps"), "{e}");
     }
@@ -811,9 +954,15 @@ pub(crate) mod tests {
     #[test]
     fn relative_paths() {
         let r = |a, b| relative(a, b).map(|v| v.join("/"));
-        assert_eq!(r("C:\\P\\Asm\\top.iam", "c:\\p\\parts\\x.ipt").as_deref(), Some("../parts/x.ipt"));
+        assert_eq!(
+            r("C:\\P\\Asm\\top.iam", "c:\\p\\parts\\x.ipt").as_deref(),
+            Some("../parts/x.ipt")
+        );
         assert_eq!(r("C:\\P\\top.iam", "D:\\P\\x.ipt"), None);
-        assert_eq!(r("\\\\srv\\share\\P\\top.iam", "\\\\SRV\\Share\\P\\Q\\x.ipt").as_deref(), Some("Q/x.ipt"));
+        assert_eq!(
+            r("\\\\srv\\share\\P\\top.iam", "\\\\SRV\\Share\\P\\Q\\x.ipt").as_deref(),
+            Some("Q/x.ipt")
+        );
         assert_eq!(r("C:\\top.iam", "C:\\x.ipt").as_deref(), Some("x.ipt"));
         assert_eq!(file_name("C:\\a\\b.ipt"), "b.ipt");
     }

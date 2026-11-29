@@ -58,14 +58,20 @@ impl Placement {
     pub fn then(&self, inner: &Placement) -> Placement {
         let a = &self.rotation;
         let b = &inner.rotation;
-        let rotation = std::array::from_fn(|i| std::array::from_fn(|j| a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j]));
+        let rotation = std::array::from_fn(|i| {
+            std::array::from_fn(|j| a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j])
+        });
         let moved = self.apply(inner.translation);
-        Placement { rotation, translation: moved }
+        Placement {
+            rotation,
+            translation: moved,
+        }
     }
 
     pub fn determinant(&self) -> f64 {
         let r = &self.rotation;
-        r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1]) - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0])
+        r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1])
+            - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0])
             + r[0][2] * (r[1][0] * r[2][1] - r[1][1] * r[2][0])
     }
 
@@ -181,13 +187,16 @@ pub struct Assembly {
 }
 
 fn u16_at(b: &[u8], at: usize) -> Option<u16> {
-    b.get(at..at.checked_add(2)?).map(|x| u16::from_le_bytes([x[0], x[1]]))
+    b.get(at..at.checked_add(2)?)
+        .map(|x| u16::from_le_bytes([x[0], x[1]]))
 }
 fn u32_at(b: &[u8], at: usize) -> Option<u32> {
-    b.get(at..at.checked_add(4)?).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]))
+    b.get(at..at.checked_add(4)?)
+        .map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]))
 }
 fn f64_at(b: &[u8], at: usize) -> Option<f64> {
-    b.get(at..at.checked_add(8)?).map(|x| f64::from_le_bytes(x.try_into().unwrap()))
+    b.get(at..at.checked_add(8)?)
+        .map(|x| f64::from_le_bytes(x.try_into().unwrap()))
 }
 fn ref_at(b: &[u8], at: usize) -> Option<u32> {
     u32_at(b, at).map(|v| v & 0x7FFF_FFFF)
@@ -198,7 +207,10 @@ fn back(b: &[u8], n: usize) -> Option<usize> {
 fn text16_at(b: &[u8], at: usize) -> Option<String> {
     let n = u32_at(b, at)? as usize;
     let bytes = b.get(at + 4..(at + 4).checked_add(n.checked_mul(2)?)?)?;
-    let units: Vec<u16> = bytes.chunks_exact(2).map(|x| u16::from_le_bytes([x[0], x[1]])).collect();
+    let units: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|x| u16::from_le_bytes([x[0], x[1]]))
+        .collect();
     String::from_utf16(&units).ok()
 }
 
@@ -217,7 +229,13 @@ fn text16_before(b: &[u8], end: usize) -> Option<(String, usize)> {
 /// After a list (u16 kind, u16, u32 count, and with entries 8 bytes and the references).
 fn after_list(b: &[u8], at: usize) -> Option<usize> {
     let count = u32_at(b, at + 4)? as usize;
-    let end = at + 8 + if count > 0 { 8usize.checked_add(count.checked_mul(4)?)? } else { 0 };
+    let end = at
+        + 8
+        + if count > 0 {
+            8usize.checked_add(count.checked_mul(4)?)?
+        } else {
+            0
+        };
     (end <= b.len()).then_some(end)
 }
 
@@ -245,7 +263,10 @@ pub fn masked_matrix(b: &[u8], at: usize) -> Option<([f64; 12], usize)> {
 
 /// The matrix of a placement node and the numbers at its end: (placement or why not,
 /// occurrence id, index).
-fn placement(b: &[u8], layout: &OccurrenceLayout) -> Option<(Result<Placement, String>, u32, Option<u32>)> {
+fn placement(
+    b: &[u8],
+    layout: &OccurrenceLayout,
+) -> Option<(Result<Placement, String>, u32, Option<u32>)> {
     let id = u32_at(b, back(b, layout.placement_id_back)?)?;
     let index = match layout.placement_index_back {
         Some(n) => Some(u32_at(b, back(b, n)?)?),
@@ -257,11 +278,22 @@ fn placement(b: &[u8], layout: &OccurrenceLayout) -> Option<(Result<Placement, S
         (zeros & 0xF000 == 0x7000 && ones & 0xF000 == 0x8000).then_some((ones, zeros))
     };
     // u32 0, u16, reference; one node of a file holds four more bytes before the masks
-    let Some((at, _)) = [10usize, 14].into_iter().find_map(|at| masks(at).map(|m| (at, m))) else {
-        return Some((Err("the matrix of its placement does not read".into()), id, index));
+    let Some((at, _)) = [10usize, 14]
+        .into_iter()
+        .find_map(|at| masks(at).map(|m| (at, m)))
+    else {
+        return Some((
+            Err("the matrix of its placement does not read".into()),
+            id,
+            index,
+        ));
     };
     let Some((m, _)) = masked_matrix(b, at) else {
-        return Some((Err("the matrix of its placement does not read".into()), id, index));
+        return Some((
+            Err("the matrix of its placement does not read".into()),
+            id,
+            index,
+        ));
     };
     let k = layouts::ASSEMBLY_MM_PER_UNIT;
     let p = Placement {
@@ -272,7 +304,9 @@ fn placement(b: &[u8], layout: &OccurrenceLayout) -> Option<(Result<Placement, S
     let placed = if m.iter().all(|v| v.is_finite()) && off <= RIGID {
         Ok(p)
     } else {
-        Err(format!("its placement is not rigid (rows off unit length or square by {off:.3e})"))
+        Err(format!(
+            "its placement is not rigid (rows off unit length or square by {off:.3e})"
+        ))
     };
     Some((placed, id, index))
 }
@@ -297,7 +331,8 @@ fn stored_box(b: &[u8], layout: &OccurrenceLayout) -> Option<[V3; 2]> {
         *x = f64_at(b, at + 1 + 8 * i)? * layouts::ASSEMBLY_MM_PER_UNIT;
     }
     // an empty box: +max, −max
-    let real = v.iter().all(|x| x.is_finite() && x.abs() < 1e12) && (0..3).all(|i| v[i] <= v[i + 3]);
+    let real =
+        v.iter().all(|x| x.is_finite() && x.abs() < 1e12) && (0..3).all(|i| v[i] <= v[i + 3]);
     real.then_some([[v[0], v[1], v[2]], [v[3], v[4], v[5]]])
 }
 
@@ -309,11 +344,17 @@ fn browser_names(browser: &[RawNode]) -> HashMap<u32, String> {
         if !b.ends_with(&layouts::BROWSER_END) {
             continue;
         }
-        let Some(id_at) = back(b, layouts::BROWSER_ID_BACK) else { continue };
+        let Some(id_at) = back(b, layouts::BROWSER_ID_BACK) else {
+            continue;
+        };
         let Some(id) = u32_at(b, id_at) else { continue };
         for gap in layouts::BROWSER_CLASS_GAPS {
-            let Some(end) = id_at.checked_sub(gap) else { continue };
-            let Some((class, start)) = text16_before(b, end) else { continue };
+            let Some(end) = id_at.checked_sub(gap) else {
+                continue;
+            };
+            let Some((class, start)) = text16_before(b, end) else {
+                continue;
+            };
             if !BROWSER_CLASSES.contains(&class.as_str()) {
                 continue;
             }
@@ -333,7 +374,11 @@ pub fn default_name(reference: &assembly::Reference, instance: u32) -> String {
         Some(dot) if dot > 0 => &reference.file_name[..dot],
         _ => reference.file_name.as_str(),
     };
-    let base = if reference.display_name.is_empty() { stem } else { reference.display_name.as_str() };
+    let base = if reference.display_name.is_empty() {
+        stem
+    } else {
+        reference.display_name.as_str()
+    };
     format!("{base}:{instance}")
 }
 
@@ -352,7 +397,9 @@ pub fn join(
     let mut nodes: HashMap<u32, Node> = HashMap::new();
     for n in dc.iter().filter(|n| n.type_id == OCCURRENCE) {
         let b = &n.data;
-        let (Some(first), Some(flags), Some(index)) = (ref_at(b, 6), u32_at(b, 10), u32_at(b, 18 + c)) else {
+        let (Some(first), Some(flags), Some(index)) =
+            (ref_at(b, 6), u32_at(b, 10), u32_at(b, 18 + c))
+        else {
             continue;
         };
         let label = by_number
@@ -360,9 +407,22 @@ pub fn join(
             .filter(|l| l.type_id == LABEL)
             .and_then(|l| text16_at(&l.data, after_list(&l.data, 30 + c)?))
             .filter(|t| !t.is_empty());
-        nodes.insert(n.number, Node { number: n.number, flags, index, label, id: None, stored_box: None });
+        nodes.insert(
+            n.number,
+            Node {
+                number: n.number,
+                flags,
+                index,
+                label,
+                id: None,
+                stored_box: None,
+            },
+        );
     }
-    for n in dc.iter().filter(|n| COMPONENT.contains(&n.type_id.as_str())) {
+    for n in dc
+        .iter()
+        .filter(|n| COMPONENT.contains(&n.type_id.as_str()))
+    {
         let b = &n.data;
         if !b.ends_with(&layouts::COMPONENT_END) {
             continue;
@@ -377,8 +437,10 @@ pub fn join(
         };
         if let Some(node) = nodes.get_mut(&occurrence) {
             node.id = Some(id);
-            node.stored_box =
-                by_number.get(&box_node).filter(|x| x.type_id == BOX).and_then(|x| stored_box(&x.data, layout));
+            node.stored_box = by_number
+                .get(&box_node)
+                .filter(|x| x.type_id == BOX)
+                .and_then(|x| stored_box(&x.data, layout));
         }
     }
     // the occurrence ids a weldment's bead record names (its occurrence node beside it)
@@ -386,7 +448,10 @@ pub fn join(
     for n in dc.iter().filter(|n| n.type_id == BEAD_RECORD) {
         let b = &n.data;
         let occurrence = back(b, layouts::BEAD_RECORD_OCCURRENCE_BACK).and_then(|a| ref_at(b, a));
-        if let (Some(o), Some(id)) = (occurrence, back(b, layouts::BEAD_RECORD_ID_BACK).and_then(|a| u32_at(b, a))) {
+        if let (Some(o), Some(id)) = (
+            occurrence,
+            back(b, layouts::BEAD_RECORD_ID_BACK).and_then(|a| u32_at(b, a)),
+        ) {
             if nodes.contains_key(&o) {
                 bead_ids.push(id);
             }
@@ -395,10 +460,14 @@ pub fn join(
     let mut patterns: HashMap<u32, (u32, u32)> = HashMap::new();
     for n in dc.iter().filter(|n| n.type_id == PATTERN_ELEMENT) {
         let b = &n.data;
-        let (Some(element), Some(count)) = (u32_at(b, 6), u32_at(b, 18)) else { continue };
+        let (Some(element), Some(count)) = (u32_at(b, 6), u32_at(b, 18)) else {
+            continue;
+        };
         let count = count as usize;
         let first = 22 + if count > 0 { 8 } else { 0 };
-        let Some(pattern) = count.checked_mul(4).and_then(|n| ref_at(b, first + n)) else { continue };
+        let Some(pattern) = count.checked_mul(4).and_then(|n| ref_at(b, first + n)) else {
+            continue;
+        };
         for k in 0..count {
             if let Some(occurrence) = ref_at(b, first + 4 * k) {
                 patterns.entry(occurrence).or_insert((pattern, element));
@@ -406,19 +475,36 @@ pub fn join(
         }
     }
     let by_index: HashMap<u32, &Node> = nodes.values().map(|n| (n.index, n)).collect();
-    let by_id: HashMap<u32, &Node> = nodes.values().filter_map(|n| n.id.map(|id| (id, n))).collect();
+    let by_id: HashMap<u32, &Node> = nodes
+        .values()
+        .filter_map(|n| n.id.map(|id| (id, n)))
+        .collect();
     // placements by occurrence id, with the node of the design segment each belongs to
     let mut places: Vec<(u32, Result<Placement, String>, Option<&Node>)> = Vec::new();
     for n in rx.iter().filter(|n| n.type_id == PLACEMENT) {
-        let Some((placed, id, index)) = placement(&n.data, layout) else { continue };
+        let Some((placed, id, index)) = placement(&n.data, layout) else {
+            continue;
+        };
         let node = match index {
-            Some(i) => by_index.get(&i).filter(|n| n.id.is_none_or(|own| own == id)).or(by_id.get(&id)),
+            Some(i) => by_index
+                .get(&i)
+                .filter(|n| n.id.is_none_or(|own| own == id))
+                .or(by_id.get(&id)),
             None => by_id.get(&id),
         };
         places.push((id, placed, node.copied()));
     }
-    let place_of: HashMap<u32, usize> = places.iter().enumerate().rev().map(|(i, p)| (p.0, i)).collect();
-    let reference_of: HashMap<u32, usize> = document.references.iter().map(|r| (r.id, r.index)).collect();
+    let place_of: HashMap<u32, usize> = places
+        .iter()
+        .enumerate()
+        .rev()
+        .map(|(i, p)| (p.0, i))
+        .collect();
+    let reference_of: HashMap<u32, usize> = document
+        .references
+        .iter()
+        .map(|r| (r.id, r.index))
+        .collect();
     let shown = browser_names(browser);
 
     let build = |id: u32, block: Option<&Block>, place: Option<usize>| -> Occurrence {
@@ -431,7 +517,10 @@ pub fn join(
             Some(b) if b.reference_id == 0 => Placed::NoDocument,
             Some(b) => match reference_of.get(&b.reference_id) {
                 Some(&i) => Placed::Reference(i),
-                None => Placed::Unknown(format!("its block names reference {} and the list has none with that number", b.reference_id)),
+                None => Placed::Unknown(format!(
+                    "its block names reference {} and the list has none with that number",
+                    b.reference_id
+                )),
             },
         };
         let instance = block.map_or(0, |b| b.instance);
@@ -492,24 +581,44 @@ pub fn join(
 pub fn read(data: &[u8]) -> Result<Assembly, Error> {
     let document = assembly::read(data)?;
     let occurrences = occurrences_of(data, &document);
-    Ok(Assembly { document, occurrences })
+    Ok(Assembly {
+        document,
+        occurrences,
+    })
 }
 
 fn occurrences_of(data: &[u8], document: &Document) -> Result<Vec<Occurrence>, String> {
-    let blocks = document.blocks.as_ref().map_err(|why| format!("the blocks after the list of references do not read ({why})"))?;
+    let blocks = document
+        .blocks
+        .as_ref()
+        .map_err(|why| format!("the blocks after the list of references do not read ({why})"))?;
     let layout = AssemblyLayout::for_year(document.year)
         .occurrences
-        .ok_or_else(|| format!("the occurrence nodes are not decoded for release {}", document.year))?;
+        .ok_or_else(|| {
+            format!(
+                "the occurrence nodes are not decoded for release {}",
+                document.year
+            )
+        })?;
     // the three segments alone: an assembly file holds far more (33 MB in one of the corpus),
     // and the plugin's memory is 128 MiB
-    let file = PartFile::open_segments(data, None, &["AmDcSegment", "AmRxSegment", "AmBrowserSegment"]).map_err(|e| e.to_string())?;
+    let file = PartFile::open_segments(
+        data,
+        None,
+        &["AmDcSegment", "AmRxSegment", "AmBrowserSegment"],
+    )
+    .map_err(|e| e.to_string())?;
     let segment = |name: &str| -> Result<Option<Vec<RawNode>>, String> {
-        file.segment(name).map_err(|e| format!("{name} does not read ({e})"))
+        file.segment(name)
+            .map_err(|e| format!("{name} does not read ({e})"))
     };
     let dc = segment("AmDcSegment")?.ok_or("no design segment (AmDcSegment)")?;
     let rx = segment("AmRxSegment")?.ok_or("no placement segment (AmRxSegment)")?;
     // without the browser the names come from the other sources
-    let browser = segment("AmBrowserSegment").ok().flatten().unwrap_or_default();
+    let browser = segment("AmBrowserSegment")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     Ok(join(document, blocks, &layout, &dc, &rx, &browser))
 }
 
@@ -525,21 +634,40 @@ pub(crate) mod tests {
     #[test]
     fn a_placement_moves_a_column_vector_and_composes() {
         // a quarter turn about z, then 10 along x
-        let outer = Placement { rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]], translation: [10.0, 0.0, 0.0] };
+        let outer = Placement {
+            rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            translation: [10.0, 0.0, 0.0],
+        };
         assert!(close(outer.apply([1.0, 0.0, 0.0]), [10.0, 1.0, 0.0]));
-        let inner = Placement { rotation: Placement::IDENTITY.rotation, translation: [0.0, 5.0, 0.0] };
+        let inner = Placement {
+            rotation: Placement::IDENTITY.rotation,
+            translation: [0.0, 5.0, 0.0],
+        };
         let both = outer.then(&inner);
-        assert!(close(both.apply([1.0, 0.0, 0.0]), outer.apply(inner.apply([1.0, 0.0, 0.0]))));
+        assert!(close(
+            both.apply([1.0, 0.0, 0.0]),
+            outer.apply(inner.apply([1.0, 0.0, 0.0]))
+        ));
         assert!(close(both.translation, [5.0, 0.0, 0.0]));
         assert!(outer.off_rigid() < 1e-12 && !outer.mirrored());
-        let mirror = Placement { rotation: [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], translation: [0.0; 3] };
+        let mirror = Placement {
+            rotation: [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            translation: [0.0; 3],
+        };
         assert!(mirror.off_rigid() < 1e-12 && mirror.mirrored());
-        let scaled = Placement { rotation: [[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], translation: [0.0; 3] };
+        let scaled = Placement {
+            rotation: [[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            translation: [0.0; 3],
+        };
         assert!(scaled.off_rigid() > 1.0);
     }
 
     fn node(number: u32, type_id: &str, data: Vec<u8>) -> RawNode {
-        RawNode { number, type_id: type_id.to_string(), data }
+        RawNode {
+            number,
+            type_id: type_id.to_string(),
+            data,
+        }
     }
     fn u32s(out: &mut Vec<u8>, v: &[u32]) {
         for x in v {
@@ -560,9 +688,23 @@ pub(crate) mod tests {
 
     /// The nodes of one occurrence as FORMAT.md describes them: label (number `n`),
     /// occurrence (`n + 1`), box (`n + 2`), component record (`n + 3`).
-    pub(crate) fn design_nodes(year: u32, n: u32, id: u32, index: u32, flags: u32, label: &str, cm: Option<[f64; 6]>) -> Vec<RawNode> {
+    pub(crate) fn design_nodes(
+        year: u32,
+        n: u32,
+        id: u32,
+        index: u32,
+        flags: u32,
+        label: &str,
+        cm: Option<[f64; 6]>,
+    ) -> Vec<RawNode> {
         let c = if year >= 2024 { 4 } else { 0 };
-        let h = if year >= 2021 { 8 } else if year >= 2019 { 4 } else { 0 };
+        let h = if year >= 2021 {
+            8
+        } else if year >= 2019 {
+            4
+        } else {
+            0
+        };
         let mut l = vec![0u8; 30 + c];
         list(&mut l, &[]);
         text(&mut l, label);
@@ -583,10 +725,30 @@ pub(crate) mod tests {
             }
             None => {
                 b.push(0);
-                [f64::MAX, f64::MAX, f64::MAX, -f64::MAX, -f64::MAX, -f64::MAX].iter().for_each(|x| b.extend(x.to_le_bytes()));
+                [
+                    f64::MAX,
+                    f64::MAX,
+                    f64::MAX,
+                    -f64::MAX,
+                    -f64::MAX,
+                    -f64::MAX,
+                ]
+                .iter()
+                .for_each(|x| b.extend(x.to_le_bytes()));
             }
         }
-        b.extend(vec![0x33u8; if year >= 2024 { 97 } else if year >= 2022 { 65 } else if year >= 2015 { 64 } else { 0 }]);
+        b.extend(vec![
+            0x33u8;
+            if year >= 2024 {
+                97
+            } else if year >= 2022 {
+                65
+            } else if year >= 2015 {
+                64
+            } else {
+                0
+            }
+        ]);
         let mut k = vec![0u8; 22 + c + h];
         list(&mut k, &[]);
         u32s(&mut k, &[0]);
@@ -596,11 +758,23 @@ pub(crate) mod tests {
         k.extend([0, 0]);
         u32s(&mut k, &[id]);
         k.extend(layouts::COMPONENT_END);
-        vec![node(n, LABEL, l), node(n + 1, OCCURRENCE, o), node(n + 2, BOX, b), node(n + 3, COMPONENT[0], k)]
+        vec![
+            node(n, LABEL, l),
+            node(n + 1, OCCURRENCE, o),
+            node(n + 2, BOX, b),
+            node(n + 3, COMPONENT[0], k),
+        ]
     }
 
     /// A placement node: the cells 0, 1 and −1 packed into the masks, the others written.
-    pub(crate) fn placement_node(year: u32, number: u32, id: u32, index: u32, rows: [[f64; 4]; 3], extra: bool) -> RawNode {
+    pub(crate) fn placement_node(
+        year: u32,
+        number: u32,
+        id: u32,
+        index: u32,
+        rows: [[f64; 4]; 3],
+        extra: bool,
+    ) -> RawNode {
         let mut d = vec![0u8; 4];
         d.extend([5, 0]);
         u32s(&mut d, &[reference(2)]);
@@ -633,7 +807,13 @@ pub(crate) mod tests {
         node(number, PLACEMENT, d)
     }
 
-    pub(crate) fn browser_node(number: u32, id: u32, class: &str, name: &str, gap: usize) -> RawNode {
+    pub(crate) fn browser_node(
+        number: u32,
+        id: u32,
+        class: &str,
+        name: &str,
+        gap: usize,
+    ) -> RawNode {
         let mut d = vec![0x55u8; 40];
         text(&mut d, "other");
         d.extend([1, 2, 3]);
@@ -663,7 +843,14 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn block(reference: u32, id: u32, instance: u32, name: &str) -> B<'_> {
-        B { kind: 0, reference, id, instance, name, member: 0 }
+        B {
+            kind: 0,
+            reference,
+            id,
+            instance,
+            name,
+            member: 0,
+        }
     }
 
     fn section(out: &mut Vec<u8>, keys: &[u8]) {
@@ -723,7 +910,13 @@ pub(crate) mod tests {
                 2015..=2016 => d.extend([1, 0]),
                 2017..=2021 => d.extend([1, 1, 0]),
                 _ => {
-                    u32s(&mut d, &[if sections { 0x2080_0000 } else { 0x6080_0000 }, if b.kind == 1 && !sections { 2 } else { 0 }]);
+                    u32s(
+                        &mut d,
+                        &[
+                            if sections { 0x2080_0000 } else { 0x6080_0000 },
+                            if b.kind == 1 && !sections { 2 } else { 0 },
+                        ],
+                    );
                     d.push(sections as u8);
                     d.extend([0u8; 7]);
                 }
@@ -762,7 +955,10 @@ pub(crate) mod tests {
 
     /// A `UFRxDoc` with two references (`Lid.ipt` with a display name, `Inner.iam`) and these blocks.
     pub(crate) fn stream(year: u32, others: usize, blocks: &[B], links: usize) -> Vec<u8> {
-        let entries = [entry("C:\\Work\\Box\\Lid.ipt", 7), entry("C:\\Work\\Box\\Sub\\Inner.iam", 9)];
+        let entries = [
+            entry("C:\\Work\\Box\\Lid.ipt", 7),
+            entry("C:\\Work\\Box\\Sub\\Inner.iam", 9),
+        ];
         let mut ufr = ufrxdoc(year, 5, "C:\\Work\\Box\\Box.iam", &entries, 0);
         ufr.truncate(ufr.len() - 40);
         ufr.extend(after_the_list(year, others, blocks, links));
@@ -776,18 +972,58 @@ pub(crate) mod tests {
                 block(1, 3, 1, ""),
                 block(0, 4, 1, "Weld bead"),
                 block(2, 9, 2, "Inner:2"),
-                B { kind: 0, reference: 1, id: 11, instance: 1, name: "", member: 3 },
-                B { kind: 1, reference: 0, id: 0, instance: 0, name: "", member: 0 },
+                B {
+                    kind: 0,
+                    reference: 1,
+                    id: 11,
+                    instance: 1,
+                    name: "",
+                    member: 3,
+                },
+                B {
+                    kind: 1,
+                    reference: 0,
+                    id: 0,
+                    instance: 0,
+                    name: "",
+                    member: 0,
+                },
                 block(1, 12, 2, ""),
-                B { kind: 1, reference: 2, id: 0, instance: 0, name: "", member: 0 },
+                B {
+                    kind: 1,
+                    reference: 2,
+                    id: 0,
+                    instance: 0,
+                    name: "",
+                    member: 0,
+                },
             ];
-            let doc = assembly::read_stream(&stream(year, 2, &blocks, 1), year, Vec::new()).unwrap();
+            let doc =
+                assembly::read_stream(&stream(year, 2, &blocks, 1), year, Vec::new()).unwrap();
             assert_eq!(doc.other_files, 2, "{year}");
             let read = doc.blocks.unwrap_or_else(|e| panic!("{year}: {e}"));
-            let got: Vec<_> = read.iter().map(|b| (b.kind, b.reference_id, b.occurrence_id, b.instance, b.name.as_str())).collect();
-            let want: Vec<_> = blocks.iter().map(|b| (b.kind, b.reference, b.id, b.instance, b.name)).collect();
+            let got: Vec<_> = read
+                .iter()
+                .map(|b| {
+                    (
+                        b.kind,
+                        b.reference_id,
+                        b.occurrence_id,
+                        b.instance,
+                        b.name.as_str(),
+                    )
+                })
+                .collect();
+            let want: Vec<_> = blocks
+                .iter()
+                .map(|b| (b.kind, b.reference, b.id, b.instance, b.name))
+                .collect();
             assert_eq!(got, want, "{year}");
-            let occurrences: Vec<u32> = read.iter().filter(|b| b.is_occurrence()).map(|b| b.occurrence_id).collect();
+            let occurrences: Vec<u32> = read
+                .iter()
+                .filter(|b| b.is_occurrence())
+                .map(|b| b.occurrence_id)
+                .collect();
             assert_eq!(occurrences, [3, 4, 9, 12], "{year}");
         }
     }
@@ -795,9 +1031,14 @@ pub(crate) mod tests {
     #[test]
     fn blocks_that_do_not_read_give_a_reason_and_keep_the_list() {
         // release 2007 frames the sections another way: not decoded
-        let doc = assembly::read_stream(&stream(2007, 0, &[block(1, 3, 1, "")], 0), 2007, Vec::new()).unwrap();
+        let doc =
+            assembly::read_stream(&stream(2007, 0, &[block(1, 3, 1, "")], 0), 2007, Vec::new())
+                .unwrap();
         assert_eq!(doc.references.len(), 2);
-        assert!(doc.blocks.unwrap_err().contains("not decoded for release 2007"));
+        assert!(doc
+            .blocks
+            .unwrap_err()
+            .contains("not decoded for release 2007"));
         // a stream cut inside a block, and one with a byte the framing does not allow
         let whole = stream(2019, 0, &[block(1, 3, 1, ""), block(2, 4, 1, "")], 0);
         let cut = assembly::read_stream(&whole[..whole.len() - 60], 2019, Vec::new()).unwrap();
@@ -805,22 +1046,49 @@ pub(crate) mod tests {
         let mut odd = whole.clone();
         let at = odd.len() - 24 - 1;
         odd[at] = 9;
-        let e = assembly::read_stream(&odd, 2019, Vec::new()).unwrap().blocks.unwrap_err();
+        let e = assembly::read_stream(&odd, 2019, Vec::new())
+            .unwrap()
+            .blocks
+            .unwrap_err();
         assert!(e.contains("block 2 of 2: end: not zero"), "{e}");
         // the framing of another release does not pass for this one
-        let other = assembly::read_stream(&stream(2015, 0, &[block(1, 3, 1, "")], 0), 2019, Vec::new()).unwrap();
+        let other =
+            assembly::read_stream(&stream(2015, 0, &[block(1, 3, 1, "")], 0), 2019, Vec::new())
+                .unwrap();
         assert!(other.blocks.is_err());
     }
 
-    const TURN: [[f64; 4]; 3] = [[0.0, -1.0, 0.0, 1.5], [1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1.0, -2.0]];
-    const TILT: [[f64; 4]; 3] = [[0.6, -0.8, 0.0, 0.25], [0.8, 0.6, 0.0, 3.0], [0.0, 0.0, 1.0, 0.0]];
+    const TURN: [[f64; 4]; 3] = [
+        [0.0, -1.0, 0.0, 1.5],
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, -2.0],
+    ];
+    const TILT: [[f64; 4]; 3] = [
+        [0.6, -0.8, 0.0, 0.25],
+        [0.8, 0.6, 0.0, 3.0],
+        [0.0, 0.0, 1.0, 0.0],
+    ];
 
     fn joined(year: u32) -> Vec<Occurrence> {
-        let blocks = [block(1, 3, 1, ""), block(2, 9, 2, "Stored:2"), block(0, 4, 1, ""), block(1, 12, 2, ""), block(1, 13, 3, "")];
+        let blocks = [
+            block(1, 3, 1, ""),
+            block(2, 9, 2, "Stored:2"),
+            block(0, 4, 1, ""),
+            block(1, 12, 2, ""),
+            block(1, 13, 3, ""),
+        ];
         let doc = assembly::read_stream(&stream(year, 0, &blocks, 0), year, Vec::new()).unwrap();
         let layout = AssemblyLayout::for_year(year).occurrences.unwrap();
         let mut dc = vec![node(1, "90874d63", vec![0; 40])];
-        dc.extend(design_nodes(year, 10, 3, 0, 0x0200_0200, "", Some([-1.0, -2.0, 0.0, 1.0, 2.0, 0.5])));
+        dc.extend(design_nodes(
+            year,
+            10,
+            3,
+            0,
+            0x0200_0200,
+            "",
+            Some([-1.0, -2.0, 0.0, 1.0, 2.0, 0.5]),
+        ));
         dc.extend(design_nodes(year, 20, 9, 1, 0x0000_0300, "Label:2", None));
         dc.extend(design_nodes(year, 30, 4, 2, 0x4000_0200, "", None));
         dc.extend(design_nodes(year, 40, 12, 3, 0x0400_0200, "", None));
@@ -842,46 +1110,139 @@ pub(crate) mod tests {
         let rx = vec![
             placement_node(year, 1, 3, 0, TURN, false),
             placement_node(year, 2, 9, 1, TILT, true),
-            placement_node(year, 3, 4, 2, [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]], false),
-            placement_node(year, 4, 12, 3, [[-1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]], false),
-            placement_node(year, 5, 77, 9, [[2.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]], false),
+            placement_node(
+                year,
+                3,
+                4,
+                2,
+                [
+                    [1.0, 0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0, 0.0],
+                ],
+                false,
+            ),
+            placement_node(
+                year,
+                4,
+                12,
+                3,
+                [
+                    [-1.0, 0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0, 0.0],
+                ],
+                false,
+            ),
+            placement_node(
+                year,
+                5,
+                77,
+                9,
+                [
+                    [2.0, 0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0, 0.0],
+                ],
+                false,
+            ),
         ];
         let browser = vec![
             browser_node(1, 3, "AmPartInstEntry", "Lid shown:1", 7),
             browser_node(2, 9, "AmAssmInstEntry", "Inner shown:2", 11),
             browser_node(3, 12, "AmOtherEntry", "not an occurrence", 7),
         ];
-        join(&doc, doc.blocks.as_ref().unwrap(), &layout, &dc, &rx, &browser)
+        join(
+            &doc,
+            doc.blocks.as_ref().unwrap(),
+            &layout,
+            &dc,
+            &rx,
+            &browser,
+        )
     }
 
     #[test]
     fn occurrences_join_in_each_layout() {
         for year in [2011, 2014, 2015, 2019, 2021, 2023, 2026] {
             let o = joined(year);
-            assert_eq!(o.iter().map(|o| o.id).collect::<Vec<_>>(), [3, 9, 4, 12, 13, 77], "{year}");
+            assert_eq!(
+                o.iter().map(|o| o.id).collect::<Vec<_>>(),
+                [3, 9, 4, 12, 13, 77],
+                "{year}"
+            );
             // the first: a part, turned a quarter about z, 15 mm along x and −20 along z
-            assert_eq!((o[0].name.as_str(), o[0].name_from, &o[0].placed), ("Lid shown:1", NameFrom::Browser, &Placed::Reference(0)), "{year}");
+            assert_eq!(
+                (o[0].name.as_str(), o[0].name_from, &o[0].placed),
+                ("Lid shown:1", NameFrom::Browser, &Placed::Reference(0)),
+                "{year}"
+            );
             assert_eq!(o[0].names.default.as_deref(), Some("Lid:1"));
             let p = o[0].placement.clone().unwrap();
-            assert!(close(p.translation, [15.0, 0.0, -20.0]) && close(p.apply([10.0, 0.0, 0.0]), [15.0, 10.0, -20.0]), "{year}");
-            assert_eq!((o[0].grounded(), o[0].suppressed(), o[0].pattern_element()), (Some(true), Some(false), Some(false)));
-            assert_eq!(o[0].stored_box, Some([[-10.0, -20.0, 0.0], [10.0, 20.0, 5.0]]), "{year}");
+            assert!(
+                close(p.translation, [15.0, 0.0, -20.0])
+                    && close(p.apply([10.0, 0.0, 0.0]), [15.0, 10.0, -20.0]),
+                "{year}"
+            );
+            assert_eq!(
+                (o[0].grounded(), o[0].suppressed(), o[0].pattern_element()),
+                (Some(true), Some(false), Some(false))
+            );
+            assert_eq!(
+                o[0].stored_box,
+                Some([[-10.0, -20.0, 0.0], [10.0, 20.0, 5.0]]),
+                "{year}"
+            );
             // the second: a sub-assembly, suppressed, its node with four more bytes, no box
-            assert_eq!((o[1].name.as_str(), &o[1].placed, o[1].suppressed()), ("Inner shown:2", &Placed::Reference(1), Some(true)), "{year}");
-            assert_eq!((o[1].names.label.as_deref(), o[1].names.block.as_deref()), (Some("Label:2"), Some("Stored:2")));
+            assert_eq!(
+                (o[1].name.as_str(), &o[1].placed, o[1].suppressed()),
+                ("Inner shown:2", &Placed::Reference(1), Some(true)),
+                "{year}"
+            );
+            assert_eq!(
+                (o[1].names.label.as_deref(), o[1].names.block.as_deref()),
+                (Some("Label:2"), Some("Stored:2"))
+            );
             let p = o[1].placement.clone().unwrap();
-            assert!(close(p.rotation[0], [0.6, -0.8, 0.0]) && close(p.translation, [2.5, 30.0, 0.0]), "{year}");
+            assert!(
+                close(p.rotation[0], [0.6, -0.8, 0.0]) && close(p.translation, [2.5, 30.0, 0.0]),
+                "{year}"
+            );
             assert_eq!(o[1].stored_box, None);
             // no document; a mirrored element of a pattern, named by the default rule
-            assert_eq!((&o[2].placed, o[2].name_from, o[2].name.as_str()), (&Placed::NoDocument, NameFrom::None, ""), "{year}");
+            assert_eq!(
+                (&o[2].placed, o[2].name_from, o[2].name.as_str()),
+                (&Placed::NoDocument, NameFrom::None, ""),
+                "{year}"
+            );
             // marked as a weldment's bead occurrence by its record; no other
-            assert_eq!(o.iter().map(|o| o.weld_beads).collect::<Vec<_>>(), [false, false, true, false, false, false], "{year}");
-            assert_eq!((o[3].name.as_str(), o[3].name_from, o[3].pattern), ("Lid:2", NameFrom::Default, Some((60, 2))), "{year}");
-            assert!(o[3].placement.clone().unwrap().mirrored() && o[3].pattern_element() == Some(true));
+            assert_eq!(
+                o.iter().map(|o| o.weld_beads).collect::<Vec<_>>(),
+                [false, false, true, false, false, false],
+                "{year}"
+            );
+            assert_eq!(
+                (o[3].name.as_str(), o[3].name_from, o[3].pattern),
+                ("Lid:2", NameFrom::Default, Some((60, 2))),
+                "{year}"
+            );
+            assert!(
+                o[3].placement.clone().unwrap().mirrored() && o[3].pattern_element() == Some(true)
+            );
             // a block without a placement, and a placement without a block that is not rigid
-            assert!(o[4].placement.clone().unwrap_err().contains("no placement") && o[4].flags.is_none(), "{year}");
-            assert!(matches!(&o[5].placed, Placed::Unknown(why) if why.contains("no block")), "{year}");
-            assert!(o[5].placement.clone().unwrap_err().contains("not rigid"), "{year}");
+            assert!(
+                o[4].placement.clone().unwrap_err().contains("no placement")
+                    && o[4].flags.is_none(),
+                "{year}"
+            );
+            assert!(
+                matches!(&o[5].placed, Placed::Unknown(why) if why.contains("no block")),
+                "{year}"
+            );
+            assert!(
+                o[5].placement.clone().unwrap_err().contains("not rigid"),
+                "{year}"
+            );
         }
     }
 
@@ -891,10 +1252,16 @@ pub(crate) mod tests {
         let ufr = stream(2009, 0, &[block(1, 3, 1, "")], 0);
         let a = read(&crate::assembly::tests::file(2009, &ufr, &[])).unwrap();
         assert_eq!(a.document.blocks.as_ref().unwrap().len(), 1);
-        assert!(a.occurrences.unwrap_err().contains("not decoded for release 2009"));
+        assert!(a
+            .occurrences
+            .unwrap_err()
+            .contains("not decoded for release 2009"));
         let ufr = stream(2007, 0, &[block(1, 3, 1, "")], 0);
         let a = read(&crate::assembly::tests::file(2007, &ufr, &[])).unwrap();
-        assert!(a.occurrences.unwrap_err().contains("not decoded for release 2007"));
+        assert!(a
+            .occurrences
+            .unwrap_err()
+            .contains("not decoded for release 2007"));
         // no segments in the file
         let ufr = stream(2019, 0, &[block(1, 3, 1, "")], 0);
         let a = read(&crate::assembly::tests::file(2019, &ufr, &[])).unwrap();

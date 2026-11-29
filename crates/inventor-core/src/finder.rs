@@ -76,18 +76,31 @@ impl How {
 /// What became of one reference.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
-    Found { path: Path, how: How },
+    Found {
+        path: Path,
+        how: How,
+    },
     /// Several files of that name and none carries the stored internal name (or it could not
     /// be read): the nearest is taken.
-    Ambiguous { chosen: Path, candidates: Vec<Path> },
+    Ambiguous {
+        chosen: Path,
+        candidates: Vec<Path>,
+    },
     /// Not within the reach, but on disk (the wider folder found it); `below`: below the
     /// opened assembly's folder, only not at the stored path.
-    NotReachable { path: Path, below: bool },
+    NotReachable {
+        path: Path,
+        below: bool,
+    },
     /// The assembly keeps the file at a place the folder may not read (`stored`: the stored
     /// path relative to the assembly, or as the file has it when it lies on another drive),
     /// and it is not beside the assembly; whether it exists is not known.
-    Outside { stored: String },
-    Missing { tried: Vec<Path> },
+    Outside {
+        stored: String,
+    },
+    Missing {
+        tried: Vec<Path>,
+    },
 }
 
 impl Outcome {
@@ -210,7 +223,10 @@ fn distance(from: &[String], to: &[String]) -> usize {
 }
 
 fn same(a: &[String], b: &[String]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_lowercase() == y.to_lowercase())
+    a.len() == b.len()
+        && a.iter()
+            .zip(b)
+            .all(|(x, y)| x.to_lowercase() == y.to_lowercase())
 }
 
 /// The outcome of one reference of the assembly at `assembly` in `folder`.
@@ -218,14 +234,20 @@ fn locate(folder: &dyn Folder, assembly: &[String], document: &Document, r: &Ref
     let dir = &assembly[..assembly.len().saturating_sub(1)];
     if let Some(key) = &r.embedded {
         return match document.local_docs.iter().any(|k| k == key) {
-            true => Outcome::Found { path: assembly.to_vec(), how: How::Inside },
+            true => Outcome::Found {
+                path: assembly.to_vec(),
+                how: How::Inside,
+            },
             false => Outcome::Missing { tried: Vec::new() },
         };
     }
     let mut tried = Vec::new();
     if let Some(at) = r.relative.as_ref().and_then(|rel| join(dir, rel)) {
         if let Some(path) = folder.resolve(&at) {
-            return Outcome::Found { path, how: How::StoredPath };
+            return Outcome::Found {
+                path,
+                how: How::StoredPath,
+            };
         }
         tried.push(at);
     }
@@ -247,13 +269,21 @@ fn locate(folder: &dyn Folder, assembly: &[String], document: &Document, r: &Ref
             candidates.push(b.clone());
         }
     }
-    candidates.sort_by(|a, b| distance(dir, a).cmp(&distance(dir, b)).then_with(|| a.cmp(b)));
+    candidates.sort_by(|a, b| {
+        distance(dir, a)
+            .cmp(&distance(dir, b))
+            .then_with(|| a.cmp(b))
+    });
     candidates.dedup();
     match candidates.len() {
         0 => Outcome::Missing { tried },
         1 => {
             let path = candidates.remove(0);
-            let how = if beside.as_ref() == Some(&path) { How::Beside } else { How::ByName };
+            let how = if beside.as_ref() == Some(&path) {
+                How::Beside
+            } else {
+                How::ByName
+            };
             Outcome::Found { path, how }
         }
         n => {
@@ -269,9 +299,15 @@ fn locate(folder: &dyn Folder, assembly: &[String], document: &Document, r: &Ref
             match matching.first() {
                 Some(first) => Outcome::Found {
                     path: (*first).clone(),
-                    how: How::InternalName { candidates: n, matching: matching.len() },
+                    how: How::InternalName {
+                        candidates: n,
+                        matching: matching.len(),
+                    },
                 },
-                None => Outcome::Ambiguous { chosen: candidates[0].clone(), candidates },
+                None => Outcome::Ambiguous {
+                    chosen: candidates[0].clone(),
+                    candidates,
+                },
             }
         }
     }
@@ -286,7 +322,8 @@ fn outside(folder: &dyn Folder, assembly: &[String], r: &Reference) -> Option<St
     }
     let dir = &assembly[..assembly.len().saturating_sub(1)];
     match &r.relative {
-        None => (!r.stored_path.is_empty() && r.stored_path != r.file_name).then(|| r.stored_path.clone()),
+        None => (!r.stored_path.is_empty() && r.stored_path != r.file_name)
+            .then(|| r.stored_path.clone()),
         Some(rel) => match join(dir, rel) {
             Some(at) if folder.reaches(&at) => None,
             _ => Some(rel.join("/")),
@@ -304,13 +341,21 @@ pub fn find(assembly: &[String], folder: &dyn Folder, wider: Option<&dyn Folder>
 /// As [`find`]. `on_read` is given the bytes of each assembly file when it is read (`None`:
 /// it cannot be read), once for each entry of [`Report::assemblies`] and in their order, so
 /// that whoever needs more of the file than its list of references reads it only once.
-pub fn find_with(assembly: &[String], folder: &dyn Folder, wider: Option<&dyn Folder>, on_read: &mut dyn FnMut(Option<&[u8]>)) -> Report {
+pub fn find_with(
+    assembly: &[String],
+    folder: &dyn Folder,
+    wider: Option<&dyn Folder>,
+    on_read: &mut dyn FnMut(Option<&[u8]>),
+) -> Report {
     let top_dir = &assembly[..assembly.len().saturating_sub(1)];
-    let mut report = Report { assemblies: Vec::new() };
+    let mut report = Report {
+        assemblies: Vec::new(),
+    };
     let mut listed: HashMap<String, usize> = HashMap::new();
     let key = |p: &[String]| p.join("/").to_lowercase();
     // (path, the keys of the assemblies above it)
-    let mut todo: Vec<(Path, HashSet<String>, Option<(usize, usize)>)> = vec![(assembly.to_vec(), HashSet::new(), None)];
+    let mut todo: Vec<(Path, HashSet<String>, Option<(usize, usize)>)> =
+        vec![(assembly.to_vec(), HashSet::new(), None)];
     while let Some((path, above, from)) = todo.pop() {
         let k = key(&path);
         if let Some(&i) = listed.get(&k) {
@@ -333,7 +378,10 @@ pub fn find_with(assembly: &[String], folder: &dyn Folder, wider: Option<&dyn Fo
                 if let (Outcome::Missing { .. }, Some(w)) = (&o, wider) {
                     if let Some(found) = locate(w, &path, doc, r).file() {
                         let below = found.starts_with(top_dir);
-                        o = Outcome::NotReachable { path: found.clone(), below };
+                        o = Outcome::NotReachable {
+                            path: found.clone(),
+                            below,
+                        };
                     }
                 }
                 if let (Outcome::Missing { .. }, Some(stored)) = (&o, outside(folder, &path, r)) {
@@ -365,7 +413,13 @@ pub fn find_with(assembly: &[String], folder: &dyn Folder, wider: Option<&dyn Fo
                 next.push((file.clone(), above.clone(), Some((index, i))));
             }
         }
-        report.assemblies.push(Listed { path, document, outcomes, follows: vec![None; n], cycle });
+        report.assemblies.push(Listed {
+            path,
+            document,
+            outcomes,
+            follows: vec![None; n],
+            cycle,
+        });
         // depth first, in list order
         todo.extend(next.into_iter().rev());
     }
@@ -399,7 +453,10 @@ impl Totals {
 }
 
 pub fn totals(report: &Report) -> Totals {
-    let mut t = Totals { assemblies: report.assemblies.len(), ..Totals::default() };
+    let mut t = Totals {
+        assemblies: report.assemblies.len(),
+        ..Totals::default()
+    };
     for a in &report.assemblies {
         if a.document.is_err() {
             t.unread += 1;
@@ -447,7 +504,10 @@ pub struct Disk {
 
 impl Disk {
     pub fn new(root: impl Into<PathBuf>) -> Disk {
-        Disk { root: root.into(), index: std::cell::OnceCell::new() }
+        Disk {
+            root: root.into(),
+            index: std::cell::OnceCell::new(),
+        }
     }
 
     fn index(&self) -> &HashMap<String, Vec<Path>> {
@@ -455,7 +515,9 @@ impl Disk {
             let mut index: HashMap<String, Vec<Path>> = HashMap::new();
             let mut stack: Vec<Path> = vec![Vec::new()];
             while let Some(dir) = stack.pop() {
-                let Ok(entries) = std::fs::read_dir(self.on_disk(&dir)) else { continue };
+                let Ok(entries) = std::fs::read_dir(self.on_disk(&dir)) else {
+                    continue;
+                };
                 for e in entries.flatten() {
                     let name = e.file_name().to_string_lossy().into_owned();
                     let Ok(kind) = e.file_type() else { continue };
@@ -507,7 +569,12 @@ impl Folder for Disk {
     }
 
     fn named(&self, name: &str) -> Option<Vec<Path>> {
-        Some(self.index().get(&name.to_lowercase()).cloned().unwrap_or_default())
+        Some(
+            self.index()
+                .get(&name.to_lowercase())
+                .cloned()
+                .unwrap_or_default(),
+        )
     }
 
     fn read(&self, path: &[String]) -> Option<Vec<u8>> {
@@ -544,7 +611,8 @@ pub struct PluginReach<S: Source> {
 impl<S: Source> PluginReach<S> {
     fn inside<'a>(&self, path: &'a [String]) -> Option<&'a [String]> {
         let rest = path.strip_prefix(self.top.as_slice())?;
-        (!rest.is_empty() && rest.iter().all(|n| !n.is_empty() && n != ".." && n != ".")).then_some(rest)
+        (!rest.is_empty() && rest.iter().all(|n| !n.is_empty() && n != ".." && n != "."))
+            .then_some(rest)
     }
 }
 
@@ -663,7 +731,11 @@ pub const HOST_READ_LIMIT: u64 = (1 << 30) - (16 << 20);
 pub fn plain_path(path: &str) -> bool {
     !path.is_empty()
         && path.split('/').all(|name| {
-            !name.is_empty() && !name.starts_with('.') && !name.chars().any(|c| c.is_control() || matches!(c, '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+            !name.is_empty()
+                && !name.starts_with('.')
+                && !name.chars().any(|c| {
+                    c.is_control() || matches!(c, '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+                })
         })
 }
 
@@ -683,7 +755,14 @@ pub struct HostSource<H: HostFiles> {
 
 impl<H: HostFiles> HostSource<H> {
     pub fn new(host: H, opened: &str, opened_size: u64) -> HostSource<H> {
-        HostSource { host, opened: opened.to_string(), opened_size, limit: HOST_READ_LIMIT, read: std::cell::Cell::new(0), trouble: Default::default() }
+        HostSource {
+            host,
+            opened: opened.to_string(),
+            opened_size,
+            limit: HOST_READ_LIMIT,
+            read: std::cell::Cell::new(0),
+            trouble: Default::default(),
+        }
     }
 
     /// As [`HostSource::new`] with another limit for all files together (tests).
@@ -787,7 +866,10 @@ pub fn project_root(file: &FsPath, top: Option<&FsPath>) -> PathBuf {
     let mut dir = Some(folder.as_path());
     while let Some(d) = dir {
         let has_ipj = std::fs::read_dir(d)
-            .map(|es| es.flatten().any(|e| lower(&e.file_name()).ends_with(".ipj") && e.path().is_file()))
+            .map(|es| {
+                es.flatten()
+                    .any(|e| lower(&e.file_name()).ends_with(".ipj") && e.path().is_file())
+            })
             .unwrap_or(false);
         if has_ipj {
             return d.to_path_buf();
@@ -821,11 +903,20 @@ mod tests {
     impl Folder for Files {
         fn resolve(&self, path: &[String]) -> Option<Path> {
             let want = path.join("/").to_lowercase();
-            self.0.keys().find(|k| k.to_lowercase() == want).map(|k| names(k))
+            self.0
+                .keys()
+                .find(|k| k.to_lowercase() == want)
+                .map(|k| names(k))
         }
         fn named(&self, name: &str) -> Option<Vec<Path>> {
             let want = name.to_lowercase();
-            Some(self.0.keys().filter(|k| k.rsplit('/').next().unwrap().to_lowercase() == want).map(|k| names(k)).collect())
+            Some(
+                self.0
+                    .keys()
+                    .filter(|k| k.rsplit('/').next().unwrap().to_lowercase() == want)
+                    .map(|k| names(k))
+                    .collect(),
+            )
         }
         fn read(&self, path: &[String]) -> Option<Vec<u8>> {
             self.0.get(&path.join("/")).cloned()
@@ -837,7 +928,10 @@ mod tests {
 
     impl Source for Host<'_> {
         fn resolve(&self, path: &str) -> Option<String> {
-            assert!(!path.split('/').any(|n| n == ".."), "the host refuses {path}");
+            assert!(
+                !path.split('/').any(|n| n == ".."),
+                "the host refuses {path}"
+            );
             let full = format!("{}{path}", self.1);
             if self.0 .0.contains_key(&full) {
                 return Some(path.to_string());
@@ -847,7 +941,10 @@ mod tests {
                 .0
                  .0
                 .keys()
-                .filter(|k| k.rsplit_once('/').map_or("", |(f, _)| f) == folder && k.rsplit('/').next().unwrap().to_lowercase() == file.to_lowercase())
+                .filter(|k| {
+                    k.rsplit_once('/').map_or("", |(f, _)| f) == folder
+                        && k.rsplit('/').next().unwrap().to_lowercase() == file.to_lowercase()
+                })
                 .collect();
             match hits.as_slice() {
                 [one] => Some(one[self.1.len()..].to_string()),
@@ -858,7 +955,10 @@ mod tests {
             self.0 .0.get(&format!("{}{path}", self.1)).cloned()
         }
         fn size(&self, path: &str) -> Option<u64> {
-            self.0 .0.get(&format!("{}{path}", self.1)).map(|d| d.len() as u64)
+            self.0
+                 .0
+                .get(&format!("{}{path}", self.1))
+                .map(|d| d.len() as u64)
         }
     }
 
@@ -894,7 +994,10 @@ mod tests {
             2022,
             12,
             "C:\\W\\proj\\asm\\sub\\inner.iam",
-            &[entry("C:\\W\\proj\\asm\\lid.ipt", 10), entry("C:\\W\\proj\\asm\\top.iam", 1)],
+            &[
+                entry("C:\\W\\proj\\asm\\lid.ipt", 10),
+                entry("C:\\W\\proj\\asm\\top.iam", 1),
+            ],
             0,
         );
         f.add("proj/asm/sub/inner.iam", file(2022, &inner, &[]));
@@ -914,9 +1017,18 @@ mod tests {
                 let at = match o {
                     Outcome::Found { path, how } => format!("{} {}", path.join("/"), how.text()),
                     Outcome::Ambiguous { chosen, .. } => chosen.join("/"),
-                    Outcome::NotReachable { path, below } => format!("{} below={below}", path.join("/")),
+                    Outcome::NotReachable { path, below } => {
+                        format!("{} below={below}", path.join("/"))
+                    }
                     Outcome::Outside { stored } => format!("stored {stored}"),
-                    Outcome::Missing { tried } => format!("tried {}", tried.iter().map(|t| t.join("/")).collect::<Vec<_>>().join(",")),
+                    Outcome::Missing { tried } => format!(
+                        "tried {}",
+                        tried
+                            .iter()
+                            .map(|t| t.join("/"))
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    ),
                 };
                 (o.name().to_string(), at)
             })
@@ -934,7 +1046,10 @@ mod tests {
             ("found", "proj/asm/sub/inner.iam by stored path"),
             ("missing", "tried proj/asm/gone.ipt"),
             ("found", "proj/asm/moved/nut.ipt by name"),
-            ("found", "proj/lib/pin.ipt by internal name among 2 files of that name"),
+            (
+                "found",
+                "proj/lib/pin.ipt by internal name among 2 files of that name",
+            ),
             ("ambiguous", "proj/asm/a/washer.ipt"),
         ];
         assert_eq!(got, want.map(|(a, b)| (a.to_string(), b.to_string())));
@@ -943,19 +1058,30 @@ mod tests {
         assert_eq!(r.assemblies[0].follows[2], Some(1));
         assert_eq!(r.assemblies[1].cycle, [false, true]);
         let t = totals(&r);
-        assert_eq!((t.references, t.found, t.ambiguous, t.missing, t.cycles), (9, 7, 1, 1, 1));
+        assert_eq!(
+            (t.references, t.found, t.ambiguous, t.missing, t.cycles),
+            (9, 7, 1, 1, 1)
+        );
         assert!(!t.complete());
         let doc = r.assemblies[0].document.as_ref().unwrap();
         let (code, text) = loss(&doc.references[3], &r.assemblies[0].outcomes[3]).unwrap();
         assert_eq!(code, "part-not-found");
         assert!(text.contains("gone.ipt"), "{text}");
-        assert_eq!(loss(&doc.references[6], &r.assemblies[0].outcomes[6]).unwrap().0, "part-ambiguous");
+        assert_eq!(
+            loss(&doc.references[6], &r.assemblies[0].outcomes[6])
+                .unwrap()
+                .0,
+            "part-ambiguous"
+        );
     }
 
     #[test]
     fn plugin_reach_against_a_stand_in() {
         let f = project();
-        let reach = PluginReach { source: Host(&f, "proj/asm/".into()), top: names("proj/asm") };
+        let reach = PluginReach {
+            source: Host(&f, "proj/asm/".into()),
+            top: names("proj/asm"),
+        };
         let r = find(&names("proj/asm/top.iam"), &reach, Some(&f));
         let got = outcomes(&r);
         let want = [
@@ -969,9 +1095,20 @@ mod tests {
         ];
         assert_eq!(got, want.map(|(a, b)| (a.to_string(), b.to_string())));
         // the sub-assembly's reference up to asm/lid.ipt stays below the folder: found
-        assert_eq!(r.assemblies[1].outcomes[0], Outcome::Found { path: names("proj/asm/lid.ipt"), how: How::StoredPath });
+        assert_eq!(
+            r.assemblies[1].outcomes[0],
+            Outcome::Found {
+                path: names("proj/asm/lid.ipt"),
+                how: How::StoredPath
+            }
+        );
         let doc = r.assemblies[0].document.as_ref().unwrap();
-        assert_eq!(loss(&doc.references[1], &r.assemblies[0].outcomes[1]).unwrap().0, "part-not-reachable");
+        assert_eq!(
+            loss(&doc.references[1], &r.assemblies[0].outcomes[1])
+                .unwrap()
+                .0,
+            "part-not-reachable"
+        );
         // a file not found says nothing of dots; one whose name starts with a dot says the
         // plugin cannot read such a file (the host refuses the name, so it is never asked)
         let (code, text) = loss(&doc.references[3], &r.assemblies[0].outcomes[3]).unwrap();
@@ -981,23 +1118,45 @@ mod tests {
         dotted.file_name = ".5 inch bearing.ipt".into();
         let (code, text) = loss(&dotted, &r.assemblies[0].outcomes[3]).unwrap();
         assert_eq!(code, "part-not-found");
-        assert!(text.contains("cannot read a file whose name starts with a dot"), "{text}");
+        assert!(
+            text.contains("cannot read a file whose name starts with a dot"),
+            "{text}"
+        );
     }
 
     #[test]
     fn plugin_reach_folders_exact_file_names_any_case() {
         let mut f = Files::default();
-        let top = ufrxdoc(2022, 1, "C:\\W\\top.iam", &[entry("C:\\W\\Sub\\A.IPT", 2), entry("C:\\W\\sub\\b.ipt", 3), entry("C:\\Other\\c.ipt", 4)], 0);
+        let top = ufrxdoc(
+            2022,
+            1,
+            "C:\\W\\top.iam",
+            &[
+                entry("C:\\W\\Sub\\A.IPT", 2),
+                entry("C:\\W\\sub\\b.ipt", 3),
+                entry("C:\\Other\\c.ipt", 4),
+            ],
+            0,
+        );
         f.add("top.iam", file(2022, &top, &[]));
         f.add("sub/a.ipt", part(2));
         f.add("sub/b.ipt", part(3));
         f.add("c.ipt", part(4));
-        let reach = PluginReach { source: Host(&f, String::new()), top: Vec::new() };
+        let reach = PluginReach {
+            source: Host(&f, String::new()),
+            top: Vec::new(),
+        };
         let r = find(&names("top.iam"), &reach, None);
         let got: Vec<_> = outcomes(&r).into_iter().map(|(a, _)| a).collect();
         // `Sub` is not `sub`: not found; `b.ipt` found; `c.ipt` lies above its stored folder, but beside
         assert_eq!(got, ["missing", "found", "found"]);
-        assert_eq!(r.assemblies[0].outcomes[2], Outcome::Found { path: names("c.ipt"), how: How::Beside });
+        assert_eq!(
+            r.assemblies[0].outcomes[2],
+            Outcome::Found {
+                path: names("c.ipt"),
+                how: How::Beside
+            }
+        );
     }
 
     #[test]
@@ -1007,7 +1166,11 @@ mod tests {
             2022,
             1,
             "C:\\W\\top.iam",
-            &[entry("**C:\\W\\top.iam*LocalDocs*xK*in.ipt", 2), entry("**C:\\W\\top.iam*LocalDocs*xGone*out.ipt", 3), entry("C:\\W\\bad.iam", 4)],
+            &[
+                entry("**C:\\W\\top.iam*LocalDocs*xK*in.ipt", 2),
+                entry("**C:\\W\\top.iam*LocalDocs*xGone*out.ipt", 3),
+                entry("C:\\W\\bad.iam", 4),
+            ],
             0,
         );
         f.add("top.iam", file(2022, &top, &[("LocalDocs/xK", b"x")]));
@@ -1015,7 +1178,11 @@ mod tests {
         let r = find(&names("top.iam"), &f, None);
         let got: Vec<_> = outcomes(&r).into_iter().map(|(a, _)| a).collect();
         assert_eq!(got, ["found", "missing", "found"]);
-        assert!(r.assemblies[1].document.as_ref().unwrap_err().contains("compound file"));
+        assert!(r.assemblies[1]
+            .document
+            .as_ref()
+            .unwrap_err()
+            .contains("compound file"));
         let t = totals(&r);
         assert_eq!((t.unread, t.complete()), (1, false));
     }
@@ -1031,20 +1198,37 @@ mod tests {
 
     impl<'a> StrictHost<'a> {
         fn new(files: &'a Files, dir: &str) -> Self {
-            StrictHost { files, dir: dir.to_string(), asked: Default::default() }
+            StrictHost {
+                files,
+                dir: dir.to_string(),
+                asked: Default::default(),
+            }
         }
 
         fn at(&self, call: &str, path: &str) -> String {
             self.asked.borrow_mut().push(format!("{call} {path}"));
-            assert!(path.is_empty() || !path.starts_with('/') && path.split('/').all(|n| !n.is_empty() && n != ".." && n != "." && !n.contains('\\')), "the host refuses {path:?} and ends the import");
-            format!("{}{}", self.dir, if path.is_empty() { "top.iam" } else { path })
+            assert!(
+                path.is_empty()
+                    || !path.starts_with('/')
+                        && path
+                            .split('/')
+                            .all(|n| !n.is_empty() && n != ".." && n != "." && !n.contains('\\')),
+                "the host refuses {path:?} and ends the import"
+            );
+            format!(
+                "{}{}",
+                self.dir,
+                if path.is_empty() { "top.iam" } else { path }
+            )
         }
     }
 
     impl HostFiles for StrictHost<'_> {
         fn resolve(&self, path: &str) -> Result<Option<String>, String> {
             let full = self.at("resolve", path);
-            Ok(Host(self.files, String::new()).resolve(&full).map(|p| p[self.dir.len()..].to_string()))
+            Ok(Host(self.files, String::new())
+                .resolve(&full)
+                .map(|p| p[self.dir.len()..].to_string()))
         }
         fn size(&self, path: &str) -> Result<Option<u64>, String> {
             let full = self.at("size", path);
@@ -1052,8 +1236,14 @@ mod tests {
         }
         fn read(&self, path: &str, offset: u64, len: u32) -> Result<Vec<u8>, String> {
             let full = self.at("read", path);
-            assert!((1..=HOST_CHUNK).contains(&len), "a chunk is 1 byte to 1 MiB");
-            let data = self.files.0.get(&full).unwrap_or_else(|| panic!("reading {path:?}, which is not there, ends the import"));
+            assert!(
+                (1..=HOST_CHUNK).contains(&len),
+                "a chunk is 1 byte to 1 MiB"
+            );
+            let data =
+                self.files.0.get(&full).unwrap_or_else(|| {
+                    panic!("reading {path:?}, which is not there, ends the import")
+                });
             let from = (offset as usize).min(data.len());
             Ok(data[from..(from + len as usize).min(data.len())].to_vec())
         }
@@ -1065,27 +1255,61 @@ mod tests {
         let host = StrictHost::new(&f, "proj/asm/");
         let source = HostSource::new(host, "top.iam", f.0["proj/asm/top.iam"].len() as u64);
         // a path that leaves the folder, an absolute one, one with a backslash or a drive: never asked
-        for bad in ["../parts/screw.ipt", "sub/../lid.ipt", "/etc/passwd", "./lid.ipt", "sub//inner.iam", "C:/W/lid.ipt", "sub\\inner.iam", "", ".5 inch bearing.ipt", "sub/.188Spacer.ipt", ".hidden/lid.ipt"] {
+        for bad in [
+            "../parts/screw.ipt",
+            "sub/../lid.ipt",
+            "/etc/passwd",
+            "./lid.ipt",
+            "sub//inner.iam",
+            "C:/W/lid.ipt",
+            "sub\\inner.iam",
+            "",
+            ".5 inch bearing.ipt",
+            "sub/.188Spacer.ipt",
+            ".hidden/lid.ipt",
+        ] {
             assert_eq!(source.resolve(bad), None, "{bad}");
             assert_eq!(source.size(bad), None, "{bad}");
             assert_eq!(source.read(bad), None, "{bad}");
         }
-        assert!(source.host.asked.borrow().is_empty(), "{:?}", source.host.asked.borrow());
+        assert!(
+            source.host.asked.borrow().is_empty(),
+            "{:?}",
+            source.host.asked.borrow()
+        );
         // a file that is not there: its size is asked, it is never read
         assert_eq!(source.read("gone.ipt"), None);
         assert_eq!(*source.host.asked.borrow(), ["size gone.ipt"]);
         // the case rule: the file's name in any case, as the folder spells it; folders exact
         assert_eq!(source.resolve("LID.IPT"), Some("lid.ipt".to_string()));
         assert_eq!(source.resolve("Sub/inner.iam"), None);
-        assert_eq!(source.resolve("sub/INNER.iam"), Some("sub/inner.iam".to_string()));
+        assert_eq!(
+            source.resolve("sub/INNER.iam"),
+            Some("sub/inner.iam".to_string())
+        );
         // read under the spelling the folder does not have: not there for `size`, not read
         assert_eq!(source.read("LID.IPT"), None);
-        assert_eq!(source.read("lid.ipt").as_deref(), f.0.get("proj/asm/lid.ipt").map(Vec::as_slice));
+        assert_eq!(
+            source.read("lid.ipt").as_deref(),
+            f.0.get("proj/asm/lid.ipt").map(Vec::as_slice)
+        );
         // the opened file is read as "", without a question
         source.host.asked.borrow_mut().clear();
         assert_eq!(source.resolve("top.iam"), Some("top.iam".to_string()));
-        assert_eq!(source.read("top.iam").as_deref(), f.0.get("proj/asm/top.iam").map(Vec::as_slice));
-        assert!(source.host.asked.borrow().iter().all(|call| call == "read "), "{:?}", source.host.asked.borrow());
+        assert_eq!(
+            source.read("top.iam").as_deref(),
+            f.0.get("proj/asm/top.iam").map(Vec::as_slice)
+        );
+        assert!(
+            source
+                .host
+                .asked
+                .borrow()
+                .iter()
+                .all(|call| call == "read "),
+            "{:?}",
+            source.host.asked.borrow()
+        );
         assert!(source.trouble().is_empty());
     }
 
@@ -1093,9 +1317,14 @@ mod tests {
     fn the_plugin_finds_and_reads_each_file_once() {
         let f = project();
         let top = f.0["proj/asm/top.iam"].len() as u64;
-        let reach = PluginReach { source: HostSource::new(StrictHost::new(&f, "proj/asm/"), "top.iam", top), top: Vec::new() };
+        let reach = PluginReach {
+            source: HostSource::new(StrictHost::new(&f, "proj/asm/"), "top.iam", top),
+            top: Vec::new(),
+        };
         let mut read = Vec::new();
-        let r = find_with(&names("top.iam"), &reach, None, &mut |data| read.push(data.map(<[u8]>::len)));
+        let r = find_with(&names("top.iam"), &reach, None, &mut |data| {
+            read.push(data.map(<[u8]>::len))
+        });
         let got = outcomes(&r);
         let want = [
             ("found", "lid.ipt by stored path"),
@@ -1108,7 +1337,13 @@ mod tests {
         ];
         assert_eq!(got, want.map(|(a, b)| (a.to_string(), b.to_string())));
         // both assemblies were handed to the reader of the occurrences, in the report's order
-        assert_eq!(read, [Some(top as usize), Some(f.0["proj/asm/sub/inner.iam"].len())]);
+        assert_eq!(
+            read,
+            [
+                Some(top as usize),
+                Some(f.0["proj/asm/sub/inner.iam"].len())
+            ]
+        );
         // no file is read twice, none that is not there, and no path above the folder is asked
         let asked = reach.source.host.asked.borrow().clone();
         let reads: Vec<&String> = asked.iter().filter(|c| c.starts_with("read ")).collect();
@@ -1134,7 +1369,11 @@ mod tests {
         // 300 more would pass the limit: not read, and said
         assert_eq!(source.read("a.ipt"), None);
         assert_eq!(source.bytes_read(), 800);
-        assert!(source.trouble()[0].starts_with("a.ipt: not read, the import would read more than"), "{:?}", source.trouble());
+        assert!(
+            source.trouble()[0].starts_with("a.ipt: not read, the import would read more than"),
+            "{:?}",
+            source.trouble()
+        );
         assert!(!source.host.asked.borrow().iter().any(|c| c == "read a.ipt"));
     }
 

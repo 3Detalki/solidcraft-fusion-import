@@ -10,7 +10,7 @@ pub const CONFIRMED: [u32; 3] = [2019, 2022, 2024];
 const CONTENT_PAD: [(u32, usize); 2] = [(FIRST_YEAR, 0), (2024, 4)]; // "C": extra bytes inside header A
 const HEADER_PAD: [(u32, usize); 3] = [(FIRST_YEAR, 0), (2019, 4), (2021, 8)]; // "H": bytes after header A in header B
 const NODE_TAIL: [(u32, bool); 2] = [(FIRST_YEAR, false), (2015, true)]; // property tail after each node
-// what follows the points of an ellipse or spline of a sketch: one list, or a count with two lists when it is 1
+                                                                         // what follows the points of an ellipse or spline of a sketch: one list, or a count with two lists when it is 1
 const CURVE_COUNTED: [(u32, bool); 2] = [(FIRST_YEAR, false), (2020, true)];
 
 /// The stored solid (FORMAT.md section 6): millimetres per stored unit, as its header says.
@@ -33,8 +33,13 @@ const BODY_NODE_OLD_SHIFT: usize = 4;
 /// The `index`, the kind byte and the body's identifier of a node that describes a body of
 /// the stored solid, given as its bytes; `None` when the node is too short.
 pub fn body_descriptor(node: &[u8]) -> Option<(u32, u8, i32)> {
-    let shift = if node.len() == BODY_NODE_LEN_OLD { BODY_NODE_OLD_SHIFT } else { 0 };
-    let four = |at: usize| -> Option<[u8; 4]> { node.get(at + shift..at + shift + 4)?.try_into().ok() };
+    let shift = if node.len() == BODY_NODE_LEN_OLD {
+        BODY_NODE_OLD_SHIFT
+    } else {
+        0
+    };
+    let four =
+        |at: usize| -> Option<[u8; 4]> { node.get(at + shift..at + shift + 4)?.try_into().ok() };
     Some((
         u32::from_le_bytes(four(BODY_INDEX_AT)?),
         *node.get(BODY_KIND_AT + shift)?,
@@ -118,8 +123,11 @@ pub enum EmptyListAt {
 // (first year that has the value, value), as for parts but from the first release seen
 const STAMP_MARK: [(u32, u16); 2] = [(0, 0x8000), (2012, 0x4000)];
 const OWN_GAP: [(u32, usize); 2] = [(0, 2), (2009, 4)];
-const EMPTY_LIST: [(u32, EmptyListAt); 3] =
-    [(0, EmptyListAt::After22), (2015, EmptyListAt::After54), (2022, EmptyListAt::AfterStamp)];
+const EMPTY_LIST: [(u32, EmptyListAt); 3] = [
+    (0, EmptyListAt::After22),
+    (2015, EmptyListAt::After54),
+    (2022, EmptyListAt::AfterStamp),
+];
 
 /// The first release whose blocks after the list of references are decoded (FORMAT.md
 /// section 8, "After the list"); release 2007 frames their sections another way.
@@ -169,7 +177,11 @@ const BLOCK_HEAD: [(u32, BlockHead); 4] = [
     (2017, BlockHead::Short { extra: 2 }),
     (2022, BlockHead::Flags),
 ];
-const BLOCK_END: [(u32, BlockEnd); 3] = [(0, BlockEnd::Zeros(2)), (2015, BlockEnd::Zeros(3)), (2022, BlockEnd::Named)];
+const BLOCK_END: [(u32, BlockEnd); 3] = [
+    (0, BlockEnd::Zeros(2)),
+    (2015, BlockEnd::Zeros(3)),
+    (2022, BlockEnd::Named),
+];
 
 /// The size of a value in a block's sections, by its key.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -328,7 +340,9 @@ pub struct FeatureItemLayout {
 
 impl FeatureItemLayout {
     pub fn for_year(year: u32) -> FeatureItemLayout {
-        FeatureItemLayout { content_pad: pick(&CONTENT_PAD, year) }
+        FeatureItemLayout {
+            content_pad: pick(&CONTENT_PAD, year),
+        }
     }
 
     /// Length of header A.
@@ -438,15 +452,33 @@ mod tests {
 
     #[test]
     fn block_and_occurrence_layout_by_release() {
-        let b = |y| AssemblyLayout::for_year(y).blocks.map(|b| (b.lead, b.other_head, b.head, b.end));
+        let b = |y| {
+            AssemblyLayout::for_year(y)
+                .blocks
+                .map(|b| (b.lead, b.other_head, b.head, b.end))
+        };
         assert_eq!(b(2007), None);
-        assert_eq!(b(2014), Some((false, 20, BlockHead::Short { extra: 0 }, BlockEnd::Zeros(2))));
-        assert_eq!(b(2015), Some((true, 20, BlockHead::Short { extra: 1 }, BlockEnd::Zeros(3))));
-        assert_eq!(b(2016), Some((true, 24, BlockHead::Short { extra: 1 }, BlockEnd::Zeros(3))));
-        assert_eq!(b(2021), Some((true, 24, BlockHead::Short { extra: 2 }, BlockEnd::Zeros(3))));
+        assert_eq!(
+            b(2014),
+            Some((false, 20, BlockHead::Short { extra: 0 }, BlockEnd::Zeros(2)))
+        );
+        assert_eq!(
+            b(2015),
+            Some((true, 20, BlockHead::Short { extra: 1 }, BlockEnd::Zeros(3)))
+        );
+        assert_eq!(
+            b(2016),
+            Some((true, 24, BlockHead::Short { extra: 1 }, BlockEnd::Zeros(3)))
+        );
+        assert_eq!(
+            b(2021),
+            Some((true, 24, BlockHead::Short { extra: 2 }, BlockEnd::Zeros(3)))
+        );
         assert_eq!(b(2022), Some((true, 24, BlockHead::Flags, BlockEnd::Named)));
         let o = |y| {
-            AssemblyLayout::for_year(y).occurrences.map(|o| (o.content_pad, o.placement_id_back, o.placement_index_back))
+            AssemblyLayout::for_year(y)
+                .occurrences
+                .map(|o| (o.content_pad, o.placement_id_back, o.placement_index_back))
         };
         assert_eq!(o(2009), None);
         assert_eq!(o(2014), Some((0, 8, None)));
