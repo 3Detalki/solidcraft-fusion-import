@@ -2723,5 +2723,89 @@
    },
    "seconds": 506
   }
+ },
+ {
+  "run": 60,
+  "date": "2026-11-30",
+  "time": "22:27",
+  "commit": "f693110",
+  "change": "a hole names the point that stays when SolidCraft 0.52.0 merges two",
+  "parts": 17716,
+  "exact": 7104,
+  "within_tolerance": 67,
+  "import_only": 4954,
+  "differs": 3984,
+  "no_reference": 787,
+  "no_solid": 768,
+  "other": 52,
+  "distinct_parts": 11978,
+  "distinct_exact": 4417,
+  "percent": {
+   "exact": 40.1,
+   "within_tolerance": 0.38,
+   "import_only": 27.96,
+   "differs": 22.49,
+   "no_reference": 4.44,
+   "no_solid": 4.34,
+   "other": 0.29,
+   "distinct_exact": 36.88,
+   "plugin_history": 40.44
+  },
+  "plugin": {
+   "history": 7165,
+   "import_only": 4943,
+   "exact_body": 3998,
+   "history_unchecked": 1525,
+   "sketches_only": 32,
+   "not_known": 53,
+   "exact_but_exact_body": 32
+  },
+  "solidcraft": "0.52.0",
+  "assemblies": {
+   "assemblies": 8304,
+   "exact": 5581,
+   "incomplete": 1626,
+   "differs": 5,
+   "no_reference": 1038,
+   "timeout": 11,
+   "error": 43,
+   "percent": {
+    "exact": 67.21,
+    "incomplete": 19.58,
+    "differs": 0.06,
+    "no_reference": 12.5,
+    "timeout": 0.13,
+    "error": 0.52
+   },
+   "occurrences": {
+    "read": 260537,
+    "placed": 226324,
+    "suppressed": 146,
+    "left_out": 33639,
+    "left_out_by_reason": {
+     "part-no-solid": 20240,
+     "part-not-found": 10272,
+     "occurrence-no-document": 2423,
+     "occurrence-over-placements": 471,
+     "part-solid-refused": 173,
+     "document-inside": 25,
+     "occurrence-no-placement": 20,
+     "weld-beads-not-placed": 15
+    }
+   },
+   "bodies": {
+    "expected": 528434,
+    "measured": 299105,
+    "placement_only": 225690,
+    "not_compared": 3671
+   },
+   "constraints": {
+    "read": 239313,
+    "written": 64073,
+    "refused": 12674,
+    "not_imported": 162566
+   },
+   "seconds": 509
+  }
  }
 ]
