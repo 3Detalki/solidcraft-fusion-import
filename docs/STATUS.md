@@ -4,15 +4,15 @@ Replaced after every full corpus run. The numbers of every run are in `docs/resu
 [RESULTS.md](RESULTS.md)), the plan in `docs/roadmap.json` ([ROADMAP.md](ROADMAP.md)), lessons in
 [WORKING-NOTES.md](WORKING-NOTES.md); a new task starts from [TASK-BRIEF.md](TASK-BRIEF.md).
 
-Last update: 2026-11-28, run 57 on SolidCraft 0.50.0, after its timeout retries.
+Last update: 2026-11-30, run 58 on SolidCraft 0.52.0, after its timeout retries.
 
 ## Where it stands
 
 | | Files | Result |
 |---|---|---|
-| Parts (`.ipt`) | 17716 | 7069 exact, 72 within tolerance, 4941 import only, 3973 differ, 829 no reference, 768 no solid, 1 rebuild failed, 25 timeout, 38 error |
-| The plugin would give | | 7135 history, 4930 import only, 4005 exact body, 1547 history unchecked, 33 sketches only, 66 not known |
-| Assemblies (`.iam`) | 8304 | 5562 exact, 1651 incomplete, 5 differ, 1038 no reference, 5 timeout, 43 error |
+| Parts (`.ipt`) | 17716 | 7096 exact, 67 within tolerance, 4951 import only, 3990 differ, 784 no reference, 768 no solid, 1 rebuild failed, 21 timeout, 38 error |
+| The plugin would give | | 7165 history, 4941 import only, 3996 exact body, 1522 history unchecked, 31 sketches only, 61 not known |
+| Assemblies (`.iam`) | 8304 | 5581 exact, 1626 incomplete, 5 differ, 1038 no reference, 11 timeout, 43 error |
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the
@@ -27,27 +27,28 @@ the solids that assembly features changed, the weld beads, the assembly's own wo
 
 ## Now
 
-The milestone "Release pipeline" of `docs/roadmap.json`: `python3 tools/release.py verify` on run
-57, the steps before the repository goes public, release 0.1.0
-(`docs/RELEASING.md`). After it, the milestones in the roadmap's order.
+Release 0.2.0 for SolidCraft 0.52.0 (`docs/RELEASING.md`). After it, the milestone "Parts: more
+exact history" of `docs/roadmap.json` and the ones after it in the roadmap's order.
 
 ## What blocks the most
 
-Read the current lists at the top of `out/check-report.md`; in run 57:
+Read the current lists at the top of `out/check-report.md`; in run 58:
 
-- **Parts that are not exact** (loss codes by parts): `sketch-face` 3195, `projection` 3175,
-  `constraint-kind` 3056, `param-formula` 2858, `feature-error` 2749, `feature-kind` 2627
+- **Parts that are not exact** (loss codes by parts): `sketch-face` 3186, `projection` 3175,
+  `constraint-kind` 3055, `param-formula` 2850, `feature-error` 2750, `feature-kind` 2634
   (sheet metal, surface features, loft kinds, emboss, coil, rib, face draft: stage 6),
-  `feature-refused` 1238 (SolidCraft's limits on fillets and chamfers), `feature-aside` 1102,
-  `constraint-mismatch` 964, `extrude-extent` 952.
+  `feature-refused` 1227 (SolidCraft's limits on fillets and chamfers), `feature-aside` 1094,
+  `constraint-mismatch` 970, `extrude-extent` 941.
 - **No reference** (why the stored solid is not carried over): SolidCraft reads it as an open
-  body 182, leaves faces out 177 or turns them over 55 (SolidCraft's defects; repro files
+  body 163, leaves faces out 154 or turns them over 52 (SolidCraft's defects; repro files
   exist); face without edge loop 144; transform not identity 104; solid body not in the stream
   95; elliptical cone 70; spline surface kinds (`cyl_spl_sur` 31, `VBL_SURF` 21, edge or vertex
   off the surface 28); malformed tvertex 25; lump with several shells 16.
-- **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1284, `part-not-found`
-  529, part not measured by SolidCraft 456 (not compared), `part-solid-refused` 102,
-  `occurrence-no-document` 90.
+- **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1281, `part-not-found`
+  530, part not measured by SolidCraft 413 (not compared), `occurrence-no-document` 90,
+  `part-solid-refused` 68.
+- **Time**: 11 assemblies and 21 parts get no result in 300 s after two retries (run 57: 5 and
+  25).
 
 ## Waiting for SolidCraft
 

@@ -2555,5 +2555,89 @@
    },
    "seconds": 16455
   }
+ },
+ {
+  "run": 58,
+  "date": "2026-11-30",
+  "time": "20:31",
+  "commit": "8e381c7",
+  "change": "SolidCraft 0.52.0 (solidcraft/75): sketch points keep their ids, the new wording of a conflict between grounded parts",
+  "parts": 17716,
+  "exact": 7096,
+  "within_tolerance": 67,
+  "import_only": 4951,
+  "differs": 3990,
+  "no_reference": 784,
+  "no_solid": 768,
+  "other": 60,
+  "distinct_parts": 11978,
+  "distinct_exact": 4412,
+  "percent": {
+   "exact": 40.05,
+   "within_tolerance": 0.38,
+   "import_only": 27.95,
+   "differs": 22.52,
+   "no_reference": 4.43,
+   "no_solid": 4.34,
+   "other": 0.34,
+   "distinct_exact": 36.83,
+   "plugin_history": 40.44
+  },
+  "plugin": {
+   "history": 7165,
+   "import_only": 4941,
+   "exact_body": 3996,
+   "history_unchecked": 1522,
+   "sketches_only": 31,
+   "not_known": 61,
+   "exact_but_exact_body": 32
+  },
+  "solidcraft": "0.52.0",
+  "assemblies": {
+   "assemblies": 8304,
+   "exact": 5581,
+   "incomplete": 1626,
+   "differs": 5,
+   "no_reference": 1038,
+   "timeout": 11,
+   "error": 43,
+   "percent": {
+    "exact": 67.21,
+    "incomplete": 19.58,
+    "differs": 0.06,
+    "no_reference": 12.5,
+    "timeout": 0.13,
+    "error": 0.52
+   },
+   "occurrences": {
+    "read": 261243,
+    "placed": 226993,
+    "suppressed": 146,
+    "left_out": 33676,
+    "left_out_by_reason": {
+     "part-no-solid": 20268,
+     "part-not-found": 10278,
+     "occurrence-no-document": 2423,
+     "occurrence-over-placements": 471,
+     "part-solid-refused": 176,
+     "document-inside": 25,
+     "occurrence-no-placement": 20,
+     "weld-beads-not-placed": 15
+    }
+   },
+   "bodies": {
+    "expected": 528434,
+    "measured": 299105,
+    "placement_only": 225690,
+    "not_compared": 3671
+   },
+   "constraints": {
+    "read": 240173,
+    "written": 64073,
+    "refused": 13233,
+    "not_imported": 162867
+   },
+   "seconds": 16362
+  }
  }
 ]
