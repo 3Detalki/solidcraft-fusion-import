@@ -4,14 +4,14 @@ Replaced after every full corpus run. The numbers of every run are in `docs/resu
 [RESULTS.md](RESULTS.md)), the plan in `docs/roadmap.json` ([ROADMAP.md](ROADMAP.md)), lessons in
 [WORKING-NOTES.md](WORKING-NOTES.md); a new task starts from [TASK-BRIEF.md](TASK-BRIEF.md).
 
-Last update: 2026-11-30, run 58 on SolidCraft 0.52.0, after its timeout retries.
+Last update: 2026-11-30, run 59 on SolidCraft 0.52.0 (run 58 again on the formatted code).
 
 ## Where it stands
 
 | | Files | Result |
 |---|---|---|
-| Parts (`.ipt`) | 17716 | 7096 exact, 67 within tolerance, 4951 import only, 3990 differ, 784 no reference, 768 no solid, 1 rebuild failed, 21 timeout, 38 error |
-| The plugin would give | | 7165 history, 4941 import only, 3996 exact body, 1522 history unchecked, 31 sketches only, 61 not known |
+| Parts (`.ipt`) | 17716 | 7096 exact, 67 within tolerance, 4954 import only, 3992 differ, 786 no reference, 768 no solid, 1 rebuild failed, 14 timeout, 38 error |
+| The plugin would give | | 7165 history, 4941 import only, 3997 exact body, 1522 history unchecked, 32 sketches only, 59 not known |
 | Assemblies (`.iam`) | 8304 | 5581 exact, 1626 incomplete, 5 differ, 1038 no reference, 11 timeout, 43 error |
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
@@ -32,7 +32,7 @@ exact history" of `docs/roadmap.json` and the ones after it in the roadmap's ord
 
 ## What blocks the most
 
-Read the current lists at the top of `out/check-report.md`; in run 58:
+Read the current lists at the top of `out/check-report.md`; in run 58 (run 59 has the same but for the timeouts):
 
 - **Parts that are not exact** (loss codes by parts): `sketch-face` 3186, `projection` 3175,
   `constraint-kind` 3055, `param-formula` 2850, `feature-error` 2750, `feature-kind` 2634
@@ -47,8 +47,7 @@ Read the current lists at the top of `out/check-report.md`; in run 58:
 - **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1281, `part-not-found`
   530, part not measured by SolidCraft 413 (not compared), `occurrence-no-document` 90,
   `part-solid-refused` 68.
-- **Time**: 11 assemblies and 21 parts get no result in 300 s after two retries (run 57: 5 and
-  25).
+- **Time**: 11 assemblies and 14 parts get no result in 300 s (run 57: 5 and 25).
 
 ## Waiting for SolidCraft
 

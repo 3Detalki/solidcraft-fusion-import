@@ -3,9 +3,9 @@
 
 How the importer does on the test corpus, measured after every full run.
 
-## Latest: run 58, 30 November 2026
+## Latest: run 59, 30 November 2026
 
-SolidCraft 0.52.0 (solidcraft/75): sketch points keep their ids, the new wording of a conflict between grounded parts.
+The Rust code formatted with rustfmt (layout only); the same results as run 58.
 
 ### Parts (.ipt)
 
@@ -13,15 +13,15 @@ SolidCraft 0.52.0 (solidcraft/75): sketch points keep their ids, the new wording
 
 | Result | Parts | Share |
 |---|---:|---:|
-| **Correct** | **12882** | **72.7 %** |
+| **Correct** | **12885** | **72.7 %** |
 | &emsp;Exact | 7096 | 40.1 % |
 | &emsp;Within tolerance | 67 | 0.4 % |
-| &emsp;Import only | 4951 | 27.9 % |
+| &emsp;Import only | 4954 | 28.0 % |
 | &emsp;No solid in the file | 768 | 4.3 % |
-| **Differs (exact solid, no history)** | **3990** | **22.5 %** |
-| **Unchecked or failed** | **844** | **4.8 %** |
-| &emsp;No reference | 784 | 4.4 % |
-| &emsp;Other | 60 | 0.3 % |
+| **Differs (exact solid, no history)** | **3992** | **22.5 %** |
+| **Unchecked or failed** | **839** | **4.7 %** |
+| &emsp;No reference | 786 | 4.4 % |
+| &emsp;Other | 53 | 0.3 % |
 
 Counted by file name instead (11978 distinct parts, each exact only when every copy is): 4412 exact (36.8 %).
 
@@ -39,11 +39,11 @@ Counted by file name instead (11978 distinct parts, each exact only when every c
 | &emsp;Timeout | 11 | 0.1 % |
 | &emsp;Error | 43 | 0.5 % |
 
-Occurrences: 261243 read, 226993 placed, 146 suppressed (not placed, as Inventor shows them), 33676 left out; the most by reason: `part-no-solid` 20268, `part-not-found` 10278, `occurrence-no-document` 2423, `occurrence-over-placements` 471, `part-solid-refused` 176, `document-inside` 25, `occurrence-no-placement` 20, `weld-beads-not-placed` 15.
+Occurrences: 260537 read, 226324 placed, 146 suppressed (not placed, as Inventor shows them), 33639 left out; the most by reason: `part-no-solid` 20240, `part-not-found` 10272, `occurrence-no-document` 2423, `occurrence-over-placements` 471, `part-solid-refused` 173, `document-inside` 25, `occurrence-no-placement` 20, `weld-beads-not-placed` 15.
 
 Placed bodies: 528434; 299105 measured, 225690 placement only, 3671 not compared.
 
-Constraints: 240173 read, 64073 written, 13233 refused by SolidCraft, 162867 not imported.
+Constraints: 239313 read, 64073 written, 12674 refused by SolidCraft, 162566 not imported.
 
 ## All runs
 
@@ -53,6 +53,7 @@ Newest first. Shares of all parts in that run.
 
 | Run | Date | Parts | Correct | Exact | Import only | Differs | No reference | No solid | Other | Plugin gives history |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 59 | 2026-11-30 | 17716 | **72.7 %** | 40.1 % | 28.0 % | 22.5 % | 4.4 % | 4.3 % | 0.3 % | 40.4 % |
 | 58 | 2026-11-30 | 17716 | **72.7 %** | 40.1 % | 27.9 % | 22.5 % | 4.4 % | 4.3 % | 0.3 % | 40.4 % |
 | 57 | 2026-11-28 | 17716 | **72.5 %** | 39.9 % | 27.9 % | 22.4 % | 4.7 % | 4.3 % | 0.4 % | 40.3 % |
 | 56 | 2026-11-27 | 17716 | **70.0 %** | 38.4 % | 27.0 % | 21.2 % | 8.4 % | 4.2 % | 0.3 % | 38.8 % |
@@ -120,6 +121,7 @@ Newest first. Shares of all assemblies in that run; runs without a row measured 
 
 | Run | Date | Assemblies | Exact | Incomplete | Differs | No reference | Timeout | Error | Occurrences placed | Bodies measured | Constraints written | Plugin exact |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 59 | 2026-11-30 | 8304 | **67.2 %** | 19.6 % | 0.1 % | 12.5 % | 0.1 % | 0.5 % | 226324 of 260537 | 299105 of 528434 | 64073 of 239313 | – |
 | 58 | 2026-11-30 | 8304 | **67.2 %** | 19.6 % | 0.1 % | 12.5 % | 0.1 % | 0.5 % | 226993 of 261243 | 299105 of 528434 | 64073 of 240173 | – |
 | 57 | 2026-11-28 | 8304 | **67.0 %** | 19.9 % | 0.1 % | 12.5 % | 0.1 % | 0.5 % | 227241 of 261522 | 306841 of 529877 | 68263 of 240554 | – |
 | 56 | 2026-11-27 | 8304 | **63.6 %** | 19.1 % | 0.1 % | 16.7 % | 0.1 % | 0.5 % | 206573 of 259716 | 281044 of 490869 | 56013 of 238512 | – |
@@ -140,6 +142,7 @@ Newest first. Shares of all assemblies in that run; runs without a row measured 
 
 ## What changed
 
+- **Run 59** (`009de48`): the Rust code formatted with rustfmt (layout only); the same results as run 58
 - **Run 58** (`8e381c7`): SolidCraft 0.52.0 (solidcraft/75): sketch points keep their ids, the new wording of a conflict between grounded parts
 - **Run 57** (`8e06014`): SolidCraft 0.50.0 (solidcraft/69); the stored solid of releases 2008 to 2013 read; the tool renamed inventor2sc
 - **Run 56** (`a6772c1`): a design over the open limit keeps its refused parts
