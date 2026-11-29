@@ -1,7 +1,7 @@
 {
   "id": "inventor-import",
   "name": "Inventor Import",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Opens Inventor parts (.ipt) and assemblies (.iam). A part's feature history is kept when it rebuilds the part exactly; otherwise you get the exact solid, with sketches and parameters. An assembly's parts follow the same rule.",
   "capabilities": ["formats@0.2", "evaluate@0.2"],
   "runtime": {
