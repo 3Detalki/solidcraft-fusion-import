@@ -34,6 +34,7 @@ import argparse, collections, datetime, html, json, os, re, subprocess, sys, tim
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import record_run                          # the verdict groups and the share format
+import svgpng                              # the PNG beside each chart of docs/img
 from check import VERDICTS, KIND, anchor, copy_button, COPY_JS, COPY_CSS, THEME, FAVICON
 
 ROOT = record_run.ROOT
@@ -357,6 +358,9 @@ def roadmap_views(rm, roadmap_path):
 
 def write_roadmap_views(rm, roadmap_path):
     for target, text in roadmap_views(rm, roadmap_path).items():
+        if target.endswith('.svg'):
+            svgpng.write_svg(target, text)                 # and docs/img/roadmap.png beside it
+            continue
         os.makedirs(os.path.dirname(target), exist_ok=True)
         tmp = f'{target}.{os.getpid()}.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:

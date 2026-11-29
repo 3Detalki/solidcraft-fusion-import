@@ -19,9 +19,11 @@ record (check-assemblies.run.json) names the same importer binary and SolidCraft
 parts' report. A run without the block did not measure them (runs 1 to 41: parts only); it is
 not a run with none. A report of a sample (--sample, --assembly-sample) is not recorded into
 docs/. --docs DIR writes results.json, RESULTS.md and img/status.svg there instead (a scratch
-record; the progress page then goes beside the report).
+record; the progress page then goes beside the report). docs/img/status.png is rendered beside
+the chart (tools/svgpng.py).
 """
 import argparse, collections, datetime, json, os, subprocess, sys
+import svgpng                               # the PNG beside each chart of docs/img
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "docs", "results.json")
@@ -267,8 +269,7 @@ def render(runs):
     out.append(MEANING)
     open(TABLE, "w").write("".join(out))
     if runs:
-        os.makedirs(os.path.dirname(CHART), exist_ok=True)
-        open(CHART, "w").write(chart(runs[-1], next((x for x in reversed(runs) if "assemblies" in x), None)))
+        svgpng.write_svg(CHART, chart(runs[-1], next((x for x in reversed(runs) if "assemblies" in x), None)))
 
 
 # The README's picture: the last run as one bar per kind of file, in three groups as the user sees
