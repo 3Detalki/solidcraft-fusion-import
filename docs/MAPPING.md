@@ -1226,7 +1226,7 @@ the feature works on is the one the file had, and the point lies on an edge of i
   Where several pairs of faces fit (a cut that ends on a neighbouring cut), the pair whose
   distances are what the parameters give is taken.
 - The surfaces of F₁ and F₂ must be planes, circular cylinders or cones, spheres or ring
-  tori; with a spline surface, an elliptical cylinder or a self-cutting torus the edge is
+  tori; with a spline surface, an elliptical cylinder or cone or a self-cutting torus the edge is
   not located. Neither is it when the two faces are tangent where they meet (`Pillow Ball
   Bushing.ipt`: a round between a cylinder and a ball of the same radius).
 - No such face (a later feature removed it, the feature's result was only kept as copies, or
@@ -1299,7 +1299,7 @@ out there (`pick::face_point`):
   counts too), which only makes the rule stricter.
 - Of the points that count, the one farthest from the edges is taken: the middle of a
   round cap, half-way across a ring or a strip.
-- No point: a face on an elliptical cylinder or a self-cutting torus (no nearest-point
+- No point: a face on an elliptical cylinder or cone or a self-cutting torus (no nearest-point
   rule), a face without edges, a face too thin or too tangled for the places tried.
 
 The point is on the face the file means only while the body SolidCraft has built is the
@@ -1974,8 +1974,9 @@ Reading rules:
 - **Anything that cannot be carried over exactly makes the whole part "no reference"**, with a
   list of what was in the way; no partial STEP is written. The reasons are named after the
   record: any record name met where a surface,
-  curve or topology record is expected, `cone-surface (elliptical cone)` (sine ≠ 0 with a ratio other than 1: STEP has no such
-  surface; 65 parts), `transform (not identity)`,
+  curve or topology record is expected, `cone-surface (elliptical cone: a face beyond its
+  apex)` (a face on the other half of the double cone than the net written for it, below;
+  not seen in the corpus), `transform (not identity)`,
   `wire`, `subshell`, `face without surface`, `unknown tag XX`, and `malformed <record>`
   when a record does not have the fields FORMAT.md lists.
 - A solid body with a face of a surface body (`sides` = `0A`) or with a coedge that has no
@@ -2158,6 +2159,7 @@ the face's middle (WORKING-NOTES); the 5 "near" have edges off their faces (tole
 | `cone-surface`, sine 0 | `CYLINDRICAL_SURFACE`, placement (centre, axis, major), radius \|major\| |
 | `cone-surface`, sine 0, ratio ≠ 1 | `SURFACE_OF_LINEAR_EXTRUSION(ellipse, VECTOR(axis, 1))` with the `ELLIPSE` of the cross-section written as for an `ellipse-curve` (normal = axis). Its STEP normal (tangent of the ellipse × axis) points away from the axis, so same_sense follows the rule of the cylinder. All 61 corpus parts this brought in (13 distinct) import closed and whole |
 | `cone-surface`, sine ≠ 0 | `CONICAL_SURFACE` with radius \|major\| and half angle atan \|sine / cosine\|; its placement axis is `axis` when sine / cosine > 0 and −`axis` otherwise (a STEP cone widens along its axis) |
+| `cone-surface`, sine ≠ 0, ratio ≠ 1 | STEP has no elliptical cone: the rational `B_SPLINE_SURFACE_WITH_KNOTS` that is exactly the surface (`step::elliptical_cone`), written as a `spline-surface` with weights. Around (u, closed): the cross-section ellipse at height h, a cos t · major + b sin t · (axis × major) with a = s(h) · \|major\| and b = ratio · a (s(h) of FORMAT.md), as four quarter arcs of degree 2 counter-clockwise about `axis` from t₀: 9 points, at t₀ + kπ/2 on the ellipse (weight 1) and between them at t₀ + π/4 + kπ/2 √2 times as far out (weight √½), knots 0 to 4 (multiplicities 3, 2, 2, 2, 3). t₀ is the first of π/64, 2π/64, ..., 31π/64 that keeps half a degree (in t, modulo a quarter turn) from every vertex of the faces on the surface, else the clearest of them (`step::net_start`): never on the ellipse's axes, where SolidCraft 0.52.0 left a face of `beak_lower.ipt` out ("pcurves failed ... knot multiplicity"; the same net started 1e-9 rad off the axes, or anywhere else tried, read whole; the half degree from the vertices is a precaution, not measured). Along (v): degree 1 from h₀ to h₁, knots h₀, h₁. h₀ and h₁ are the lowest and highest heights over the axis of the vertices and the three points inside each edge of every face on that surface, each widened by a quarter of their distance plus a thousandth of \|major\|, but towards the apex by at most half the way there, and to the apex itself (a row of 9 equal points) when a face reaches it (s ≤ 0 within rounding). ∂u × ∂v points away from the axis, so same_sense follows the rule of the cone. A face beyond the apex (s < −1e-9 at a point of its edges): reason `cone-surface (elliptical cone: a face beyond its apex)`. Read by SolidCraft 0.52.0 exactly (WORKING-NOTES "Reading our STEP") |
 | `sphere-surface` | `SPHERICAL_SURFACE`, placement (centre, pole, u) after "Frame of a sphere", radius \|radius\| |
 | `spline-surface` | `B_SPLINE_SURFACE_WITH_KNOTS(degree u, degree v, points, .UNSPECIFIED., closed u, closed v, .F., multiplicities u, multiplicities v, knots u, knots v, .UNSPECIFIED.)`: the points × 10 as one list per u (each along v), the stored knots with the full multiplicities (degree + 1 at both ends), closed = stored closed or periodic. With weights the complex entity `(BOUNDED_SURFACE() B_SPLINE_SURFACE(..) B_SPLINE_SURFACE_WITH_KNOTS(..) GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_SURFACE(weights, as the points) REPRESENTATION_ITEM('') SURFACE())`. No seam edges and no pcurves are written |
 | `torus-surface`, \|minor\| ≤ major | `TOROIDAL_SURFACE`, placement (centre, axis, u), radii major and \|minor\| |
@@ -2176,6 +2178,13 @@ Checked by hand (SolidCraft's measurement of the written STEP against the formul
 | `Detachable Piece3.ipt` | closed hollow frame, flat faces only: outer shell 19392000, void 16592280 (own sum over the faces of each shell) | outer − void | 2799720 (SolidCraft 2799719.99999998) |
 | `Frame TP-150.ipt` | the same kind: 4040592 − 1904400 | outer − void | 2136192 (SolidCraft 2136192.00000001) |
 | unit test `hollow_solid` | cube of 10 with a hollow cube of 4 | 10³ − 4³ | 936 (SolidCraft 936.0, area 696) |
+
+Elliptical cones (SolidCraft 0.52.0): the hand-made frusta and halves of WORKING-NOTES
+"Reading our STEP" measure as their formulas to 14 digits. On the corpus parts with such faces
+SolidCraft's area of the STEP equals the area Inventor stored in the file (Design Tracking
+Properties id 59) within 1.8e-9 on `Fan Cover Mold_Fan Cover_IN8_1_1`, `_IN7_1_1`,
+`_SA1_SSLFK5MY` and `_SA2_SSLFK5MY` of every release (tolerance 0 or 0.0011 mm) and within
+6.3e-6 on `_CR_1`, `_IN1_1_1`, `_CV_Base` and `_CV_1` (approximated faces, tolerance 0.026 mm).
 
 Helix surfaces (SolidCraft 0.45.0), solids built from `helix::curve` and
 `helix::surface` with flat ends in planes through the axis. A flat region in such a plane
@@ -2315,7 +2324,7 @@ times the distance of the edge from the face, taken at a few points evenly along
 its own STEP export writes its largest gap as u. So the writer does the same:
 
 - d = the largest distance found between an edge and a face it bounds (`Solid::edge_off`,
-  mm). On a plane, cylinder, cone, elliptical cylinder, sphere and torus the distance of a
+  mm). On a plane, cylinder, cone, elliptical cylinder or cone, sphere and torus the distance of a
   point is exact or first order (`Surface::distance`); points: the edge's ends, 32 even
   pieces, and for a spline edge the quarters of each knot span inside the edge (at most 32
   spans, evenly chosen: a spline through points of the true curve is on the faces at its
@@ -2410,7 +2419,7 @@ second. The rule:
 - Which faces: every loop is a closed run of edges that does not go round the axis (its angle
   about the axis, followed along the loop, comes back to where it started), and one loop
   reaches round more than 2π (with a hair of 1e-9 for rounding). Bands round the axis (a loop
-  of one turn, a circle), faces with a vertex loop, elliptical cylinders, tori and spline
+  of one turn, a circle), faces with a vertex loop, elliptical cylinders and cones, tori and spline
   surfaces stay as they are, and so does every face of exactly one turn or less.
 - Where: in the angle about the axis, measured from the stored surface's reference direction,
   at a + k·π for every k inside the face. a is the first of 0, π/64, 2π/64, ... that keeps half a

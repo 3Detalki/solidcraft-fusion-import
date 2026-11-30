@@ -194,9 +194,11 @@ pub enum Surface {
     },
     /// Cylinder (`sine` 0) or cone. At height h above `centre` along `axis` the radius is
     /// `radius` + h · sine / cosine. The surface normal points away from the axis when
-    /// `cosine` > 0, towards it otherwise. `ratio` is 1 for a circular cross-section; a
-    /// cylinder can have another one: its cross-section is then the ellipse with the
-    /// half-axes `radius` along `major` and `ratio` · `radius` along `axis` × `major`.
+    /// `cosine` > 0, towards it otherwise. `ratio` is 1 for a circular cross-section; with
+    /// another one the cross-section at `centre` is the ellipse with the half-axes `radius`
+    /// along `major` and `ratio` · `radius` along `axis` × `major`, and at height h that
+    /// ellipse scaled about the axis by [`Surface::scale`] (an elliptical cone: every point
+    /// on a line through its apex).
     Cone {
         centre: V3,
         axis: V3,
@@ -230,9 +232,24 @@ pub enum Surface {
 }
 
 impl Surface {
+    /// Of a cone: how much its cross-section at height `h` above `centre` along `axis` is
+    /// larger than the one at `centre` (1 on a cylinder, 0 at the apex, below 0 beyond it).
+    /// 1 for every other surface.
+    pub fn scale(&self, h: f64) -> f64 {
+        match *self {
+            Surface::Cone {
+                radius,
+                sine,
+                cosine,
+                ..
+            } => 1.0 + h * sine / cosine / radius.abs(),
+            _ => 1.0,
+        }
+    }
+
     /// How far (mm) the point `p` lies from the surface, for the surfaces given by numbers;
-    /// `None` for a spline surface (see [`SplineSurface::nearest`]). An elliptical cylinder
-    /// gets the first-order distance (its equation over the length of its gradient).
+    /// `None` for a spline surface (see [`SplineSurface::nearest`]). An elliptical cylinder or
+    /// cone gets the first-order distance (its equation over the length of its gradient).
     pub fn distance(&self, p: V3) -> Option<f64> {
         let hypot = |a: f64, b: f64| (a * a + b * b).sqrt();
         match *self {
@@ -250,13 +267,23 @@ impl Surface {
                 let h = dot(d, axis);
                 let across = sub(d, mul(axis, h));
                 if ratio != 1.0 {
+                    // the ellipse at height h: half-axes a and b, both times s
                     let (x, y) = (
                         dot(across, major),
                         dot(across, crate::geom::cross(axis, major)),
                     );
-                    let (a, b) = (radius.abs(), (radius * ratio).abs());
-                    let value = (x / a).powi(2) + (y / b).powi(2) - 1.0;
-                    let slope = 2.0 * hypot(x / (a * a), y / (b * b));
+                    let s = self.scale(h);
+                    let (a, b) = (radius.abs() * s, (radius * ratio).abs() * s);
+                    if !(a > 0.0 && b > 0.0) {
+                        // at or beyond the apex (the reader takes no face there): its distance
+                        let apex = -radius.abs() * cosine / sine;
+                        return Some(hypot(hypot(x, y), h - apex));
+                    }
+                    let (fx, fy) = (x / a, y / b);
+                    let value = fx * fx + fy * fy - 1.0;
+                    // the gradient of value in (x, y, h); along h through the scale
+                    let k = sine / cosine / radius.abs() / s;
+                    let slope = 2.0 * hypot(hypot(fx / a, fy / b), (value + 1.0) * k);
                     return Some(if slope > 0.0 {
                         value.abs() / slope
                     } else {
@@ -632,6 +659,12 @@ enum Tag {
     Made(FaceName),
     Matched(u32, u32),
 }
+
+/// How far beyond its apex a face on an elliptical cone may reach, as the scale of the
+/// cross-section there against the one at the surface's centre ([`Surface::scale`]): further
+/// is the other half of the double cone, which the net written for it does not hold
+/// (docs/MAPPING.md, `cone-surface (elliptical cone: a face beyond its apex)`).
+pub const BEYOND_APEX: f64 = -1e-9;
 
 /// The final bodies of a part. Lengths are mm.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -2181,10 +2214,6 @@ impl<'a> Reader<'a> {
                 if ratio <= 0.0 {
                     return self.stop("malformed cone-surface");
                 }
-                // STEP has an elliptical cylinder (an ellipse swept along a line), no such cone
-                if !round && sine.abs() >= 1e-14 {
-                    return self.stop("cone-surface (elliptical cone)");
-                }
                 Surface::Cone {
                     centre: mul(centre, MM),
                     axis,
@@ -2436,9 +2465,28 @@ impl<'a> Reader<'a> {
         if let Some(index) = surface {
             let surface = &self.out.surfaces[index];
             let mut off: f64 = 0.0;
+            // an elliptical cone is written as a net on one side of its apex (docs/MAPPING.md):
+            // the smallest scale of its cross-section the face reaches
+            let apex = match *surface {
+                Surface::Cone {
+                    centre,
+                    axis,
+                    ratio,
+                    sine,
+                    ..
+                } if ratio != 1.0 && sine != 0.0 => Some((centre, axis)),
+                _ => None,
+            };
+            let mut least = f64::INFINITY;
             if !matches!(surface, Surface::Spline(_)) {
                 for l in &loops {
-                    let Loop::Edges(uses) = l else { continue };
+                    let Loop::Edges(uses) = l else {
+                        if let (Loop::Vertex(v), Some((centre, axis))) = (l, apex) {
+                            let h = dot(sub(self.out.points[*v], centre), axis);
+                            least = least.min(surface.scale(h));
+                        }
+                        continue;
+                    };
                     for &(e, _) in uses {
                         let edge = &self.out.edges[e];
                         let ends = [self.out.points[edge.start], self.out.points[edge.end]];
@@ -2448,11 +2496,18 @@ impl<'a> Reader<'a> {
                             .chain(self.edge_span_points(e))
                         {
                             off = off.max(surface.distance(p).unwrap_or(0.0));
+                            if let Some((centre, axis)) = apex {
+                                least = least.min(surface.scale(dot(sub(p, centre), axis)));
+                            }
                         }
                     }
                 }
             }
-            if off.is_finite() {
+            if apex.is_some() && !(least >= BEYOND_APEX) {
+                self.reasons
+                    .insert("cone-surface (elliptical cone: a face beyond its apex)".into());
+                failed = true;
+            } else if off.is_finite() {
                 self.out.edge_off = self.out.edge_off.max(off);
             }
         }
@@ -5417,11 +5472,11 @@ mod tests {
             f.extend_from_slice(&[0x0b; 5]);
             on_surface(&["cone", "surface"], f)
         };
-        // read: only the missing loop is in the way
+        // read: only the missing loop is in the way (an elliptical cone is written as a net)
         assert_eq!(cone(1.0, 0.0), ["face without edge loop"]);
         assert_eq!(cone(0.5, 0.0), ["face without edge loop"]);
         assert_eq!(cone(1.0, 0.6), ["face without edge loop"]);
-        assert_eq!(cone(0.5, 0.6), ["cone-surface (elliptical cone)"]);
+        assert_eq!(cone(0.5, 0.6), ["face without edge loop"]);
         assert_eq!(cone(-0.5, 0.0), ["malformed cone-surface"]);
     }
 
@@ -6079,6 +6134,32 @@ mod tests {
         };
         near(oval.distance([4.0, 0.0, 3.0]), 0.0);
         assert!((oval.distance([0.0, 2.001, 0.0]).unwrap() - 0.001).abs() < 1e-6);
+        // an elliptical cone, half-axes 4 and 2 at its centre, the major one growing by 1/2
+        // per unit of height: at height 2 the cross-section is 1.25 times as large
+        let slope = 0.5f64;
+        let length = (1.0 + slope * slope).sqrt();
+        let oval_cone = Surface::Cone {
+            centre: [0.0; 3],
+            axis: z,
+            major: x,
+            radius: 4.0,
+            ratio: 0.5,
+            sine: slope / length,
+            cosine: 1.0 / length,
+        };
+        near(Some(oval_cone.scale(2.0)), 1.25);
+        near(Some(oval_cone.scale(-8.0)), 0.0);
+        near(oval_cone.distance([5.0, 0.0, 2.0]), 0.0);
+        near(oval_cone.distance([0.0, 2.5, 2.0]), 0.0);
+        near(oval_cone.distance([3.0, 0.0, -2.0]), 0.0);
+        // the minor half-axis grows by 1/4 per unit: across it the surface leans by that
+        let off = oval_cone.distance([0.0, 2.501, 2.0]).unwrap();
+        assert!(
+            (off - 0.001 / (1.0f64 + 0.0625).sqrt()).abs() < 1e-6,
+            "{off}"
+        );
+        // at the apex and beyond it: the distance from the apex
+        near(oval_cone.distance([0.0, 3.0, -12.0]), 5.0);
         near(
             Surface::Sphere {
                 centre: [1.0, 1.0, 1.0],

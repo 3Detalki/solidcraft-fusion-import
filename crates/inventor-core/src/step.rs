@@ -306,6 +306,199 @@ impl Writer {
     }
 }
 
+/// What the faces on one elliptical cone reach: the lowest and highest height above its
+/// centre along its axis of their vertices and the points inside their edges, and the angles
+/// of their vertices about the axis (as [`ellipse_angle`] gives them).
+#[derive(Debug, Clone, PartialEq)]
+struct ConeFaces {
+    low: f64,
+    high: f64,
+    angles: Vec<f64>,
+}
+
+/// Where `p` lies round the elliptical cone `surface`: the angle t of the point of its
+/// cross-section ellipse a cos t · major + b sin t · (axis × major) towards which `p` lies.
+/// `None` at the apex and for any other surface.
+fn ellipse_angle(surface: &Surface, p: V3) -> Option<f64> {
+    let Surface::Cone {
+        centre,
+        axis,
+        major,
+        radius,
+        ratio,
+        ..
+    } = *surface
+    else {
+        return None;
+    };
+    let d = sub(p, centre);
+    let s = surface.scale(dot(d, axis));
+    if !(s > 1e-9) {
+        return None;
+    }
+    let x = dot(d, major) / (radius.abs() * s);
+    let y = dot(d, cross(axis, major)) / (radius.abs() * ratio * s);
+    Some(y.atan2(x))
+}
+
+/// For every elliptical cone (a cone-surface with sine ≠ 0 and ratio ≠ 1) that faces lie on,
+/// what they reach.
+fn cone_faces(solid: &Solid) -> HashMap<usize, ConeFaces> {
+    let mut out: HashMap<usize, ConeFaces> = HashMap::new();
+    for face in &solid.faces {
+        let surface = &solid.surfaces[face.surface];
+        let Surface::Cone {
+            centre,
+            axis,
+            ratio,
+            sine,
+            ..
+        } = *surface
+        else {
+            continue;
+        };
+        if ratio == 1.0 || sine == 0.0 {
+            continue;
+        }
+        let reach = out.entry(face.surface).or_insert(ConeFaces {
+            low: f64::INFINITY,
+            high: f64::NEG_INFINITY,
+            angles: Vec::new(),
+        });
+        let mut along = |p: V3, vertex: bool| {
+            let h = dot(sub(p, centre), axis);
+            reach.low = reach.low.min(h);
+            reach.high = reach.high.max(h);
+            if vertex {
+                reach.angles.extend(ellipse_angle(surface, p));
+            }
+        };
+        for l in &face.loops {
+            match l {
+                Loop::Vertex(v) => along(solid.points[*v], true),
+                Loop::Edges(uses) => {
+                    for &(e, _) in uses {
+                        let edge = &solid.edges[e];
+                        along(solid.points[edge.start], true);
+                        along(solid.points[edge.end], true);
+                        for &p in &solid.inner[e] {
+                            along(p, false);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out.retain(|_, reach| reach.low <= reach.high);
+    out
+}
+
+/// Where the net of an elliptical cone starts round its axis ([`ellipse_angle`]): its four
+/// quarter arcs meet at this angle and every quarter turn on from it. Not on the ellipse's
+/// axes (SolidCraft 0.52.0 left a face out, "knot multiplicity", when the arcs met there), and
+/// half a degree clear of every vertex of its faces: the first of π/64, 2π/64, ... that is;
+/// none is: the clearest.
+fn net_start(angles: &[f64]) -> f64 {
+    let quarter = std::f64::consts::FRAC_PI_2;
+    let clear = |start: f64| {
+        angles
+            .iter()
+            .map(|&t| {
+                let off = (t - start).rem_euclid(quarter);
+                off.min(quarter - off)
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    let starts = (1..32).map(|k| k as f64 * std::f64::consts::PI / 64.0);
+    let wanted = 0.5f64.to_radians();
+    starts
+        .clone()
+        .find(|&start| clear(start) >= wanted)
+        .unwrap_or_else(|| {
+            starts.fold(quarter / 2.0, |best, start| {
+                if clear(start) > clear(best) {
+                    start
+                } else {
+                    best
+                }
+            })
+        })
+}
+
+/// The elliptical cone `surface` as an exact rational B-spline net (docs/MAPPING.md "The
+/// stored solid as STEP") for the faces that reach `reach`: around, the cross-section ellipse
+/// as four quarter arcs of degree 2 (9 points, weights 1 and √½) from [`net_start`],
+/// counter-clockwise about the axis; along the axis degree 1, from the lowest height to the
+/// highest widened by a quarter of their distance (and a thousandth of the radius) on both
+/// sides, but towards the apex by at most half the way there, and to the apex itself when a
+/// face reaches it (a row of 9 equal points). Its normal ∂u × ∂v points away from the axis, as
+/// a cone's in STEP, so it is `forward` when the stored one does (cosine > 0). `None` for any
+/// other surface.
+fn elliptical_cone(surface: &Surface, reach: &ConeFaces) -> Option<SplineSurface> {
+    let Surface::Cone {
+        centre,
+        axis,
+        major,
+        radius,
+        ratio,
+        sine,
+        cosine,
+    } = *surface
+    else {
+        return None;
+    };
+    let (low, high) = (reach.low, reach.high);
+    if ratio == 1.0 || sine == 0.0 || !(low <= high) {
+        return None;
+    }
+    // the apex, where the cross-section shrinks to a point; the faces lie on one side of it
+    let apex = -radius.abs() * cosine / sine;
+    let more = 0.25 * (high - low) + 1e-3 * radius.abs();
+    let (low, high) = if apex <= 0.0 {
+        let towards = (low - more).max(apex + 0.5 * (low - apex)).max(apex);
+        (towards, high + more)
+    } else {
+        let towards = (high + more).min(apex - 0.5 * (apex - high)).min(apex);
+        (low - more, towards)
+    };
+    let x = mul(major, radius.abs());
+    let y = mul(cross(axis, major), radius.abs() * ratio);
+    // the ends of the arcs on the ellipse, the points between at the corners of the
+    // parallelogram around each arc (√2 out, half-way)
+    let start = net_start(&reach.angles);
+    let mut corners: Vec<(f64, f64)> = (0..8)
+        .map(|i| {
+            let t = start + i as f64 * std::f64::consts::FRAC_PI_4;
+            let out = if i % 2 == 1 { 2f64.sqrt() } else { 1.0 };
+            (out * t.cos(), out * t.sin())
+        })
+        .collect();
+    corners.push(corners[0]);
+    let half = 0.5f64.sqrt();
+    let mut points = Vec::new();
+    let mut weights = Vec::new();
+    for (i, (a, b)) in corners.into_iter().enumerate() {
+        for h in [low, high] {
+            let s = surface.scale(h);
+            let across = add(mul(x, a * s), mul(y, b * s));
+            points.push(add(add(centre, mul(axis, h)), across));
+            weights.push(if i % 2 == 1 { half } else { 1.0 });
+        }
+    }
+    Some(SplineSurface {
+        degree: [2, 1],
+        knots: [vec![0.0, 1.0, 2.0, 3.0, 4.0], vec![low, high]],
+        multiplicities: [vec![3, 2, 2, 2, 3], vec![2, 2]],
+        count: [9, 2],
+        points,
+        weights: Some(weights),
+        closed: [true, false],
+        forward: cosine > 0.0,
+        tolerance: 0.0,
+        search: [0; 2],
+    })
+}
+
 /// What lies on a sphere: points on the edges of its faces, and for every loop a direction
 /// from the centre it runs around (the normal of a whole circle, else towards the middle of
 /// the loop's points).
@@ -982,6 +1175,12 @@ pub fn write(solid: &Solid, name: &str) -> String {
     let mut items = vec![origin];
     // a sphere is the same surface whatever its frame: turn it away from the edges
     let mut written = solid.surfaces.clone();
+    // STEP has no elliptical cone: an exact rational net over the heights its faces reach
+    for (index, reach) in cone_faces(solid) {
+        if let Some(net) = elliptical_cone(&solid.surfaces[index], &reach) {
+            written[index] = Surface::Spline(net);
+        }
+    }
     for (index, points) in sphere_points(solid) {
         if let Surface::Sphere {
             centre,
@@ -1258,6 +1457,163 @@ mod tests {
              GEOMETRIC_REPRESENTATION_ITEM()RATIONAL_B_SPLINE_CURVE((1.,0.5,0.5,1.))\
              REPRESENTATION_ITEM(''));"
         );
+    }
+
+    /// An elliptical cone about the axis through (1, 2, 3) along z: half-axes 4 (along x) and
+    /// 2 at its centre, the major one growing by `slope` per unit of height; the stored normal
+    /// away from the axis when `cosine` > 0.
+    fn oval_cone(slope: f64, cosine: f64) -> Surface {
+        let length = (1.0 + slope * slope).sqrt();
+        Surface::Cone {
+            centre: [1.0, 2.0, 3.0],
+            axis: [0.0, 0.0, 1.0],
+            major: [1.0, 0.0, 0.0],
+            radius: 4.0,
+            ratio: 0.5,
+            sine: slope / length * cosine.signum(),
+            cosine: cosine.signum() / length,
+        }
+    }
+
+    #[test]
+    fn elliptical_cone_is_an_exact_net() {
+        // (slope, cosine, lowest and highest height of the faces); the apex is at -4 / slope
+        for (slope, cosine, low, high) in [
+            (0.5, 1.0, 1.0, 3.0),
+            (-0.5, -1.0, 1.0, 3.0),
+            (0.5, 1.0, -8.0, -2.0),
+            (-0.25, 1.0, 10.0, 16.0),
+        ] {
+            let cone = oval_cone(slope, cosine);
+            let reach = |low: f64, high: f64| ConeFaces {
+                low,
+                high,
+                angles: Vec::new(),
+            };
+            let net = elliptical_cone(&cone, &reach(low, high)).unwrap();
+            assert_eq!(net.forward, cosine > 0.0);
+            let grid = net.grid().unwrap();
+            let [from, to] = [net.knots[1][0], net.knots[1][1]];
+            // the faces' heights are inside, the apex not between the ends
+            assert!(from <= low && high <= to, "{from} {to}");
+            let apex = -4.0 / slope;
+            assert!(!(from < apex && apex < to), "{from} {to}");
+            for i in 0..=40 {
+                for j in 0..=10 {
+                    let (u, v) = (0.1 * i as f64, from + (to - from) * j as f64 / 10.0);
+                    let [p, du, dv] = net.point(&grid, u, v);
+                    // on the cone, at the height of its v
+                    let off = cone.distance(p).unwrap();
+                    assert!(off < 1e-12, "{slope} {u} {v}: {off}");
+                    assert!((p[2] - 3.0 - v).abs() < 1e-12);
+                    // the normal away from the axis, except at the apex
+                    if cone.scale(v) > 1e-9 {
+                        let n = cross(du, dv);
+                        assert!(dot(n, [p[0] - 1.0, p[1] - 2.0, 0.0]) > 0.0);
+                    }
+                }
+            }
+            // it starts at π/64 round the axis, and is there again after each quarter
+            let s = cone.scale(from);
+            for (u, quarters) in [(0.0, 0.0), (1.0, 1.0), (2.0, 2.0), (4.0, 0.0)] {
+                let [p, ..] = net.point(&grid, u, from);
+                let t = std::f64::consts::PI / 64.0 + quarters * std::f64::consts::FRAC_PI_2;
+                let at = [1.0 + 4.0 * s * t.cos(), 2.0 + 2.0 * s * t.sin(), 3.0 + from];
+                assert!(crate::geom::near(p, at, 1e-12), "{p:?} {at:?}");
+                // (no angle at the apex)
+                if let Some(angle) = ellipse_angle(&cone, p) {
+                    let turn = 2.0 * std::f64::consts::PI;
+                    let off = (angle - t).rem_euclid(turn);
+                    assert!(off.min(turn - off) < 1e-12, "{angle} {t}");
+                }
+            }
+        }
+        // a face that reaches the apex (to the last bit): the net ends there, in one point
+        let reach = ConeFaces {
+            low: -8.0 - 1e-15,
+            high: -2.0,
+            angles: Vec::new(),
+        };
+        let net = elliptical_cone(&oval_cone(0.5, 1.0), &reach).unwrap();
+        assert_eq!(net.knots[1][0], -8.0);
+        for i in 0..9 {
+            assert!(crate::geom::near(
+                net.points[2 * i],
+                [1.0, 2.0, -5.0],
+                1e-12
+            ));
+        }
+        // no net for a cylinder or a circular cone
+        let reach = ConeFaces {
+            low: 0.0,
+            high: 1.0,
+            angles: Vec::new(),
+        };
+        assert!(elliptical_cone(&tube(2.0, 1.0, 1.0).surfaces[2], &reach).is_none());
+        let Surface::Cone { sine, cosine, .. } = oval_cone(0.5, 1.0) else {
+            unreachable!()
+        };
+        let round = Surface::Cone {
+            centre: [0.0; 3],
+            axis: [0.0, 0.0, 1.0],
+            major: [1.0, 0.0, 0.0],
+            radius: 4.0,
+            ratio: 1.0,
+            sine,
+            cosine,
+        };
+        assert!(elliptical_cone(&round, &reach).is_none());
+    }
+
+    #[test]
+    fn elliptical_cone_starts_clear_of_the_axes_and_vertices() {
+        let step = std::f64::consts::PI / 64.0;
+        let degree = 1f64.to_radians();
+        // nothing in the way: the first angle off the ellipse's axes
+        assert_eq!(net_start(&[]), step);
+        assert_eq!(net_start(&[0.0, std::f64::consts::PI]), step);
+        // a vertex at π/64 (or a quarter turn on) is passed by
+        assert_eq!(net_start(&[step + std::f64::consts::FRAC_PI_2]), 2.0 * step);
+        assert_eq!(net_start(&[-step, step + 0.2 * degree]), 2.0 * step);
+        assert_eq!(
+            net_start(&[-step, step + 0.2 * degree, 2.0 * step - 0.3 * degree]),
+            3.0 * step
+        );
+        // with vertices everywhere the clearest is taken
+        let crowded: Vec<f64> = (0..400).map(|i| i as f64 * 0.9 * degree).collect();
+        let start = net_start(&crowded);
+        assert!(start > 0.0 && start < std::f64::consts::FRAC_PI_2);
+    }
+
+    #[test]
+    fn elliptical_frustum_is_written_with_its_net() {
+        // the tube's outer wall made an elliptical cone: half-axes 4 and 2 at the bottom,
+        // 5 and 2.5 at the top
+        let mut s = tube(4.0, 1.0, 2.0);
+        s.surfaces[2] = oval_cone(0.5, 1.0);
+        if let Surface::Cone { centre, .. } = &mut s.surfaces[2] {
+            *centre = [0.0; 3];
+        }
+        for (curve, h) in [(0, 0.0), (1, 2.0)] {
+            if let Curve::Ellipse { radius, ratio, .. } = &mut s.curves[curve] {
+                *radius = 4.0 + 0.5 * h;
+                *ratio = 0.5;
+            }
+            s.points[curve] = [4.0 + 0.5 * h, 0.0, h];
+        }
+        let reach = cone_faces(&s);
+        assert_eq!(reach.len(), 1);
+        assert_eq!((reach[&2].low, reach[&2].high), (0.0, 2.0));
+        // the two vertices are on the major axis
+        assert_eq!(reach[&2].angles, [0.0; 4]);
+        let text = write(&s, "frustum");
+        assert!(!text.contains("CONICAL_SURFACE"));
+        // along the axis from 0 to 2, and a quarter of that and a thousandth of 4 more
+        assert!(text.contains(
+            "B_SPLINE_SURFACE_WITH_KNOTS((3,2,2,2,3),(2,2),(0.,1.,2.,3.,4.),(-0.504,2.504),\
+             .UNSPECIFIED.)"
+        ));
+        assert!(text.contains("RATIONAL_B_SPLINE_SURFACE(((1.,1.),(0.7071067811865476,"));
     }
 
     #[test]

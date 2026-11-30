@@ -305,6 +305,18 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   any distance, so an own repro still needs a large high-degree spline surface (draft not sent).
   In the check this is "N placed bodies not compared: SolidCraft could not measure them where
   they stand"; nothing of ours to change.
+- **An elliptical cone** has no STEP surface; the rational net of MAPPING.md (degree 2 × 1,
+  9 × 2 points) is read exactly. Hand-written frustum, half-axes 20 and 10 at z 0, scale 0.5
+  at z 10: volume 3665.191429188091 (π a b H (1 + s + s²) / 3 = 3665.191429188093), area
+  1656.4101684743614 (64 × 64 Gauss points per quarter: 1656.410168474361); with the
+  vertices off the seam, the seam on the minor axis, halves cut through either axis (faces
+  across the seam) and a half cone up to its apex (a row of 9 equal points) all exact to 14
+  digits. "N seam edges added to faces that wind around their surface" comes with every
+  closed net and is harmless. `SURFACE_REPLICA` of a `CONICAL_SURFACE` with a
+  `CARTESIAN_TRANSFORMATION_OPERATOR_3D` whose axes are not unit is read with the axes made
+  unit (a round cone, the edges 3.5 mm off it): no other exact way. A net whose arcs meet on
+  the ellipse's axes can lose a face ("pcurves failed ... knot multiplicity",
+  `beak_lower.ipt`, depending on the last bit of a knot), hence the start off the axes.
 - Measurement noise is below 2.5e-11 relative on every exact part, torus faces included; nothing
   lies between that and 3e-4. The 1e-5 limit is not too tight.
 - Some rebuilds run for many minutes (`Engine Head.ipt` 21): `tools/check.py --timeout`
