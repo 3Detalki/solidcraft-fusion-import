@@ -4,15 +4,15 @@ Replaced after every full corpus run. The numbers of every run are in `docs/resu
 [RESULTS.md](RESULTS.md)), the plan in `docs/roadmap.json` ([ROADMAP.md](ROADMAP.md)), lessons in
 [WORKING-NOTES.md](WORKING-NOTES.md); a new task starts from [TASK-BRIEF.md](TASK-BRIEF.md).
 
-Last update: 2026-11-30, run 60 on SolidCraft 0.52.0.
+Last update: 2026-12-01, run 61 on SolidCraft 0.52.0, after its timeout retries.
 
 ## Where it stands
 
 | | Files | Result |
 |---|---|---|
-| Parts (`.ipt`) | 17716 | 7104 exact, 67 within tolerance, 4954 import only, 3984 differ, 787 no reference, 768 no solid, 1 rebuild failed, 13 timeout, 38 error |
-| The plugin would give | | 7165 history, 4943 import only, 3998 exact body, 1525 history unchecked, 32 sketches only, 53 not known |
-| Assemblies (`.iam`) | 8304 | 5581 exact, 1626 incomplete, 5 differ, 1038 no reference, 11 timeout, 43 error |
+| Parts (`.ipt`) | 17716 | 7147 exact, 67 within tolerance, 5028 import only, 3986 differ, 668 no reference, 768 no solid, 1 rebuild failed, 13 timeout, 38 error |
+| The plugin would give | | 7208 history, 5016 import only, 4001 exact body, 1405 history unchecked, 32 sketches only, 54 not known |
+| Assemblies (`.iam`) | 8304 | 5723 exact, 1482 incomplete, 5 differ, 1036 no reference, 15 timeout, 43 error |
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the
@@ -27,12 +27,12 @@ the solids that assembly features changed, the weld beads, the assembly's own wo
 
 ## Now
 
-Release 0.2.0 for SolidCraft 0.52.0 (`docs/RELEASING.md`). After it, the milestone "Parts: more
-exact history" of `docs/roadmap.json` and the ones after it in the roadmap's order.
+The milestone "Parts: history that matches" of `docs/roadmap.json`, its first step: the smaller
+gaps of the stored-solid reader (whole rings and balls done; elliptical cones next).
 
 ## What blocks the most
 
-Read the current lists at the top of `out/check-report.md`; in run 58 (little moved since):
+Read the current lists at the top of `out/check-report.md`; the loss codes are run 58's, the rest run 61's:
 
 - **Parts that are not exact** (loss codes by parts): `sketch-face` 3186, `projection` 3175,
   `constraint-kind` 3055, `param-formula` 2850, `feature-error` 2750, `feature-kind` 2634
@@ -40,14 +40,14 @@ Read the current lists at the top of `out/check-report.md`; in run 58 (little mo
   `feature-refused` 1227 (SolidCraft's limits on fillets and chamfers), `feature-aside` 1094,
   `constraint-mismatch` 970, `extrude-extent` 941.
 - **No reference** (why the stored solid is not carried over): SolidCraft reads it as an open
-  body 163, leaves faces out 154 or turns them over 52 (SolidCraft's defects; repro files
-  exist); face without edge loop 144; transform not identity 104; solid body not in the stream
-  95; elliptical cone 70; spline surface kinds (`cyl_spl_sur` 31, `VBL_SURF` 21, edge or vertex
-  off the surface 28); malformed tvertex 25; lump with several shells 16.
-- **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1281, `part-not-found`
-  530, part not measured by SolidCraft 413 (not compared), `occurrence-no-document` 90,
-  `part-solid-refused` 68.
-- **Time**: 11 assemblies and 13 parts get no result in 300 s (run 57: 5 and 25).
+  body 185, leaves faces out 165 or turns them over 55 (SolidCraft's defects; repro files
+  exist); transform not identity 104; solid body not in the stream 95; elliptical cone 70;
+  spline surface kinds (`cyl_spl_sur` 31, `VBL_SURF` 21, edge or vertex off the surface 28);
+  malformed tvertex 25; lump with several shells 16.
+- **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1039, `part-not-found`
+  525, part not measured by SolidCraft 412 (not compared), `occurrence-no-document` 90,
+  `part-solid-refused` 64.
+- **Time**: 15 assemblies and 13 parts get no result in 300 s (run 57: 5 and 25).
 - **SolidCraft 0.52.0**: 13 parts exact on 0.50.0 differ now (`docs/WORKING-NOTES.md`
   "SolidCraft 0.52.0 against 0.50.0").
 
