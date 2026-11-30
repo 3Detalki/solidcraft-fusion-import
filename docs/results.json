@@ -2891,5 +2891,89 @@
    },
    "seconds": 1133
   }
+ },
+ {
+  "run": 62,
+  "date": "2026-12-01",
+  "time": "05:47",
+  "commit": "1b909b5",
+  "change": "an elliptical cone of the stored solid is written as an exact rational net",
+  "parts": 17716,
+  "exact": 7147,
+  "within_tolerance": 67,
+  "import_only": 5063,
+  "differs": 4020,
+  "no_reference": 599,
+  "no_solid": 768,
+  "other": 52,
+  "distinct_parts": 11978,
+  "distinct_exact": 4434,
+  "percent": {
+   "exact": 40.34,
+   "within_tolerance": 0.38,
+   "import_only": 28.58,
+   "differs": 22.69,
+   "no_reference": 3.38,
+   "no_solid": 4.34,
+   "other": 0.29,
+   "distinct_exact": 37.02,
+   "plugin_history": 40.69
+  },
+  "plugin": {
+   "history": 7208,
+   "import_only": 5051,
+   "exact_body": 4035,
+   "history_unchecked": 1336,
+   "sketches_only": 32,
+   "not_known": 54,
+   "exact_but_exact_body": 32
+  },
+  "solidcraft": "0.52.0",
+  "assemblies": {
+   "assemblies": 8304,
+   "exact": 5748,
+   "incomplete": 1459,
+   "differs": 5,
+   "no_reference": 1036,
+   "timeout": 13,
+   "error": 43,
+   "percent": {
+    "exact": 69.22,
+    "incomplete": 17.57,
+    "differs": 0.06,
+    "no_reference": 12.48,
+    "timeout": 0.16,
+    "error": 0.52
+   },
+   "occurrences": {
+    "read": 260383,
+    "placed": 231822,
+    "suppressed": 146,
+    "left_out": 27987,
+    "left_out_by_reason": {
+     "part-no-solid": 14579,
+     "part-not-found": 10278,
+     "occurrence-no-document": 2423,
+     "occurrence-over-placements": 471,
+     "part-solid-refused": 176,
+     "document-inside": 25,
+     "occurrence-no-placement": 20,
+     "weld-beads-not-placed": 15
+    }
+   },
+   "bodies": {
+    "expected": 541242,
+    "measured": 307922,
+    "placement_only": 228647,
+    "not_compared": 4705
+   },
+   "constraints": {
+    "read": 239074,
+    "written": 64319,
+    "refused": 13393,
+    "not_imported": 161362
+   },
+   "seconds": 615
+  }
  }
 ]

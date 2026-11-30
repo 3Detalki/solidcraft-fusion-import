@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "intro": "Each milestone is usable when it is done, and they come in this order.",
   "readme_link": "Every milestone with its steps: [detailed roadmap]{link}.",
   "milestones": [
@@ -147,11 +147,11 @@
       "steps": [
         {
           "text": "Stored solid: elliptical cone, face without edge loop, smaller gaps",
-          "state": "in progress"
+          "state": "done"
         },
         {
           "text": "Stored solid that SolidCraft reads as an open body (194 parts): ours or SolidCraft's",
-          "state": "not started"
+          "state": "in progress"
         },
         {
           "text": "History that differs: projected edges and sketches on faces",
@@ -167,6 +167,10 @@
         },
         {
           "text": "Small leftovers: the solid the thin-face guard holds back, the closed-spline trade, the part near the time limit",
+          "state": "not started"
+        },
+        {
+          "text": "Stored solid: a transform on the body, a body outside the stream, the remaining spline surface kinds",
           "state": "not started"
         }
       ]
