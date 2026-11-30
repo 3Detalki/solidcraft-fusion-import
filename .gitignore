@@ -4,3 +4,4 @@ corpus/files/
 *.sc.bak
 reference/
 target/
+.claude/worktrees/
