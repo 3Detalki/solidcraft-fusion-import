@@ -1599,6 +1599,23 @@ along `major` and ratio · |major| along axis × major (every vertex of the 309 
 cylinders in the solids of the corpus fits that ellipse within 1e-8 mm). The normal rule is
 the same.
 
+With sine ≠ 0 and a ratio other than 1 the surface is an **elliptical cone**: the
+cross-section at height h is that ellipse scaled about the axis by s = 1 + h · sine / (cosine ·
+|major|), both half-axes alike, so every point lies on a line through the apex at
+h = −|major| · cosine / sine (the radius rule above is the major half-axis). Checked on all 70
+corpus parts with such records (18 file names: the Fan Cover mold parts of the Inventor samples
+2016 to 2022, `beak.ipt`, `beak_upper.ipt`, `beak_lower.ipt`, `spot_arm_v2.ipt`,
+`motor3+fan.ipt`): 1305 faces, each edge's ends, 32 even pieces and the quarters of its knot
+spans. Lines and ellipses lie on it within 1e-12 mm; spline edges within 5.5e-7 mm, except
+one face each in `beak_lower.ipt` (9.6e-4) and `motor3+fan.ipt` (4.0e-3), where the spline
+edges are approximations. The other reading, both half-axes growing by the same h · sine /
+cosine, misses on the three parts tried: by 1.6e-3 to 8.3e-3 mm (`Fan Cover Mold_Fan
+Cover_IN8_Base.ipt`, ratio 0.9946), 0.14 mm (`spot_arm_v2.ipt`, 0.958) and 80 mm
+(`beak_upper.ipt`, 0.624). The third float is |major| again and the range ends are unbounded in every such record
+looked at. The faces lie on the side of the apex where s > 0; in `beak.ipt` and
+`beak_upper.ipt` a face reaches the apex itself (two straight edges along the cone meet in a
+vertex there, s = 0 within 2e-16).
+
 **Sphere.** The surface is the sphere of radius |radius| about `centre`. Its normal points
 **away from the centre when radius > 0 and towards it when radius < 0** (a quarter of the
 records are negative: hollows). Checked on every edge marked `tangent` between a sphere face and
@@ -3554,7 +3571,7 @@ as it stands are in `docs/STATUS.md`.
 
 - **Why the stored solid was not carried over** (run 30, 703 parts; a part can have several
   reasons, and one reason can hide another): malformed stream of releases 2008 to 2013 215
-  (since decoded); elliptical cone 70; solid body not in the stream 57; face without edge loop
+  (since decoded); elliptical cone 70 (since written as a net); solid body not in the stream 57; face without edge loop
   46; `VBL_SURF` 16; edge off a spline surface 11; lump with several shells 10; malformed
   tvertex 9; transform not identity 9; **unknown tag 09** 5; SolidCraft cannot measure the
   STEP 10 (`Tuned Pipe.ipt`, `Shock Bushing.ipt`). The 374 files with no solid body are
