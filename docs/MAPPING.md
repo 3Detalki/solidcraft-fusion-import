@@ -2996,7 +2996,8 @@ own, so the reference is put together per placed body:
 3. **Expectation of each placed body** (report `instances`, rotation R by rows, translation t):
    volume and area of the part's body unchanged (relative 1e-6), centre of mass at R·c + t
    (1e-3 mm), and the box as "bbox only": equal to the moved box of the part's box when R maps
-   axes onto axes, else the body must lie inside it. **A part whose stored solid may be off
+   axes onto axes, else the body must lie inside it; no box for the bodies of a part whose
+   STEP holds a face without bounds (WORKING-NOTES "Reading our STEP"). **A part whose stored solid may be off
    the true part** (the report's `tolerance_mm` > 0, with `approximated_mm3` and `gap_mm`:
    `oracle::Tolerance`) is compared, where it is not equal so, within the limits of the parts'
    check (`oracle::Limits::widened`, "Approximated faces"; `check_assembly.widened_limits`,

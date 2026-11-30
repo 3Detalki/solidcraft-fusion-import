@@ -599,7 +599,9 @@ def expect(rep, folder, doc, checker, clock, memo=None):
     need = list(dict.fromkeys(source(i) for i in placements(rep)))
 
     def measure(k):
-        try: parts[k] = checker.part(os.path.join(folder, facts(rep, k)['step']), clock, memo)
+        try:
+            parts[k] = dict(checker.part(os.path.join(folder, facts(rep, k)['step']), clock, memo))
+            parts[k]['whole_faces'] = whole_faces(os.path.join(folder, facts(rep, k)['step']))
         except OutOfTime as e: errors.append(e)
         except Exception as e: parts[k] = {'error': '%s: %s' % (type(e).__name__, e)}
     for k in need:
@@ -647,7 +649,7 @@ def expect(rep, folder, doc, checker, clock, memo=None):
         for b, d in zip(p['bodies'], defs.get(k) or [b['name'] for b in p['bodies']]):
             e = {'world': d if first[k] == ins['path'] else '%s (%s)' % (d, ins['path']), 'definition': d,
                  'path': ins['path'], 'part': k, 'volume': b['volume'], 'area': b['area'], 'center': moved(rot, t, b['center']),
-                 'box': moved_box(rot, t, b['bbox']) if b.get('bbox') else None, 'axis_turn': axis_turn(rot),
+                 'box': moved_box(rot, t, b['bbox']) if b.get('bbox') and not p.get('whole_faces') else None, 'axis_turn': axis_turn(rot),
                  'cost': max(0.05, p.get('seconds', 0) - STARTUP_S) / max(len(p['bodies']), 1) / PARALLEL}
             e['wide'] = widened_limits(e, b, facts(rep, k))
             expected.append(e)
@@ -666,6 +668,15 @@ def source(ins):
     or ('bead', K) for the weld beads of a weldment (the report's `beads[K]`)."""
     if ins.get('bead') is not None: return ('bead', ins['bead'])
     return ('changed', ins['placed_as']) if ins.get('placed_as') is not None else ins['part']
+
+
+def whole_faces(step):
+    """Whether the STEP file holds a face without bounds (a whole ball or ring). SolidCraft's box of
+    such a body is up to some percent too small on a side that depends on where the body stands
+    (volume, area and centre are right), so the boxes of that file's bodies are not compared."""
+    try:
+        with open(step, 'rb') as f: return b"ADVANCED_FACE('',()," in f.read()
+    except OSError: return False
 
 
 def facts(rep, k):

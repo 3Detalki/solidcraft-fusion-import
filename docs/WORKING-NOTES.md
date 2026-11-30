@@ -263,6 +263,10 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   frame's poles (at the poles they read). A whole torus with a seam circle and a cross-section
   circle (one vertex, loop e1 e2 −e1 −e2) or cut in two along circles, and a ball cut in two or
   three along circles, read right as well.
+- **The box of a body with a face without bounds is not exact**: a whole ball of 1.3462 mm
+  is measured 1.3133 mm wide on one axis, the side depending on where the body stands (a
+  bearing's balls differ among themselves); volume, area and centre are right. The assembly
+  check compares no box for such a part.
 - Some correct files are misread (body left open, faces turned over or left out, "knot
   multiplicity", "edge lies N mm off the face"). "Turned over" changes the area with no error
   (counted negative; thin flat rings, MAPPING "Thin flat rings"), so the check treats all of
