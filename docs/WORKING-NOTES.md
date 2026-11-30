@@ -266,7 +266,8 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 - **The box of a body with a face without bounds is not exact**: a whole ball of 1.3462 mm
   is measured 1.3133 mm wide on one axis, the side depending on where the body stands (a
   bearing's balls differ among themselves); volume, area and centre are right. The assembly
-  check compares no box for such a part.
+  check compares no box for such a part. Alone it shows on a ball whose sphere axis is tilted
+  18° to 25° from a main axis: the box ends at the pole's height (#24861).
 - Some correct files are misread (body left open, faces turned over or left out, "knot
   multiplicity", "edge lies N mm off the face"). "Turned over" changes the area with no error
   (counted negative; thin flat rings, MAPPING "Thin flat rings"), so the check treats all of
@@ -529,14 +530,14 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   exist, and a later constraint, dimension or hole naming it is refused ("unknown entity",
   "no point `c3.center` in the sketch"). `connect: false` makes the point; the script writer
   gives it on all four. Points are joined where the file joins them: by a named corner
-  (`l1.end`) or a constraint.
+  (`l1.end`) or a constraint. Reported: #24863.
 - **A coincident constraint between two points of curves makes them one point.** Between
   points of lines, circles and arcs (`l1.end`, `c1.center`), at one place or apart, the call
   makes no constraint and answers `point`: the id that stays, the point of the curve made
   first, whichever side it is given on. Sketch commands still take the other id; `solid.hole`
   does not ("no point `c1.center` in the sketch"), so the script writer names a hole's points
   by the id that stays (`script::merged_points`). A point of `sketch.point` is not merged: it
-  gets a constraint.
+  gets a constraint. Reported: #24862.
 - **Parts exact on 0.50.0 that differ on 0.52.0** (13 after the fixes above): features
   SolidCraft no longer builds (a sweep with a corner in `KickPlate-B`, 5 files; a fillet, a
   revolve, three extrudes: "radial sector search", "not a closed solid", "relating the
