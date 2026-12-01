@@ -151,11 +151,11 @@
         },
         {
           "text": "Stored solid that SolidCraft reads as an open body (194 parts): ours or SolidCraft's",
-          "state": "in progress"
+          "state": "done"
         },
         {
           "text": "History that differs: projected edges and sketches on faces",
-          "state": "not started"
+          "state": "in progress"
         },
         {
           "text": "History that differs: constraint kinds and parameter formulas",
