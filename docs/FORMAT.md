@@ -1894,6 +1894,18 @@ steps show:
 - A feature that changes the body is one step with changes to faces, edges or their
   geometry, and the names made there carry its `index`. A mirror or pattern of the whole
   solid changes points and geometry and makes no names (`jenga_L.ipt`: `Mirror1`).
+- **A mirror or pattern of the feature that made the body leaves one body.** The copy of a
+  step with operation 1 (`729abe28`: new body) is not a body of its own: the step of the
+  mirror keeps the body count, and where the copy touches the body the two are one lump with
+  the faces between them gone. `00_lightshit_ray1.ipt`: `Extrusion1` (operation 1, the first
+  feature) 431.449 mm³, after `Extrusion2` (a join) one body of 608.163 mm³ and 8 faces, after
+  `Mirror1` of `Extrusion1` about a plane through one of its side faces one body of
+  1039.612 mm³ (608.163 + 431.449) with 8 faces and an area of 1206.092 mm², where two bodies
+  side by side would have 1838.676 mm². 36 corpus parts whose mirror or pattern names the
+  feature that made the body rebuild equal to their stored solid only when the copies join
+  it (among them `Frame Support.ipt`, a sweep in `Aluminum Tube Bent 0.500 OD 0.436 ID.ipt`,
+  a pattern in `3030 extrusion 450mm.ipt`), and none that was equal before needs them apart.
+  The mirror node (`fad9a9b5`) has no field that was found to say it.
 - Between them lie steps that touch only attributes (`NMx_Matched_Entity`: sketches that
   project edges, and the `TaggingFeature`), and steps that only add the curves of tolerant
   coedges (3 parts).
