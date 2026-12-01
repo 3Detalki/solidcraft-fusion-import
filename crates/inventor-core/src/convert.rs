@@ -4904,6 +4904,45 @@ impl<'a> Converter<'a> {
         }
     }
 
+    /// A mirror or pattern that copies the step making the only body there is so far: in the
+    /// file the copies are pieces of that body, joined where they touch it; SolidCraft replays
+    /// a `new` step as a new body for each copy. The step is then written as a join, which
+    /// makes the body while there is none and whose copies join it (MAPPING.md "Mirror", *The
+    /// copy of the step that makes the body*). Not when another step made, brought in or
+    /// divided a body since: a copy could then join that one too.
+    fn copies_join(&mut self, sources: &[String]) {
+        fn operation(s: &Step) -> Option<(&String, Operation)> {
+            match s {
+                Step::Extrude(x) => Some((&x.name, x.operation)),
+                Step::Revolve(x) => Some((&x.name, x.operation)),
+                Step::Sweep(x) => Some((&x.name, x.operation)),
+                Step::Loft(x) => Some((&x.name, x.operation)),
+                _ => None,
+            }
+        }
+        // the steps that add or make a body, or leave one in pieces
+        let mut solids = self.out.steps.iter().enumerate().filter(|(_, s)| {
+            matches!(s, Step::Import(_) | Step::Split(_))
+                || operation(s).is_some_and(|(_, o)| matches!(o, Operation::New | Operation::Join))
+        });
+        let Some((first, step)) = solids.next() else {
+            return;
+        };
+        if !operation(step).is_some_and(|(name, o)| o == Operation::New && sources.contains(name)) {
+            return;
+        }
+        if solids.any(|(_, s)| !operation(s).is_some_and(|(_, o)| o == Operation::Join)) {
+            return;
+        }
+        match &mut self.out.steps[first] {
+            Step::Extrude(x) => x.operation = Operation::Join,
+            Step::Revolve(x) => x.operation = Operation::Join,
+            Step::Sweep(x) => x.operation = Operation::Join,
+            Step::Loft(x) => x.operation = Operation::Join,
+            _ => {}
+        }
+    }
+
     /// How many more pieces the bodies are in just after the step of the feature at `number`
     /// than just before it, as the history kept with the stored solid shows (0 when not more);
     /// none when that cannot be read.
@@ -8170,6 +8209,7 @@ impl<'a> Converter<'a> {
                 second: rows.next(),
             }
         };
+        self.copies_join(&sources);
         self.copies_named(name, &sources);
         self.out.steps.push(Step::Pattern(Pattern {
             name: name.to_string(),
@@ -8240,6 +8280,7 @@ impl<'a> Converter<'a> {
             origin: vec3(origin),
             normal: vec3(normal),
         });
+        self.copies_join(&sources);
         self.copies_named(name, &sources);
         self.out.steps.push(Step::Mirror(Mirror {
             name: name.to_string(),

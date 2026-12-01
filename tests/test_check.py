@@ -244,12 +244,13 @@ class Fixtures(unittest.TestCase):
             self.assertEqual((rows[name]['result'], rows[name]['plugin']['gives'], rows[name]['plugin']['reason']), ('EXACT', 'history', 'exact'))
         # SolidCraft 0.46.2 builds another body on each route: the script is refused part of
         # Fillet2 and loses the mirror after it; the document builds the fillet and its mirror
-        # adds a second body. Neither equals the stored solid, so the plugin gives the exact body
+        # (one body: the mirrored first step is a join). Neither equals the stored solid, so
+        # the plugin gives the exact body
         bar = rows['bar.ipt']
         self.assertEqual(bar['result'], 'DIFFERS')
         self.assertEqual((bar['plugin']['gives'], bar['plugin']['reason']), ('exact body', 'differs'))
-        self.assertIn('bodies 2, stored solid has 1', bar['plugin']['differences'])
-        self.assertEqual(bar['plugin']['document']['bodies'], 2)
+        self.assertTrue(any(d.startswith('volume ') for d in bar['plugin']['differences']))
+        self.assertEqual(bar['plugin']['document']['bodies'], 1)
         self.assertNotEqual(bar['differences'], bar['plugin']['differences'])
         self.assertEqual(check.routes(rows.values())[1:], ([], [], []))
 

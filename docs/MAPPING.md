@@ -718,7 +718,8 @@ part whose features name more than one body (487 of 10711 corpus parts: 223 up t
   leaving the body in one piece. Else the feature is written without `targets` (it works on
   every body it reaches) with the loss item `feature-bodies` (degraded).
 - A mirror or pattern that copies a step making a new body together with a step limited to
-  named bodies: SolidCraft makes the copy of the new piece a body of its own, which the copy
+  named bodies, where the new step cannot be written as a join (*Mirror*, the copy of the
+  step that makes the body): SolidCraft makes the copy of the new piece a body of its own, which the copy
   of the limited step leaves alone (`Lifting frame.ipt` `Mirror1` of `Extrusion1` and
   `Extrusion2`: two bodies where the file has one). The limited step is then written
   without `targets`, with `feature-bodies`.
@@ -1156,6 +1157,23 @@ divide a solid into two bodies, 15 trim along sketch curves, 10 work on a body w
 **Mirror** → `solid.mirror {features: [names], plane, name}`; plane is `"XY"`, `"XZ"`, `"YZ"` when
 it is an origin plane, else `{origin, normal}`. A mirrored feature that was not carried over:
 loss `mirror-source`.
+
+*The copy of the step that makes the body* (FORMAT.md "The history behind the model": a mirror
+or pattern of the feature that made the body leaves one body). In the file the copy of the
+step that made a body is a piece of the same body, joined where it touches. SolidCraft replays
+a `new` step as a new body for each copy (`solid.mirror` has `combine` for mirrored bodies only,
+and `touching` for the copies of joins only). So when a mirror or a pattern names the first
+step of the script that makes a body, that step is `new`, and every step since that added
+material is a join (no other `new` step, no body brought in, no split: one body is all there
+is), the step is written as `join` (document: `"operation": "join"`). A join while no body
+exists makes the body, with its `body_name` when it has one, and its copies join it; `touching`
+stays `separate`, so a copy that does not touch stays a piece of its own, as in the file.
+Nothing is lost, and a join copied along keeps its `targets` (*Several bodies*). Not done: the
+copy of a `new` step while other bodies exist (the copy could join them too; `combine` after the
+mirror would need the names of both pieces): it stays a body of its own, which the check shows.
+SolidCraft can refuse a pattern whose copies now join the body (`feature-refused`, "no radial
+sector of the edge takes the new edge use": `2-2-2 Habonim Man BW-BW-BW.ipt`
+`Circular Pattern2`).
 
 *A source that makes no geometry* (owner's decision, 2026-11-21). A source of a mirror or a
 pattern that is an entry the converter sets aside as leaving the body as it is (suppressed,
@@ -1929,7 +1947,7 @@ DIFFERS, and no dropped loss item of a feature, sketch, mirror source or edge (`
 | A fillet builds another round | 16 / 8 | `Hinge-Kikplate.ipt` (radius as wide as the face), `M178-4001-XX.ipt`, `Base.ipt`, `tampa 2.ipt` | SolidCraft's presumably (WORKING-NOTES, fillets); not separated | located |
 | A chamfer at a corner | 6 / 6 | where three chamfered edges meet Inventor cuts the point off with a corner face (d³ / 12 more for a right corner); SolidCraft lets the three planes meet in a point. `kloc.ipt`: 40.3333 for 40.2500 mm³ (0.5 mm, 8 corners), `Back cover for servo motor 250 W.ipt`: 290.6667 for 288 (2 mm, 4 corners); the other four have other corners and are presumed | SolidCraft's (repro) | located |
 | A hole removes another volume | 6 / 6 | blind holes remove 11 to 13 % more than the file (`dipoleArmRest.ipt`, `flywheel.ipt`), a counterbore almost twice as much (`Wheels1.ipt`: 300 for 159 mm³) | open (ours first) | located |
-| A mirror | 4 / 4 | `HB01b.ipt`: the mirror adds nothing in the file and a second body here; `Aluminum Tube Bent ....ipt`: two bodies for one | open (ours first: the plane, or what is joined) | located |
+| A mirror | 4 / 4 | `HB01b.ipt`: the mirror adds nothing in the file and a second body here; `Aluminum Tube Bent ....ipt`: two bodies for one | ours: the copy of a `new` step was a body of its own | settled for the step that makes the only body (*Mirror*): both parts are EXACT |
 | Several bodies | 3 / 3 | a join gives one body where the file has two with the same volume (`Arm - effector hinge.ipt`) | ours | settled (*Several bodies*); the hinge departs at `Hole4` by 0.003 mm of the centre of mass |
 | A shell | 2 / 2 | volume and area 1e-5 off (`NematostellaImager_illuminationplate.ipt`) | open | located |
 | The body is built with another value than the parameter's | 1 / 1 | `chain.ipt`: the first extrude is 25 mm in the file's body; its distance parameter stores 2.5 and 1.25 (cm) and the formula says 12.5 mm (6 parts of the corpus have a parameter with two values) | the file's, or a value not understood | located |

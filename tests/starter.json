@@ -44,7 +44,7 @@
     "features_built": 6,
     "max_losses": 16
    },
-   "document_differs": "SolidCraft 0.46.2 builds Fillet1 (four edges, 20 mm) in both, refuses part of Fillet2 (twelve edges, 15 mm) in the script, which leaves it out and runs again, but builds it in the document; Mirror3 then builds there too and the mirror adds a second body (0.45.0 refused Fillet1 in the script already). The check measures the script, the plugin gives the document: owner to decide (2026-11-20)"
+   "document_differs": "SolidCraft 0.46.2 builds Fillet1 (four edges, 20 mm) in both, refuses part of Fillet2 (twelve edges, 15 mm) in the script, which leaves it out and runs again, but builds it in the document; Mirror3 then builds there too, in one body (the mirrored first step is written as a join), 0.30 % short of the stored solid (0.45.0 refused Fillet1 in the script already). The check measures the script, the plugin gives the document: owner to decide (2026-11-20)"
   },
   {
    "file": "corpus/files/autodesk-brewmain-2024/BrewMain-Drawing-ModelState/Pump Plate.ipt",
@@ -638,6 +638,28 @@
     "shape": "match",
     "features_built": 5,
     "max_losses": 9
+   }
+  },
+  {
+   "file": "corpus/files/github/openUC2__UC2-GIT/CAD/RAW/IPT/00_lightshit_ray1.ipt",
+   "expect": {
+    "release": 2019,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 3,
+    "max_losses": 3
+   }
+  },
+  {
+   "file": "corpus/files/github/HuskieRobotics__frc-cad-2014/Shooter/Shooter v1 (Defunct)/Aluminum Tube Bent 0.500 OD 0.436 ID.ipt",
+   "expect": {
+    "release": 2014,
+    "rebuild": true,
+    "reference": "exact",
+    "shape": "contains",
+    "features_built": 3,
+    "max_losses": 4
    }
   }
  ]

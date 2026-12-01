@@ -58,7 +58,7 @@ class AssemblyHistory(unittest.TestCase):
             parts = {p['name']: p for p in rep['parts']}
             self.assertEqual({n: p['history']['reason'] for n, p in parts.items() if 'history' in p}, {'seitenteil': 'exact', 'verbinder': 'exact'})
             self.assertEqual(parts['bar']['no_history']['code'], 'part-history-differs')
-            self.assertIn('bodies 2, stored solid has 1', parts['bar']['no_history']['why'])
+            self.assertIn('volume -', parts['bar']['no_history']['why'])
             # the design: the histories' features first, each part's in its own component, the
             # one with a mirror before the other; then bar's solid
             component = {c['id']: c['name'] for c in design['components']}

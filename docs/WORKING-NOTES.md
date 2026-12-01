@@ -209,6 +209,11 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   not touch `NAME` makes a body of its own, `NAME (1)` (warning "the joined piece doesn't touch
   ..."). `solid.mirror` of a `new` step with a join limited by `targets` gives the copy as a body
   of its own; with `targets: ["*"]` the copies join.
+- **A join while no body exists makes the body** (an extrude; `body_name` names it as on a
+  `new`), saved as `"operation": "join"`. `solid.mirror {features}` and the patterns replay a
+  `new` step as a new body for each copy, also where the copy shares a face with the original
+  (two bodies, volume equal, area more by the shared faces); the copies of such a first `join`
+  join the body. `touching` and `participants` on the mirror change nothing for a `new` step.
 - **The name of a body that is brought in.** `file.insert_step` names the body after the STEP
   product (the importer writes the feature's name there); a document's `import` feature names it
   `Body1` unless it holds `"body_names": [name]`. The first unnamed body is `Body1` in both
