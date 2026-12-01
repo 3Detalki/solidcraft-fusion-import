@@ -2145,6 +2145,7 @@ the face's middle (WORKING-NOTES); the 5 "near" have edges off their faces (tole
 |---|---|
 | point of a vertex | `VERTEX_POINT` on a `CARTESIAN_POINT` (× 10) |
 | edge | `EDGE_CURVE(start, end, curve, sense is forward)` |
+| edge, closed (one vertex) on an `intcurve-curve`, against its curve | `EDGE_CURVE(vertex, vertex, the curve turned round, .T.)`: the same edge on the same curve, the curve written a second time turned round as a reversed `intcurve-curve` is (when another edge runs along it, the stored way stays too). SolidCraft 0.52.0 takes a closed edge on a B-spline along its curve whatever `same_sense` says; only the vertices tell it the direction of an edge, and a closed edge has one. See "Closed spline edges" below. Not for an edge cut for a winding face: its parts have two vertices each |
 | edge, the outer circle of a thin flat ring | two `EDGE_CURVE` on the one `CIRCLE`: from the vertex to the point across the centre (a `VERTEX_POINT` of its own) and back; every loop gets both, in its direction. A thin flat ring is a plane face bounded by exactly two whole circles about one centre with inner radius > 0.9 × outer radius (`step::thin_ring_outers`); see "Thin flat rings" below |
 | `straight-curve` | `LINE` through origin along direction |
 | `ellipse-curve`, ratio 1 | `CIRCLE`, placement (centre, normal, major), radius \|major\| |
@@ -2289,6 +2290,19 @@ Why not t · A alone: on the 163 distinct corpus parts with t > 0 (138 compared)
 median 3% of t · A, and with t · A `Carb intake nipple.ipt` (t = 0.025 mm, volume −0.22%,
 area +0.52%) passed as within tolerance although its history had lost a fillet; with S it
 differs (3.7 × its volume limit).
+
+**Closed spline edges** (measured on 0.52.0; `step::Topology::edge`). An `EDGE_CURVE` from a
+vertex to itself on a `B_SPLINE_CURVE_WITH_KNOTS`, rational or not, is read along its curve:
+`same_sense` `.F.` is not used. Its own shape: a round bar (r 5, h 10) whose rims are closed
+cubic splines (16 pieces, inner knots twice, as the files store an intersection curve). With
+both rims `.T.` it reads closed, 785.398163 mm³; with one rim `.F.` on the curve turned round
+(the same edge) "1 faces turned over" and "a face with several loops around its axis", left
+open; with both `.F.` a body of volume 0 with "3 faces turned over". On a corpus face (a hole
+through a tube wall: a cylinder between two closed splines) all 16 combinations of the two
+`EDGE_CURVE` and the two `ORIENTED_EDGE` flags read by the `ORIENTED_EDGE` flags alone. On a
+`CIRCLE`, an `ELLIPSE` and a closed rational spline that is exactly a circle `.F.` is read
+right. So the writer never gives `.F.` to a closed edge on a spline: it turns the curve
+round, which is the same geometry (the rule in the table above).
 
 **Thin flat rings.** SolidCraft 0.44.1 takes a plane face between two whole circles that are
 close together the wrong way round: it says "N faces turned over: their loops disagree with

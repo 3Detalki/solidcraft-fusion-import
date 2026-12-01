@@ -871,6 +871,8 @@ struct Topology<'a> {
     halved: HashSet<usize>,
     vertices: HashMap<Vertex, usize>,
     curves: HashMap<usize, usize>,
+    /// stored curves written turned round, for closed edges that run against them
+    turned: HashMap<usize, usize>,
     /// the EDGE_CURVEs of each stored edge, from its start to its end
     edges: HashMap<usize, Vec<usize>>,
     seams: HashMap<usize, usize>,
@@ -906,8 +908,23 @@ impl Topology<'_> {
                 .map(|t| crate::winding::spline_between(&solid.curves[edge.curve], t[0], t[1]))
                 .collect()
         });
+        // SolidCraft takes a closed edge on a B-spline along its curve whatever same_sense
+        // says: such an edge that runs against its curve gets the curve turned round
+        let turned = !edge.forward
+            && edge.start == edge.end
+            && pieces.is_none()
+            && self.plan.cuts.get(&e).is_none_or(|c| c.is_empty())
+            && matches!(solid.curves[edge.curve], Curve::Spline { .. });
         let c = match (&pieces, self.curves.get(&edge.curve)) {
             (Some(_), _) => 0,
+            (None, _) if turned => match self.turned.get(&edge.curve) {
+                Some(&c) => c,
+                None => {
+                    let c = w.curve(&crate::brep::reverse(solid.curves[edge.curve].clone()));
+                    self.turned.insert(edge.curve, c);
+                    c
+                }
+            },
             (None, Some(&c)) => c,
             (None, None) => {
                 let c = w.curve(&solid.curves[edge.curve]);
@@ -943,7 +960,7 @@ impl Topology<'_> {
                     "EDGE_CURVE('',#{},#{},#{c},{})",
                     pair[0],
                     pair[1],
-                    logical(edge.forward)
+                    logical(edge.forward || turned)
                 ))
             })
             .collect();
@@ -1168,6 +1185,7 @@ pub fn write(solid: &Solid, name: &str) -> String {
         halved,
         vertices: HashMap::new(),
         curves: HashMap::new(),
+        turned: HashMap::new(),
         edges: HashMap::new(),
         seams: HashMap::new(),
     };
@@ -1806,6 +1824,75 @@ mod tests {
             thin_ring_outers(&tube(15.5, 15.4, 10.0)),
             HashSet::from([0, 1])
         );
+    }
+
+    /// SolidCraft 0.52.0 takes a closed edge on a B-spline along its curve whatever
+    /// same_sense says (a round bar with cubic rims: right with `.T.`, "faces turned over" or
+    /// "a face with several loops around its axis" with `.F.` on the curve turned round).
+    #[test]
+    fn closed_spline_edge_runs_along_its_curve() {
+        let mut s = tube(15.5, 10.0, 10.0);
+        // the outer top circle as a closed rational spline that runs clockwise about z,
+        // its edge against it
+        let (r, d) = (15.5, 15.5 * std::f64::consts::SQRT_2);
+        let ring = [
+            [r, 0.0],
+            [d, -d],
+            [0.0, -r],
+            [-d, -d],
+            [-r, 0.0],
+            [-d, d],
+            [0.0, r],
+            [d, d],
+            [r, 0.0],
+        ];
+        let spline = |closed: bool| Curve::Spline {
+            degree: 2,
+            knots: vec![0.0, 1.0, 2.0, 3.0, 4.0],
+            multiplicities: vec![3, 2, 2, 2, 3],
+            points: ring.iter().map(|p| [p[0], p[1], 10.0]).collect(),
+            weights: Some(
+                (0..9)
+                    .map(|i| if i % 2 == 0 { 1.0 } else { 0.5_f64.sqrt() })
+                    .collect(),
+            ),
+            closed,
+            tolerance: 0.0,
+        };
+        s.curves[1] = spline(true);
+        s.edges[1].forward = false;
+        let text = write(&s, "bar");
+        let edges: Vec<&str> = text
+            .lines()
+            .filter(|l| l.contains("=EDGE_CURVE("))
+            .collect();
+        assert_eq!(edges.len(), 4);
+        assert!(edges.iter().all(|l| l.ends_with(",.T.);")), "{edges:?}");
+        // the curve is written once, turned round: counter-clockwise, knots -4 to 0
+        assert_eq!(text.matches("RATIONAL_B_SPLINE_CURVE(").count(), 1);
+        assert!(text.contains("B_SPLINE_CURVE_WITH_KNOTS((3,2,2,2,3),(-4.,-3.,-2.,-1.,0.)"));
+        // its second point is the one before the last of the stored curve
+        let lines: Vec<&str> = text.lines().collect();
+        let second = lines
+            .iter()
+            .position(|l| l.contains("(21.9203102167829") && !l.contains(",-21.92"))
+            .unwrap();
+        assert!(lines[second - 1].contains("(15.5,0.,10.))"));
+        assert!(lines[second + 1].contains("(0.,15.5,10.))"));
+        // an edge along its curve, and an open edge against its curve, stay as stored
+        s.edges[1].forward = true;
+        let text = write(&s, "bar");
+        assert!(text.contains("B_SPLINE_CURVE_WITH_KNOTS((3,2,2,2,3),(0.,1.,2.,3.,4.)"));
+        s.edges[1].forward = false;
+        s.points.push([-15.5, 0.0, 10.0]);
+        s.edges[1].end = s.points.len() - 1;
+        s.curves[1] = spline(false);
+        let text = write(&s, "bar");
+        assert!(text.contains("B_SPLINE_CURVE_WITH_KNOTS((3,2,2,2,3),(0.,1.,2.,3.,4.)"));
+        let against = text
+            .lines()
+            .filter(|l| l.contains("=EDGE_CURVE(") && l.ends_with(",.F.);"));
+        assert_eq!(against.count(), 1);
     }
 
     /// SolidCraft takes three times an edge's distance from its face as the edge's gap and

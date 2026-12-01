@@ -2941,7 +2941,7 @@ impl<'a> Reader<'a> {
 }
 
 /// The same spline run the other way: point(t) of the result = point(−t) of `curve`.
-fn reverse(curve: Curve) -> Curve {
+pub(crate) fn reverse(curve: Curve) -> Curve {
     match curve {
         Curve::Spline {
             degree,
