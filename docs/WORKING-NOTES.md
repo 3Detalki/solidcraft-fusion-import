@@ -89,6 +89,11 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   `direction`, `distance2` the other way; saved as `"from"` beside `"distance"` in `extent`.
 - A blind hole's depth counts from where the hole starts (the face it enters, or for a sketch
   point inside a body the sketch plane), Inventor's from the sketch plane.
+- A through hole starts where its axis enters the body too: with the centre over a slot
+  narrower than the hole, only the slot's floor is drilled and the walls beside it stay (a
+  block 20 x 20 x 7, a slot 1.5 wide and 5.5 deep, a hole of 2.7 from the top plane: 2626.4117
+  mm³, the floor alone, where the whole cylinder gives 2615.9903). `single`, `direction` and
+  a list of points change nothing. Inventor drills from the sketch plane.
 - `solid.hole` refuses Inventor's rounded minor diameter as a tap drill (M4x0.7, M6x1); a
   `position` on no face is refused.
 - `solid.hole` at several points of a sketch on a face drills that face's body alone (warning "2

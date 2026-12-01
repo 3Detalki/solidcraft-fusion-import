@@ -899,8 +899,14 @@ beyond it; a countersink has `cs_diameter` at the start and the full angle `cs_a
   set.
 - Not known from the file and therefore not checked: whether a centre whose plane lies inside
   the body's box sits on a face. If it does not (the plane runs through the material there, or
-  through the air above a lower step), a blind hole comes out deeper or shallower than
-  stored. The comparison with the stored solid shows it.
+  through the air above a lower step), a blind hole or a counterbore comes out deeper or
+  shallower than stored, and a through hole leaves standing what lies beside its axis above
+  the face it enters, which Inventor's hole removes from the sketch plane on
+  (`30_Cube_sampleholder.ipt` `Bohrung1`: a centre over a slot narrower than the hole, the
+  slot's walls stay; `474-5161.ipt` `Hole2`: a hole along the axis of a smaller one drills one
+  of the two walls). The comparison with the stored solid shows it. Telling it beforehand
+  needs the face of the body under each centre (the body before the hole in the history kept
+  with the stored solid), which is not read for holes.
 
 **Shell** (FORMAT.md "Shell") → `solid.shell {faces: [[x, y, z], ...], thickness, direction?,
 name}` (document: `{"type": "shell", faces, thickness, direction?}`). SolidCraft's shell
