@@ -4,15 +4,15 @@ Replaced after every full corpus run. The numbers of every run are in `docs/resu
 [RESULTS.md](RESULTS.md)), the plan in `docs/roadmap.json` ([ROADMAP.md](ROADMAP.md)), lessons in
 [WORKING-NOTES.md](WORKING-NOTES.md); a new task starts from [TASK-BRIEF.md](TASK-BRIEF.md).
 
-Last update: 2026-12-01, run 62 on SolidCraft 0.52.0, after its timeout retries.
+Last update: 2026-12-01, run 63 on SolidCraft 0.52.0, after its timeout retries.
 
 ## Where it stands
 
 | | Files | Result |
 |---|---|---|
-| Parts (`.ipt`) | 17716 | 7147 exact, 67 within tolerance, 5063 import only, 4020 differ, 599 no reference, 768 no solid, 1 rebuild failed, 13 timeout, 38 error |
-| The plugin would give | | 7208 history, 5051 import only, 4035 exact body, 1336 history unchecked, 32 sketches only, 54 not known |
-| Assemblies (`.iam`) | 8304 | 5748 exact, 1459 incomplete, 5 differ, 1036 no reference, 13 timeout, 43 error |
+| Parts (`.ipt`) | 17716 | 7155 exact, 67 within tolerance, 5127 import only, 4052 differ, 495 no reference, 768 no solid, 1 rebuild failed, 13 timeout, 38 error |
+| The plugin would give | | 7217 history, 5115 import only, 4067 exact body, 1231 history unchecked, 32 sketches only, 54 not known |
+| Assemblies (`.iam`) | 8304 | 5844 exact, 1364 incomplete, 5 differ, 1034 no reference, 14 timeout, 43 error |
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the
@@ -27,27 +27,28 @@ the solids that assembly features changed, the weld beads, the assembly's own wo
 
 ## Now
 
-The milestone "Parts: history that matches" of `docs/roadmap.json`: the stored solids
-SolidCraft misreads (open body, faces left out or turned over: ours or SolidCraft's), then the
-histories that differ.
+The milestone "Parts: history that matches" of `docs/roadmap.json`: the histories that differ,
+first by projected edges and sketches on faces.
 
 ## What blocks the most
 
-Read the current lists at the top of `out/check-report.md`; the loss codes are run 58's, the rest run 62's:
+Read the current lists at the top of `out/check-report.md`; the loss codes are run 58's, the rest run 63's:
 
 - **Parts that are not exact** (loss codes by parts): `sketch-face` 3186, `projection` 3175,
   `constraint-kind` 3055, `param-formula` 2850, `feature-error` 2750, `feature-kind` 2634
   (sheet metal, surface features, loft kinds, emboss, coil, rib, face draft: stage 6),
   `feature-refused` 1227 (SolidCraft's limits on fillets and chamfers), `feature-aside` 1094,
   `constraint-mismatch` 970, `extrude-extent` 941.
-- **No reference** (why the stored solid is not carried over): SolidCraft reads it as an open
-  body 186, leaves faces out 166 or turns them over 55; transform not identity 104; solid body
-  not in the stream 95; spline surface kinds (`cyl_spl_sur` 31, `VBL_SURF` 21, edge or vertex
-  off the surface 28); malformed tvertex 25; lump with several shells 16.
-- **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1039, `part-not-found`
-  525, part not measured by SolidCraft 412 (not compared), `occurrence-no-document` 90,
-  `part-solid-refused` 64.
-- **Time**: 13 assemblies and 13 parts get no result in 300 s (run 57: 5 and 25).
+- **No reference** (why the stored solid is not carried over): transform not identity 104;
+  SolidCraft reads it as an open body 100, leaves faces out 91 or turns them over 33 (largest
+  group left: "pcurves failed", about 42 parts, not examined; sphere faces whose loops are all
+  holes; bands with no free ruling on a sphere or torus); solid body not in the stream 95;
+  spline surface kinds (`cyl_spl_sur` 31, `VBL_SURF` 21, edge or vertex off the surface 28);
+  malformed tvertex 25; lump with several shells 16.
+- **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1022, `part-not-found`
+  529, part not measured by SolidCraft 261 (not compared), `occurrence-no-document` 90,
+  `part-solid-refused` 67.
+- **Time**: 14 assemblies and 13 parts get no result in 300 s (run 57: 5 and 25).
 - **SolidCraft 0.52.0**: 13 parts exact on 0.50.0 differ now (`docs/WORKING-NOTES.md`
   "SolidCraft 0.52.0 against 0.50.0").
 

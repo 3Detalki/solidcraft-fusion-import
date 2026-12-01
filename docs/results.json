@@ -2975,5 +2975,89 @@
    },
    "seconds": 615
   }
+ },
+ {
+  "run": 63,
+  "date": "2026-12-01",
+  "time": "10:12",
+  "commit": "0f2f9e1",
+  "change": "stored solids SolidCraft misread: closed spline edges, bands with no free ruling, torus faces that keep the handle",
+  "parts": 17716,
+  "exact": 7155,
+  "within_tolerance": 67,
+  "import_only": 5127,
+  "differs": 4052,
+  "no_reference": 495,
+  "no_solid": 768,
+  "other": 52,
+  "distinct_parts": 11978,
+  "distinct_exact": 4439,
+  "percent": {
+   "exact": 40.39,
+   "within_tolerance": 0.38,
+   "import_only": 28.94,
+   "differs": 22.87,
+   "no_reference": 2.79,
+   "no_solid": 4.34,
+   "other": 0.29,
+   "distinct_exact": 37.06,
+   "plugin_history": 40.74
+  },
+  "plugin": {
+   "history": 7217,
+   "import_only": 5115,
+   "exact_body": 4067,
+   "history_unchecked": 1231,
+   "sketches_only": 32,
+   "not_known": 54,
+   "exact_but_exact_body": 32
+  },
+  "solidcraft": "0.52.0",
+  "assemblies": {
+   "assemblies": 8304,
+   "exact": 5844,
+   "incomplete": 1364,
+   "differs": 5,
+   "no_reference": 1034,
+   "timeout": 14,
+   "error": 43,
+   "percent": {
+    "exact": 70.38,
+    "incomplete": 16.43,
+    "differs": 0.06,
+    "no_reference": 12.45,
+    "timeout": 0.17,
+    "error": 0.52
+   },
+   "occurrences": {
+    "read": 259955,
+    "placed": 231415,
+    "suppressed": 146,
+    "left_out": 27966,
+    "left_out_by_reason": {
+     "part-no-solid": 14567,
+     "part-not-found": 10272,
+     "occurrence-no-document": 2423,
+     "occurrence-over-placements": 471,
+     "part-solid-refused": 173,
+     "document-inside": 25,
+     "occurrence-no-placement": 20,
+     "weld-beads-not-placed": 15
+    }
+   },
+   "bodies": {
+    "expected": 541046,
+    "measured": 308004,
+    "placement_only": 229325,
+    "not_compared": 3749
+   },
+   "constraints": {
+    "read": 238616,
+    "written": 64589,
+    "refused": 12880,
+    "not_imported": 161147
+   },
+   "seconds": 4163
+  }
  }
 ]
