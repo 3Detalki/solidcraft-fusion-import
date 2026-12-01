@@ -291,15 +291,15 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   right). The face then has "several loops around its axis", is "turned over", or its "inner
   loops written the way their outer loop runs" are "turned round" by the reader (which can
   put a wrong file right and a right one wrong). The writer turns the curve round instead
-  (MAPPING "Closed spline edges"). Repro 1 in `out/scratch/open-body/repro/`.
+  (MAPPING "Closed spline edges"). Repro 1 in `out/scratch/open-body/repro/`. Reported: #25088.
 - **A band with no free ruling** between its rims (holes at every angle) is refused ("a band
   whose other loops leave its seam no angle"); a ruling free in 0.001° is found. Written as two
   halves between two rulings it reads right, also with windows that reach across a cut line
-  (MAPPING "Winding faces in half turns"). Repro 2. Not covered: such bands on a sphere, a
+  (MAPPING "Winding faces in half turns"). Repro 2, reported: #25089. Not covered: such bands on a sphere, a
   torus or a `DEGENERATE_TOROIDAL_SURFACE`.
 - **A torus face that is the torus but for some holes** reads as those holes ("faces turned
   over", the ring without mass) unless its two seam circles bound it; the writer adds them
-  (MAPPING "Torus faces that keep the handle"). Repro 3. With them the remark "N faces on a
+  (MAPPING "Torus faces that keep the handle"). Repro 3, reported: #25090. With them the remark "N faces on a
   sphere or torus that are the outside of their loops given the surface's seams" goes too.
   The same on a sphere (every loop a hole, `Pacman-friday21.ipt`) is still turned over.
 - Its own `faces` count is lower than the kernel's (`kernel.faces`) whenever neighbouring faces
