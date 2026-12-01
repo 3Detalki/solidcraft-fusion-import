@@ -630,6 +630,8 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   every design asks everything again, and most such assemblies are not inside 300 s on one cold
   pass. Read a TIMEOUT count after `--only-timeouts` (twice when a change rewrote most designs)
   and say how many passes it took.
+- `tools/check.py` on an overloaded machine writes "no result after 299 s" into the cache; a
+  later plain run then says TIMEOUT without trying. `--only-timeouts` clears it.
 - **A timeout is paid in full in every run unless it is marked.** An input `solidcraft-cli` ran
   on alone for 80 % of the limit is marked (`out/cache/*/HASH.timeout`) and is TIMEOUT at once
   in later runs until the importer writes something else for it; `--retry-timeouts` tries again.

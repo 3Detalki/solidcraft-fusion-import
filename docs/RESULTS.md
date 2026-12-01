@@ -3,9 +3,9 @@
 
 How the importer does on the test corpus, measured after every full run.
 
-## Latest: run 63, 1 December 2026
+## Latest: run 64, 1 December 2026
 
-Stored solids SolidCraft misread: closed spline edges, bands with no free ruling, torus faces that keep the handle.
+The copies of the step that makes the body join it (mirror, pattern).
 
 ### Parts (.ipt)
 
@@ -13,17 +13,17 @@ Stored solids SolidCraft misread: closed spline edges, bands with no free ruling
 
 | Result | Parts | Share |
 |---|---:|---:|
-| **Correct** | **13117** | **74.0 %** |
-| &emsp;Exact | 7155 | 40.4 % |
+| **Correct** | **13153** | **74.2 %** |
+| &emsp;Exact | 7191 | 40.6 % |
 | &emsp;Within tolerance | 67 | 0.4 % |
 | &emsp;Import only | 5127 | 28.9 % |
 | &emsp;No solid in the file | 768 | 4.3 % |
-| **Differs (exact solid, no history)** | **4052** | **22.9 %** |
+| **Differs (exact solid, no history)** | **4016** | **22.7 %** |
 | **Unchecked or failed** | **547** | **3.1 %** |
 | &emsp;No reference | 495 | 2.8 % |
 | &emsp;Other | 52 | 0.3 % |
 
-Counted by file name instead (11978 distinct parts, each exact only when every copy is): 4439 exact (37.1 %).
+Counted by file name instead (11978 distinct parts, each exact only when every copy is): 4475 exact (37.4 %).
 
 ### Assemblies (.iam)
 
@@ -32,18 +32,18 @@ Counted by file name instead (11978 distinct parts, each exact only when every c
 | Result | Assemblies | Share |
 |---|---:|---:|
 | **Exact** | **5844** | **70.4 %** |
-| **Incomplete (occurrences left out)** | **1364** | **16.4 %** |
+| **Incomplete (occurrences left out)** | **1365** | **16.4 %** |
 | **Differs** | **5** | **0.1 %** |
-| **Unchecked or failed** | **1091** | **13.1 %** |
+| **Unchecked or failed** | **1090** | **13.1 %** |
 | &emsp;No reference | 1034 | 12.5 % |
-| &emsp;Timeout | 14 | 0.2 % |
+| &emsp;Timeout | 13 | 0.2 % |
 | &emsp;Error | 43 | 0.5 % |
 
-Occurrences: 259955 read, 231415 placed, 146 suppressed (not placed, as Inventor shows them), 27966 left out; the most by reason: `part-no-solid` 14567, `part-not-found` 10272, `occurrence-no-document` 2423, `occurrence-over-placements` 471, `part-solid-refused` 173, `document-inside` 25, `occurrence-no-placement` 20, `weld-beads-not-placed` 15.
+Occurrences: 260383 read, 231822 placed, 146 suppressed (not placed, as Inventor shows them), 27987 left out; the most by reason: `part-no-solid` 14579, `part-not-found` 10278, `occurrence-no-document` 2423, `occurrence-over-placements` 471, `part-solid-refused` 176, `document-inside` 25, `occurrence-no-placement` 20, `weld-beads-not-placed` 15.
 
-Placed bodies: 541046; 308004 measured, 229325 placement only, 3749 not compared.
+Placed bodies: 541242; 308170 measured, 229341 placement only, 3763 not compared.
 
-Constraints: 238616 read, 64589 written, 12880 refused by SolidCraft, 161147 not imported.
+Constraints: 239074 read, 64589 written, 13123 refused by SolidCraft, 161362 not imported.
 
 ## All runs
 
@@ -53,6 +53,7 @@ Newest first. Shares of all parts in that run.
 
 | Run | Date | Parts | Correct | Exact | Import only | Differs | No reference | No solid | Other | Plugin gives history |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 64 | 2026-12-01 | 17716 | **74.2 %** | 40.6 % | 28.9 % | 22.7 % | 2.8 % | 4.3 % | 0.3 % | 40.9 % |
 | 63 | 2026-12-01 | 17716 | **74.0 %** | 40.4 % | 28.9 % | 22.9 % | 2.8 % | 4.3 % | 0.3 % | 40.7 % |
 | 62 | 2026-12-01 | 17716 | **73.6 %** | 40.3 % | 28.6 % | 22.7 % | 3.4 % | 4.3 % | 0.3 % | 40.7 % |
 | 61 | 2026-12-01 | 17716 | **73.4 %** | 40.3 % | 28.4 % | 22.5 % | 3.8 % | 4.3 % | 0.3 % | 40.7 % |
@@ -125,6 +126,7 @@ Newest first. Shares of all assemblies in that run; runs without a row measured 
 
 | Run | Date | Assemblies | Exact | Incomplete | Differs | No reference | Timeout | Error | Occurrences placed | Bodies measured | Constraints written | Plugin exact |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 64 | 2026-12-01 | 8304 | **70.4 %** | 16.4 % | 0.1 % | 12.5 % | 0.2 % | 0.5 % | 231822 of 260383 | 308170 of 541242 | 64589 of 239074 | – |
 | 63 | 2026-12-01 | 8304 | **70.4 %** | 16.4 % | 0.1 % | 12.5 % | 0.2 % | 0.5 % | 231415 of 259955 | 308004 of 541046 | 64589 of 238616 | – |
 | 62 | 2026-12-01 | 8304 | **69.2 %** | 17.6 % | 0.1 % | 12.5 % | 0.2 % | 0.5 % | 231822 of 260383 | 307922 of 541242 | 64319 of 239074 | – |
 | 61 | 2026-12-01 | 8304 | **68.9 %** | 17.8 % | 0.1 % | 12.5 % | 0.2 % | 0.5 % | 229583 of 258324 | 307619 of 534972 | 63850 of 237399 | – |
@@ -150,6 +152,7 @@ Newest first. Shares of all assemblies in that run; runs without a row measured 
 
 ## What changed
 
+- **Run 64** (`989a28f`): the copies of the step that makes the body join it (mirror, pattern)
 - **Run 63** (`0f2f9e1`): stored solids SolidCraft misread: closed spline edges, bands with no free ruling, torus faces that keep the handle
 - **Run 62** (`1b909b5`): an elliptical cone of the stored solid is written as an exact rational net
 - **Run 61** (`915ece9`): a whole ring or ball of the stored solid is carried over (face without edge loop); the assembly check compares no box for such a part
