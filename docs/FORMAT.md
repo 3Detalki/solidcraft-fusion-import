@@ -755,6 +755,35 @@ The other positions are null. All parameters are always there; the kind says whi
   Of the 2128 centres in the parts whose stored solid can be read, the solid has a cylinder
   of radius diameter / 2 about the axis for 1865; the others are mostly blind holes in mould
   parts (what became of them was not looked into).
+- **The start is the plane whatever lies at the centre.** No property says where the body's
+  surface is, and the hole does not look for it: the cylinder is taken out of the body from
+  the plane of the centres on, also where a centre lies in the air above the body. Evidence:
+  the bodies the history kept with the stored solid has just before the hole's step
+  (`brep::read_around`) say where each centre lies, and in each of these parts a cut of the
+  hole's circle from the plane (through all, or by the depth parameter) rebuilds the stored
+  solid, where a hole that starts on the face its axis enters by does not:
+  - `30_Cube_sampleholder.ipt` `Bohrung1` (through): the centre lies 5.5 mm above the floor
+    of a slot narrower than the hole; the slot's walls go from the plane on.
+    `20_Cube_Sampleholder.ipt`, `30_Cube_sampleholder_v3.ipt` the same.
+  - `rotNema23Mount.ipt` `Bohrung2` (through, two centres): one 20 mm above the face its axis
+    enters by, with material beside the axis on the way.
+  - `Small Angled.ipt` `Hole1` (blind, depth 6.35 mm): the depth counts from the plane, not
+    from the face below it. `472-6540c.ipt` `Hole4`, `3620-06.ipt` `Hole3` (through).
+  Not looked at on the stored solid itself, only told by the same reading of the body before
+  the hole and a rebuild that differs: counterbores whose plane lies above the body at the
+  centre (`02-Prisma.ipt` `Bohrung1` 30 mm, `T1 Accel Mount.ipt` `Hole1` 4 mm, `10274.ipt`
+  `Hole7` 5.588 mm).
+  Where the centres lie against the body before the hole, on 500 parts with a hole that
+  rebuild equal to their stored solid: of the 481 hole features the history answers for, 388
+  have every centre on a face of the body in the plane. The others seen: in the hollow of an
+  earlier hole or bore, so that the axis never meets material (a hole widened: `Clutch Prop
+  Mount.ipt` `Hole2`, `00_NEMA23_holder.ipt` `Hole2`); in the air above a face with nothing
+  beside the axis; in a bore, the plane through the bore's axis (`Synchrone
+  RiemenscheibeT5_z48.ipt` `Bohrung2`); on an edge of the body; and the axis through a face
+  that was not followed (a sphere, a torus, a spline face).
+  **Open:** a centre inside the material (the plane runs through the body there:
+  `22-134.ipt` `Hole1`, through; `KURBEL PART 8.ipt` `Hole3`, blind). Whether a through hole
+  then leaves what lies behind the plane was not looked at.
 - **Counterbore** (kind 2): a cylinder of diameter (3) from the plane down to depth (4).
   **Countersink** (kind 1): a cone that has diameter (3) in the plane and the full angle (5).
   **Spotface** (kind 3, `Combustion C-Ring.ipt` `Hole4`): a cylinder of diameter (3) and depth
