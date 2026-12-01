@@ -4,6 +4,8 @@
 //! faces in half turns"). The pieces lie on the same surface, the stored edges are cut where
 //! the pieces meet (new vertices on the same curves), and straight seam edges run along the
 //! surface's rulings between the pieces.
+//! A band round the axis whose other loops leave no ruling free from rim to rim is cut the same
+//! way, on two lines: SolidCraft cannot give such a band a seam.
 
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
@@ -35,6 +37,12 @@ const AT_END: f64 = 1e-12;
 /// How far (mm) a vertex of a spline edge may lie from its curve for the cut to be placed on
 /// that curve.
 const ON_CURVE: f64 = 1e-3;
+/// How far (mm) the vertex of a closed spline edge may lie from the two ends of its curve.
+const AT_VERTEX: f64 = 1e-6;
+/// A band is cut when no ruling runs free between its two rims: the widest angle its other
+/// loops leave is below this (radians). SolidCraft 0.52.0 finds a free ruling in 0.001
+/// degrees.
+const FREE_RULING: f64 = 1e-6;
 
 /// A vertex of the written pieces: a stored vertex or the `n`th cut along a stored edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -125,6 +133,9 @@ struct Path<'a> {
     t0: f64,
     t1: f64,
     samples: usize,
+    /// For a closed edge that starts inside its closed spline: the knot range's start and
+    /// length, the parameters running on past its end.
+    turn: Option<(f64, f64)>,
 }
 
 impl Path<'_> {
@@ -140,7 +151,13 @@ impl Path<'_> {
         match self.curve {
             Curve::Line { .. } => add(self.start, mul(sub(self.end, self.start), u)),
             Curve::Ellipse { .. } => ellipse_point(self.curve, t),
-            Curve::Spline { .. } => self.spline.as_ref().map_or(self.start, |s| s.at(t)),
+            Curve::Spline { .. } => {
+                let t = match self.turn {
+                    Some((first, period)) => first + (t - first).rem_euclid(period),
+                    None => t,
+                };
+                self.spline.as_ref().map_or(self.start, |s| s.at(t))
+            }
         }
     }
 }
@@ -289,19 +306,26 @@ fn len(v: V3) -> f64 {
 
 fn path(solid: &Solid, e: usize) -> Option<Path<'_>> {
     let edge = &solid.edges[e];
-    if edge.start == edge.end {
-        return None;
-    }
+    // a closed edge is its whole curve from its vertex round to it
+    let whole = edge.start == edge.end;
     let (start, end) = (solid.points[edge.start], solid.points[edge.end]);
     let curve = &solid.curves[edge.curve];
+    let mut turn = None;
     let (t0, t1, samples) = match curve {
+        Curve::Line { .. } if whole => return None,
         Curve::Line { .. } => (0.0, 1.0, 1),
         Curve::Ellipse { .. } => {
             let (a, b) = (
                 ellipse_parameter(curve, start),
                 ellipse_parameter(curve, end),
             );
-            let span = if edge.forward {
+            let span = if whole {
+                if edge.forward {
+                    TAU
+                } else {
+                    -TAU
+                }
+            } else if edge.forward {
                 (b - a).rem_euclid(TAU)
             } else {
                 -(a - b).rem_euclid(TAU)
@@ -310,6 +334,35 @@ fn path(solid: &Solid, e: usize) -> Option<Path<'_>> {
                 return None;
             }
             (a, a + span, (span.abs() / ARC_STEP).ceil() as usize)
+        }
+        Curve::Spline { knots, .. } if whole => {
+            let (first, last) = (*knots.first()?, *knots.last()?);
+            let spline = Spline::of(curve)?;
+            if len(sub(spline.at(first), spline.at(last))) > AT_VERTEX {
+                return None;
+            }
+            let samples = (knots.len() - 1).max(1) * PER_SPAN;
+            if len(sub(spline.at(first), start)) <= AT_VERTEX {
+                // the vertex where the curve starts and ends
+                if edge.forward {
+                    (first, last, samples)
+                } else {
+                    (last, first, samples)
+                }
+            } else {
+                // the vertex inside the curve: on past its end and round to the vertex
+                let (a, da) = spline_parameter(curve, start)?;
+                if da > ON_CURVE || a <= first || a >= last {
+                    return None;
+                }
+                let period = last - first;
+                turn = Some((first, period));
+                if edge.forward {
+                    (a, a + period, samples)
+                } else {
+                    (a, a - period, samples)
+                }
+            }
         }
         Curve::Spline { knots, closed, .. } => {
             if *closed {
@@ -333,6 +386,7 @@ fn path(solid: &Solid, e: usize) -> Option<Path<'_>> {
         t0,
         t1,
         samples,
+        turn,
     })
 }
 
@@ -590,6 +644,87 @@ pub fn spline_between(curve: &Curve, a: f64, b: f64) -> Option<Curve> {
     let Curve::Spline {
         degree,
         knots,
+        points,
+        ..
+    } = curve
+    else {
+        return None;
+    };
+    let (first, last) = (*knots.first()?, *knots.last()?);
+    let period = last - first;
+    let (lo, hi) = (a.min(b), a.max(b));
+    let closed = len(sub(*points.first()?, *points.last()?)) <= AT_VERTEX;
+    if period <= 0.0 || !closed || (lo >= first - ON_KNOT * period && hi <= last + ON_KNOT * period)
+    {
+        return spline_inside(curve, a, b);
+    }
+    // a part of a closed spline across its ends: the part up to the end and the part from
+    // the start on, joined (the knot between them `degree` times)
+    let mut shift = ((lo - first) / period).floor() * period;
+    if last - (lo - shift) <= ON_KNOT * period {
+        shift += period;
+    }
+    let (lo, hi) = (lo - shift, hi - shift);
+    if hi <= last + ON_KNOT * period {
+        return spline_inside(curve, lo.max(first), hi.min(last));
+    }
+    if hi - period >= lo {
+        return None;
+    }
+    let before = spline_inside(curve, lo.max(first), last)?;
+    let after = spline_inside(curve, first, hi - period)?;
+    let (
+        Curve::Spline {
+            knots: k1,
+            multiplicities: m1,
+            points: p1,
+            weights: w1,
+            tolerance,
+            ..
+        },
+        Curve::Spline {
+            knots: k2,
+            multiplicities: m2,
+            points: p2,
+            weights: w2,
+            ..
+        },
+    ) = (before, after)
+    else {
+        return None;
+    };
+    let mut knots = k1;
+    let mut counts = m1;
+    *counts.last_mut()? = *degree;
+    knots.extend(k2[1..].iter().map(|k| k + period));
+    counts.extend_from_slice(&m2[1..]);
+    let mut points = p1;
+    points.extend_from_slice(&p2[1..]);
+    let weights = match (w1, w2) {
+        (Some(mut w), Some(v)) => {
+            // the two parts meet in one point: the second scaled to the weight it has there
+            let scale = *w.last()? / *v.first()?;
+            w.extend(v[1..].iter().map(|x| x * scale));
+            Some(w)
+        }
+        _ => None,
+    };
+    Some(Curve::Spline {
+        degree: *degree,
+        knots,
+        multiplicities: counts,
+        points,
+        weights,
+        closed: false,
+        tolerance,
+    })
+}
+
+/// [`spline_between`] for parameters inside the knot range.
+fn spline_inside(curve: &Curve, a: f64, b: f64) -> Option<Curve> {
+    let Curve::Spline {
+        degree,
+        knots,
         multiplicities,
         points,
         weights,
@@ -694,8 +829,8 @@ pub fn spline_between(curve: &Curve, a: f64, b: f64) -> Option<Curve> {
 }
 
 /// The plan for one face, or `None` when it is written whole: not on a circular cylinder or
-/// cone, no loop reaching round more than a turn, a loop that goes round the axis (a band),
-/// an edge that cannot be followed, or cuts that do not give pieces of half a turn.
+/// cone, no loop reaching round more than a turn and no band without a free ruling, an edge
+/// that cannot be followed, or cuts that do not give pieces of half a turn.
 fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan> {
     let face = &solid.faces[f];
     let Surface::Cone {
@@ -718,11 +853,12 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
         x,
         y: cross(axis, x),
     };
-    if !may_wind(solid, face, &frame) {
+    if !may_wind(solid, face, &frame) && !may_be_band(solid, face, &frame) {
         return None;
     }
     // follow every loop round the axis
     let mut loops: Vec<Vec<Use>> = Vec::new();
+    let mut round: Vec<bool> = Vec::new();
     for l in &face.loops {
         let Loop::Edges(uses) = l else { return None };
         let mut out = Vec::new();
@@ -750,19 +886,38 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
             out.push(u);
         }
         let (first, end) = (out.first()?.samples[0].1, out.last()?.samples.last()?.1);
-        if (end - first).abs() > PI {
-            // the loop goes round the axis
-            return None;
-        }
+        // whether the loop goes round the axis
+        round.push((end - first).abs() > PI);
         loops.push(out);
     }
     let extent = |l: &[Use]| {
         let (lo, hi) = range(l);
         hi - lo
     };
-    let outer =
-        (0..loops.len()).max_by(|&a, &b| extent(&loops[a]).total_cmp(&extent(&loops[b])))?;
-    if extent(&loops[outer]) <= ONE_TURN {
+    // a band: two loops round the axis, its rims. It is cut only when its other loops leave
+    // no ruling free from rim to rim
+    let band = match round.iter().filter(|r| **r).count() {
+        0 => false,
+        2 => true,
+        _ => return None,
+    };
+    let whole_edges = loops
+        .iter()
+        .flatten()
+        .any(|u| solid.edges[u.edge].start == solid.edges[u.edge].end);
+    if band {
+        if free_ruling(&loops, &round) >= FREE_RULING {
+            return None;
+        }
+    } else if whole_edges {
+        return None;
+    }
+    let outer = if band {
+        round.iter().position(|r| *r)?
+    } else {
+        (0..loops.len()).max_by(|&a, &b| extent(&loops[a]).total_cmp(&extent(&loops[b])))?
+    };
+    if !band && extent(&loops[outer]) <= ONE_TURN {
         return None;
     }
     // every other loop turned by whole turns to lie inside the outer one
@@ -774,7 +929,8 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
     let outline = polygon(&loops[outer]);
     let (lo, hi) = range(&loops[outer]);
     for i in 0..loops.len() {
-        if i == outer {
+        // the loops of a band are taken modulo a turn
+        if i == outer || band {
             continue;
         }
         let (a, h) = (loops[i][0].samples[0].1, loops[i][0].samples[0].2);
@@ -869,7 +1025,12 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
                     lp,
                     use_: ui,
                     w,
-                    line: line as i64,
+                    // a band has two cut lines, across the axis from each other
+                    line: if band {
+                        (line as i64).rem_euclid(2)
+                    } else {
+                        line as i64
+                    },
                     angle: c,
                     height: frame.height(point),
                     edge: u.edge,
@@ -946,12 +1107,17 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
         let mut slab = None;
         for &(a, b) in &arcs {
             let s = arc_slab(&loops, &crossings, a, b, first)?;
+            let s = if band { s.rem_euclid(2) } else { s };
             if slab.is_some_and(|k| k != s) {
                 return None;
             }
             slab = Some(s);
         }
         pieces.push((slab?, arcs, Vec::new()));
+    }
+    // a band is two halves, or more pieces where a loop reaches from one cut line to the other
+    if band && pieces.len() < 2 {
+        return None;
     }
     // a loop that meets no cut line goes to the piece it lies in
     for (lp, o) in order.iter().enumerate() {
@@ -965,9 +1131,22 @@ fn face_plan(solid: &Solid, f: usize, keep: &HashSet<usize>) -> Option<FacePlan>
         let holders: Vec<usize> = (0..pieces.len())
             .filter(|&i| {
                 let mut outline = Vec::new();
+                // the half of a band: every arc and the loop turned into its half turn
+                let from = first + pieces[i].0 as f64 * PI;
                 for &(x, y) in &pieces[i].1 {
-                    outline.extend(arc_points(&loops, &crossings, x, y));
+                    let mut points = arc_points(&loops, &crossings, x, y);
+                    if band {
+                        let middle = points[points.len() / 2][0];
+                        let turns = ((middle - from) / TAU).floor() * TAU;
+                        points.iter_mut().for_each(|q| q[0] -= turns);
+                    }
+                    outline.extend(points);
                 }
+                let a = if band {
+                    a - ((a - from) / TAU).floor() * TAU
+                } else {
+                    a
+                };
                 crate::geom::inside(&outline, [a, h])
             })
             .collect();
@@ -1016,6 +1195,48 @@ fn may_wind(solid: &Solid, face: &crate::brep::Face, frame: &Frame) -> bool {
                     points.extend(net.iter().copied())
                 }
                 Curve::Spline { points: net, .. } => points.extend(net.iter().rev().copied()),
+                Curve::Ellipse { .. } if edge.start != edge.end => {
+                    if let Some(path) = path(solid, e) {
+                        points.extend((1..8).map(|i| path.at(i as f64 / 8.0)));
+                    }
+                }
+                _ => {}
+            }
+            points.push(solid.points[edge.end]);
+            if !along {
+                points.reverse();
+            }
+            points.into_iter().for_each(&mut see);
+        }
+        hi - lo > PI
+    })
+}
+
+/// Whether the face may be a band with other loops, from a quick look: three loops or more,
+/// two of them round the axis (followed by the vertices, the splines' control points and
+/// eight points of each arc).
+fn may_be_band(solid: &Solid, face: &crate::brep::Face, frame: &Frame) -> bool {
+    if face.loops.len() < 3 {
+        return false;
+    }
+    let round = |l: &Loop| {
+        let Loop::Edges(uses) = l else { return false };
+        let (mut turned, mut last) = (0.0, None::<f64>);
+        let mut see = |p: V3| {
+            let a = frame.angle(p);
+            if let Some(near) = last {
+                turned += unwrap(a, near) - near;
+            }
+            last = Some(a);
+        };
+        for &(e, along) in uses {
+            let edge = &solid.edges[e];
+            let mut points = vec![solid.points[edge.start]];
+            match &solid.curves[edge.curve] {
+                Curve::Spline { points: net, .. } if edge.forward => {
+                    points.extend(net.iter().copied())
+                }
+                Curve::Spline { points: net, .. } => points.extend(net.iter().rev().copied()),
                 Curve::Ellipse { .. } => {
                     if let Some(path) = path(solid, e) {
                         points.extend((1..8).map(|i| path.at(i as f64 / 8.0)));
@@ -1029,8 +1250,38 @@ fn may_wind(solid: &Solid, face: &crate::brep::Face, frame: &Frame) -> bool {
             }
             points.into_iter().for_each(&mut see);
         }
-        hi - lo > PI
-    })
+        turned.abs() > PI
+    };
+    face.loops.iter().filter(|l| round(l)).count() == 2
+}
+
+/// The widest angle round the axis that the loops not `round` it leave free (2π with none).
+fn free_ruling(loops: &[Vec<Use>], round: &[bool]) -> f64 {
+    let mut taken = Vec::new();
+    for (l, _) in loops.iter().zip(round).filter(|(_, r)| !**r) {
+        let (lo, hi) = range(l);
+        if hi - lo >= TAU {
+            return 0.0;
+        }
+        // three times, a turn apart: the sweep then sees every gap that starts in one turn
+        let a = lo.rem_euclid(TAU);
+        for turn in [-TAU, 0.0, TAU] {
+            taken.push((a + turn, a + turn + hi - lo));
+        }
+    }
+    if taken.is_empty() {
+        return TAU;
+    }
+    taken.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut reach = taken[0].1;
+    let mut free: f64 = 0.0;
+    for &(a, b) in &taken[1..] {
+        if (0.0..TAU).contains(&reach) {
+            free = free.max(a - reach);
+        }
+        reach = reach.max(b);
+    }
+    free
 }
 
 /// The lowest and highest unwrapped angle of a loop.
@@ -1047,15 +1298,18 @@ fn arc_points(loops: &[Vec<Use>], crossings: &[Crossing], a: usize, b: usize) ->
     let (ca, cb) = (&crossings[a], &crossings[b]);
     let l = &loops[ca.lp];
     let mut out = vec![[ca.angle, ca.height]];
+    // each angle the nearest to the one before it: a rim of a band comes back a turn on
+    let mut last = ca.angle;
+    let mut push = |out: &mut Vec<[f64; 2]>, a: f64, h: f64| {
+        last = unwrap(a, last);
+        out.push([last, h]);
+    };
     let (mut i, mut w) = (ca.use_, ca.w);
     loop {
         let to = if i == cb.use_ && cb.w > w { cb.w } else { 2.0 };
-        out.extend(
-            l[i].samples
-                .iter()
-                .filter(|s| s.0 > w && s.0 < to)
-                .map(|s| [s.1, s.2]),
-        );
+        for s in l[i].samples.iter().filter(|s| s.0 > w && s.0 < to) {
+            push(&mut out, s.1, s.2);
+        }
         if to < 2.0 {
             break;
         }
@@ -1065,7 +1319,7 @@ fn arc_points(loops: &[Vec<Use>], crossings: &[Crossing], a: usize, b: usize) ->
             break;
         }
     }
-    out.push([cb.angle, cb.height]);
+    push(&mut out, cb.angle, cb.height);
     out
 }
 
@@ -1079,14 +1333,11 @@ fn arc_slab(
 ) -> Option<i64> {
     let points = arc_points(loops, crossings, a, b);
     let inner = &points[1..points.len() - 1];
-    let lines = (crossings[a].line, crossings[b].line);
     // the slab is the one between the arc's two lines, or beside the one line it returns to
-    let slab = if lines.0 != lines.1 {
-        lines.0.min(lines.1)
-    } else {
-        let probe = inner.first().map_or(points[0][0], |p| p[0]);
-        ((probe - first) / PI).floor() as i64
-    };
+    let probe = inner
+        .first()
+        .map_or((points[0][0] + points[points.len() - 1][0]) / 2.0, |p| p[0]);
+    let slab = ((probe - first) / PI).floor() as i64;
     let (lo, hi) = (first + slab as f64 * PI, first + (slab + 1) as f64 * PI);
     inner
         .iter()
@@ -1336,6 +1587,134 @@ mod tests {
         assert!(!super::plan(&s, &HashSet::from([4])).faces.contains_key(&2));
     }
 
+    /// The wall of a tube about z (radius 10, z from 0 to 10) as one face: its two rims, each
+    /// a whole circle on one vertex, and a window per (angle from, angle to, z from, z to):
+    /// two rulings and two arcs. No other face is made.
+    fn wall(windows: &[(f64, f64, f64, f64)]) -> Solid {
+        let r = 10.0;
+        let circle = |z: f64| Curve::Ellipse {
+            centre: [0.0, 0.0, z],
+            normal: [0.0, 0.0, 1.0],
+            major: [1.0, 0.0, 0.0],
+            radius: r,
+            ratio: 1.0,
+        };
+        let on = |a: f64, z: f64| [r * a.cos(), r * a.sin(), z];
+        let mut s = Solid::default();
+        // one vertex per place
+        let vertex = |s: &mut Solid, p: V3| {
+            s.points.iter().position(|q| *q == p).unwrap_or_else(|| {
+                s.points.push(p);
+                s.points.len() - 1
+            })
+        };
+        let edge = |s: &mut Solid, from: V3, to: Option<V3>, curve: Curve| {
+            let start = vertex(s, from);
+            let end = to.map_or(start, |to| vertex(s, to));
+            s.curves.push(curve);
+            s.edges.push(Edge {
+                start,
+                end,
+                curve: s.curves.len() - 1,
+                forward: true,
+            });
+            s.edges.len() - 1
+        };
+        let bottom = edge(&mut s, on(0.3, 0.0), None, circle(0.0));
+        let top = edge(&mut s, on(0.3, 10.0), None, circle(10.0));
+        let mut loops = vec![
+            Loop::Edges(vec![(bottom, true)]),
+            Loop::Edges(vec![(top, false)]),
+        ];
+        for &(a0, a1, z0, z1) in windows {
+            let line = |a: f64| Curve::Line {
+                origin: on(a, z0),
+                direction: [0.0, 0.0, 1.0],
+            };
+            let up = edge(&mut s, on(a0, z0), Some(on(a0, z1)), line(a0));
+            let over = edge(&mut s, on(a0, z1), Some(on(a1, z1)), circle(z1));
+            let down = edge(&mut s, on(a1, z0), Some(on(a1, z1)), line(a1));
+            let under = edge(&mut s, on(a0, z0), Some(on(a1, z0)), circle(z0));
+            // a hole: clockwise seen from outside
+            loops.push(Loop::Edges(vec![
+                (up, true),
+                (over, true),
+                (down, false),
+                (under, false),
+            ]));
+        }
+        s.inner = vec![[[0.0; 3]; 3]; s.edges.len()];
+        s.surfaces = vec![Surface::Cone {
+            centre: [0.0; 3],
+            axis: [0.0, 0.0, 1.0],
+            major: [1.0, 0.0, 0.0],
+            radius: r,
+            ratio: 1.0,
+            sine: 0.0,
+            cosine: 1.0,
+        }];
+        s.faces = vec![Face {
+            surface: 0,
+            forward: true,
+            loops,
+            blends: Vec::new(),
+            made: Vec::new(),
+            matched: Vec::new(),
+        }];
+        s
+    }
+
+    /// SolidCraft 0.52.0 refuses a band whose other loops leave no ruling free from rim to rim
+    /// ("a band whose other loops leave its seam no angle") and reads its two halves (the
+    /// tube of out/scratch's repro: 879.645943 mm³ by hand and measured).
+    #[test]
+    fn band_without_a_free_ruling_in_half_turns() {
+        let deg = PI / 180.0;
+        // two windows that take every angle between them: -100 to 100 and 80 to 280 degrees
+        let s = wall(&[
+            (-100.0 * deg, 100.0 * deg, 2.0, 4.0),
+            (80.0 * deg, 280.0 * deg, 6.0, 8.0),
+        ]);
+        let plan = super::plan(&s, &HashSet::new());
+        assert_eq!(plan.faces.len(), 1);
+        assert_eq!(plan.faces[&0].len(), 2);
+        // on each cut line a seam from the bottom rim to a window and one on to the top rim
+        assert_eq!(plan.seams.len(), 4);
+        // each rim is cut twice, each window on its two arcs
+        assert_eq!(plan.cuts[&0].len(), 2);
+        assert_eq!(plan.cuts[&1].len(), 2);
+        assert_eq!(plan.cuts.values().map(|c| c.len()).sum::<usize>(), 8);
+        check(&s, &plan);
+        // every piece is one loop here: no window lies inside a half
+        assert!(plan.faces[&0].iter().all(|piece| piece.loops.len() == 1));
+        // a window inside one half is a loop of that half's piece
+        let s = wall(&[
+            (-100.0 * deg, 100.0 * deg, 2.0, 4.0),
+            (80.0 * deg, 280.0 * deg, 6.0, 8.0),
+            (20.0 * deg, 40.0 * deg, 8.5, 9.5),
+        ]);
+        let plan = super::plan(&s, &HashSet::new());
+        let mut loops: Vec<usize> = plan.faces[&0].iter().map(|p| p.loops.len()).collect();
+        loops.sort();
+        assert_eq!(loops, [1, 2]);
+        check(&s, &plan);
+    }
+
+    #[test]
+    fn band_with_a_free_ruling_stays_whole() {
+        let deg = PI / 180.0;
+        // a ruling at 110 degrees is free; so is one in a gap of a thousandth of a degree
+        for from in [120.0, 100.001] {
+            let s = wall(&[
+                (-100.0 * deg, 100.0 * deg, 2.0, 4.0),
+                (from * deg, 260.0 * deg, 6.0, 8.0),
+            ]);
+            assert_eq!(super::plan(&s, &HashSet::new()), Plan::default());
+        }
+        // a band without other loops
+        assert_eq!(super::plan(&wall(&[]), &HashSet::new()), Plan::default());
+    }
+
     /// Writes the two solids of the tests above as STEP into the folder `WINDING_STEP_DIR`
     /// (tests/test_winding.py measures them with solidcraft-cli).
     #[test]
@@ -1380,6 +1759,64 @@ mod same {
             let t = i as f64 * 0.002;
             assert_eq!(f.at(t), c.spline_point(t).unwrap(), "{t}");
         }
+    }
+}
+
+#[cfg(test)]
+mod across {
+    use super::*;
+
+    /// A part of a closed spline across its ends is the same curve: a circle of radius 5 as
+    /// a closed rational spline (knots 0 to 4), from 3.25 on through its end to 4.5.
+    #[test]
+    fn a_piece_across_the_ends_of_a_closed_spline() {
+        let d = 5.0 * std::f64::consts::SQRT_2;
+        let ring = [
+            [5.0, 0.0],
+            [d, d],
+            [0.0, 5.0],
+            [-d, d],
+            [-5.0, 0.0],
+            [-d, -d],
+            [0.0, -5.0],
+            [d, -d],
+            [5.0, 0.0],
+        ];
+        let circle = Curve::Spline {
+            degree: 2,
+            knots: vec![0.0, 1.0, 2.0, 3.0, 4.0],
+            multiplicities: vec![3, 2, 2, 2, 3],
+            points: ring.iter().map(|p| [p[0], p[1], 1.0]).collect(),
+            weights: Some(
+                (0..9)
+                    .map(|i| if i % 2 == 0 { 1.0 } else { 0.5_f64.sqrt() })
+                    .collect(),
+            ),
+            closed: true,
+            tolerance: 0.0,
+        };
+        for (a, b) in [(3.25, 4.5), (4.5, 3.25), (-0.75, 0.5)] {
+            let piece = spline_between(&circle, a, b).unwrap();
+            let Curve::Spline { knots, .. } = &piece else {
+                unreachable!()
+            };
+            assert_eq!((knots[0], knots[knots.len() - 1]), (3.25, 4.5));
+            for i in 0..=50 {
+                let t = 3.25 + 1.25 * i as f64 / 50.0;
+                let (p, q) = (
+                    piece.spline_point(t).unwrap(),
+                    circle
+                        .spline_point(if t > 4.0 { t - 4.0 } else { t })
+                        .unwrap(),
+                );
+                assert!(len(sub(p, q)) < 1e-12, "{t}: {p:?} {q:?}");
+            }
+        }
+        // inside the range it is the part as before
+        assert_eq!(
+            spline_between(&circle, 1.5, 2.5),
+            spline_inside(&circle, 1.5, 2.5)
+        );
     }
 }
 
