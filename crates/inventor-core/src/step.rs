@@ -826,6 +826,87 @@ fn sphere_frame(centre: V3, pole: V3, u: V3, radius: f64, points: &SpherePoints)
     (axis, perpendicular(axis, u))
 }
 
+/// The least angle (radians) the loops of a torus face must leave free for a seam circle.
+const SEAM_ROOM: f64 = 0.02;
+
+/// For a face on a ring torus whose loops are all holes (none goes round the axis or round
+/// the tube, and the face lies outside each: it keeps the handle of the torus): the angles
+/// round the axis and round the tube of its two seam circles, each in the middle of the
+/// widest angle the loops leave free (docs/MAPPING.md "Torus faces that keep the handle").
+/// `x` is the reference direction across `axis`, `positive` whether the face's normal is the
+/// surface's own (away from the tube's centre line).
+fn torus_seams(
+    solid: &Solid,
+    loops: &[Loop],
+    centre: V3,
+    axis: V3,
+    x: V3,
+    major: f64,
+    positive: bool,
+) -> Option<(f64, f64)> {
+    use std::f64::consts::{PI, TAU};
+    let y = cross(axis, x);
+    let mut taken: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
+    for l in loops {
+        let Loop::Edges(uses) = l else { return None };
+        let points = loop_polyline(solid, uses);
+        if points.len() < 3 {
+            return None;
+        }
+        // the loop in (angle round the axis, angle round the tube), each near the one before
+        let mut uv: Vec<[f64; 2]> = Vec::with_capacity(points.len() + 1);
+        for p in points.iter().chain(points.first()) {
+            let d = sub(*p, centre);
+            let (dx, dy) = (dot(d, x), dot(d, y));
+            let mut at = [dy.atan2(dx), dot(d, axis).atan2(dx.hypot(dy) - major)];
+            if let Some(last) = uv.last() {
+                for i in 0..2 {
+                    at[i] = last[i] + (at[i] - last[i] + PI).rem_euclid(TAU) - PI;
+                }
+            }
+            uv.push(at);
+        }
+        let (first, last) = (uv[0], uv[uv.len() - 1]);
+        if (last[0] - first[0]).abs() > PI || (last[1] - first[1]).abs() > PI {
+            return None;
+        }
+        // a loop runs counter-clockwise about the face's normal: a hole has the face outside
+        let area: f64 = uv
+            .windows(2)
+            .map(|w| w[0][0] * w[1][1] - w[1][0] * w[0][1])
+            .sum();
+        if area == 0.0 || (area > 0.0) == positive {
+            return None;
+        }
+        for i in 0..2 {
+            let (lo, hi) = uv.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |r, q| {
+                (r.0.min(q[i]), r.1.max(q[i]))
+            });
+            if hi - lo >= TAU {
+                return None;
+            }
+            let from = lo.rem_euclid(TAU);
+            for turn in [-TAU, 0.0, TAU] {
+                taken[i].push((from + turn, from + turn + hi - lo));
+            }
+        }
+    }
+    let free = |taken: &mut Vec<(f64, f64)>| -> Option<f64> {
+        taken.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut reach = taken.first()?.1;
+        let mut best: Option<(f64, f64)> = None;
+        for &(a, b) in &taken[1..] {
+            if (0.0..TAU).contains(&reach) && a - reach > best.map_or(SEAM_ROOM, |g| g.0) {
+                best = Some((a - reach, (a + reach) / 2.0));
+            }
+            reach = reach.max(b);
+        }
+        best.map(|g| g.1)
+    };
+    let [mut round_axis, mut round_tube] = taken;
+    Some((free(&mut round_axis)?, free(&mut round_tube)?))
+}
+
 /// The outer circles of the thin flat rings: for every plane face bounded by two whole
 /// circles about one centre whose radii differ by less than a tenth, the edge of the larger
 /// circle. SolidCraft 0.44.1 takes such a face the wrong way round ("faces turned over") and
@@ -1263,6 +1344,83 @@ pub fn write(solid: &Solid, name: &str) -> String {
                 // a face without an edge loop (a whole ring or ball) is written without
                 // bounds: SolidCraft refuses one whose vertex loops are not at its poles
                 let edged = face.loops.iter().any(|l| matches!(l, Loop::Edges(_)));
+                // a torus face that keeps the handle: its two seam circles as the outer bound
+                if let Surface::Torus {
+                    centre,
+                    axis,
+                    u,
+                    major,
+                    minor,
+                    outward,
+                } = written[face.surface]
+                {
+                    let x = perpendicular(axis, u);
+                    let seams = (edged && major > 0.0 && major >= minor && minor > 0.0)
+                        .then(|| {
+                            torus_seams(
+                                solid,
+                                &face.loops,
+                                centre,
+                                axis,
+                                x,
+                                major,
+                                face.forward == outward,
+                            )
+                        })
+                        .flatten();
+                    if let Some((round_axis, round_tube)) = seams {
+                        let away = add(
+                            mul(x, round_axis.cos()),
+                            mul(cross(axis, x), round_axis.sin()),
+                        );
+                        let along = cross(axis, away);
+                        let up = mul(axis, minor * round_tube.sin());
+                        let at = add(add(centre, mul(away, major + minor * round_tube.cos())), up);
+                        let at = w.point(at);
+                        let vertex = w.add(&format!("VERTEX_POINT('',#{at})"));
+                        // the circle round the axis and the circle round the tube
+                        let circles = [
+                            Curve::Ellipse {
+                                centre: add(centre, up),
+                                normal: axis,
+                                major: away,
+                                radius: major + minor * round_tube.cos(),
+                                ratio: 1.0,
+                            },
+                            Curve::Ellipse {
+                                centre: add(centre, mul(away, major)),
+                                normal: mul(along, -1.0),
+                                major: away,
+                                radius: minor,
+                                ratio: 1.0,
+                            },
+                        ];
+                        let edges = circles.map(|c| {
+                            let c = w.curve(&c);
+                            w.add(&format!("EDGE_CURVE('',#{vertex},#{vertex},#{c},.T.)"))
+                        });
+                        // counter-clockwise about the face's normal: round the axis, round the
+                        // tube, and both back; the other way round seen from the tube's inside
+                        let order = if face.forward == outward {
+                            [(0, true), (1, true), (0, false), (1, false)]
+                        } else {
+                            [(1, true), (0, true), (1, false), (0, false)]
+                        };
+                        let oriented: Vec<usize> = order
+                            .iter()
+                            .map(|&(e, along)| {
+                                w.add(&format!(
+                                    "ORIENTED_EDGE('',*,*,#{},{})",
+                                    edges[e],
+                                    logical(along)
+                                ))
+                            })
+                            .collect();
+                        let boundary = w.add(&format!("EDGE_LOOP('',({}))", list(&oriented)));
+                        bounds
+                            .push(w.add(&format!("FACE_BOUND('',#{boundary},{})", logical(!void))));
+                    }
+                }
                 for l in face.loops.iter().filter(|_| edged) {
                     let boundary = match l {
                         Loop::Vertex(v) => {
@@ -1893,6 +2051,119 @@ mod tests {
             .lines()
             .filter(|l| l.contains("=EDGE_CURVE(") && l.ends_with(",.F.);"));
         assert_eq!(against.count(), 1);
+    }
+
+    /// A face on the torus about z (radii 20 and 5) bounded by one loop of two edges round
+    /// the place (angle round the axis 1.5, round the tube 0): a small four-sided patch when
+    /// `patch`, else all of the torus but that patch.
+    fn torus_face(patch: bool) -> Solid {
+        use crate::brep::{Edge, Face};
+        let on = |u: f64, v: f64| {
+            let rho = 20.0 + 5.0 * v.cos();
+            [rho * u.cos(), rho * u.sin(), 5.0 * v.sin()]
+        };
+        let polyline = |uv: [[f64; 2]; 3]| Curve::Spline {
+            degree: 1,
+            knots: vec![0.0, 1.0, 2.0],
+            multiplicities: vec![2, 1, 2],
+            points: uv.iter().map(|q| on(q[0], q[1])).collect(),
+            weights: None,
+            closed: false,
+            tolerance: 0.0,
+        };
+        let mut s = Solid::default();
+        s.points = vec![on(1.4, -0.3), on(1.6, 0.3)];
+        // up the side at 1.4 and along the top; down the side at 1.6 and back along the bottom
+        s.curves = vec![
+            polyline([[1.4, -0.3], [1.4, 0.3], [1.6, 0.3]]),
+            polyline([[1.6, 0.3], [1.6, -0.3], [1.4, -0.3]]),
+        ];
+        s.edges = vec![
+            Edge {
+                start: 0,
+                end: 1,
+                curve: 0,
+                forward: true,
+            },
+            Edge {
+                start: 1,
+                end: 0,
+                curve: 1,
+                forward: true,
+            },
+        ];
+        s.inner = vec![[[0.0; 3]; 3]; 2];
+        s.surfaces = vec![Surface::Torus {
+            centre: [0.0; 3],
+            axis: [0.0, 0.0, 1.0],
+            u: [1.0, 0.0, 0.0],
+            major: 20.0,
+            minor: 5.0,
+            outward: true,
+        }];
+        // seen from outside the loop above runs clockwise: the face is outside it
+        let uses = if patch {
+            vec![(1, false), (0, false)]
+        } else {
+            vec![(0, true), (1, true)]
+        };
+        s.faces = vec![Face {
+            surface: 0,
+            forward: true,
+            loops: vec![Loop::Edges(uses)],
+            blends: Vec::new(),
+            made: Vec::new(),
+            matched: Vec::new(),
+        }];
+        s.solids = vec![vec![0]];
+        s
+    }
+
+    /// SolidCraft 0.52.0 reads a torus face that is the torus but for some holes as those
+    /// holes ("faces turned over", the ring without mass) unless its two seam circles bound
+    /// it (an eyebolt: 15489.1596 mm³ with them, as its history builds; 6960.2 without).
+    #[test]
+    fn torus_face_that_keeps_the_handle_gets_its_seam_circles() {
+        let text = write(&torus_face(false), "ring");
+        // the circle round the axis and the circle round the tube, on one vertex, each once
+        // along and once against, as the first bound
+        assert_eq!(text.matches("=CIRCLE(").count(), 2);
+        let face = text
+            .lines()
+            .find(|l| l.contains("=ADVANCED_FACE("))
+            .unwrap();
+        assert_eq!(face.matches('#').count(), 4, "{face}");
+        let loops: Vec<&str> = text.lines().filter(|l| l.contains("=EDGE_LOOP(")).collect();
+        assert_eq!(loops.len(), 2);
+        assert_eq!(loops[0].matches('#').count(), 5);
+        let senses: Vec<bool> = text
+            .lines()
+            .filter(|l| l.contains("=ORIENTED_EDGE("))
+            .take(4)
+            .map(|l| l.ends_with(",.T.);"))
+            .collect();
+        assert_eq!(senses, [true, true, false, false]);
+        // they keep clear of the hole: across the axis and across the tube from it
+        let (round_axis, round_tube) = torus_seams(
+            &torus_face(false),
+            &torus_face(false).faces[0].loops,
+            [0.0; 3],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            20.0,
+            true,
+        )
+        .unwrap();
+        assert!((round_axis - (1.5 + std::f64::consts::PI)).abs() < 1e-9);
+        assert!((round_tube - std::f64::consts::PI).abs() < 1e-9);
+        // a patch is bounded by its loop alone
+        let text = write(&torus_face(true), "patch");
+        assert_eq!(text.matches("=CIRCLE(").count(), 0);
+        assert_eq!(text.matches("=EDGE_LOOP(").count(), 1);
+        // seen from the tube's inside the same loop bounds the patch
+        let mut inside = torus_face(false);
+        inside.faces[0].forward = false;
+        assert_eq!(write(&inside, "patch").matches("=CIRCLE(").count(), 0);
     }
 
     /// SolidCraft takes three times an edge's distance from its face as the edge's gap and
