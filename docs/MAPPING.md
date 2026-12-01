@@ -2166,6 +2166,7 @@ the face's middle (WORKING-NOTES); the 5 "near" have edges off their faces (tole
 | `torus-surface`, \|minor\| ≤ major | `TOROIDAL_SURFACE`, placement (centre, axis, u), radii major and \|minor\| |
 | `torus-surface`, \|minor\| > \|major\| | `DEGENERATE_TOROIDAL_SURFACE` with radii \|major\| and \|minor\| and select_outer = major > 0 (the outer part; `.F.` is the inner part) |
 | face | `ADVANCED_FACE(bounds, surface, same_sense)`; same_sense = sense is forward when the STEP normal is the stored normal, the opposite otherwise. The STEP normal is the stored one for a plane; for cylinder and cone (STEP: away from the axis) when cosine > 0; for a sphere (STEP: away from the centre) when radius > 0; for a torus (STEP: away from the centre line of the tube) when minor > 0, and the other way round on the inner part of a self-cutting torus, where the STEP normal points to the centre line; for a spline surface (STEP: ∂/∂u × ∂/∂v) when the reading rule above says so |
+| face on a ring torus that keeps the handle (every loop a hole) | the same `ADVANCED_FACE` with a first bound of its own: the torus's two seam circles (*Torus faces that keep the handle*, below) |
 | lump with one shell | `MANIFOLD_SOLID_BREP` on a `CLOSED_SHELL` |
 | lump with voids | `BREP_WITH_VOIDS(outer CLOSED_SHELL, (voids))`. Each void is `ORIENTED_CLOSED_SHELL(*, CLOSED_SHELL, .F.)`: STEP wants the shell as seen from inside the void and then turned over, so its faces are written with the opposite same_sense and their bounds as `FACE_BOUND(.., .F.)` (the loops still run for the stored normal) |
 
@@ -2318,15 +2319,42 @@ and read with too small an area without the rule (`D-68355---0.ipt` −0.52 %,
 not use `same_sense` at all: a file with the flag of any face inverted measures the same, the
 loops alone decide.
 
-Faces turned over that are no thin ring stay "no reference" (7 distinct corpus parts): a torus
-patch between four spline edges (`centeringRing.ipt`, `hook.ipt`), a spline face with 14 holes
+Faces turned over that are no thin ring stay "no reference": a spline face with 14 holes
 (`ringOuter_Split_MIR.ipt`), a plane face of 31 arcs and lines (`Trimmed Leaktite ... Hopper
-V3.ipt`), `PC, RACK MOUNT, 2U.ipt`, `Steel Eyebolt 3-8 in (3014T142).ipt`, `Valve.ipt`. On
-`centeringRing.ipt` SolidCraft is right and the file is not: the torus record (minor > 0) and
-the face (forward) say the normal points away from the tube's centre line, the loop runs for
-the opposite normal, and the body the loops describe (a cylinder with a groove, 31.65 mm³ by
-a count of random points) is what SolidCraft measures. The history of that part builds another
-body altogether, so what the file means is not known.
+V3.ipt`), `PC, RACK MOUNT, 2U.ipt`, `Valve.ipt`, sphere faces whose loops are all holes
+(`Pacman-friday21.ipt`: a ball with a wedge cut out and a hole through it; *Frame of a sphere*).
+
+**Torus faces that keep the handle** (measured on 0.52.0; `step::torus_seams`). A face on a
+ring torus (`TOROIDAL_SURFACE`) can be the whole torus but for some holes: none of its loops
+goes round the axis or round the tube, and the face lies outside each of them (the ring of an
+eyebolt where its shank runs into it). Bounded by those loops alone SolidCraft reads the holes
+as the face: "N faces turned over", the body closed without the ring's material (the known
+defect of WORKING-NOTES "SolidCraft's own defects"). The same face with the torus's two seam
+circles as a bound of its own reads right, so the writer adds it:
+
+- Which faces: on a torus with 0 < minor ≤ major, with an edge loop, every loop followed as
+  points (`loop_polyline`) in (angle round the axis, angle round the tube), each point's
+  angles the nearest to the ones before: the loop comes back to its start in both, and its
+  signed area there has the sign of a hole (a loop runs counter-clockwise about the face's
+  normal; the torus's own normal, away from the tube's centre line, is ∂/∂u × ∂/∂v, so a hole
+  has a negative area when the face's normal is that one and a positive area otherwise).
+- Where: the circle round the axis at the tube angle in the middle of the widest tube angle
+  the loops leave free, and the circle round the tube at the angle round the axis in the
+  middle of the widest one free there; each needs 0.02 rad free, else the face stays as it is.
+- How: one `VERTEX_POINT` where the two circles meet, two closed `EDGE_CURVE`s on `CIRCLE`s
+  (round the axis and round the tube, both with rising angle), and as the face's first bound
+  the loop round the axis, round the tube, back round the axis, back round the tube (seen
+  from the tube's inside: tube first). The loop has no area and adds no boundary: the face is
+  the same.
+
+Checked against histories that rebuild with no relevant loss: `eyebolt_ss_375.ipt` (a ring
+and a shank, 3 faces) 15489.1596 mm³ and 6518.738 mm² from the STEP, 15489.159626 and 6518.7386
+built (6960.2 mm³ without the rule: the ring had no mass); `centeringRing.ipt` 3822.29334 and
+2429.4246 against 3822.2933449 and 2429.4247 built (its face was taken for a file error
+before: the loop does run for the stored normal, the face is the torus but for the patch).
+Own shape (`out/scratch` repro 3): a ring (radii 20 and 5) with a flat cut by the plane x = 23,
+9869.6044 − 131.04 = 9738.57 mm³ expected, 9738.568 read with the seam circles, volume 0 and
+"faces turned over" without.
 
 **The uncertainty written** (measured on 0.49.1; `step::uncertainty`). The
 header's `UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(u), ...)` is what SolidCraft takes as
@@ -2432,9 +2460,21 @@ second. The rule:
 
 - Which faces: every loop is a closed run of edges that does not go round the axis (its angle
   about the axis, followed along the loop, comes back to where it started), and one loop
-  reaches round more than 2π (with a hair of 1e-9 for rounding). Bands round the axis (a loop
-  of one turn, a circle), faces with a vertex loop, elliptical cylinders and cones, tori and spline
-  surfaces stay as they are, and so does every face of exactly one turn or less.
+  reaches round more than 2π (with a hair of 1e-9 for rounding). Faces with a vertex loop,
+  elliptical cylinders and cones, tori and spline surfaces stay as they are, and so does every
+  face of exactly one turn or less.
+- And a **band with no free ruling** (`winding::free_ruling`): two loops go round the axis (the
+  rims) and the other loops (holes, windows, slots) between them take every angle, so that no
+  ruling runs from rim to rim without meeting one (the angles each loop reaches, followed as
+  above, cover the turn but for less than 1e-6 rad). SolidCraft 0.52.0 has to add a seam to a
+  band and refuses this one ("not supported yet: a band whose other loops leave its seam no
+  angle"; with a ruling free in 0.001° it reads). Such a band is cut on two lines, a and a + π,
+  taken modulo a turn: two pieces, or more where a loop reaches from one line to the other.
+  Its rims may be closed edges (a whole circle or closed spline on one vertex): a closed edge
+  is followed from its vertex round to it, a closed spline also from a vertex inside its knot
+  range, on past the curve's end; the part of such an edge across the curve's end is written
+  as one spline (the piece up to the end and the piece from the start joined, the knot between
+  them `degree` times; `winding::spline_between`). Every other band stays whole.
 - Where: in the angle about the axis, measured from the stored surface's reference direction,
   at a + k·π for every k inside the face. a is the first of 0, π/64, 2π/64, ... that keeps half a
   degree from every vertex of the face and from every point where an edge turns back round the
@@ -2454,7 +2494,8 @@ second. The rule:
 - Each piece is an `ADVANCED_FACE` on its own copy of the surface whose reference direction
   points across the axis from the piece's middle, so the surface's seam never touches the
   piece (SolidCraft's export does the same). The sense and the loops' direction are the face's.
-- A face whose loops cannot be followed (a closed edge, a spline edge whose vertex lies more than
+- A face whose loops cannot be followed (a closed edge unless the face is a band with no free
+  ruling, an open edge on a closed spline, a spline edge whose vertex lies more than
   1e-3 mm from its curve or against the edge's sense, an edge written as two halves for the thin
   rings above) or whose cut does not give pieces between neighbouring lines (an odd number of
   crossings on a line, a hole in no piece or in two) stays whole.
@@ -2467,6 +2508,12 @@ face 2.5 turns, six pieces): volume π r² h = 3769.911184307752 (SolidCraft 376
 area 1382.300767579509 (1382.3007675795066); cone π h (r0² + r0 r1 + r1²)/3 = 2463.00864041439
 (2463.0086404143963), area 1063.0702498991623 (1063.0702498991616).
 142 corpus parts have such faces.
+A band with no free ruling, own shape (`out/scratch` repro 2, by hand): a tube (radii 10 and 8, h
+10) with two windows through its wall, from -100° to 100° and from 80° to 280°: 879.645943 mm³;
+each wall as one face is refused, as two halves it reads closed with that volume and the area
+1373.16803 and no remark. Of the 33 corpus parts (22 names) SolidCraft refused for such a band,
+21 read whole with the rule; the rest have such a band on a sphere, a torus or a self-cutting
+torus, or loops the rule does not follow.
 
 **What SolidCraft does not take.** Of the 346 corpus parts whose STEP was written and was no
 reference, 240 (172 distinct) were whole: closed, every face in the kernel, only SolidCraft's
@@ -2482,8 +2529,8 @@ body; SolidCraft's remark names the face. By the first reason, parts (distinct):
 | 11 (3), 10 (2), 4 (4) | "a loop winding around a surface more than once or in v"; "a band whose other loops leave its seam no angle"; "an edge of a face that winds round its axis, whose pcurve takes more than 4000 pieces" | |
 | 18 (13) | one or two distinct parts each: a face round an open surface of revolution with one bound, a UV trim finer than SMLib's knot resolution, a band whose loops reach each quarter line, a band whose rulings meet another loop, a rational net left at its range end (`Pin.ipt`, 5 copies), a cone flatter than 0.003° ("a NURBS form that is not its analytic surface"), a B-spline with 4186 points, a loop that jumps the v range, a closed edge on an open curve, faces turned over | |
 
-No other way of writing these faces that SolidCraft takes was found; cutting a band into two
-faces along two rulings (so that SolidCraft has no seam to add) was not tried.
+Since then a band with no free ruling is written in two halves (*Winding faces in half
+turns*); no other way of writing the other faces that SolidCraft takes was found.
 
 Known limits of SolidCraft 0.44.1 reading these files (the STEP is right, the import is not;
 the check must treat an open body, a missing face or the warning "faces turned over" as "no
