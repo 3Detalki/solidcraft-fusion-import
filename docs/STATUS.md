@@ -4,15 +4,15 @@ Replaced after every full corpus run. The numbers of every run are in `docs/resu
 [RESULTS.md](RESULTS.md)), the plan in `docs/roadmap.json` ([ROADMAP.md](ROADMAP.md)), lessons in
 [WORKING-NOTES.md](WORKING-NOTES.md); a new task starts from [TASK-BRIEF.md](TASK-BRIEF.md).
 
-Last update: 2026-12-01, run 64 on SolidCraft 0.52.0, after its timeout retries.
+Last update: 2026-12-01, run 65 on SolidCraft 0.52.0, after its timeout retries.
 
 ## Where it stands
 
 | | Files | Result |
 |---|---|---|
-| Parts (`.ipt`) | 17716 | 7191 exact, 67 within tolerance, 5127 import only, 4016 differ, 495 no reference, 768 no solid, 1 rebuild failed, 13 timeout, 38 error |
-| The plugin would give | | 7253 history, 5115 import only, 4031 exact body, 1231 history unchecked, 32 sketches only, 54 not known |
-| Assemblies (`.iam`) | 8304 | 5844 exact, 1365 incomplete, 5 differ, 1034 no reference, 13 timeout, 43 error |
+| Parts (`.ipt`) | 17716 | 7200 exact, 68 within tolerance, 5127 import only, 4006 differ, 495 no reference, 768 no solid, 1 rebuild failed, 13 timeout, 38 error |
+| The plugin would give | | 7263 history, 5115 import only, 4021 exact body, 1231 history unchecked, 32 sketches only, 54 not known |
+| Assemblies (`.iam`) | 8304 | 5844 exact, 1368 incomplete, 5 differ, 1034 no reference, 10 timeout, 43 error |
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the
@@ -28,18 +28,18 @@ the solids that assembly features changed, the weld beads, the assembly's own wo
 ## Now
 
 The milestone "Parts: history that matches" of `docs/roadmap.json`: the histories that differ.
-Of the parts that differ with only `sketch-face`, `projection` and losses that cannot change the
-solid (72), none examined differs by a projected curve or a sketch plane; the feature the
-rebuild departs at is, after the mirror rule: a hole 20, an extrude 12, a fillet 10, a chamfer
-7, a mirror 3, others 4. Next: the holes. SolidCraft starts a hole where its axis enters the
-body and leaves standing what is beside the axis above that face, Inventor drills from the
-sketch plane (`docs/MAPPING.md`, the hole's entry; repro
-`out/scratch/projections/repro/hole-leaves-ribs.json`); a rule needs the face of the body under
-each hole centre.
+Of the parts that differ where a hole is the first feature to depart from the stored history
+(62 in run 64), 49 still differ: a centre inside the material (SolidCraft's through hole then
+drills the whole body, both ways), counterbores, countersinks and drill points over the air
+(loss `hole-start`), axes through a sphere, torus or spline face, and holes behind an earlier
+loss (`docs/MAPPING.md` "Where a hole starts", open items). Among the 72 parts that differ
+with only `sketch-face`, `projection` and losses that cannot change the solid, the other first
+departures are an extrude 12, a fillet 10, a chamfer 7, a mirror 3. Next: holes with a centre
+inside the material, then those groups.
 
 ## What blocks the most
 
-Read the current lists at the top of `out/check-report.md`; the loss codes are run 58's, the rest run 64's:
+Read the current lists at the top of `out/check-report.md`; the loss codes are run 58's, the rest run 65's:
 
 - **Parts that are not exact** (loss codes by parts): `sketch-face` 3186, `projection` 3175,
   `constraint-kind` 3055, `param-formula` 2850, `feature-error` 2750, `feature-kind` 2634
@@ -55,7 +55,7 @@ Read the current lists at the top of `out/check-report.md`; the loss codes are r
 - **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1022, `part-not-found`
   529, part not measured by SolidCraft 261 (not compared), `occurrence-no-document` 90,
   `part-solid-refused` 67.
-- **Time**: 13 assemblies and 13 parts get no result in 300 s (run 57: 5 and 25).
+- **Time**: 10 assemblies and 13 parts get no result in 300 s (run 57: 5 and 25).
 - **SolidCraft 0.52.0**: 13 parts exact on 0.50.0 differ now (`docs/WORKING-NOTES.md`
   "SolidCraft 0.52.0 against 0.50.0").
 

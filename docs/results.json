@@ -3143,5 +3143,89 @@
    },
    "seconds": 523
   }
+ },
+ {
+  "run": 65,
+  "date": "2026-12-01",
+  "time": "18:44",
+  "commit": "f1dfc64",
+  "change": "a hole whose centre lies above the body is drilled from its plane",
+  "parts": 17716,
+  "exact": 7200,
+  "within_tolerance": 68,
+  "import_only": 5127,
+  "differs": 4006,
+  "no_reference": 495,
+  "no_solid": 768,
+  "other": 52,
+  "distinct_parts": 11978,
+  "distinct_exact": 4484,
+  "percent": {
+   "exact": 40.64,
+   "within_tolerance": 0.38,
+   "import_only": 28.94,
+   "differs": 22.61,
+   "no_reference": 2.79,
+   "no_solid": 4.34,
+   "other": 0.29,
+   "distinct_exact": 37.44,
+   "plugin_history": 41.0
+  },
+  "plugin": {
+   "history": 7263,
+   "import_only": 5115,
+   "exact_body": 4021,
+   "history_unchecked": 1231,
+   "sketches_only": 32,
+   "not_known": 54,
+   "exact_but_exact_body": 31
+  },
+  "solidcraft": "0.52.0",
+  "assemblies": {
+   "assemblies": 8304,
+   "exact": 5844,
+   "incomplete": 1368,
+   "differs": 5,
+   "no_reference": 1034,
+   "timeout": 10,
+   "error": 43,
+   "percent": {
+    "exact": 70.38,
+    "incomplete": 16.47,
+    "differs": 0.06,
+    "no_reference": 12.45,
+    "timeout": 0.12,
+    "error": 0.52
+   },
+   "occurrences": {
+    "read": 260383,
+    "placed": 231822,
+    "suppressed": 146,
+    "left_out": 27987,
+    "left_out_by_reason": {
+     "part-no-solid": 14579,
+     "part-not-found": 10278,
+     "occurrence-no-document": 2423,
+     "occurrence-over-placements": 471,
+     "part-solid-refused": 176,
+     "document-inside": 25,
+     "occurrence-no-placement": 20,
+     "weld-beads-not-placed": 15
+    }
+   },
+   "bodies": {
+    "expected": 542904,
+    "measured": 308820,
+    "placement_only": 230280,
+    "not_compared": 3836
+   },
+   "constraints": {
+    "read": 239074,
+    "written": 64589,
+    "refused": 13123,
+    "not_imported": 161362
+   },
+   "seconds": 519
+  }
  }
 ]
