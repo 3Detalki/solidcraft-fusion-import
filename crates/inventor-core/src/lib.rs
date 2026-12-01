@@ -23,6 +23,7 @@ pub mod container;
 mod convert;
 pub mod curve;
 pub mod document;
+pub mod drill;
 pub mod finder;
 pub mod geom;
 pub mod helix;

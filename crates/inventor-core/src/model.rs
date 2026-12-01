@@ -185,6 +185,8 @@ impl Loss {
             "hole-thread" => "Thread of a hole not carried over",
             "hole-placement" => "Hole detached from the geometry that placed it",
             "hole-extent" => "Hole detached from the plane it ends at",
+            "hole-as-cut" => "Hole made as a cut",
+            "hole-start" => "Hole starts on the body, not in its plane",
             "exact-body" => "Exact body instead of the feature history",
             "history-exact" => "Feature history equals the stored solid",
             "history-kept" => "Feature history kept although it does not match",

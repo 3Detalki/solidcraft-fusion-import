@@ -390,6 +390,15 @@ fn path(solid: &Solid, e: usize) -> Option<Path<'_>> {
     })
 }
 
+/// Points along the edge `e` from its start to its end, both included: the ends of a straight
+/// edge, a point every 5 degrees on a circle or an ellipse, `PER_SPAN` per knot span of a
+/// spline. `None` when the edge cannot be followed on its curve.
+pub(crate) fn edge_points(solid: &Solid, e: usize) -> Option<Vec<V3>> {
+    let path = path(solid, e)?;
+    let n = path.samples.max(1);
+    Some((0..=n).map(|i| path.at(i as f64 / n as f64)).collect())
+}
+
 /// The angle round the axis and the height along it of points near a cylinder or cone.
 #[derive(Clone, Copy)]
 struct Frame {

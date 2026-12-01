@@ -87,13 +87,26 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   the To object", "the To object is where the extrude starts".
 - `from` with `distance`: starts in the plane through the point and runs `distance` along
   `direction`, `distance2` the other way; saved as `"from"` beside `"distance"` in `extent`.
-- A blind hole's depth counts from where the hole starts (the face it enters, or for a sketch
-  point inside a body the sketch plane), Inventor's from the sketch plane.
-- A through hole starts where its axis enters the body too: with the centre over a slot
-  narrower than the hole, only the slot's floor is drilled and the walls beside it stay (a
-  block 20 x 20 x 7, a slot 1.5 wide and 5.5 deep, a hole of 2.7 from the top plane: 2626.4117
-  mm³, the floor alone, where the whole cylinder gives 2615.9903). `single`, `direction` and
-  a list of points change nothing. Inventor drills from the sketch plane.
+- **Where `solid.hole` starts** (0.52.0, on blocks and bars of our own; `single`,
+  `direction`, a list of points and `old_surface_start` change none of it). Inventor drills
+  from the sketch plane; "equal" below is: equal to a cut extrude of the hole's circle from
+  the plane, which removes the cylinder from the plane on in every case tried.
+  - It starts where its axis enters the body, and a depth counts from there: a centre 4 mm
+    above a step 3 mm thick, depth 5, drills through the step where 1 mm is asked.
+  - What other faces bound beside the axis above that place stays: the centre over a slot
+    narrower than the hole drills the slot's floor alone (a block 20 x 20 x 7, a slot 1.5
+    wide and 5.5 deep, a hole of 2.7 from the top plane: 2626.4117 mm³ where the whole
+    cylinder gives 2615.9903); a centre 1 mm beside a wall 4 mm taller leaves the wall.
+  - The face it enters by is drilled whole when it is flat, however tilted (a wedge of 1°
+    to 45°: equal to the cut). A round one not always: across a bar of radius 12.7, a hole
+    of 6.477 beside the top line by 0, 1 and 2 mm is equal, by 5 mm it leaves 0.46 mm³ of
+    760, by 8 mm 6.1 of 634.
+  - A centre on a face whose hole reaches over a lower step beside it: equal.
+  - An axis that never enters material (along a smaller hole that is already there, the
+    plane on the face or 4 mm above it, through one wall or two): it starts in the sketch
+    plane, depths from there: equal.
+  - A sketch point inside the material (a block 10 thick, the plane at 6): a through hole
+    drills the whole block, both ways (125.66 mm³, not 75.40 or 50.27), with `flip` too.
 - `solid.hole` refuses Inventor's rounded minor diameter as a tap drill (M4x0.7, M6x1); a
   `position` on no face is refused.
 - `solid.hole` at several points of a sketch on a face drills that face's body alone (warning "2
