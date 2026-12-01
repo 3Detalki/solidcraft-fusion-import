@@ -9,6 +9,32 @@ RUN = {'run': 55, 'commit': 'abc1234', 'date': '2026-11-27', 'solidcraft': '0.49
 
 
 class Release(unittest.TestCase):
+    def test_the_workshop_listing_names_the_plugin_as_it_is(self):
+        import json
+        w, m = json.load(open(release.WORKSHOP)), json.load(open(release.MANIFEST))
+        self.assertEqual(w['version'], m['version'])                     # the Workshop lists by tag
+        self.assertEqual(w['min_app_version'], release.supported()[0])
+        self.assertEqual(w['permissions'], sorted(k for k, v in m['runtime']['permissions'].items() if v))
+        self.assertEqual([f['asset'] for f in w['files'] if f['role'] == 'package'], ['inventor-import.zip'])
+        for f in w['files']:
+            if 'path' in f: self.assertTrue(os.path.exists(os.path.join(release.ROOT, f['path'])), f['path'])
+
+    def test_set_version_moves_the_workshop_listing_too(self):
+        import shutil, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            saved = release.MANIFEST, release.CARGO, release.WORKSHOP
+            try:
+                for name in ('MANIFEST', 'CARGO', 'WORKSHOP'):
+                    copy = os.path.join(d, os.path.basename(getattr(release, name)))
+                    shutil.copy(getattr(release, name), copy); setattr(release, name, copy)
+                release.set_version('9.8.7', '1.2.3')
+                text = open(release.WORKSHOP).read()
+                self.assertIn('"version": "9.8.7"', text)
+                self.assertIn('"min_app_version": "1.2.3"', text)
+                self.assertIn('"version": "9.8.7"', open(release.MANIFEST).read())
+            finally:
+                release.MANIFEST, release.CARGO, release.WORKSHOP = saved
+
     def test_claude_md_names_the_supported_version(self):
         version, about = release.supported()
         self.assertRegex(version, r'^\d+\.\d+\.\d+$')

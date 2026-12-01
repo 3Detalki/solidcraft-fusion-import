@@ -42,6 +42,14 @@ in that session, before other work.
    pushes main and the tag, and the workflow's job `release` builds the zip, the batch scripts, the
    mapping page and `inventor2sc` for Linux, Windows and macOS, checks that the tag matches the
    manifest, and makes the GitHub release with the notes. Watch it with `gh run watch`.
+6. **SolidCraft Workshop**: the plugin is listed on https://workshop.solidcraft.io from
+   `solidcraft-workshop.json` at the repository's root (rules:
+   https://workshop.solidcraft.io/docs/publishing.md). `verify` sets its `version` to the
+   release's and its `min_app_version` to the supported SolidCraft, so the Workshop lists each
+   GitHub release by itself within about 30 minutes. Its `permissions` must be the plugin's
+   (`tests/test_release.py` checks). A change to the listing's page (summary, tags, cover) on
+   `main` without a release needs the owner's **Refresh from GitHub** on the item page; listing
+   needs a signed-in person, there is no token API.
 
 Only the newest verified version is released: one verified for an older SolidCraft that was never
 published is superseded (SolidCraft supports one version; so does this project).

@@ -28,6 +28,9 @@ LEDGER = os.path.join(ROOT, "docs", "releases.json")
 NOTES = os.path.join(ROOT, "docs", "releases")
 RESULTS = os.path.join(ROOT, "docs", "results.json")
 MANIFEST = os.path.join(ROOT, "inventor-import", "plugin.json")
+# the SolidCraft Workshop listing (https://workshop.solidcraft.io/docs/publishing.md): its version
+# must name the release's tag before it is pushed, so that the Workshop lists the release itself
+WORKSHOP = os.path.join(ROOT, "solidcraft-workshop.json")
 CARGO = os.path.join(ROOT, "Cargo.toml")
 WORKFLOW = "plugin.yml"
 # what decides what the importer gives: a change here after the run means the run measured other code
@@ -134,9 +137,14 @@ def code_changed(since):
     return names
 
 
-def set_version(version):
+def set_version(version, sc=None):
     m = open(MANIFEST).read()
     open(MANIFEST, "w").write(re.sub(r'("version":\s*")[^"]+(")', rf"\g<1>{version}\g<2>", m, count=1))
+    if os.path.exists(WORKSHOP):
+        w = open(WORKSHOP).read()
+        w = re.sub(r'("version":\s*")[^"]+(")', rf"\g<1>{version}\g<2>", w, count=1)
+        if sc: w = re.sub(r'("min_app_version":\s*")[^"]+(")', rf"\g<1>{sc}\g<2>", w, count=1)
+        open(WORKSHOP, "w").write(w)
     c = open(CARGO).read()
     head, sep, rest = c.partition("[workspace.package]")
     if not sep: sys.exit("Cargo.toml has no [workspace.package]")
@@ -324,7 +332,7 @@ def cmd_verify(a):
     version = next_version(plugin_version(), entries, sc)
     if os.path.exists(os.path.join(NOTES, f"v{version}.md")) or remote_tag(version):
         sys.exit(f"v{version} exists already")
-    set_version(version)
+    set_version(version, sc)
     try:
         steps = [("cargo test", ["cargo", "test", "--quiet"]),
                  ("python tests", [sys.executable, "-m", "unittest", "discover", "-q", "tests"]),
@@ -340,7 +348,8 @@ def cmd_verify(a):
                            os.path.join(ROOT, "target", "release", "inventor2sc"), work)
         if failed: raise SystemExit("the release does not import as it must:\n- " + "\n- ".join(failed))
     except BaseException:
-        sh("git", "checkout", "--", os.path.relpath(MANIFEST, ROOT), "Cargo.toml", "Cargo.lock", check=False)
+        sh("git", "checkout", "--", os.path.relpath(MANIFEST, ROOT), "Cargo.toml", "Cargo.lock",
+           *([os.path.relpath(WORKSHOP, ROOT)] if os.path.exists(WORKSHOP) else []), check=False)
         raise
     before = entries[-1] if entries else None
     os.makedirs(NOTES, exist_ok=True)
@@ -351,7 +360,8 @@ def cmd_verify(a):
                     **({"accepted_drop": a.accept_drop} if a.accept_drop else {})})
     with open(LEDGER, "w") as f:
         json.dump(entries, f, indent=1); f.write("\n")
-    files = [os.path.relpath(p, ROOT) for p in (MANIFEST, CARGO, LEDGER, os.path.join(NOTES, f"v{version}.md"))]
+    files = [os.path.relpath(p, ROOT) for p in (MANIFEST, CARGO, LEDGER, os.path.join(NOTES, f"v{version}.md"))
+             + ((WORKSHOP,) if os.path.exists(WORKSHOP) else ())]
     sh("git", "add", *files, "Cargo.lock")
     sh("git", "commit", "-q", "-m", f"release(plugin): {version}, verified for SolidCraft {sc}",
        "-m", f"Run {run['run']} on SolidCraft {sc}; notes in docs/releases/v{version}.md.")

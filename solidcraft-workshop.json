@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "inventor-import",
+  "name": "Inventor Import",
+  "kind": "plugin",
+  "version": "0.2.4",
+  "licence": "Apache-2.0",
+  "min_app_version": "0.52.0",
+  "summary": "Opens Autodesk Inventor parts (.ipt) and assemblies (.iam) with their feature history, or as the exact solid.",
+  "description": "README.md",
+  "category": "importers",
+  "tags": ["inventor", "import", "ipt", "iam", "assemblies", "feature-history"],
+  "permissions": ["input_folder"],
+  "files": [
+    { "asset": "inventor-import.zip", "role": "package" },
+    { "path": "docs/img/social-preview.png", "role": "image" }
+  ]
+}
