@@ -1,8 +1,8 @@
 # solidcraft-autodesk-import
 
 Imports the files of Autodesk's CAD systems into SolidCraft: Inventor (parts `.ipt`, assemblies
-`.iam`: imports) and Fusion (designs `.f3d`, `.f3z`: its solids are read, nothing is imported
-yet).
+`.iam`: imports) and Fusion (designs `.f3d`, `.f3z`: the command line writes a design of its
+exact solids; the plugin does not open them yet).
 
 Goal, the same for every system: a design opens in SolidCraft with its feature history, editable,
 when that history gives exactly the solid the file stores; when it does not, or is not decoded
@@ -194,7 +194,7 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
   crate is followed by that system's run only; a change in `crates/autodesk-core` by the run
   of every system. Inventor's run is described below; Fusion's is `python3 tools/corpus.py run
   --system fusion --jobs 6` (`tools/check_fusion.py`: each design's solids as SolidCraft reads
-  them; report `out/fusion/check-fusion.md`, numbers its own; `--only-timeouts --jobs 2` measures its
+  them, then each file written as a design and opened; report `out/fusion/check-fusion.md`, numbers its own; `--only-timeouts --jobs 2` measures its
   TIMEOUT designs again; a full run is then recorded with
   `python3 tools/record_run.py --system fusion "what changed"` into `docs/results-fusion.json`).
 - Every run starts in a memory-capped scope of its own, never as a plain command: `systemd-run
@@ -253,14 +253,18 @@ Fusion, the same loop on its own check: `python3 tools/check_fusion.py [DIR...] 
 `out/fusion/check-fusion.md`. Each design is SOLIDS (every solid body carried over and read by
 SolidCraft as written), INCOMPLETE (solid bodies left out), NO REFERENCE (SolidCraft does not
 read a blob as written, or a blob cannot be read), NO SOLID, TIMEOUT or ERROR
-(`docs/fusion/MAPPING.md` "Checking a design"). Take the top entry of "What blocks the most
-designs" and the smallest file it names; work out the bytes (`tools/fusion_solids.py`,
+(`docs/fusion/MAPPING.md` "Checking a design"). Counted apart, by files: each file written as a
+design (`autodesk2sc FILE -o DIR`), opened and compared body by body is DESIGN EXACT, DESIGN
+INCOMPLETE (bodies or occurrences left out, by reason), DESIGN DIFFERS, NO REFERENCE, NO SOLID,
+TIMEOUT or ERROR ("Checking the opened design"; `--no-design` leaves that stage out). Take the
+top entry of "What blocks the most designs", or of "What blocks the most designs (opened)",
+and the smallest file it names; work out the bytes (`tools/fusion_solids.py`,
 `autodesk2sc FILE --emit step | --check`), write the finding into `docs/fusion/FORMAT.md` and
 the rule into `docs/fusion/MAPPING.md`, then the code; run the check again and report designs
-SOLIDS before and after. A reason the shared reader gives is Inventor's too: its run follows.
+SOLIDS and files DESIGN EXACT before and after. A reason the shared reader gives is Inventor's too: its run follows.
 While no blocker is the next step, take the first open step of the roadmap's Fusion milestone
 or the first of `docs/fusion/FORMAT.md` "Open questions". Fusion's extensions go into the
-plugin's manifest only when a design opens as its exact solids, checked.
+plugin's manifest only when a design opened through the plugin is its exact solids, checked.
 
 ## Stages
 
@@ -279,5 +283,6 @@ The plan in force is `docs/roadmap.json`. The docs and the code name work by the
    rib, the rest of loft and Split, the features made in an assembly as editable features, the
    smaller gaps of the stored-solid reader. Until then such parts import as the exact solid.
 7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. Its solid blobs go
-   through the shared reader to STEP (`autodesk2sc FILE.f3d --emit step`); its corpus is
-   `corpus/fusion/`; next is the first of `docs/fusion/FORMAT.md` "Open questions".
+   through the shared reader to STEP, and `autodesk2sc FILE.f3d -o DIR` writes the design of
+   its exact solids (`fusion_core::import`); its corpus is `corpus/fusion/`; next is the same
+   design through the plugin, then the first of `docs/fusion/FORMAT.md` "Open questions".

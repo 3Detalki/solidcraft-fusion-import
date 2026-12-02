@@ -301,6 +301,12 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   bearing's balls differ among themselves); volume, area and centre are right. The assembly
   check compares no box for such a part. Alone it shows on a ball whose sphere axis is tilted
   18° to 25° from a main axis: the box ends at the pole's height (#24861).
+- **The box of a body can depend on where it stands also without a face without
+  bounds**: `Canopy` of `a3.f3d` (`davinciucberkeley-collab__DBF-VTOL`; 17 faces, tolerance
+  1e-5 mm) measures z up to 54.9963 mm alone and up to 70.0000 mm in a design that only shifts
+  it by 15 mm in z (0.52.0): 3.7e-3 mm apart, volume, area and centre of mass equal. The
+  checks of placed bodies keep the box as "bbox only" with 1e-3 mm, so such a design is
+  DIFFERS on its box alone; read the difference before taking it for a wrong placement.
 - Some correct files are misread (body left open, faces turned over or left out, "knot
   multiplicity", "edge lies N mm off the face"). "Turned over" changes the area with no error
   (counted negative; thin flat rings, MAPPING "Thin flat rings"), so the check treats all of
@@ -1479,6 +1485,13 @@ MAPPING.md "Assemblies: the plugin".
   (`perf_event_paranoid` 4, ptrace_scope 1); `gdb -batch` on a native build with debug info
   started by gdb, interrupted from outside (`kill -INT`) every 30 to 400 ms, `bt` each time, the
   frames counted.
+
+- **The Fusion check's second stage logs its lines as `opened: VERDICT file`**: a line of
+  `check-fusion.log` that starts with a verdict word is counted by `tools/progress.py` as a
+  design of the first stage (NO REFERENCE, NO SOLID, TIMEOUT and ERROR are words of both).
+- **A Fusion design that runs out of time is not marked as a whole**: the importer measures
+  the bodies one after the other and each answer is kept, so the next run (`--only-timeouts`)
+  gets further; only a single body that ran most of the limit is marked.
 
 ### Shell, git and the machine
 

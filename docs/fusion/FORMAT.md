@@ -8,8 +8,8 @@ Studied so far: two files in detail, every file of the corpus at the level of th
 of the tags of its solid blobs ("The corpus at a glance"), and the design streams of every
 design as far as components, occurrences and the ownership of bodies go (section 3).
 `crates/fusion-core` reads the archive, the solid blobs and a design's structure
-(`fusion_core::structure`: components, occurrences, the bodies each component lists);
-nothing is imported yet.
+(`fusion_core::structure`: components, occurrences, the bodies each component lists) and
+writes a file as a design of its exact solids (`MAPPING.md` "Writing a design").
 
 ## Sample files
 
