@@ -436,26 +436,83 @@ The chain is body object, blob object, container, component:
   Blobs with more than one body beyond the keys, or with fewer bodies than keys, were not
   looked at one by one.
 - A **body object** refers to the container of the blob object that lists it (109330 of
-  109343) and to a box object, whose last 49 bytes are 6 f64 (maximum x y z, minimum x y z,
-  centimetres) and a byte. Of 109683 body objects 109343 are listed by exactly one blob
+  109343) and to one box object. Of 109683 body objects 109343 are listed by exactly one blob
   object, none by two, 340 by none (23 designs). A body object also refers to another body
-  object (not followed). The rest of the object is materials and
+  object (a `.smbh` body to a `.smb` body of the same component, which then has the same
+  matrix and box; not followed further). The rest of the object is materials and
   appearance (GUIDs, `PrismMaterial-018`); from version 19 its first text is `0_<id>`.
-- **Open: the box of a body object is not always the box of its body in a `.smbh`.** On
-  every sixth design, of the closed bodies a `.smbh` lists (found by their identifier),
-  4203 have their vertices inside the box of their body object and 2733 have not (280 of
-  1727 where the blob holds one body, so the identifier is not the cause; where the blob holds
-  further bodies another one fills the box for 3 of 1592). In most of them the two boxes have the same
-  size and lie apart (design 46 of `out/fusion-extracted/9edd175c9209f8c6817a`: one
-  component, one body, 37.7 x 2 x 400 mm, 131.7 mm apart in y; design 7 of
-  `31dcfa06e9a983d63bbc`, `BREP.db48aa20...smbh`: 35 mm in y, 6 mm in z), in some turned
-  (370 x 6 x 370 against 370 x 370 x 6). The placement of the component's occurrences does
-  not explain it (0 of 2520 bodies of 60 designs come to lie in their box by any chain of
-  occurrences from the root). So either the box is of another state of the body than the
-  blob's current model (a move the timeline applies; a body object refers to another body
-  object), or the body carries a transform the reader does not apply. Of the bodies of a
-  `.smb` 2379 of 2419 lie in their box. Until this is answered the solids of a `.smbh` are
-  exact in shape and not shown to be where the design has them.
+- A **box object** (133 bytes, 261 with a matrix; in stream version 3, where a reference
+  carries its class, 213 and 341): header; `00 00`; u32 2; u32 2; a reference to an object of
+  class `A9DCF6C1-617C-4F65-8302-C6F3A9EBBC4C`; u32 3; a reference to one of class
+  `2343B7AB-A2E0-4C66-8B74-99A05E4C670B` (both Scene; both end with a copy of what follows);
+  28 zero bytes; **a byte: 1 = no matrix, 0 = 16 f64 follow, a 4x4 matrix M by rows, its
+  translation in the fourth column in centimetres, last row 0 0 0 1** (the occurrence's
+  form); **6 f64, the box: maximum x y z, minimum x y z, centimetres**; a byte 1. The empty
+  box is maximum = -DBL_MAX, minimum = DBL_MAX (the `.smb` bodies of
+  `out/fusion-extracted/040eadeda5f3f45a1708/7.f3d`). 109841 box objects, one not read
+  (stream version 2); 12605 hold a matrix, in 439 of 2346 designs. Of the matrices of the
+  listed bodies 4774 turn, 2881 only shift, one is not rigid, none mirrors.
+- **A body lies where the blob's current model has it. The box and the matrix are what the
+  design keeps for its display, and neither is a check of the body's place.** Every listed
+  body of the corpus that has a lump and vertices (a component's `.smbh`, else its `.smb`;
+  blobs above 150 MB left out: 840 bodies), the box against the box of its vertices:
+
+  | The box object | `.smbh` | `.smb` |
+  |---|---|---|
+  | no matrix, the box holds the body | 37552 | 19511 |
+  | no matrix, the box lies apart | 1332 | 0 |
+  | no matrix, the empty box | 56 | 0 |
+  | matrix, the box holds M x body | 5838 | 463 |
+  | matrix, the box holds (inverse of M) x body | 408 | 318 |
+  | matrix, the box holds the body as it is | 167 | 152 |
+  | matrix, the box holds none of the three | 310 | 0 |
+
+  So of the 7888 `.smbh` bodies outside their box, 6246 have a box that is the body's moved
+  by M or by its inverse. M is not a motion still to apply to the blob's body:
+  - **The blob's history holds the motion already.** `hydrogel_seeding_mould_5mm_diameter
+    v8.f3d` (`SerioLab__SOL3D`; two bodies, key 2 with M = a turn and a shift of 17.5, 0,
+    6 mm): M times the body five steps back in the blob's history is the current body, and
+    the box is M times the current body, the motion a second time. On every sixth design
+    M moves an earlier state of the body onto a later one for 81 bodies (2 by the inverse);
+    895 bodies have one state only and 283 have no two states M apart.
+  - **The display scene has the body where the blob has it** ("The display scene" below; 274
+    designs have one). Bodies with a matrix whose box lies apart: for 1546 a body of the
+    scene is the blob's body as it is (its edges' boxes fill the box of the vertices), for
+    134 the scene has one there and one moved by M or its inverse, for 1 only one moved by
+    the inverse (key 107 of `out/fusion-extracted/f11ff61387ddd594e9b3/2.f3d`, where the
+    scene's body at the blob's place is grouped with edges at the origin), for none only one
+    moved by M; 2072 are not matched (hidden, or the edges' boxes are not the vertices').
+    With a matrix and the box around the body: 127 as the blob has it, 7 both, 60 not
+    matched. No matrix, box apart: 25 as the blob has it, 38 not matched. The control (no
+    matrix, the box holds the body): 6835 matched, 5234 not.
+  - **The preview image shows it** (`Previews/small.png` against a wireframe of the vertices
+    as they are, moved by M and by the inverse): the hydrogel mould (the two parts 2.5 mm
+    apart as in the blob, not 20 mm); `out/fusion-extracted/968bf7af111cbf3b6328/14.f3d` (a
+    stepper motor of four bodies, compact as in the blob; its boxes are the inverse of M
+    times the bodies); designs 105 and 187 of `fc149a5a7d76ad524c1d`; `7.000 HS Shaft.f3d`
+    of `VEX-CAD__VEX-CAD-Fusion-360-Library` (lying as in the blob, taking the home view).
+  - In the scene the body's transform is the identity; M is there only as f64 in the
+    body's node data, beside a box (114 of 178 different matrices of the 243 designs with a
+    scene below 12 MB; one is also a scene transform as f32: design 110 of `fc149a5a7d76ad524c1d`).
+- **What M is, is half known.** The text `DcMoveFeatureMetaType` is in the stream of 264 of
+  the 439 designs with a matrix and of 28 of the 1907 without (`DcPasteBodiesMetaType` 98
+  and 25, `DcExternalDerivedFeatureMetaType` 48 and 12): M is the sum of the motions the
+  timeline gave the body, kept beside it. It is not always in the blob's history: design
+  46 of `out/fusion-extracted/9edd175c9209f8c6817a` (one component, one body, only a base
+  feature, one state; the box 131.7 mm apart in y) and the shaft (a Move feature; no state
+  of the blob has the turned body). Whether the box is M times the body (most), the
+  inverse times it, or the body's own is not told by anything found.
+- **The box is not always of the body's shape.** Of the bodies with a matrix whose moved
+  body is outside the box too, on every sixth design, 833 have a box of the body's size
+  elsewhere, 74 fit a box elsewhere and 10 have another shape (keys 12 and 14 of
+  `out/fusion-extracted/09a07846423dc09621de/11.f3d`; key 7 of the shaft). Without a matrix
+  the box lies apart for 1332 bodies, not explained: key 3 of
+  `be3fb4177f31d1bea2e2/10.f3d` (the box 27 x 9 x 9 mm at the origin, the body 6 x 4 x 27 mm
+  elsewhere: a derived body, `DcDerivedBaseFeatureMetaType`), `ee21fb41775594f51cd7/7.f3d`,
+  key 45 of `31dcfa06e9a983d63bbc/7.f3d`. The box seldom holds an earlier state of the blob's
+  history (10 of 169 on every sixth design; 4 of 1261 with a matrix).
+- A blob object also lists bodies that are empty now (no lump: 32; a tool body a combine
+  used up, key 13 of `09a07846423dc09621de/11.f3d`).
 - **Name**: a body the user named has the name as s16 near the end, after two references
   and in front of four f32 (`Body1 (Context1)` in the 2026 file). Default names (`Body1`) are
   not stored: `Lego.f3d` holds no text `Body`. Where the number of a default name is, and a
@@ -485,11 +542,30 @@ The chain is body object, blob object, container, component:
   tubes and eleven open bodies in the `.smb` of `Lego.f3d` (no key at all), the bodies with
   identifier -1 in a `.smbh`.
 - So the rule for an importer: for each component, the bodies its `.smbh` blob object
-  lists, or without a `.smbh` those its `.smb` blob object lists; placed by the chain of
-  occurrences from the root. 15 designs have components of both kinds (41 bodies that a
-  choice by design leaves out). `fusion_core::design_blobs` is this rule; whether every
-  component is placed by an occurrence the design shows is not asked yet.
+  lists, or without a `.smbh` those its `.smb` blob object lists, each where the blob has
+  it; placed by the chain of occurrences from the root. 15 designs have components of both
+  kinds (41 bodies that a choice by design leaves out). `fusion_core::design_blobs` is this
+  rule; whether every component is placed by an occurrence the design shows is not asked yet.
 
+### The display scene
+
+277 designs have `FusionAssetName[Active]/OGS.BlobFolder/OGS/DefaultScene/` with `world`,
+`Fusion_mesh_000` and `stream_mesh_000`: what the display drew last. Used here only as a
+second witness of where a body is; not decoded beyond this.
+
+- `world` is a tree of nodes with s16 names (`ARenderList`, `GroupNode`, `Component`,
+  `Body`, `Faces`, `Face`, `Edges`, `Edge`, `TransformAttribute`, `VisibilityAttribute`,
+  `NodeData`, `F360InstanceNode`).
+- Each `Edge` and `Face` node holds 6 f64, its box (minimum x y z, maximum x y z,
+  centimetres), right in front of the bytes `00 02 00 00 00 04`. They are in the blob's
+  coordinates. The `Edge` nodes after one `Edges` are one body (24439 in 274 designs).
+- `TransformAttribute`: the s16 name, 4 zero bytes, 16 f32. Around a body it is the
+  identity in the shaft sample.
+- After a body's faces and edges a block named `FusionAssetName` holds as f64 a box and the
+  matrix of the body's box object, then an identity.
+- `Fusion_mesh_000`: f32 position and normal, 24 bytes a vertex, the blob's coordinates.
+
+### Looked at and ruled out
 ### Looked at and ruled out
 
 - The three digits in an object's header are not a version or a type code of the format:
@@ -500,6 +576,12 @@ The chain is body object, blob object, container, component:
 - `ComponentReferenceData.json` (`{}`) and `Manifest.dat` do not name components.
 - The transform is not in a separate object: it is in the occurrence, and absent as bytes
   when it is the identity.
+- Why a body lies outside the box its body object stores: not the state of the blob's
+  history (it is one line, the current model is its newest state, and the box holds an
+  earlier state for a handful of bodies); not the blob's `transform` record (the identity
+  for the bodies looked at); not the occurrences (0 of 2520 bodies come into their box by
+  any chain from the root); not the body's identifier (280 of 1727 misfits where the blob
+  holds one body). It is the matrix in the box object ("Bodies").
 
 ### Not decoded
 
@@ -511,12 +593,14 @@ were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
 
 ## Open questions, in the order to answer them
 
-1. Whether the bodies `design_blobs` gives are the design as the user sees it. First: why
-   the box of a body object lies apart from its body in a `.smbh` for two bodies in five
-   (section 3, "Bodies"): which state of the body the blob's current model is, or a
-   transform of the body. Open beside it: blobs outside `FusionAssetName[Active]`, hidden
-   bodies, components no shown occurrence places, what the first f64 of a `.smbh` counts
-   (section 2).
+1. Whether the bodies `design_blobs` gives are the design as the user sees it. A body's
+   place is the blob's (section 3, "Bodies"); open there: a design with known coordinates
+   of a moved body to close it beyond the display scene and five previews; what decides
+   whether a box is M times the body, the inverse or neither; the 1332 boxes apart with no
+   matrix and the 310 with one that fits no way (derived and pasted bodies first); the 134
+   bodies the scene has twice. Open beside it: blobs outside `FusionAssetName[Active]`,
+   hidden bodies (`VisibilityAttribute` of the display scene is a lead), components no
+   shown occurrence places, what the first f64 of a `.smbh` counts (section 2).
 1a. Whether a `t_spl_sur` face is carried over (the tag `09` is read).
 2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
    Inventor's `seitenteil`).
