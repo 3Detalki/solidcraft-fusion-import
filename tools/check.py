@@ -71,7 +71,10 @@ SolidCraft is asked once for each input. Nearly all of a part's time is solidcra
 answers the same script or STEP the same way, so its answers are kept in out/cache/ (one folder
 per solidcraft-cli program) and a run asks only for what the importer now writes differently.
 The importer itself runs on every part every time. An input solidcraft-cli did not finish
-within the limit is marked there and not tried again: the part is TIMEOUT at once.
+within the limit is marked there and not tried again: the part is TIMEOUT at once. A part's
+route (the script's, the plugin's) that has no result again in --only-timeouts or
+--retry-timeouts is marked for the file, whatever importer reads it: the runs after it do not
+start that route, until the next retry.
 --retry-timeouts tries those again; --no-cache asks SolidCraft for everything and keeps nothing
 (runs with pictures do that too: a kept answer has no design to draw). Deleting out/cache/ is
 always safe. The key of a kept answer leaves out what cannot change it (the file properties;
@@ -274,8 +277,32 @@ def solidcraft_build():
 def timed_out(row):
     """Whether the part ran out of time on either route: the script route is TIMEOUT, or the
     plugin column is "not known" because of a timeout."""
-    p = row.get('plugin') or {}
-    return row['result'] == 'TIMEOUT' or (p.get('gives') == 'not known' and p.get('reason', '').startswith('timeout'))
+    return row['result'] == 'TIMEOUT' or plugin_timed_out(row.get('plugin') or {})
+
+
+def plugin_timed_out(p):
+    return p.get('gives') == 'not known' and p.get('reason', '').startswith('timeout')
+
+
+def again_mark(cache, path, route):
+    """The file that marks a part's `route` ('script', 'plugin') as having no result within the
+    limit again when the timeouts of an earlier run were retried (--only-timeouts,
+    --retry-timeouts); None without a cache. While it is there a run does not start that route:
+    the part is paid for in the retries only, where a new importer gets its try (clear_marks
+    removes the marks then). The rule of check_assembly.retried, for a part."""
+    if not cache: return None
+    try: return os.path.join(cache, check_assembly.again_key('file', path, route) + '.timeout')
+    except OSError: return None
+
+
+def write_mark(mark, seconds):
+    with open(mark, 'w') as f: f.write('%d' % seconds)
+
+
+def blank(path, tops):
+    """A part's row before anything is known of it."""
+    return {'part': label(path, tops), 'file': path, 'release': '?', 'result': 'ERROR', 'differences': [], 'blocked': [],
+            'features': {}, 'losses': 0, 'loss_items': [], 'loss_codes': {}}
 
 
 def assembly_timed_out(row):
@@ -339,15 +366,26 @@ def plugin_gives(path, folder, row, left, timeout, cache=None):
     return {k: r[k] for k in keys if r.get(k) not in (None, [])}
 
 
-def check_one(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None, document=False):
+def check_one(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None, document=False, retry=False):
     """The part's row: the script route's verdict and, with `document`, what the plugin would
-    give (`plugin`), both within `timeout` seconds."""
+    give (`plugin`), both within `timeout` seconds. `retry`: the timeouts of an earlier run are
+    checked again; a route with no result again is marked and not started by the runs after it
+    (again_mark). The plugin's route is marked also when the script route left it no time: with
+    the script route not started, a run would give it the whole limit and pay it every time."""
     start = time.time()
-    row = check_script(n, path, tops, out, pictures, timeout, cache)
+    mark = again_mark(cache, path, 'script')
+    if mark and not retry and os.path.exists(mark): row = dict(blank(path, tops), result='TIMEOUT', differences=[check_assembly.AGAIN])
+    else:
+        row = check_script(n, path, tops, out, pictures, timeout, cache)
+        if mark and retry and row['result'] == 'TIMEOUT': write_mark(mark, timeout)
     row['seconds'] = round(time.time() - start, 2)
     if document:
         began = time.time()
-        row['plugin'] = plugin_gives(path, os.path.join(out, 'parts', '%05d' % n), row, timeout - (began - start), timeout, cache)
+        mark = again_mark(cache, path, 'plugin')
+        if mark and not retry and os.path.exists(mark): row['plugin'] = {'gives': 'not known', 'reason': 'timeout: ' + check_assembly.AGAIN}
+        else:
+            row['plugin'] = plugin_gives(path, os.path.join(out, 'parts', '%05d' % n), row, timeout - (began - start), timeout, cache)
+            if mark and retry and plugin_timed_out(row['plugin']): write_mark(mark, timeout)
         row['plugin']['seconds'] = round(time.time() - began, 2)
     return row
 
@@ -368,8 +406,7 @@ def check_script(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None):
     name = os.path.splitext(os.path.basename(path))[0]
     folder = os.path.join(out, 'parts', '%05d' % n)
     shutil.rmtree(folder, ignore_errors=True)
-    row = {'part': label(path, tops), 'file': path, 'release': '?', 'result': 'ERROR', 'differences': [], 'blocked': [],
-           'features': {}, 'losses': 0, 'loss_items': [], 'loss_codes': {}}
+    row = blank(path, tops)
     run = run_limited([autodesk2sc.tool(), path, '-o', folder] + (['--cache', cache] if cache else []), timeout)
     if run is None:
         row.update(result='TIMEOUT', differences=['no result after %g s (killed)' % timeout])
@@ -769,10 +806,8 @@ def main(argv):
     before, started = answers() if cache else 0, time.time()
 
     def one(item):
-        try: row = check_one(item[0], item[1], tops, out, pictures, opt['timeout'], cache, document)
-        except Exception as e:
-            row = {'part': label(item[1], tops), 'file': item[1], 'release': '?', 'result': 'ERROR', 'differences': ['%s: %s' % (type(e).__name__, str(e)[:160])],
-                   'blocked': [], 'features': {}, 'losses': 0, 'loss_items': [], 'loss_codes': {}}
+        try: row = check_one(item[0], item[1], tops, out, pictures, opt['timeout'], cache, document, opt['retry'])
+        except Exception as e: row = dict(blank(item[1], tops), differences=['%s: %s' % (type(e).__name__, str(e)[:160])])
         detail = (row['differences'] + row.get('notes', [])) or row['blocked']
         say('%-14s %-6s %s%s' % (row['result'], row['release'], row['part'], '  (' + '; '.join(detail)[:160] + ')' if detail else ''))
         return row

@@ -230,6 +230,74 @@ class Routes(unittest.TestCase):
             self.assertEqual((got['result'], got['plugin']['gives']), ('TIMEOUT', 'not known'))
 
 
+@unittest.skipIf(os.name == 'nt', 'the stub is a shell script')
+class Again(unittest.TestCase):
+    """A part's route that has no result within the limit again when the timeouts are retried is
+    not started by the runs after it, until the next retry (as an assembly's)."""
+    REPORT = {'release': {'year': 2024}, 'loss': [], 'rebuild': {'ok': True}, 'reference': {'kind': 'stored solid', 'verdict': 'exact', 'differences': []}}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        t = self.tmp.name
+        self.cache, self.calls = os.path.join(t, 'cache'), os.path.join(t, 'calls')
+        os.makedirs(self.cache)
+        self.part = os.path.join(t, 'slow.ipt'); open(self.part, 'wb').close()
+        # `script` and `plugin` say which route never ends
+        self.tools = {slow: stub(os.path.join(t, slow), 'echo "$2" >> %s\ncase "$2" in --as-plugin) %s\n mkdir -p "$4"; echo \'{"gives": "history", "reason": "exact"}\' > "$4/slow.plugin.json";;\n'
+                                                        '*) %s\n mkdir -p "$3"; echo \'%s\' > "$3/slow.report.json";; esac\n'
+                                 % (self.calls, 'sleep 60' if slow == 'plugin' else '', 'sleep 60' if slow == 'script' else '', json.dumps(self.REPORT)))
+                      for slow in ('script', 'plugin') if not os.makedirs(os.path.join(t, slow))}
+
+    def run_part(self, slow, retry=False, timeout=1):
+        if os.path.exists(self.calls): os.remove(self.calls)
+        start = time.time()
+        row = check_with(self.tools[slow], self.part, os.path.join(self.tmp.name, 'out'), timeout=timeout, cache=self.cache, document=True, retry=retry)
+        with open(self.calls) if os.path.exists(self.calls) else io.StringIO('') as f: return row, f.read().split(), time.time() - start
+
+    def test_a_timeout_in_a_plain_run_is_tried_again(self):
+        for _ in range(2):
+            row, calls, _ = self.run_part('script')
+            self.assertEqual((row['result'], calls), ('TIMEOUT', ['-o']))
+        self.assertEqual(os.listdir(self.cache), [])
+
+    def test_the_script_route_is_not_started_after_a_retry_ran_out_again(self):
+        row, calls, _ = self.run_part('script', retry=True)
+        self.assertEqual((row['result'], calls), ('TIMEOUT', ['-o']))
+        # the plugin's route had none of the part's limit left in the retry: no result either, not started
+        self.assertEqual(len(os.listdir(self.cache)), 2)
+        self.assertTrue(all(m.startswith('file-') and m.endswith('.timeout') for m in os.listdir(self.cache)))
+        row, calls, took = self.run_part('script', timeout=30)
+        self.assertEqual((row['result'], calls), ('TIMEOUT', []))
+        self.assertLess(took, 5)
+        self.assertIn('not tried again until the next retry', row['differences'][0])
+        self.assertEqual(row['plugin']['gives'], 'not known'); self.assertIn('not tried again until the next retry', row['plugin']['reason'])
+        self.assertTrue(check.timed_out(row))      # the next retry takes it
+        # the next retry clears the marks and tries both routes; the part is fast now
+        check.clear_marks(self.cache, 30, retry=True, keep_parts=True)
+        row, calls, _ = self.run_part('plugin', retry=True, timeout=1)
+        self.assertEqual((row['result'], calls, row['plugin']['gives']), ('EXACT', ['-o', '--as-plugin'], 'not known'))
+
+    def test_the_plugins_route_alone(self):
+        row, calls, _ = self.run_part('plugin', retry=True)
+        self.assertEqual((row['result'], row['plugin']['gives'], len(os.listdir(self.cache))), ('EXACT', 'not known', 1))
+        row, calls, took = self.run_part('plugin', timeout=30)
+        self.assertEqual((row['result'], calls), ('EXACT', ['-o']))      # the script route runs as ever
+        self.assertTrue(row['plugin']['reason'].startswith('timeout: '), row['plugin'])
+        self.assertLess(took, 5)
+
+    def test_a_mark_is_for_the_file_as_it_was(self):
+        self.run_part('script', retry=True)
+        with open(self.part, 'wb') as f: f.write(b'another part now')
+        row, calls, _ = self.run_part('plugin', timeout=1)
+        self.assertEqual((row['result'], calls), ('EXACT', ['-o', '--as-plugin']))
+
+    def test_without_a_cache_nothing_is_marked(self):
+        old = os.environ.get('AUTODESK2SC'); os.environ['AUTODESK2SC'] = self.tools['script']
+        self.addCleanup(lambda: os.environ.pop('AUTODESK2SC') if old is None else os.environ.update(AUTODESK2SC=old))
+        row = check.check_one(0, self.part, [self.tmp.name], os.path.join(self.tmp.name, 'out'), False, timeout=1, document=True, retry=True)
+        self.assertEqual(row['result'], 'TIMEOUT')
+
+
 @unittest.skipUnless(shutil.which('solidcraft-cli'), 'needs solidcraft-cli')
 class Fixtures(unittest.TestCase):
     def test_what_the_plugin_would_give(self):

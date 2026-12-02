@@ -211,10 +211,7 @@ class Checker:
         if self.cache and ran >= STUCK * self.timeout:
             with open(os.path.join(self.cache, key + '.timeout'), 'w') as f: f.write('%d' % ran)
 
-    def stuck_key(self, kind, *what):
-        """The key of a mark for `what`. It holds for every importer binary, until the next retry
-        clears the marks (the cache folder is the SolidCraft build's)."""
-        return kind + '-' + hashlib.sha256(json.dumps(list(what)).encode()).hexdigest()
+    stuck_key = staticmethod(lambda kind, *what: stuck_key(kind, *what))
 
     def mark_running(self, folder):
         """After the importer was killed in `folder`: when solidcraft-cli had run on one input for
@@ -531,14 +528,29 @@ def design_names(imports):
     return names
 
 
+AGAIN = 'it ran out of time again when the timeouts of an earlier run were retried (not tried again until the next retry)'
+
+
+def stuck_key(kind, *what):
+    """The key of a mark for `what`. It holds for every importer binary, until the next retry
+    clears the marks (the cache folder is the SolidCraft build's)."""
+    return kind + '-' + hashlib.sha256(json.dumps(list(what)).encode()).hexdigest()
+
+
+def again_key(kind, path, route):
+    """The key of the mark of a file's `route` that ran out of time again in a retry: for the file
+    as it is now (its size and time), whatever importer reads it. `kind`: 'assembly', or 'file'
+    for a part (tools/check.py)."""
+    info = os.stat(path)
+    return stuck_key(kind, os.path.abspath(path), route, info.st_size, info.st_mtime_ns)
+
+
 def retried(checker, path, route, work):
     """`work` (one route's check of the assembly), unless that route ran out of time again in the
     retry of an earlier run (--only-timeouts): then OutOfTime, not tried again until the next
     retry (tools/check.py clears the marks then). In a retry, running out of time again marks it."""
-    info = os.stat(path)
-    key = checker.stuck_key('assembly', os.path.abspath(path), route, info.st_size, info.st_mtime_ns)
-    if not checker.retry and checker._stuck(key):
-        raise OutOfTime('it ran out of time again when the timeouts of an earlier run were retried (not tried again until the next retry)')
+    key = again_key('assembly', path, route)
+    if not checker.retry and checker._stuck(key): raise OutOfTime(AGAIN)
     try: work()
     except OutOfTime:
         if checker.retry and checker.cache:

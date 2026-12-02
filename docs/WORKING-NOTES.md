@@ -603,7 +603,10 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 ### Where the time goes
 
 - **The parts are short once their answers are kept**: the importer's two calls on a part take
-  about 0.07 CPU s; the last minutes are a handful of slow parts tried again in every run.
+  about 0.07 CPU s (median 0.009 s wall). What is left is the parts at the limit: on 2026-12-02
+  16 of 17,716 took about 65 % of the phase's slot time, 6 of them on the plugin's route alone
+  after the script route was TIMEOUT at once. A run no longer starts a route that ran out again
+  in the last retry (below); a part that runs out for the first time is paid once.
 - **The assemblies are SolidCraft's time, not the importer's**: the importer writes a 10 MB
   design in 0.3 s; SolidCraft opens it in 6 to 8 s (reading and checking each part's STEP is
   nearly all of it, `--validation off` saves nothing) and the check's time follows the megabytes
@@ -668,6 +671,10 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   arguments and the file's size and time, not the binary; the importer then exits 4, read as
   TIMEOUT), and an assembly that runs out of time again under `--only-timeouts` or
   `--retry-timeouts` is marked whole (`assembly-HASH.timeout`, per route) until the next retry.
+  A part is marked the same way (`file-HASH.timeout`, per route: key over the path, the route
+  and the file's size and time): the runs after the retry give TIMEOUT, or "not known: timeout"
+  for the plugin's route, without starting the importer. The plugin's route is marked also when
+  the script route left it no time in the retry: started alone it would get the whole limit.
 - A TIMEOUT depends on the machine's load: do not read one as a regression. A part that builds
   more takes longer, and the plugin column's measurement shares the part's 300 s ("not known:
   timeout"); a change that keeps more sketches can make a part with many refusals TIMEOUT on its
