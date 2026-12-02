@@ -271,6 +271,12 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 
 ### Reading our STEP
 
+- **One body is read very slowly** (0.52.0): the body `Aluminum 2x1x1 C.ipt` (corpus,
+  `62019S__2020-2021_CAD`) starts from (`Fold1`: 1618 faces, 2.7 MB of STEP) takes
+  `file.insert_step` 89 s, all of it in `import step.read_solid` (`solidcraft-cli run --timings
+  --profile`; `--validation off` changes nothing). The face count alone is not the cause: a
+  plate of our own with 400 holes reads in 2.7 s, in step with its size. Six of its plane faces
+  have 36 or 105 loops. Not reported yet.
 - A sphere face comes in inside out unless a loop runs around the pole axis, and a face that
   holds its frame's pole is refused at many places ("the frame's axes are not unit and square",
   "a loop round a pole that misses its seam's angle"; in a shell the face is left out and the
@@ -1362,8 +1368,13 @@ MAPPING.md "Assemblies: the plugin".
   or a rebase run `cargo build --release` first: `cargo test` does not rebuild it, and with a
   stale binary the starter tests fail (or a corpus run measures the old code). A worktree has its
   own `target/`.
-- `python3 -m unittest discover tests` takes a little over two minutes: run it in the
-  background, not inside a two-minute command limit.
+- `python3 tools/run_tests.py` runs the Python tests six at a time (under two minutes); one
+  after another (`python3 -m unittest discover tests`) they take longer. The time is
+  SolidCraft's, so a starter part must be quick to rebuild: one whose first body took
+  SolidCraft 89 s to read ("Reading our STEP") was half of a 16-minute run.
+- The starter tests read and fill `out/cache/` as the check does. A test that calls a stand-in
+  for `solidcraft-cli` must never be given that folder: its made-up answers would be kept as
+  SolidCraft's.
 - Scratch check runs use `tools/check.py --out DIR`; without it they overwrite the full run's
   report and per-part folders. `check.py` holds `out/check.lock`, so a second run on the same
   output folder stops.

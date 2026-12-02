@@ -51,7 +51,7 @@ stop and report instead).
 - Commit with explicit paths or hunks only (never `git add -A`, `commit -a` or `git stash`), in
   the existing style (`feat(import): …` with a body that explains why); FORMAT.md findings in
   their own commit. Never push.
-- `cargo test --workspace` and `python3 -m unittest discover tests` must pass.
+- `cargo test --workspace` and `python3 tools/run_tests.py` must pass.
 - Stop when the goal is met. Do not widen the scope.
 
 `<Only when another agent works at the same time: name its files. If both change convert.rs, this

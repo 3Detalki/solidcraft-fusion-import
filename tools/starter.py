@@ -10,12 +10,13 @@ import autodesk2sc
 BBOX_ONLY = 'bbox only: '
 
 
-def run_part(rel, out):
+def run_part(rel, out, cache=None):
     """Release, rebuild, reference verdict (`exact`, `within tolerance`, `differs`, `none`), bounding-box check
-    (`shape`, weak), feature and loss counts of one part, from the report `autodesk2sc` writes."""
+    (`shape`, weak), feature and loss counts of one part, from the report `autodesk2sc` writes. With `cache`
+    (a folder of `autodesk2sc --cache`) SolidCraft is asked only for what it has not answered there."""
     path = os.path.join(ROOT, rel)
     name = os.path.splitext(os.path.basename(rel))[0]
-    run = subprocess.run([autodesk2sc.tool(), path, '-o', out], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    run = subprocess.run([autodesk2sc.tool(), path, '-o', out] + (['--cache', cache] if cache else []), capture_output=True, text=True, encoding='utf-8', errors='replace')
     report = os.path.join(out, name + '.report.json')
     if not os.path.exists(report):
         raise autodesk2sc.FormatError(autodesk2sc._last_line(run.stderr, run.stdout))

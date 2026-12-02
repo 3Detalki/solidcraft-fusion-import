@@ -16,7 +16,7 @@ result and every loss.
 
 ```sh
 cargo test                                # unit tests
-python3 -m unittest discover tests        # holds each starter part to its best result so far
+python3 tools/run_tests.py                # the Python tests, six at a time; they hold each starter part to its best result so far
 python3 tools/corpus.py fetch             # download the test corpus (not part of this repository)
 python3 tools/corpus.py run               # check all of it: out/check-report.md
 python3 tools/record_run.py "what changed"  # record the run: docs/RESULTS.md and the README chart

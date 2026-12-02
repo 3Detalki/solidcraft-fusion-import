@@ -553,17 +553,6 @@
    }
   },
   {
-   "file": "corpus/files/github/62019S__2020-2021_CAD/Karl CAD Lib/Metal/2x C/Aluminum 2x1x1 C.ipt",
-   "expect": {
-    "release": 2019,
-    "rebuild": true,
-    "reference": "exact",
-    "shape": "inside",
-    "features_built": 3,
-    "max_losses": 12
-   }
-  },
-  {
    "file": "corpus/files/github/youssefislam2003__cad-electric-unicycle/inventor/wheel.ipt",
    "expect": {
     "release": 2026,

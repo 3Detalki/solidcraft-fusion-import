@@ -1,16 +1,19 @@
 """Holds the importer to the best result reached on each starter part (tests/starter.json).
 
-Run: python3 -m unittest discover tests        (needs the built `autodesk2sc`, solidcraft-cli and, for
+Run: python3 tools/run_tests.py        (needs the built `autodesk2sc`, solidcraft-cli and, for
 the third-party parts, the corpus files; a part whose file is missing is skipped, since corpus/files
 is not in the repository).
 
 `reference` is the check against the solid stored in the part: a part that was exact must stay
 exact, one within the stored solid's tolerance must stay at least that, one that was compared must
-still be compared. `shape` is the weak bounding-box check."""
+still be compared. `shape` is the weak bounding-box check.
+
+SolidCraft's answers are read from and kept in out/cache/ as tools/check.py does: a part whose
+script did not change is not rebuilt again."""
 import json, os, sys, tempfile, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools')); sys.path.insert(0, ROOT)
-import starter
+import check, starter
 
 SHAPES = ['differs', 'unknown', 'inside', 'contains', 'match']      # worst to best
 REFERENCES = ['none', 'differs', 'within tolerance', 'exact']      # worst to best
@@ -26,7 +29,7 @@ def make(part):
         if not os.path.exists(path): self.skipTest('missing: ' + part['file'])
         want = part['expect']
         with tempfile.TemporaryDirectory() as out:
-            got = starter.run_part(part['file'], out)
+            got = starter.run_part(part['file'], out, check.answers_folder())
         self.assertEqual(got['release'], want['release'])
         self.assertEqual(got['rebuild'], want['rebuild'], got['message'])
         self.assertGreaterEqual(REFERENCES.index(got['reference']), REFERENCES.index(want.get('reference', 'none')),

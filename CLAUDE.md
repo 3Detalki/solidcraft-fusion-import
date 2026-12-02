@@ -174,7 +174,8 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
 - **A new session for every round of work** (tasks, merge, full run, `docs/STATUS.md` updated);
   this file and `docs/` carry the context. Progress is read from `git log` and
   `docs/results.json`, not asked of a running session.
-- **Small tests on every change:** `cargo test` and `python3 -m unittest discover tests` (seconds).
+- **Small tests on every change:** `cargo test` and `python3 tools/run_tests.py` (the Python tests,
+  six at a time: under two minutes).
 - **Stop when the task's goal is met** and report. Do not widen the scope or re-verify what the
   tests already cover.
 
@@ -212,7 +213,7 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
    the task is the stored-solid reader. Pick the smallest part that shows it.
 3. Work out the bytes on that part, write the finding into `docs/inventor/FORMAT.md` (and the conversion
    rule into `docs/inventor/MAPPING.md`), then implement it.
-4. `python3 -m unittest discover tests` must pass. Record a part in `tests/starter.json` with
+4. `python3 tools/run_tests.py` must pass. Record a part in `tests/starter.json` with
    `python3 tools/starter.py --record` only if its result improved; never raise `max_losses`.
 5. Run `tools/check.py` again. Stop and report after one blocker: parts EXACT before and after,
    what was added, what is next.

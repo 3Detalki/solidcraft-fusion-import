@@ -205,16 +205,24 @@ def run_limited(cmd, timeout):
         return None
 
 
+def answers_folder():
+    """The folder with solidcraft-cli's answers for the program installed now, made when it is not
+    there (None with no solidcraft-cli). The tests read and fill it too (tests/test_starter.py)."""
+    build = solidcraft_build()
+    if build == 'none': return None
+    folder = os.path.join(ROOT, 'out', 'cache', build)
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
 def cache_folder(limit, retry=False, keep_parts=False):
     """The folder with solidcraft-cli's answers for the program installed now. Answers of another
     version or build are deleted, and so are the marks of inputs that did not finish when
     `retry` is set or the limit is now longer than they were given; with `keep_parts`
     (--only-timeouts) a retry keeps the marks of parts measured alone for an assembly."""
-    build = solidcraft_build()
-    if build == 'none': return None
-    top = os.path.join(ROOT, 'out', 'cache')
-    folder = os.path.join(top, build)
-    os.makedirs(folder, exist_ok=True)
+    folder = answers_folder()
+    if not folder: return None
+    top = os.path.dirname(folder)
     for other in os.listdir(top):
         if os.path.join(top, other) != folder: shutil.rmtree(os.path.join(top, other), ignore_errors=True)
     clear_marks(folder, limit, retry, keep_parts)

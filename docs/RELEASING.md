@@ -17,7 +17,7 @@ in that session, before other work.
    capabilities when they changed, with no code kept for the old version; update the line
    "Only the newest SolidCraft release is supported (X since DATE: ...)" in `CLAUDE.md`
    (`tools/release.py` reads the version and what follows the colon from it). Commit.
-2. **Fix what breaks.** `cargo test`, `python3 -m unittest discover tests`; then a quick look with
+2. **Fix what breaks.** `cargo test`, `python3 tools/run_tests.py`; then a quick look with
    `python3 tools/corpus.py run --percent 5 --jobs 6`. One topic per commit, as in any round.
 3. **Full run**, recorded: `python3 tools/corpus.py run --jobs 6` (in the background), the
    `--only-timeouts` retries, `python3 tools/record_run.py "SolidCraft X: ..."` (the row records
