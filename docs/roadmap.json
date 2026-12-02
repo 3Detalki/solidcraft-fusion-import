@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "intro": "Each milestone is usable when it is done, and they come in this order.",
   "readme_link": "Every milestone with its steps: [detailed roadmap]{link}.",
   "milestones": [
@@ -255,7 +255,7 @@
         },
         {
           "text": "What a .f3d and a .f3z hold (docs/fusion/FORMAT.md)",
-          "state": "not started"
+          "state": "in progress"
         },
         {
           "text": "The stored solid as STEP, the reference; the shared readers and the check moved to autodesk-core",

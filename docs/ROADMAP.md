@@ -6,7 +6,7 @@ Each milestone is usable when it is done, and they come in this order.
 
 ✅ done · 🔄 in progress · ⬜ not started
 
-Last changed 1 December 2026.
+Last changed 2 December 2026.
 
 ## 1. Parts import
 
@@ -112,7 +112,7 @@ Autodesk Fusion as the second system beside Inventor: a design opens as its exac
 
 - ✅ One project for the Autodesk systems: shared core, one crate per system, one plugin and command line
 - ⬜ Fusion corpus: the seed projects fetched and listed like the Inventor sets
-- ⬜ What a .f3d and a .f3z hold (docs/fusion/FORMAT.md)
+- 🔄 What a .f3d and a .f3z hold (docs/fusion/FORMAT.md)
 - ⬜ The stored solid as STEP, the reference; the shared readers and the check moved to autodesk-core
 - ⬜ Fusion designs open as exact solids through the plugin and autodesk2sc
 - ⬜ The timeline as feature history, checked against the stored solid
