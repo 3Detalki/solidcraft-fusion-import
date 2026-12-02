@@ -119,8 +119,8 @@ The tags alone: `python3 -I tools/fusion_solids.py FILE.f3d` walks every blob (b
 
 Open:
 
-- **Which bodies are the design: the current model of the `.smbh` blobs** (two files; the
-  rule is not yet tried on the corpus). Read as a model (the records before the history
+- **Which bodies are the design: the current model of the `.smbh` blobs** (two files by
+  their shape; the corpus by what the reader gives, "The rule on the corpus" below). Read as a model (the records before the history
   marker) with 10 mm per unit, whatever its first f64 says:
   - `Lego.f3d`, its one `.smbh`: one closed body of 67 faces, 31.8 x 15.8 x 11.3 mm,
     2453.19 mm3 in SolidCraft: the 2 x 4 brick of the preview (a real one is 31.8 x 15.8 mm
@@ -135,6 +135,27 @@ Open:
   (tool bodies, sketch profiles) is not decoded.
   Tried by setting the f64 to 10 in a copy and reading it with `autodesk2sc --emit step`;
   the reader itself still refuses a `.smbh`.
+- **The rule on the corpus** (2026-12-02; every `.smbh` of the 2491 designs, the f64 set to
+  10 in a copy, read by `autodesk2sc --emit step`; not measured in SolidCraft):
+  - 12290 blobs in 1826 designs. 11720 give closed bodies and no body is refused (9014 one
+    body, 1033 two, up to more than five); 376 give closed bodies and refuse others; 194 give
+    none (180 hold no closed body, 14 stop at the tag `09`). 2738 hold approximated faces
+    (tolerance above 0).
+  - By design: 1566 read clean in every blob, 248 have something refused, 12 give no solid.
+    665 designs have no `.smbh`: 503 only `.smb`, 162 no blob at all. What their bodies are is
+    open (a design without a timeline may keep its bodies in the `.smb`).
+  - Why a body is refused, by blobs: not closed 260 (surface bodies, most likely); lump with
+    several shells 55; shell without face 31 and `wire` 31 (sketch or wire bodies); spline
+    surface `cyl_spl_sur` 21; body without lump 15; an edge shared by more than two faces 15;
+    edge or vertex off its spline surface 21; coedge partners running the same way 9;
+    `VBL_SURF` 5; malformed `tvertex-vertex` 4; vertex off an `intcurve-curve` 3. All are
+    reasons Inventor's corpus knows too; none of the record names new with Fusion
+    (`t_spl_sur`, `loft_spl_sur` ...) is among them, so those did not occur on a face of a
+    closed body's current model or are read.
+  - The outcome does not follow the first f64 (every value from 0 to 230 reads).
+  - Blobs outside `FusionAssetName[Active]` (`AggregationAsset` 200, `FusionAssetName` 150,
+    `MfgWorkingModel…`, `FlatPatternAssetSubType`) were read alike; whether they are the
+    design, a copy for another workspace or an older version is open.
 - **Where the design names its blobs.** `BulkStream.dat` holds each blob's member name as
   UTF-16 text with a u32 character count in front (`BREP.<guid>.smbh`, 46 characters), then a
   u32 3 and three ASCII digits (`282` after the `.smbh` name, `293` after the `.smb` name:
