@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Fetch the test corpus, and check the importer on all of it.
 
-usage: tools/corpus.py fetch [NAME...]  download and unpack the archives listed in corpus/inventor/sources.json
-                                        (checked by sha256 when given; an archive with a member outside
-                                        its folder or a link is refused), and the GitHub projects listed
-                                        in corpus/inventor/github.json; with NAMEs only those sources (github: the
-                                        GitHub projects)
+usage: tools/corpus.py fetch [--system S] [NAME...]
+                                        download and unpack the archives listed in corpus/S/sources.json
+                                        (S: inventor, the default, or fusion; checked by sha256 when given;
+                                        an archive with a member outside its folder or a link is refused),
+                                        and the GitHub projects listed in corpus/S/github.json (a file kept
+                                        in Git LFS by its sha256); with NAMEs only those sources (github:
+                                        the GitHub projects)
        tools/corpus.py fetch-github MANIFEST
                                         only the GitHub projects of MANIFEST (a draft of corpus/inventor/github.json)
        tools/corpus.py run [DIR...] [--sample N | --percent P [--seed S]] [--jobs J] [--pictures] [--no-cache] [--retry-timeouts | --only-timeouts]
@@ -17,12 +19,14 @@ usage: tools/corpus.py fetch [NAME...]  download and unpack the archives listed 
                                         (--no-assemblies: parts only, --only-assemblies: only them,
                                         --assembly-sample N, --plugin, --plugin-history: see tools/check.py)
 
-Corpus files are third-party data. They stay in corpus/inventor/files (git-ignored) and are never
-committed or redistributed; corpus/inventor/sources.json records where each set comes from."""
+Corpus files are third-party data. They stay in corpus/SYSTEM/files (git-ignored) and are never
+committed or redistributed; corpus/SYSTEM/sources.json and github.json record where each set comes
+from. Only Inventor's corpus is run so far."""
 import hashlib, json, os, subprocess, sys, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 FILES = os.path.join(ROOT, 'corpus', 'inventor', 'files')
+SYSTEMS = ('inventor', 'fusion')
 
 
 def download(url, path):
@@ -99,12 +103,14 @@ def fetch_source(s, top=FILES):
     return True
 
 
-def fetch(names=()):
-    """Every source of corpus/inventor/sources.json not yet in corpus/inventor/files, then the GitHub projects;
-    with `names`, only those sources (`github` for the GitHub projects)."""
-    for s in json.load(open(os.path.join(ROOT, 'corpus', 'inventor', 'sources.json')))['sources']:
-        if not names or s['name'] in names: fetch_source(s)
-    if not names or 'github' in names: fetch_github()
+def fetch(names=(), system='inventor'):
+    """Every source of corpus/SYSTEM/sources.json not yet in corpus/SYSTEM/files, then the GitHub projects
+    of corpus/SYSTEM/github.json; with `names`, only those sources (`github` for the GitHub projects)."""
+    here = os.path.join(ROOT, 'corpus', system)
+    top = os.path.join(here, 'files')
+    for s in json.load(open(os.path.join(here, 'sources.json')))['sources']:
+        if not names or s['name'] in names: fetch_source(s, top)
+    if not names or 'github' in names: fetch_github(os.path.join(here, 'github.json'), top)
 
 
 def get_url(url, headers={}):
@@ -112,19 +118,33 @@ def get_url(url, headers={}):
     with urllib.request.urlopen(req, timeout=120) as resp: return resp.read()
 
 
-def fetch_github(manifest=os.path.join(ROOT, 'corpus', 'inventor', 'github.json')):
-    """The files in corpus/inventor/github.json, each at the commit recorded there and checked by its git blob hash:
-    the parts the check measures (`files`) and the rest of each project (`project`: assemblies, drawings
-    and the parts they use), so that assemblies and drawings find their parts."""
+def fetch_github(manifest=os.path.join(ROOT, 'corpus', 'inventor', 'github.json'), top=None):
+    """The files in a github.json (corpus/inventor/github.json by default) into top/github, each at the
+    commit recorded there and checked by its git blob hash, or a file kept in Git LFS (`lfs`: its
+    sha256 `oid` and `size`) by those: the parts the check measures (`files`) and the rest of each
+    project (`project`: assemblies, drawings and the parts they use), so that assemblies and drawings
+    find their parts."""
     import urllib.parse
     from concurrent.futures import ThreadPoolExecutor
+    top = top or FILES
     todo = [(r, f) for r in json.load(open(manifest))['repos'] for f in r['files'] + r.get('project', [])]
 
     def get(job):
         r, f = job
-        dest = os.path.join(FILES, 'github', r['repo'].replace('/', '__'), f['path'])
+        if unsafe_member(f['path']): print('  refused', f['path'], flush=True); return
+        dest = os.path.join(top, 'github', r['repo'].replace('/', '__'), f['path'])
         if os.path.exists(dest): return
         url = 'https://raw.githubusercontent.com/%s/%s/%s' % (r['repo'], r['commit'], urllib.parse.quote(f['path']))
+        if lfs := f.get('lfs'):
+            url = 'https://media.githubusercontent.com/media/%s/%s/%s' % (r['repo'], r['commit'], urllib.parse.quote(f['path']))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            try:
+                got = download(url, dest + '.part')
+            except OSError as e:
+                print('  missing', url, e, flush=True); return
+            if got != lfs['oid'] or os.path.getsize(dest + '.part') != lfs['size']:
+                os.remove(dest + '.part'); print('  changed', url, flush=True); return
+            os.replace(dest + '.part', dest); return
         try:
             data = get_url(url)
         except OSError as e:
@@ -150,7 +170,12 @@ def run(argv):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 1 and sys.argv[1] == 'fetch': fetch(sys.argv[2:])
+    if len(sys.argv) > 1 and sys.argv[1] == 'fetch':
+        args, system = sys.argv[2:], 'inventor'
+        if args[:1] == ['--system']:
+            if len(args) < 2 or args[1] not in SYSTEMS: sys.exit(__doc__)
+            system, args = args[1], args[2:]
+        fetch(args, system)
     elif len(sys.argv) > 2 and sys.argv[1] == 'fetch-github': fetch_github(sys.argv[2])
     elif len(sys.argv) > 1 and sys.argv[1] == 'run': run(sys.argv[2:])
     else: sys.exit(__doc__)

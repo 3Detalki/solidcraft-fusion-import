@@ -79,6 +79,27 @@ class Fetch(unittest.TestCase):
         self.assertEqual(pathlib.Path(self.top, 'github', 'o__r', 'a', 'x^y.ipt').read_bytes(), data)
         self.assertEqual(asked[1], 'https://api.github.com/repos/o/r/git/blobs/' + blob)
 
+    def test_github_lfs_file_by_sha256(self):
+        data = b'design'
+        src = pathlib.Path(self.src, 'd.f3z'); src.write_bytes(data)
+        good = {'oid': hashlib.sha256(data).hexdigest(), 'size': len(data)}
+        man = os.path.join(self.tmp, 'm.json')
+        pathlib.Path(man).write_text(json.dumps({'repos': [{'repo': 'o/r', 'commit': 'c', 'files': [
+            {'path': 'cad/d.f3z', 'blob': 'pointer', 'lfs': good},
+            {'path': 'cad/e.f3z', 'blob': 'pointer', 'lfs': dict(good, size=99)}]}]}))
+        asked = []
+        real = corpus.download
+
+        def download(url, path):
+            asked.append(url)
+            return real(src.as_uri(), path)
+        with mock.patch.object(corpus, 'download', download):
+            corpus.fetch_github(man, self.top)
+        got = pathlib.Path(self.top, 'github', 'o__r', 'cad')
+        self.assertEqual((got / 'd.f3z').read_bytes(), data)
+        self.assertEqual(sorted(p.name for p in got.iterdir()), ['d.f3z'])
+        self.assertEqual(asked[0].split('/')[2], 'media.githubusercontent.com')
+
     def test_unsafe_member(self):
         for p in ('/etc/x', 'C:/x', 'a/../../x', '..\\x'): self.assertTrue(corpus.unsafe_member(p), p)
         for p in ('a/b.ipt', 'a..b/c.ipt'): self.assertIsNone(corpus.unsafe_member(p), p)
