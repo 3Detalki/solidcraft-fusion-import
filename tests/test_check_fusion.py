@@ -38,6 +38,14 @@ class Report(unittest.TestCase):
         self.assertEqual([(why, n, check_fusion.key(r)) for why, n, r in found],
                          [('spline-surface (VBL_SURF)', 2, 'b.f3z!2.f3d'), ('SolidCraft turns faces of the stored solid over', 1, 'c.f3d')])
 
+    def test_a_refusal_by_solidcraft_counts_once_whatever_file_and_faces_it_names(self):
+        a = 'SolidCraft cannot measure the stored solid: error: BREP.1.smb.step: the operation failed: STEP import: no bodies (solid #11375: not imported: pcurves failed on 1 of 250 faces; first: face #11130: x)'
+        b = 'SolidCraft cannot measure the stored solid: error: BREP.2.smbh.step: the operation failed: STEP import: no bodies (solid #12: not imported: pcurves failed on 3 of 267 faces (face #218, face #7595); first: y)'
+        self.assertEqual(check_fusion.kind(a), 'SolidCraft cannot measure the stored solid: pcurves failed')
+        found = check_fusion.blockers([row('a.f3d', 'NO REFERENCE', reasons=[a]), row('b.f3d', 'NO REFERENCE', reasons=[b], size=10)])
+        self.assertEqual([(why, n, r['file']) for why, n, r in found], [('SolidCraft cannot measure the stored solid: pcurves failed', 2, 'b.f3d')])
+        self.assertEqual(check_fusion.kind('lump with several shells'), 'lump with several shells')
+
     def test_changes_against_the_run_before(self):
         before = [row('a.f3d', 'INCOMPLETE'), row('b.f3z', 'SOLIDS', '1.f3d'), row('b.f3z', 'SOLIDS', '2.f3d'), row('c.f3d', 'INCOMPLETE')]
         gained, lost, moves = check_fusion.changes(self.rows, before)

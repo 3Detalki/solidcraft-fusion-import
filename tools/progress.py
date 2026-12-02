@@ -565,20 +565,22 @@ RANKS['fusion'] = {'SOLIDS': 0, 'NO SOLID': 1, 'INCOMPLETE': 2, 'NO REFERENCE': 
 
 def fusion_state(out=OUT, now=None, files=FUSION_FILES):
     """What the log of the Fusion check says (tools/check_fusion.py), in the shape run_state()
-    gives for a kind of Inventor file, counted in designs: None when there is no log. The log
-    announces files, not designs, so the designs to come are reckoned from the files to come
-    (`files`: total and done), and so is the time left."""
+    gives for a kind of Inventor file, counted in designs: None when there is no log. The run
+    says how many designs it holds once its archives are unpacked (`# designs: N`); until then
+    the designs to come are reckoned from the files to come (`files`: total and done)."""
     log = os.path.join(out, FUSION['log'])
     try: lines = open(log, encoding='utf-8', errors='replace').read().splitlines()
     except OSError: return None
     now = now or datetime.datetime.now()
-    total = start = None; new = {}; finished = False
+    total = start = known = None; new = {}; finished = False
     verdicts = sorted(FUSION['verdicts'], key=len, reverse=True)      # NO SOLID is not a SOLIDS
     for line in lines:
         if line.startswith('# fusion check: '):
             words = line.split()
             total = int(words[3])
             start = datetime.datetime.fromisoformat(words[words.index('started') + 1])
+        elif line.startswith('# designs: '):
+            known = int(line.split()[2])
         elif line.startswith('report: '):
             finished = True
         else:
@@ -594,6 +596,7 @@ def fusion_state(out=OUT, now=None, files=FUSION_FILES):
     done = len(new)
     # designs to come: as many for each file to come as for each file done
     designs = done if finished or not total or not done_files else max(done, round(done * total / done_files))
+    if known and not finished: designs = max(done, known)      # the run said how many it holds
     s = {'total': designs or len(old), 'done': done, 'finished': finished, 'counts': collections.Counter(new.values()),
          'ended': datetime.datetime.fromtimestamp(os.path.getmtime(log)), 'left': None, 'moves': collections.Counter(), 'gained': 0, 'lost': 0,
          'before': None, 'forecast': None, 'new': new, 'out': out, 'kind': FUSION, 'start': start, 'waiting': False,
@@ -601,6 +604,8 @@ def fusion_state(out=OUT, now=None, files=FUSION_FILES):
          'changed': [(k, old[k], new[k]) for k in new if k in old and old[k] != new[k]]}
     if start and done_files and total and not finished:
         s['left'] = (now - start).total_seconds() / done_files * (total - done_files)
+    if start and known and done and not finished:
+        s['left'] = (now - start).total_seconds() / done * (known - done)
     both = [k for k in new if k in old]
     if both:
         s['moves'] = collections.Counter((a, b) for _, a, b in s['changed'])
@@ -618,7 +623,7 @@ def fusion_text(s):
     counts = ', '.join('%s %d' % (v.lower(), s['counts'][v]) for v in FUSION['verdicts'] if s['counts'][v])
     total, done = s['files']
     head = ('Fusion check finished: %d designs in %d files' % (s['done'], done) if s['finished'] else
-            'Fusion check running: %d of %s files%s' % (done, total or '?', ', about %s left' % clock(s['left']) if s['left'] else ''))
+            'Fusion check running: %d of %s designs%s' % (s['done'], s['total'] or '?', ', about %s left' % clock(s['left']) if s['left'] else ''))
     lines = [head, '  designs: %s' % (counts or 'none yet')]
     if s['before'] is not None:
         lines.append('  against the run before: %d became solids, %d no longer solids' % (s['gained'], s['lost']))

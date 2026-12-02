@@ -176,8 +176,10 @@ class Kinds(unittest.TestCase):
         s = progress.fusion_state(self.tmp.name, NOW)
         self.assertEqual((s['files'], s['done'], s['total'], s['finished']), ((4, 2), 3, 6, False))      # 3 designs in 2 of 4 files: 6 to expect
         self.assertEqual(dict(s['counts']), {'SOLIDS': 1, 'NO SOLID': 1, 'NO REFERENCE': 1})
-        self.assertIn('Fusion check running: 2 of 4 files', progress.fusion_text(s))
-        self.assertIn('Fusion check running: 3 of 6 designs (.f3d, .f3z)', self.page())
+        self.assertIn('Fusion check running: 3 of 6 designs', progress.fusion_text(s))
+        with open(os.path.join(folder, 'check-fusion.log'), 'a') as f: f.write('# designs: 9\n')      # the run knows its designs once the archives are unpacked
+        self.assertEqual(progress.fusion_state(self.tmp.name, NOW)['total'], 9)
+        self.assertIn('Fusion check running: 3 of 9 designs (.f3d, .f3z)', self.page())
         json.dump([{'run': 1, 'date': '2026-11-20', 'commit': 'abc', 'change': 'first', 'designs': 4, 'files': 3, 'solids': 3, 'no_solid': 1, 'bodies': 7}],
                   open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()

@@ -3,6 +3,9 @@
 
 usage: python3 tools/check_fusion.py [DIR_OR_FILE ...] [--sample N | --percent P [--seed S]] [--jobs J]
                                      [--timeout SECONDS] [--out DIR] [--no-cache] [--keep]
+       python3 tools/check_fusion.py --only-timeouts [--jobs J] [--timeout SECONDS]
+       (--only-timeouts measures the designs again that the report holds as TIMEOUT, on a machine
+        that does nothing else, and writes the report with their new rows)
        (default: corpus/fusion/files; --sample takes the same N files every time; --percent P the
         same P percent, each file judged by its path as tools/check.py does; --timeout limits each
         design, default 300 s; --out DIR writes the reports there, default out/fusion; --keep leaves
@@ -30,16 +33,18 @@ import, not that the design opens. Fusion's numbers are its own, never added to 
 The report is DIR/check-fusion.md (summary, what blocks the most designs, every design that is
 not SOLIDS) and DIR/check-fusion.json (every design); the report of the run before is kept as
 check-fusion.prev.json and the summary says what changed against it. While it runs, every
-finished file is a line in DIR/check-fusion.log. SolidCraft's answers are kept in out/cache/
+finished design is a line in DIR/check-fusion.log (the archives are unpacked first; `# designs: N`
+then says how many the run holds). SolidCraft's answers are kept in out/cache/
 as for Inventor (--no-cache asks everything again). A .f3z is unpacked once into
 out/fusion-extracted/ (`autodesk2sc FILE.f3z --designs`) and its designs are read from there by
 every later run; the files of the corpus stay as they were fetched."""
-import collections, datetime, hashlib, json, os, shutil, sys, time
+import collections, datetime, hashlib, json, os, re, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import threading
 import autodesk2sc
 import check
 
@@ -95,40 +100,43 @@ def unpacked(path, timeout):
     return [(name, os.path.join(folder, '%d.f3d' % n)) for n, name in enumerate(json.load(open(names, encoding='utf-8')), 1)]
 
 
-def check_file(n, path, tops, out, timeout, cache, keep):
-    """The rows of one file: one for each design in it, each checked on its own with its own
-    time limit (a .f3z is unpacked first, unpacked()), or one row for the file when it could
-    not be read."""
-    folder = os.path.join(out, 'designs', '%05d' % n)
+def designs_of(path, tops, timeout):
+    """The designs of one file as tasks ({file, design, path}: one for a .f3d, one for each
+    design of a .f3z, unpacked first, unpacked()), and the row that stands for the file when it
+    could not be read."""
+    name = label(path, tops)
+    if not path.lower().endswith('.f3z'):
+        return [{'file': name, 'design': '', 'path': path}], []
+    try:
+        return [{'file': name, 'design': design, 'path': file} for design, file in unpacked(path, max(timeout, UNPACK))], []
+    except (RuntimeError, OSError, ValueError) as x:
+        why = str(x).replace(path + ': ', '')              # the file is named by the row
+        return [], [{'file': name, 'design': '', 'result': 'ERROR', 'reasons': [why], 'solids': 0, 'others': 0, 'seconds': 0, 'bytes': os.path.getsize(path)}]
+
+
+def check_design(n, task, out, timeout, cache, keep):
+    """The row of one design, checked on its own with its own time limit."""
+    folder, file = os.path.join(out, 'designs', '%05d' % n), task['path']
     shutil.rmtree(folder, ignore_errors=True)
-    name, size = label(path, tops), os.path.getsize(path)
-    row = lambda result, design='', **more: dict({'file': name, 'design': design, 'result': result, 'reasons': [], 'solids': 0, 'others': 0, 'bytes': size}, **more)
-    if path.lower().endswith('.f3z'):
-        try: designs = unpacked(path, max(timeout, UNPACK))
-        except (RuntimeError, OSError, ValueError) as x:
-            return [row('ERROR', reasons=[str(x)], seconds=0)]
-    else:
-        designs = [('', path)]
-    rows = []
-    for number, (design, file) in enumerate(designs, 1):
-        start, sub = time.time(), os.path.join(folder, str(number))
-        os.makedirs(sub)
-        run = check.run_limited([autodesk2sc.tool(), file, '--check', '-o', sub] + (['--cache', cache] if cache else []), timeout)
+    os.makedirs(folder)
+    row = lambda result, **more: dict({'file': task['file'], 'design': task['design'], 'result': result, 'reasons': [], 'solids': 0, 'others': 0,
+                                       'bytes': os.path.getsize(file)}, **more)
+    start = time.time()
+    try:
+        run = check.run_limited([autodesk2sc.tool(), file, '--check', '-o', folder] + (['--cache', cache] if cache else []), timeout)
         seconds = round(time.time() - start, 1)
         if run is None:
-            rows.append(row('TIMEOUT', design, reasons=['no result after %g s' % timeout], seconds=seconds, bytes=os.path.getsize(file)))
-            continue
+            return row('TIMEOUT', reasons=['no result after %g s' % timeout], seconds=seconds)
         try:
-            d = json.load(open(os.path.join(sub, 'fusion.report.json'), encoding='utf-8'))['designs'][0]
-            rows.append(row(d['result'], design, reasons=d['reasons'], solids=d['solids'], others=d['others'], seconds=seconds,
-                            bytes=os.path.getsize(file), blobs=len(d['blobs']), blobs_in_file=d['blobs_in_file'],
-                            tolerance_mm=max([b.get('tolerance_mm', 0) for b in d['blobs']] or [0])))
+            d = json.load(open(os.path.join(folder, 'fusion.report.json'), encoding='utf-8'))['designs'][0]
+            return row(d['result'], reasons=d['reasons'], solids=d['solids'], others=d['others'], seconds=seconds,
+                       blobs=len(d['blobs']), blobs_in_file=d['blobs_in_file'], tolerance_mm=max([b.get('tolerance_mm', 0) for b in d['blobs']] or [0]))
         except (OSError, ValueError, KeyError, IndexError):
             words = (run[2] or run[1] or 'no report').strip().splitlines()
-            rows.append(row('ERROR', design, reasons=[(words[-1] if words else 'no report')[:300]], seconds=seconds, bytes=os.path.getsize(file)))
-    if not keep:
-        shutil.rmtree(folder, ignore_errors=True)
-    return rows
+            return row('ERROR', reasons=[(words[-1] if words else 'no report')[:300]], seconds=seconds)
+    finally:
+        if not keep:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def key(row):
@@ -145,13 +153,22 @@ def changes(rows, before):
     return gained, lost, moves
 
 
+def kind(why):
+    """A reason without what belongs to one design only, so that the same refusal counts once:
+    SolidCraft's words for a STEP it does not import name the file, the solid and the faces."""
+    if why.startswith('SolidCraft cannot measure the stored solid'):
+        m = re.search(r'not imported: (.*?)(?: on \d+ of \d+ faces|: |;|\(|$)', why)
+        return 'SolidCraft cannot measure the stored solid' + (': ' + m.group(1).strip() if m and m.group(1).strip() else '')
+    return why
+
+
 def blockers(rows):
-    """Why designs are not SOLIDS: for each reason the designs that have it and the smallest
-    file among them (the one to study)."""
+    """Why designs are not SOLIDS: for each reason (kind()) the designs that have it and the
+    smallest file among them (the one to study)."""
     by = collections.defaultdict(list)
     for r in rows:
         if r['result'] in ('INCOMPLETE', 'NO REFERENCE', 'ERROR', 'TIMEOUT'):
-            for why in r['reasons'] or ['no reason given']:
+            for why in sorted({kind(w) for w in r['reasons']}) or ['no reason given']:
                 by[why].append(r)
     return sorted(((why, len(rs), min(rs, key=lambda r: r['bytes'])) for why, rs in by.items()), key=lambda x: (-x[1], x[0]))
 
@@ -201,60 +218,79 @@ def main(argv):
             if i + 1 >= len(args): sys.exit(__doc__)
             opt[flag[2:]] = kind(args[i + 1])
             del args[i:i + 2]
-    no_cache, keep = '--no-cache' in args, '--keep' in args
-    args = [a for a in args if a not in ('--no-cache', '--keep')]
+    no_cache, keep, again = '--no-cache' in args, '--keep' in args, '--only-timeouts' in args
+    args = [a for a in args if a not in ('--no-cache', '--keep', '--only-timeouts')]
     if any(a.startswith('--') for a in args): sys.exit(__doc__)
     tops = [os.path.abspath(a) for a in args] or [FILES]
     out = os.path.abspath(opt['out'])
     os.makedirs(out, exist_ok=True)
+    base = os.path.join(out, 'check-fusion')
     todo = files(tops)
     part = None                               # what makes the run a sample, for the report
-    if opt['percent']:
+    kept = None                               # --only-timeouts: the report whose TIMEOUT rows are measured again
+    if again:
+        try: kept = json.load(open(base + '.json', encoding='utf-8'))
+        except (OSError, ValueError): sys.exit('--only-timeouts needs the report of a run: %s.json' % base)
+        late = {key(r) for r in kept['designs'] if r['result'] == 'TIMEOUT'}
+        names = {r['file'] for r in kept['designs'] if r['result'] == 'TIMEOUT'}
+        todo = [p for p in todo if label(p, tops) in names]
+    elif opt['percent']:
         todo = [p for p in todo if check.in_percent(os.path.relpath(p, ROOT), opt['percent'], opt['seed'])]
         part = '%g percent of the files' % opt['percent']
-    if opt['sample']:
+    if opt['sample'] and not again:
         step = max(1, len(todo) // opt['sample'])
         todo = todo[::step][:opt['sample']]
         part = 'a sample of %d files' % len(todo)
-    if not todo: sys.exit('no .f3d or .f3z file under %s' % ', '.join(tops))
+    if not todo: sys.exit('no design timed out in %s.json' % base if again else 'no .f3d or .f3z file under %s' % ', '.join(tops))
     cache = None if no_cache else check.answers_folder()
-    base = os.path.join(out, 'check-fusion')
     before = None
-    if os.path.exists(base + '.json'):
-        shutil.copyfile(base + '.json', base + '.prev.json')
+    if os.path.exists(base + ('.prev.json' if again else '.json')):
+        if not again: shutil.copyfile(base + '.json', base + '.prev.json')
         try: before = json.load(open(base + '.prev.json', encoding='utf-8'))['designs']
         except (OSError, ValueError, KeyError): before = None
-    log = open(base + '.log', 'w', encoding='utf-8')
-    def say(text):
-        print(text, flush=True)
-        log.write(text + '\n'); log.flush()
-    say('# fusion check: %d files, %d jobs, limit %g s, started %s' % (len(todo), opt['jobs'], opt['timeout'], datetime.datetime.now().isoformat(timespec='seconds')))
-    rows = []
     page = out == os.path.join(ROOT, 'out', 'fusion')      # the progress page (out/progress.html) follows the corpus's check only
-    shown = [time.time()]
-    def one(item):
-        try: found = check_file(item[0], item[1], tops, out, opt['timeout'], cache, keep)
-        except Exception as x:                # a file that breaks the tool is a row, not the end of the run
-            found = [{'file': label(item[1], tops), 'design': '', 'result': 'ERROR', 'reasons': ['%s: %s' % (type(x).__name__, x)], 'solids': 0, 'others': 0, 'seconds': 0, 'bytes': 0}]
-        for r in found:
-            say('%-13s %s%s' % (r['result'], key(r), '  (%s)' % '; '.join(r['reasons']) if r['reasons'] else ''))
-        if page and time.time() - shown[0] > 20:
-            shown[0] = time.time()
-            check.progress_page(os.path.join(ROOT, 'out'))
-        return found
+    lock, shown = threading.Lock(), [time.time()]
+    log = open(base + '.log', 'w', encoding='utf-8')
+    def say(text, show=True):
+        with lock:
+            if show: print(text, flush=True)
+            log.write(text + '\n'); log.flush()
+            if page and time.time() - shown[0] > 20:
+                shown[0] = time.time()
+                check.progress_page(os.path.join(ROOT, 'out'))
+    line = lambda r: '%-13s %s%s' % (r['result'], key(r), '  (%s)' % '; '.join(r['reasons']) if r['reasons'] else '')
+    nfiles = kept['files'] if again else len(todo)
+    say('# fusion check: %d files, %d jobs, limit %g s, started %s' % (nfiles, opt['jobs'], opt['timeout'], datetime.datetime.now().isoformat(timespec='seconds')))
+    rows, tasks = [], []
     with ThreadPoolExecutor(opt['jobs']) as pool:      # the work is in child processes, so threads do
-        for found in pool.map(one, enumerate(todo, 1)):
-            rows += found
+        # every archive unpacked first (kept between runs), so that the run knows its designs
+        # and each is a task of its own: the designs of one large archive use every job
+        for found, unread in pool.map(lambda p: designs_of(p, tops, opt['timeout']), todo):
+            tasks += found; rows += unread
+        if again:
+            tasks = [t for t in tasks if key(t) in late]
+            rows = [r for r in kept['designs'] if key(r) not in {key(t) for t in tasks}]
+            for r in rows: say(line(r), show=False)      # the log holds the whole run again
+        else:
+            for r in rows: say(line(r))
+        say('# designs: %d' % (len(tasks) + len(rows)))
+        def one(item):
+            try: r = check_design(item[0], item[1], out, opt['timeout'], cache, keep)
+            except Exception as x:            # a design that breaks the tool is a row, not the end of the run
+                r = {'file': item[1]['file'], 'design': item[1]['design'], 'result': 'ERROR', 'reasons': ['%s: %s' % (type(x).__name__, x)], 'solids': 0, 'others': 0, 'seconds': 0, 'bytes': 0}
+            say(line(r))
+            return r
+        rows += pool.map(one, enumerate(tasks, 1))
     rows.sort(key=key)
     note = 'This run is %s: its numbers are not the corpus\'s.' % part if part else ''
-    record = {'files': len(todo), 'sample': part, 'solidcraft': check.solidcraft_build(), 'importer': check.importer_hash(),
+    record = {'files': nfiles, 'sample': part, 'solidcraft': check.solidcraft_build(), 'importer': check.importer_hash(),
               'finished': datetime.datetime.now().isoformat(timespec='seconds'), 'designs': rows}
     with open(base + '.json', 'w', encoding='utf-8') as f:
         json.dump(record, f, indent=1)
     with open(base + '.md', 'w', encoding='utf-8') as f:
-        f.write(markdown(rows, len(todo), before, note) + '\n')
+        f.write(markdown(rows, nfiles, before, note) + '\n')
     say('')
-    say(summary(rows, len(todo)))
+    say(summary(rows, nfiles))
     if before is not None:
         gained, lost, _ = changes(rows, before)
         say('against the run before: %d became SOLIDS, %d no longer SOLIDS' % (len(gained), len(lost)))
