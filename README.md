@@ -49,7 +49,7 @@ best, and 99.5 % with the exact shape.
 
 <!-- roadmap: written by tools/progress.py from docs/roadmap.json -->
 <p align="center">
-  <a href="docs/ROADMAP.md"><img src="docs/img/roadmap.svg" alt="Roadmap: 1 Parts: done; 2 Assemblies: done; 3 Release pipeline: done; 4 Fusion: 1 of 6 steps; 5 Parts: more exact history: 2 of 7 steps; 6 Parts: more features: next; 7 Assemblies: linked parts: later; 8 Drawings: later" width="760"></a>
+  <a href="docs/ROADMAP.md"><img src="docs/img/roadmap.svg" alt="Roadmap: 1 Parts: done; 2 Assemblies: done; 3 Release pipeline: done; 4 Fusion: 2 of 6 steps; 5 Parts: more exact history: 2 of 7 steps; 6 Parts: more features: next; 7 Assemblies: linked parts: later; 8 Drawings: later" width="760"></a>
 </p>
 
 Every milestone with its steps: [detailed roadmap](docs/ROADMAP.md).

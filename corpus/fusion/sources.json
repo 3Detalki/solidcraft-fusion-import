@@ -1,0 +1,412 @@
+{
+ "note": "Third-party test data for Fusion, from corpus/fusion/curated_seed.md. Fetched by `tools/corpus.py fetch --system fusion` into corpus/fusion/files (git-ignored), never committed. The GitHub repositories are in github.json; here are the sets from other hosts and GitHub release assets (each file checked by its sha256), and the sets that only a browser can fetch (`manual`). Add a source only with its page and terms.",
+ "sources": [
+  {
+   "name": "ftc-cad-archive",
+   "page": "https://github.com/adisimaimulte1/ftc-cad-archive/releases",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "Sideswipe_V3_Fusion360.f3z",
+     "url": "https://github.com/adisimaimulte1/ftc-cad-archive/releases/download/sideswipe-v3/Sideswipe_V3_Fusion360.f3z",
+     "sha256": "f37c80520e1d97bf3e944f87fcc155d24589a4b579e95b79443a0cd50c479bc5"
+    },
+    {
+     "path": "Phronima_V4_Modesty_Fusion360.f3z",
+     "url": "https://github.com/adisimaimulte1/ftc-cad-archive/releases/download/phronima-v4/Phronima_V4_Modesty_Fusion360.f3z",
+     "sha256": "e381a3e9c8aa79bb70a6e6586ed7f3342184883786fa57112478abc14d8d2446"
+    },
+    {
+     "path": "DECODE_Differential_Turret_Fusion360.f3z",
+     "url": "https://github.com/adisimaimulte1/ftc-cad-archive/releases/download/diffy-turret/DECODE_Differential_Turret_Fusion360.f3z",
+     "sha256": "6913a4c8e5a2769b0452daa8b621bb41b75e580a2414507f077f985de3965719"
+    },
+    {
+     "path": "CENTERSTAGE_Off_Season_Fusion360.f3z",
+     "url": "https://github.com/adisimaimulte1/ftc-cad-archive/releases/download/centerstage-off-season/CENTERSTAGE_Off_Season_Fusion360.f3z",
+     "sha256": "9572d385e46ca4baef131c9647f35b2984784369676e1eaf6cfb29fe5e932c9f"
+    }
+   ],
+   "note": "release assets: the newest version of each robot (Sideswipe V1-V2 and Phronima V1-V3 left out)",
+   "terms": "Published on GitHub; downloaded for local testing only, never committed."
+  },
+  {
+   "name": "oomwoo-cad-release",
+   "page": "https://github.com/makerspet/oomwoo-cad/releases",
+   "licence": "Apache-2.0",
+   "files": [
+    {
+     "path": "Top_Assembly_112926.f3z",
+     "url": "https://github.com/makerspet/oomwoo-cad/releases/download/one-2026-11-29/Top_Assembly_112926.f3z",
+     "sha256": "d8769563506080158c4e3ca540b3af6d164e5ec215f626352d347f51a796a848"
+    }
+   ],
+   "note": "release asset: the newest top assembly (six older ones left out); the repository files are in github.json",
+   "terms": "Published on GitHub; downloaded for local testing only, never committed."
+  },
+  {
+   "name": "mycnc-v4",
+   "page": "https://github.com/mallemann/mycnc/releases",
+   "licence": "CERN-OHL-S-2.0",
+   "files": [
+    {
+     "path": "MyCNC_V4_Fusion360.f3z",
+     "url": "https://github.com/mallemann/mycnc/releases/download/v4.0/MyCNC_V4_Fusion360.f3z",
+     "sha256": "b069bbc027067637f895b5c08adc63ebfb07cb9e1cc59402a03b07ee548836de"
+    }
+   ],
+   "note": "release asset",
+   "terms": "Published on GitHub; downloaded for local testing only, never committed."
+  },
+  {
+   "name": "enderwire-open",
+   "page": "https://github.com/RickG7191/EnderWire-Open/releases",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "EnderWire-Open-Initial.f3z",
+     "url": "https://github.com/RickG7191/EnderWire-Open/releases/download/Initial/EnderWire-Open-Initial.f3z",
+     "sha256": "3c9d5495fac99d58c7cdfc03a2d1a57e132205e31816e3bb36a31fabd0f89961"
+    }
+   ],
+   "note": "release asset; the repository holds no Fusion file",
+   "terms": "Published on GitHub; downloaded for local testing only, never committed."
+  },
+  {
+   "name": "prusawire-2026r1",
+   "page": "https://github.com/Positron3D/Prusawire/releases",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "Prusawire.2026.R1_Modeled_Belts.f3z",
+     "url": "https://github.com/Positron3D/Prusawire/releases/download/2026.R1/Prusawire.2026.R1_Modeled_Belts.f3z",
+     "sha256": "9afb7145179fe9a129116507c724919d3cbeb5da9950271b9d4247d7db4b3282"
+    }
+   ],
+   "note": "release asset; the repository files are in github.json",
+   "terms": "Published on GitHub; downloaded for local testing only, never committed."
+  },
+  {
+   "name": "first-robotics-2026",
+   "url": "https://damassets.autodesk.net/content/dam/autodesk/draftr/25628/First_Robotics_2026-Fusion_Files.zip",
+   "sha256": "f07b5e401682e90a4fc8b8ec6ac66bd79fe9acafd8a374c6fcb119450ce30fcf",
+   "page": "https://damassets.autodesk.net/content/dam/autodesk/draftr/25628/First_Robotics_2026-Fusion_Files.zip",
+   "licence": "none stated",
+   "terms": "Autodesk, offered to FIRST Robotics teams. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "nxp-cup-2026",
+   "page": "https://nxp.gitbook.io/nxp-cup/2025-fall-2026-nxp-cup-mcxn947/assembly-and-hardware/resource-files/f3z-file-project-file",
+   "licence": "none stated",
+   "terms": "NXP, offered to NXP Cup teams. No redistribution licence stated: downloaded for local testing only, never committed.",
+   "files": [
+    {
+     "path": "Full Kit Rev2 Assembly.f3z",
+     "url": "https://2412084329-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2F-L9GLtaxrQtBdBRsFIJB%2Fuploads%2F6kuLsi3fXcHQTSeqHnnc%2FFull%20Kit%20Rev2%20Assembly.f3z?alt=media&token=e26bd7ae-963e-452e-949b-afffdc3e266e",
+     "sha256": "a2756e4b86a1cb5598779b64ced585b348f7fce0d28fe1db14f0ae207c984e57"
+    }
+   ]
+  },
+  {
+   "name": "circuit-graver",
+   "page": "https://hackaday.io/project/197182/files",
+   "licence": "none stated",
+   "terms": "Published on hackaday.io. No licence stated: downloaded for local testing only, never committed.",
+   "files": [
+    {
+     "path": "the-circuit-graver-ii v42.f3z",
+     "url": "https://cdn.hackaday.io/files/1971828436234688/the-circuit-graver-ii%20v42.f3z",
+     "sha256": "09227a62e7cb4ee74f7a19bd37acc5a236b65448ca8750de0392a826e9be2a53"
+    }
+   ]
+  },
+  {
+   "name": "machine-class-week11",
+   "page": "https://tobiasmeyer.gitlab.io/machine-class/assignments/week11/",
+   "licence": "none stated",
+   "terms": "A course project published on GitLab Pages. No licence stated: downloaded for local testing only, never committed.",
+   "files": [
+    {
+     "path": "Machine v68.f3z",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/Machine%20v68.f3z",
+     "sha256": "a2cdf3b486982aa49dc0d4c1ea013e1dcc7c8827faa9ab2a086311fc05e867ac"
+    },
+    {
+     "path": "Test T v8.f3d",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/Test%20T%20v8.f3d",
+     "sha256": "f20472088b9ee26f2b38d668b4f3d948098f9a2e18834e9dfd80cf7192ae9119"
+    },
+    {
+     "path": "x-axis/Motor Holder v4.f3d",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/x-axis/Motor%20Holder%20v4.f3d",
+     "sha256": "20458a911fbbdc268ab09e3e6cdade0121b1e0bfd2769ea0ce2f7df64d085d84"
+    },
+    {
+     "path": "x-axis/Endstop Target v1.f3d",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/x-axis/Endstop%20Target%20v1.f3d",
+     "sha256": "da4a34edb1e0fa8f66342ecfe13ae4d70026d3ed25c6db3d156fa3e1d61b17a7"
+    },
+    {
+     "path": "x-axis/bed-assembly/Reference Plate v4.f3d",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/x-axis/bed-assembly/Reference%20Plate%20v4.f3d",
+     "sha256": "8bae77da8ec2a2b789bdf3db828b40c1ed16ca20bb69e1fdfcae9fc7a442e0e0"
+    },
+    {
+     "path": "x-axis/bed-assembly/Lead Screw Receiver v4.f3z",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/x-axis/bed-assembly/Lead%20Screw%20Receiver%20v4.f3z",
+     "sha256": "2fd0c5c09fd7cf380ad97e762d8246410366465e331bf401fbaa44e024332b3d"
+    },
+    {
+     "path": "y-axis/Left Shoulder v5.f3z",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/y-axis/Left%20Shoulder%20v5.f3z",
+     "sha256": "9e39ff3fdbaffad8c8337f8fc5fdf3ddd5255d2b49c3b0e29a1b13fe3ea3da66"
+    },
+    {
+     "path": "y-axis/Right Shoulder v7.f3d",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/y-axis/Right%20Shoulder%20v7.f3d",
+     "sha256": "e6ccd1dafa2cc024b9de48fd6d77700372281038db8096c4561026c5c517efef"
+    },
+    {
+     "path": "z-axis/Top Plate v5.f3z",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/z-axis/Top%20Plate%20v5.f3z",
+     "sha256": "7d1c7208cdfdfce90eddb2cf53c6504911b755828e7e726dcc18e8aaf72774fc"
+    },
+    {
+     "path": "z-axis/Bottom Plate v5.f3d",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/z-axis/Bottom%20Plate%20v5.f3d",
+     "sha256": "8f6bc855fdee29749434dbc7301c439bf8632188d14b00d0d554f57821ac03a2"
+    },
+    {
+     "path": "z-axis/bed-assembly/Holder v11.f3d",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/z-axis/bed-assembly/Holder%20v11.f3d",
+     "sha256": "a9517c98d933828fa845890af376bcd1829d50af7c31f1d2119a211591d86d73"
+    },
+    {
+     "path": "z-axis/bed-assembly/Proxxon Holder v1.f3z",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/z-axis/bed-assembly/Proxxon%20Holder%20v1.f3z",
+     "sha256": "7c089f8eb8eaad4ec970eaddeec4af2f426874970849521c49698d7fe51b44d4"
+    },
+    {
+     "path": "z-axis/y-axis-mount/Mount Plate v5.f3d",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/z-axis/y-axis-mount/Mount%20Plate%20v5.f3d",
+     "sha256": "30f696c251035728a0657f066e1b574e50c6e54719bdc03a2f0711a6997284c4"
+    },
+    {
+     "path": "z-axis/y-axis-mount/Lead Screw Receiver v8.f3z",
+     "url": "https://tobiasmeyer.gitlab.io/machine-class/files/week11/z-axis/y-axis-mount/Lead%20Screw%20Receiver%20v8.f3z",
+     "sha256": "c36a2e3a4a78dd64d9819b8bcf8d811ba941854bc2ee205dc379205989495748"
+    }
+   ]
+  },
+  {
+   "name": "ender3-jointed",
+   "url": null,
+   "page": "https://www.printables.com/model/819999-fully-jointed-original-ender-3-assembly-f3d-file/files",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/ender3-jointed/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "prusa-enclosure",
+   "url": null,
+   "page": "https://www.printables.com/model/556421-original-prusa-enclosure-3d-model-assembly",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/prusa-enclosure/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "prusa-mk3s-assembly",
+   "url": null,
+   "page": "https://www.printables.com/model/1051957-prusa-i3-mk3s-assembly-connectionjoint-f3z-fusion",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/prusa-mk3s-assembly/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "cnc-router-pace",
+   "url": null,
+   "page": "https://www.printables.com/model/432141-aluminum-cnc-router-pace",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/cnc-router-pace/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "printables-drone-models",
+   "url": null,
+   "page": "https://www.printables.com/model/615315-fusion-360-models",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/printables-drone-models/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "finger-prosthesis",
+   "url": null,
+   "page": "https://www.printables.com/model/632578-left-finger-biomech-prosthesis-v2-beta",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/finger-prosthesis/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "radial-engine",
+   "url": null,
+   "page": "https://www.printables.com/model/1890454-radial-engine/files",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/radial-engine/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "corvus-atx-case",
+   "url": null,
+   "page": "https://www.printables.com/model/1428809-corvus-atx-3d-printed-pc-case-voron-inspired",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/corvus-atx-case/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "makerworld-robotic-arm",
+   "url": null,
+   "page": "https://makerworld.com/en/models/2793040-robotic-arm",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/makerworld-robotic-arm/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "n20-robot-chassis",
+   "url": null,
+   "page": "https://makerworld.com/en/models/2800477",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/n20-robot-chassis/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "parametric-keyboard",
+   "url": null,
+   "page": "https://makerworld.com/en/models/483794-parametric-keyboard",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/parametric-keyboard/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "helicopter-gearbox",
+   "url": null,
+   "page": "https://www.thingiverse.com/thing:7345415",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/helicopter-gearbox/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "planetary-gear",
+   "url": null,
+   "page": "https://www.grabcad.com/library/planetary-gear-mechanism-fusion-360-model-1",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/planetary-gear/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "scifi-kitbash",
+   "url": null,
+   "page": "https://cgtrader.com/free-3d-models/various/various-models/free-sci-fi-kitbash-set-for-fusion-360-zbrush-fbx-and-obj",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/scifi-kitbash/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "myminifactory-keyboard",
+   "url": null,
+   "page": "https://www.myminifactory.com/object/3d-print-142980",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/myminifactory-keyboard/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "jumbo-laser-etcher",
+   "url": null,
+   "page": "https://www.instructables.com/Jumbo-CNC-Laser-Etcher-Designed-With-Autodesk-Fusi",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/jumbo-laser-etcher/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "flat-pack-design",
+   "url": null,
+   "page": "https://www.instructables.com/Flat-Pack-Design-Preparation",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/flat-pack-design/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "nih-3dpx-000997",
+   "url": null,
+   "page": "https://3d.nih.gov/entries/3DPX-000997",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/nih-3dpx-000997/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "a360-drone",
+   "url": null,
+   "page": "https://a360.co/3j54ZgE",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/a360-drone/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "sheet-metal-enclosure",
+   "url": null,
+   "page": "https://www.cadcrowd.com/3d-models/parametric-sheet-metal-electrical-enclosure-autode",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/sheet-metal-enclosure/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "blackbox",
+   "url": null,
+   "page": "https://blackbox.dozuki.com/Wiki/Source_Files",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/blackbox/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "tormach-robotics",
+   "url": null,
+   "page": "https://tormach.atlassian.net/wiki/spaces/ROBO/pages/2112094580/3D+Models",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/tormach-robotics/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "mbot-classic",
+   "url": null,
+   "page": "https://mbot.robotics.umich.edu/docs/hardware/classic/building",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/mbot-classic/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "boost",
+   "url": null,
+   "page": "https://river-lab.github.io/BOOST/CAD.html",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/boost/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "printnc",
+   "url": null,
+   "page": "https://wiki.printnc.info/",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/printnc/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "machineweek-2018",
+   "url": null,
+   "page": "https://fabfi.cba.mit.edu/jakeread/machineweek-2018/-/blob/5406ac6f7a34366b4109a67dc25113ddb04efe14/README.md",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/machineweek-2018/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-classroom-cad",
+   "url": null,
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/autodesk-classroom-cad/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-classroom-cam",
+   "url": null,
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/autodesk-classroom-cam/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-informed-design",
+   "url": null,
+   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed-design-sample-content-tkb-en",
+   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/autodesk-informed-design/ (unpack an archive there)",
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+  }
+ ],
+ "catalogs": [
+  "https://www.printables.com/tag/fusion",
+  "https://grabcad.com/library/software/fusion-360",
+  "https://www.cgtrader.com/3d-models/fusion360",
+  "https://www.cadforum.cz/catalog_en/?q=Autodesk+Fusion",
+  "https://allprojectfiles.com/fusion-360/"
+ ]
+}

@@ -1,0 +1,2861 @@
+{
+ "note": "Fusion designs (.f3d, .f3z) in the public GitHub repositories of corpus/fusion/curated_seed.md (2026-12-02), and of the organisations it names (Positron3D, VzBoT3D, XRobots, RootCNC: their repositories that hold one), plus three linked from seed pages (railcore/parts and railcore/railcore-mini from railcore.org, Tecsmith/sr42-keyboard-case). Each repository is pinned to the newest commit of its default branch (OpenAstroTracker: branch develop-ui, the default one holds none) and each file checked by its git blob hash, or, kept in Git LFS (`lfs`), by its sha256 and size. Every Fusion file of a repository is listed, except: symbolic links (12), copies of a file listed before (5), and the two part libraries thinned to 40 files each, an even spread over their folders (VEX-CAD 1270, Adafruit_CAD_Parts 496; 1686 left out). `without`: seed repositories with no Fusion file at that commit (the archives of Robo4girls, HevORT, V-Core-3 and Sherpa_Mini hold STEP and STL only; Annex-Engineering publishes Parasolid and STEP); XRobots and RootCNC have no repository that holds one. Release assets are in sources.json. Files stay in corpus/fusion/files/github, never committed.",
+ "repos": [
+  {
+   "repo": "boubounokefalos/Ender_SW",
+   "page": "https://github.com/boubounokefalos/Ender_SW",
+   "seed": "Ender 3 Pro/V2 to Voron Switchwire Conversion - boubounokefalos/Ender_SW (.f3d)",
+   "commit": "f5556ba3f83db3e15cfd411859f369d85cbd6634",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "CAD/Ender SW Release_2.f3d",
+     "blob": "b39d900a6817ddcadb164009c9fb55d1a4078046"
+    }
+   ]
+  },
+  {
+   "repo": "EtteGit/EnragedRabbitProject",
+   "page": "https://github.com/EtteGit/EnragedRabbitProject",
+   "seed": "Enraged Rabbit Carrot Feeder (ERCF) Multi-Material Unit - EtteGit/EnragedRabbitProject (.f3d)",
+   "commit": "fb9a6c7daaf881ab507368386e733a800b26f595",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "usermods/Carrot_Patch_ESUN_2.5kg/CAD/Carrot_Patch_V1.1 2.5kg version.f3d",
+     "blob": "369800b566cf4163b426565f20504ec43724dcbe"
+    },
+    {
+     "path": "usermods/Closed_Exhaust_Plate/Closed_Exhaust_Plate_MM.f3d",
+     "blob": "9594fb26b796b44af736f204dc01c90d07e11356"
+    },
+    {
+     "path": "usermods/Mounting Frame/CAD/ERCF Mounting Frame.f3d",
+     "blob": "e0f2bfb10560763db8f362f545c67775f9b68dfc"
+    },
+    {
+     "path": "usermods/Orbiter_Toolhead_Sensor/CAD/Orbiter Toolhead Sensor Mount v3.f3d",
+     "blob": "c4c03b6024f4327ebae232ed1f4de7da8a846a79"
+    },
+    {
+     "path": "usermods/Printable_drag_chain/CAD/Parametric Cable Drag Chain.f3d",
+     "blob": "a810550ef4abcd3355680275e1a8e83b6c69edc0"
+    },
+    {
+     "path": "usermods/Reprack_CP_Spool_Mount/ERCF Reprack Mount.f3d",
+     "blob": "941ba686a6c4ad5ab68d4660fc233afe1798d47c"
+    }
+   ]
+  },
+  {
+   "repo": "Positron3D/Positron",
+   "page": "https://github.com/Positron3D/Positron",
+   "seed": "Positron V3 Portable Upside-Down 3D Printer - Positron3D (.f3z)",
+   "commit": "75ac17a07e02694e1fc80a3a256ede64cca90e6d",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Printed Parts & CAD Models/CAD Files/PositronV3.2.2_2026-01-26.f3d",
+     "blob": "a4a87f611802aeef13c7dfcd2eb2f3aa70768d62",
+     "lfs": {
+      "oid": "e5f77e3fed967532ff9ad7e17a19496d721dc9554b06d4a72329bf23c8b920a1",
+      "size": 229667119
+     }
+    },
+    {
+     "path": "Printed Parts & CAD Models/CAD Files/Subassemblies/Extruder_V2_CAD.f3d",
+     "blob": "dadb3b2a53c21c73d6f56bd5007ec397966e49ce",
+     "lfs": {
+      "oid": "ab6fda62126cc758d74eac3dff76939327dd2a608aaaef7ff55062d00c603c34",
+      "size": 3598070
+     }
+    },
+    {
+     "path": "Printer Mods/Swiveling Cable Chain/Extruder Swiveling Drag Chain v15.f3z",
+     "blob": "c5ad3c59978c65f090791eea877e4e616bf57ea6"
+    }
+   ]
+  },
+  {
+   "repo": "Positron3D/Positron-CLEAR-Enclosure",
+   "page": "https://github.com/Positron3D/Positron-CLEAR-Enclosure",
+   "seed": "Positron V3 Portable Upside-Down 3D Printer - Positron3D (.f3z)",
+   "commit": "678d07513e9fbd15a134bf0c90bfc4c6290e5fff",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "CAD/Positron-CLEAR-Enclosure_v6967.f3z",
+     "blob": "6c6e08ec2f7b9776a344b992d9f29a64d63ff531",
+     "lfs": {
+      "oid": "cd2333f8f9da37b1217ced64654039f8679a07177aa9ba4ff8a39bffa638a102",
+      "size": 5510695
+     }
+    }
+   ]
+  },
+  {
+   "repo": "Positron3D/Prusawire",
+   "page": "https://github.com/Positron3D/Prusawire",
+   "seed": "Positron V3 Portable Upside-Down 3D Printer - Positron3D (.f3z)",
+   "commit": "e5ca1ce3add16f1866977fa7bed7b01c3271de59",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "CAD/Experimental Files/Double Shear/Standard Motors/Double Shear Assembly.f3z",
+     "blob": "c563c6ce671281eb2f86a65aff487ad1d6be954a"
+    },
+    {
+     "path": "Mods/BTT HDMI 5 Mount/btt-hdmi-5-prusawire-mount.f3d",
+     "blob": "e6e17961830a411b9cc620bef19f56c629a19ec4"
+    },
+    {
+     "path": "Mods/Cable Management/Fusion source files/prusawire_psu_and_z-motor_cable_guide.f3d",
+     "blob": "3177816bc8a9f175326488182ed1751dcbfad159"
+    },
+    {
+     "path": "Mods/Cable Management/Fusion source files/prusawire_x_and_z-motor_cable_clips.f3d",
+     "blob": "9b38b61b2d7d6cc0c0d5a4c02a867f98998e40e4"
+    },
+    {
+     "path": "Mods/Front Deck Cover Panel - Countersunk Screws/deck_panel_front_m3_countersunk_screws.f3d",
+     "blob": "0b32d8fc861ce9194be1e34c1747c34ec38f547f"
+    },
+    {
+     "path": "Mods/Key-Bak/Fusion source files/prusawire_key-bak_anchor.f3d",
+     "blob": "b9a900096e8ac112420ae4300903fc73b29b6f61"
+    },
+    {
+     "path": "Mods/Key-Bak/Fusion source files/prusawire_key-bak_bracket.f3d",
+     "blob": "01d5776446875d5627ffd3ce9ba559efb36e8efe"
+    },
+    {
+     "path": "Mods/Meanwell PSU Mount/meanwell_psu_prusawire_assembly_v20250822.f3z",
+     "blob": "ec0dd6c5247b96b63fac8aecb48b7d0f5e7545ac"
+    },
+    {
+     "path": "Mods/Rear Deck Cover Panel/deck_panel_rear_m3_countersunk_erikbuild-v20250814-5.f3d",
+     "blob": "5641a7c957166e4350af319133ed0652caa4b230"
+    }
+   ]
+  },
+  {
+   "repo": "Icyconfusion/T1-toolchanger-3d-printer",
+   "page": "https://github.com/Icyconfusion/T1-toolchanger-3d-printer",
+   "seed": "T1 Large-Format Toolchanger 3D Printer - Icyconfusion/T1-toolchanger-3d-printer (.f3z)",
+   "commit": "ce5ba2306416377576c17ce11fbac546cd1cca9a",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "New assembly.f3z",
+     "blob": "d621a1aabe0b56c5da49ffc51f1f459b6506f10a"
+    }
+   ]
+  },
+  {
+   "repo": "RustyWraith/uniDelta",
+   "page": "https://github.com/RustyWraith/uniDelta",
+   "seed": "uniDelta Parametric Delta 3D Printer Frame - RustyWraith/uniDelta (.f3z)",
+   "commit": "75ac71faef5c208b81a85457d7707122e7a2c3a9",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "uniDelta.f3z",
+     "blob": "42a8729aeec79dbc7595652bb932b69bfcc9be60"
+    }
+   ]
+  },
+  {
+   "repo": "VoronDesign/Voron-0",
+   "page": "https://github.com/VoronDesign/Voron-0",
+   "seed": "Voron 0 Mini CoreXY 3D Printer - VoronDesign/Voron-0 (.f3d)",
+   "commit": "a0d5d1bc91d1b3bc0af6109384d8704f2bf97d10",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "CAD/V0.2R1_Master_Assembly.f3d",
+     "blob": "77cd1a7d2623754802f17a0fb70617195a67a4ed"
+    }
+   ]
+  },
+  {
+   "repo": "VoronDesign/Voron-2",
+   "page": "https://github.com/VoronDesign/Voron-2",
+   "seed": "Voron 2.4 CoreXY 3D Printer - VoronDesign/Voron-2 (.f3d)",
+   "commit": "7b32e405f0719881cca782500c822e01e3b16bf2",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "CAD/Voron_2.4r2_Assembly.f3d",
+     "blob": "edb7ffbee27bd6d314760796f7aaf633c26c2f16"
+    }
+   ]
+  },
+  {
+   "repo": "VoronDesign/Voron-Afterburner",
+   "page": "https://github.com/VoronDesign/Voron-Afterburner",
+   "seed": "Voron Afterburner Toolhead - VoronDesign/Voron-Afterburner (.f3d)",
+   "commit": "3c03b4457e23b3b5e065233691127fd70c8889d4",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "CAD/Afterburner_Assembly.f3d",
+     "blob": "f6cc0c757c75fe5153dd27bf477efc37da7de13d"
+    }
+   ]
+  },
+  {
+   "repo": "VoronDesign/Voron-Legacy",
+   "page": "https://github.com/VoronDesign/Voron-Legacy",
+   "seed": "Voron Legacy 3D Printer - VoronDesign/Voron-Legacy (.f3d)",
+   "commit": "f89a32d7e21395170373096b9fd7d5918b2facdd",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "CAD/VORON_Legacy_Assembly.f3d",
+     "blob": "4dae0bd393383bf182d9f6d357fb5b98d7bc8e27"
+    }
+   ]
+  },
+  {
+   "repo": "VoronDesign/Mobius-Extruder",
+   "page": "https://github.com/VoronDesign/Mobius-Extruder",
+   "seed": "Voron Mobius Extruder - VoronDesign/Mobius-Extruder (.f3d)",
+   "commit": "81650d7b63a8b68385243514b2eaf618c75536c7",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "CAD/voron_m4_assembly.f3d",
+     "blob": "26bdde69e0f5365b0f90041ad459ad9999a44224"
+    }
+   ]
+  },
+  {
+   "repo": "matthewlloyd/Voron-Parametric",
+   "page": "https://github.com/matthewlloyd/Voron-Parametric",
+   "seed": "Voron Parametric (matthewlloyd)",
+   "commit": "adabd6e2ffbc406f067997e9d0d18104ecc540e6",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "Voron-0/[a]_Railstops_x6.f3d",
+     "blob": "32392a2d190157c226c5eda741f27fadc70f686c"
+    },
+    {
+     "path": "Voron-0/[a]_Thumb_Nut_x3.f3d",
+     "blob": "68c46b3244f499ca86bf81fac0b2cbeb4dec1fec"
+    },
+    {
+     "path": "Voron-2/TEST_PRINTS/Voron_Design_Cube_v7.f3d",
+     "blob": "9e5eea560e4b4df29d34db8cce480ec00f33d3b0"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Electronics_Compartment/DIN_Brackets/pcb_din_clip_x3.f3d",
+     "blob": "dcdb17cdadf6af8d1e70ec228cde04cf04cf5e73"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Electronics_Compartment/DIN_Brackets/skr_1.3_1.4_bracket_x2.f3d",
+     "blob": "9399c3e6b27347de99317a72e85ae2d482a4dc17"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Electronics_Compartment/LCD_Module/mini12864_spacer.f3d",
+     "blob": "2f03e4b2ea2f49ec344c7f957afea8e58b0eba12"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Exhaust_Filter/[a]_exhaust_filter_mount_x2.f3d",
+     "blob": "92f333a826c1b6b29997456b7cf0a2a52b10391a"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Exhaust_Filter/[a]_filter_access_cover.f3d",
+     "blob": "e423d27ebce6eab81b79e8467ef2d4933523345a"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Exhaust_Filter/exhaust_filter_grill.f3d",
+     "blob": "a975c2874054a0137dd4b4d1ae006eff0da5b6d7"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Frame/Voron2_Bed.f3d",
+     "blob": "adafbe7e4dea767002065c036a82185b5910f6b7"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Frame/Voron2_Frame.f3d",
+     "blob": "05e7299316ba7bc2c68f039df756e3867eb7e285"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/AB_Drive_Units/[a]_z_chain_retainer_bracket_x2.f3d",
+     "blob": "cbcea824d66706c3568a8d934531e7436addb7ed"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/Front_Idlers/[a]_tensioner_left.f3d",
+     "blob": "8bf174b49ae9a5d99df77dd6eec964998aa487a8"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/X_Axis/X_Carriage/Direct_Feed/[a]_latch.f3d",
+     "blob": "8c6fc62bac3cc55f978b9480221b639d4df0b4ec"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/X_Axis/X_Carriage/Direct_Feed/chain_anchor_generic.f3d",
+     "blob": "7c075c535862f7b2f44897ff875209b4b9c1eebd"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/X_Axis/X_Carriage/Direct_Feed/chain_anchor_igus.f3d",
+     "blob": "89a770b96f8e796fdb640ef444fa5b2898df1d5a"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/X_Axis/X_Carriage/Direct_Feed/latch_shuttle.f3d",
+     "blob": "5279adfbd206311edcae64ca9138327c5e488346"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/X_Axis/X_Carriage/[a]_belt_clamp_x2.f3d",
+     "blob": "a52d51b7804ee5448372f01d4ed8cfae27738795"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/X_Axis/X_Carriage/probe_retainer_bracket.f3d",
+     "blob": "e29f26e51bc4cafac3875edafba2d0f6935e823d"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/X_Axis/X_Carriage/x_carriage_pivot_block.f3d",
+     "blob": "5edd86fcad4888dab6b562b0205b8822a62a41c0"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/Z_Joints/z_joint_lower_x4.f3d",
+     "blob": "f2cb0da02c8156eabec74c530579d76e0a41bd76"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/Z_Joints/z_joint_upper_hall_effect.f3d",
+     "blob": "a157a923a93997c8ae54e2c82b13fbd2a3bf2ff5"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/Z_Joints/z_joint_upper_x4.f3d",
+     "blob": "5fb81fa3ec112584dabbd360ad885fe522ef59ac"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/[a]_z_belt_clip_lower_x4.f3d",
+     "blob": "84d022cf2ca525e62b7ee8e0f9dd4b8f14463525"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/[a]_z_belt_clip_upper_x4.f3d",
+     "blob": "eb1cece869f04c8d8955374986684cb05eb7c438"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/z_chain_bottom_anchor.f3d",
+     "blob": "61aea91ca7fefcbf3be41b3d625a76bfd502492d"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Gantry/z_chain_guide.f3d",
+     "blob": "6155f5f6952c49d5edcbdbc1f0cca2875e6d2a0a"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Panel_Mounting/Front_Doors/door_hinge_x4.f3d",
+     "blob": "c60f55e38c7e18393c060c8380e1d4e7f6fa8deb"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Panel_Mounting/Front_Doors/handle_a_x2.f3d",
+     "blob": "2fc352588dea131e7e03aeb55738da53234fe6d6"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Panel_Mounting/Front_Doors/latch_x2.f3d",
+     "blob": "68e0b72121c0f1f084d64d66c2c53a74e1c8ba37"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Panel_Mounting/corner_panel_clip_3mm_x12.f3d",
+     "blob": "6f32d6bf58e5510bcfd027936ae6a6b82c2bbb52"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Panel_Mounting/midspan_panel_clip_3mm_x12.f3d",
+     "blob": "5f3a69aaef424b9b3a8b8688e57a921822ce2879"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Panel_Mounting/z_belt_cover_a_x2.f3d",
+     "blob": "6b2d3d4e3bc31c00b6cd752cccb766fb2bd59dfe"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Skirts/300/side_skirt_a_300_x2.f3d",
+     "blob": "78b9d30cc75f54e792e340006e3b963659c3efc8"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Skirts/[a]_60mm_fan_blank_insert_x2.f3d",
+     "blob": "89b104283884f4f3ece9c346fc622e5b9aaa3f1c"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Spool_Management/bowen_retainer.f3d",
+     "blob": "04120593b85715ebd5449a091a092562544cc924"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Spool_Management/spool_holder.f3d",
+     "blob": "d2a9aa56ecac905cdba4acfba25f21d4b7490450"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Tools/bed_hole_marking_template_x1_Rev2.f3d",
+     "blob": "bb740358a34d6284aa5736e0d2bff5a3ee0062c3"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Tools/rail_installation_guide_center_x2.f3d",
+     "blob": "96705da74385cb1cf1f0543bae71257f5b140ee7"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Z_Drive/[a]_belt_tensioner_a_x2.f3d",
+     "blob": "1f9335ddd75c6ca3069ffcbfff909708b17b8850"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Z_Drive/[a]_z_drive_baseplate_a_x2.f3d",
+     "blob": "ac8f672df0a10d689e4f8e47bc6798c076ff5157"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Z_Drive/z_drive_main_a_x2.f3d",
+     "blob": "ab43bdd96928d950c689c1f77b0cab8138c0b0eb"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Z_Drive/z_drive_retainer_a_x2.f3d",
+     "blob": "0fae23ba33b5e50407aa43dfad1485f3f85626c7"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Z_Drive/z_motor_mount_a_x2.f3d",
+     "blob": "c5168a2bbf672a75af0d5ed41cce2ccb0fb265c5"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Z_Endstop/nozzle_probe.f3d",
+     "blob": "cb7b21e1a58a242b5308dbe27e409458c94d8f45"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Z_Idlers/[a]_z_tensioner_x4_6mm.f3d",
+     "blob": "a594af67462e57299afc13ead18041058d92cabb"
+    },
+    {
+     "path": "Voron-2/VORON2.4/Z_Idlers/z_tensioner_bracket_a_x2.f3d",
+     "blob": "3ffa15634260a3aff0f3ed104e690f94467411fe"
+    },
+    {
+     "path": "Voron-Trident/Skirt/corner_a_x2.f3d",
+     "blob": "ffc478d785cfcd372a3b30bd4c7f4aa571e76d6d"
+    },
+    {
+     "path": "Voron-Trident/Tools/110mm_Y_alignment_spacer_x2.f3d",
+     "blob": "7c203d17195ca3386421284f1215ca4d203dab2f"
+    },
+    {
+     "path": "Voron-Trident/Tools/MGN12_rail_guide_x2.f3d",
+     "blob": "48b1d98d8035cf3362437bddd93d0147de7a3b81"
+    },
+    {
+     "path": "assets/voron_logo.f3d",
+     "blob": "d23359f3ebfead281fd09ba74d09c278eb355332"
+    }
+   ]
+  },
+  {
+   "repo": "Jaans/Voron-Printer-Mods",
+   "page": "https://github.com/Jaans/Voron-Printer-Mods",
+   "seed": "Voron Printer Mods Collection - Jaans/Voron-Printer-Mods",
+   "commit": "6c12c9d6ae010fee6ddffb1413fa8f7facdc81f2",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "AngryCAM-OV5648-A/CAD/Front_Cover_OV5648_120DEG_AF v13.f3d",
+     "blob": "8251b4504d232a2ecbd939d8293dd17326b47c6a"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-arrow-vertical v4.f3d",
+     "blob": "694f8222d97cfe716940428d04e47f7eabe333af"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-arrow-vertical-dot-dot v2.f3d",
+     "blob": "c9bac5a680ddfaf90e6a57655089071290d95347"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-camera v2.f3d",
+     "blob": "4ae1ff68c10da4522bdba75ba82ebc1026968e18"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-empty v2.f3d",
+     "blob": "8139751ee7bf64efe219aca2321a6961d676b580"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-flame v2.f3d",
+     "blob": "3cd0de521a5ac7001f331ab5b38411be66119fe9"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-light v2.f3d",
+     "blob": "e7b4f65c54eb37d1936c66456888f7a139d0eccd"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-light-2 v2.f3d",
+     "blob": "21e6aeee2fb30c2388003319338d1db7b0ef2d38"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-pause v2.f3d",
+     "blob": "c761f7fe073173a6657c347bf2b5d2b99f88dfcb"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-pause-play v2.f3d",
+     "blob": "c49141f0b91fe7919897ece570a5e56a9c3ab3cd"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-power v3.f3d",
+     "blob": "ae7cf4592704ce8219f786153998e16e620a2c19"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-preheat v2.f3d",
+     "blob": "8a392593d30c527e8dab90ce6c14605dd65a3c23"
+    },
+    {
+     "path": "Bouncy-Mouse/CAD/cover-temp v2.f3d",
+     "blob": "619f0b92458d329dc53290f390973ae282b65903"
+    },
+    {
+     "path": "Gantry-Chain-Guide/CAD/Cable Chain Guide for Centre Gantry v9.f3d",
+     "blob": "96350fa33702f235e8f5366af0f33c8175ea35f3"
+    },
+    {
+     "path": "Purge-Bucket-Fermio-On-Kinematic/CAD/Nozzle_Brush_Assembly_for_Kinematic_Mounts_Jaans v5.f3d",
+     "blob": "dfa611693f1a4b923a3fd846f19e40c707f0701d"
+    },
+    {
+     "path": "Sturdy-Handles/CAD/sturdy_handles 8.5mm.f3d",
+     "blob": "709f7698a060d2d4f12ba0153c336bf721bcc0ab"
+    }
+   ]
+  },
+  {
+   "repo": "VoronDesign/Voron-Stealthburner",
+   "page": "https://github.com/VoronDesign/Voron-Stealthburner",
+   "seed": "Voron StealthBurner Toolhead & Clockwork 2 - VoronDesign/Voron-Stealthburner (.f3d)",
+   "commit": "1572a42e6df5d2f0ddf04a2145be4dc9c3693723",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "Superseded_Parts/CAD/Bowden_Module/Bowden_Module.f3d",
+     "blob": "66e081987bd5c997e3a37e09f387a11a7ab7c105"
+    }
+   ]
+  },
+  {
+   "repo": "VoronDesign/Voron-Switchwire",
+   "page": "https://github.com/VoronDesign/Voron-Switchwire",
+   "seed": "Voron Switchwire CoreXZ 3D Printer - VoronDesign/Voron-Switchwire (.f3d)",
+   "commit": "92cc013ca2af94e6c09950dbe05c0973ee49aa00",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "CAD/Pinion.f3d",
+     "blob": "06461ba2210228c96cdb70740b45c19b1bc72ab2"
+    },
+    {
+     "path": "CAD/Switchwire_Assembly_v1.f3d",
+     "blob": "cef9672464d0682e348673a0566f84c23926a150"
+    }
+   ]
+  },
+  {
+   "repo": "VoronDesign/Voron-Trident",
+   "page": "https://github.com/VoronDesign/Voron-Trident",
+   "seed": "Voron Trident CoreXY 3D Printer - VoronDesign/Voron-Trident (.f3d)",
+   "commit": "7fcb3257a3063225934d9608f82037aa6587d844",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "CAD/Trident_Assembly.f3d",
+     "blob": "80e8e82e3272ce336a38909eb135b78adc082320"
+    },
+    {
+     "path": "CAD/native_assemblies/110mm_y_alignment_spacer.f3d",
+     "blob": "f000d7f3d2480f0fd4e594cd65633af78e9ac4f7"
+    },
+    {
+     "path": "CAD/native_assemblies/[a]_z_stop.f3d",
+     "blob": "1f472c6df8b853342c53203736ba70f91014151c"
+    },
+    {
+     "path": "CAD/native_assemblies/ba_drive_units.f3d",
+     "blob": "5a24de134103c42fc48c37ce4a1ed601d039fa5f"
+    },
+    {
+     "path": "CAD/native_assemblies/ba_pulley_align_Tool.f3d",
+     "blob": "d5c0746e61f9d72760f23474f531ee21bc136242"
+    },
+    {
+     "path": "CAD/native_assemblies/deck_wire_covers.f3d",
+     "blob": "88692f47dd0e3a1bb13d6f58369be2607ea82387"
+    },
+    {
+     "path": "CAD/native_assemblies/front_idler.f3d",
+     "blob": "605560dd57ab13c0294186499bde2bb6a8968e1e"
+    },
+    {
+     "path": "CAD/native_assemblies/ptfe_holder.f3d",
+     "blob": "8ac4a96394055dc3b5fe50ca845e93816fd1931f"
+    },
+    {
+     "path": "CAD/native_assemblies/ptfe_plate.f3d",
+     "blob": "081a9e94b2ecb795646ceb32c66bde005e0f8b4f"
+    },
+    {
+     "path": "CAD/native_assemblies/rear_vertext_upper_brace.f3d",
+     "blob": "1d6e30d8ed3e1123527792ea88cce800f74a7e03"
+    },
+    {
+     "path": "CAD/native_assemblies/spool_holder_base.f3d",
+     "blob": "6f30bcdfdd784acd26ecbf23285bde263fbb6a05"
+    },
+    {
+     "path": "CAD/native_assemblies/xy_joints.f3d",
+     "blob": "4415d0771573535ba086b4f6754d32898d6aa666"
+    },
+    {
+     "path": "CAD/native_assemblies/z_carriage_front.f3d",
+     "blob": "f839bb3bb72ad66791a5f1f7fdd07e03e482af95"
+    },
+    {
+     "path": "CAD/native_assemblies/z_carriage_rear.f3d",
+     "blob": "134cc7f52551a1cf49d95203f2b3f72ca49a71a9"
+    },
+    {
+     "path": "CAD/native_assemblies/z_chain_lower.f3d",
+     "blob": "43de9c21e4724439cdce6956866375e6051241eb"
+    },
+    {
+     "path": "CAD/native_assemblies/z_mount_rear.f3d",
+     "blob": "a3a63678a0635debc405256029990f3416bb6d1b"
+    },
+    {
+     "path": "CAD/native_assemblies/z_mounts_front.f3d",
+     "blob": "9f78b16e5b4480bf48b9f38d776a1e9e48d6da31"
+    },
+    {
+     "path": "experimental/horiz_chain_umb/corner_ptfe_plate.f3d",
+     "blob": "4e0a3de7bbd0f8e92979978113764e84b7ff1701"
+    },
+    {
+     "path": "experimental/horiz_chain_umb/umbilical_mount_bottom.f3d",
+     "blob": "71eedb05873b6549d9e6a4f71d995c2d53367491"
+    },
+    {
+     "path": "experimental/horiz_chain_umb/umbilical_mount_front.f3d",
+     "blob": "3be31b44fa8d4ebecfb92ec46b679f8dc0a73ead"
+    }
+   ]
+  },
+  {
+   "repo": "VzBoT3D/VzBoT-UserMods",
+   "page": "https://github.com/VzBoT3D/VzBoT-UserMods",
+   "seed": "VzBoT High-Speed CoreXY 3D Printers (Vz235 / Vz330) - VzBoT3D (.f3d / .f3z)",
+   "commit": "d3b75347292976d38936cbccdfb5c3af4c6c19c1",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "CapnKrunchy/Aluminum_Z_WAGO_Mount/CAD/VZ330-AluZ-BedWago.f3d",
+     "blob": "aa87e9ef8ce881e9d71b524e74db48ca1506cdeb"
+    }
+   ]
+  },
+  {
+   "repo": "VzBoT3D/VzBoT-Vz330",
+   "page": "https://github.com/VzBoT3D/VzBoT-Vz330",
+   "seed": "VzBoT High-Speed CoreXY 3D Printers (Vz235 / Vz330) - VzBoT3D (.f3d / .f3z)",
+   "commit": "a7b1cdc7121c1d36c73704aa3c7d74c42bc0c959",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Assemblies BOM and STL/Gantry/Motor Mounts/Printed/Nema17 to Nema23 adapter/STL/M3 8mm FlatHead.f3d",
+     "blob": "982c264407aacdba81c2e21a8e0841d67a3aa524"
+    },
+    {
+     "path": "Assemblies BOM and STL/Z assembly/Dual Motor Mount/STLs/M3 8mm Socket head.f3d",
+     "blob": "b4551428cfd40dcbb7dbe7c979d481d3e7daaf37"
+    }
+   ]
+  },
+  {
+   "repo": "danielzhang122/quadruped-robot",
+   "page": "https://github.com/danielzhang122/quadruped-robot",
+   "seed": "12-Servo Quadruped Robot - danielzhang122/quadruped-robot (.f3z / .f3d)",
+   "commit": "af4a5f259ecca8668ab7dbd04815cf695929e462",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "cad/quadruped-v1-urdf-source.f3d",
+     "blob": "5cbaa2f4de187b334dca7ad439566cd5da04ef37"
+    },
+    {
+     "path": "cad/quadruped-v2-may-2026.f3z",
+     "blob": "247bbf53c897ce683aa153abfde9033930b593c3"
+    }
+   ]
+  },
+  {
+   "repo": "itsebuka/3-DOF-Robotic-Arm",
+   "page": "https://github.com/itsebuka/3-DOF-Robotic-Arm",
+   "seed": "3-DOF Robotic Arm (.f3z)",
+   "commit": "a051761c03acb73699b21043ed56fe4e00379f07",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "Arduino mega.f3d",
+     "blob": "ae52b09fa6c93b50856c021ec68e8db9d5710557"
+    },
+    {
+     "path": "END CARRIER COVER.f3d",
+     "blob": "b696d2a63f9611f9a962108c999d3d3bd0a72fa9"
+    },
+    {
+     "path": "Final gear box for robotic arm base.f3z",
+     "blob": "0a3afaaca058ceda81166e9fca1927b9c2d3af13"
+    },
+    {
+     "path": "Iteration 1.f3z",
+     "blob": "2fd7bd812e3f8adef45ee80c54d5275639ed0906"
+    },
+    {
+     "path": "ROBOTIC ARM.f3z",
+     "blob": "1690e7e9d935442ec4006bbef0566135f7f7f79d"
+    },
+    {
+     "path": "SUN GEAR 2.6.f3d",
+     "blob": "303a5aa4292f3a1d84bf9de9aa86eda395ec65c0"
+    },
+    {
+     "path": "arm.f3d",
+     "blob": "4510d1ef6f87cf72f6699d700925d50ca2bdee0c"
+    },
+    {
+     "path": "end effector.f3d",
+     "blob": "467a7743a9d7f9dae8665e04f142f85ee9508807"
+    },
+    {
+     "path": "robotic arm shoulder_BASE.f3d",
+     "blob": "721fae701c4108ee47b7a16bd2c7f60dc018d585"
+    }
+   ]
+  },
+  {
+   "repo": "Adriaeik/fusion2URDF",
+   "page": "https://github.com/Adriaeik/fusion2URDF",
+   "seed": "6-DOF Industrial Robotic Arm (.f3z)",
+   "commit": "4411ffbdffc0364dc6f5922c40b3e14fd7b642f8",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "examples/Assem1_description/Assem1.f3z",
+     "blob": "d7cecd09562a600180ef65dcfaedd80afeff70ae"
+    },
+    {
+     "path": "examples/Panther_description/Panther.f3d",
+     "blob": "a45b195ffd3be18c971cfa9b3b3a90387a13725c"
+    }
+   ]
+  },
+  {
+   "repo": "real-stanford/behavior_prompting",
+   "page": "https://github.com/real-stanford/behavior_prompting",
+   "seed": "DrawAnything Real Robot End-Effector & Mounts - real-stanford/behavior_prompting (.f3d / .f3z)",
+   "commit": "58125e682acceefef3d60c071212dc483a4db1c9",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "assets/whiteboard_drawing_hardware/pen_to_spring_adapter/pen_to_spring_adapter.f3d",
+     "blob": "13d4b79b87a1cf51d86527f4c4ee37c88fd628e1"
+    },
+    {
+     "path": "assets/whiteboard_drawing_hardware/umi_pen_end_effector/umi_pen_end_effector.f3z",
+     "blob": "f5bc5c9a1902304893638d68a812a9cc1a32c318"
+    }
+   ]
+  },
+  {
+   "repo": "jakkra/Mars-Rover",
+   "page": "https://github.com/jakkra/Mars-Rover",
+   "seed": "Drivable 6-Wheel Mars Rover with 6-DoF Arm - jakkra/Mars-Rover (.f3z / .f3d)",
+   "commit": "85823c30ba935148a07f5b883f9e1ce0de1699e5",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "CAD/Rover_Full.f3d",
+     "blob": "6eca4c43dd5efe509ba354eb38292b2210797b19"
+    },
+    {
+     "path": "CAD/rover_2020_wheel_flex.f3d",
+     "blob": "9ab2f6278da3b558cf4e35df0d1cd5c65ad831c0"
+    }
+   ]
+  },
+  {
+   "repo": "Hyperspawn/dropbear_hardware",
+   "page": "https://github.com/Hyperspawn/dropbear_hardware",
+   "seed": "Dropbear Hybrid 3D-Printed/CNC Humanoid Robot - Hyperspawn/dropbear_hardware (.f3z)",
+   "commit": "634e616255d672e2ac523d4d6862ab52aab91f00",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "Assembly/Dropbear (with materials).f3z",
+     "blob": "116e867107f2c6af96da05ae32b454d74c42e6c4",
+     "lfs": {
+      "oid": "dbcf48b2106bf9f489990224be0e89e4331717189910de2472e51dcab634cf78",
+      "size": 441450174
+     }
+    }
+   ]
+  },
+  {
+   "repo": "Dold18/munchmobile",
+   "page": "https://github.com/Dold18/munchmobile",
+   "seed": "ESP32 Autonomous Delivery Robot - Dold18/munchmobile (.f3z)",
+   "commit": "d26f496665d18d551f244f7546ea1223edaab384",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "cad/full-system/all together.f3z",
+     "blob": "a1f0fcb336a55678effea163401d5f89ee1ef171"
+    },
+    {
+     "path": "cad/hopper/Hopper Mockup.f3d",
+     "blob": "1a9dd0652605409723ea552af728f5787964d92d"
+    },
+    {
+     "path": "cad/input-controller/Casing.f3z",
+     "blob": "10ba9b306326101f54861dc5f8219e995da3c016"
+    },
+    {
+     "path": "cad/robot/Robot Assembly.f3z",
+     "blob": "4f3edc77cad631ad124c16a5f44d93fd66283f6e"
+    }
+   ]
+  },
+  {
+   "repo": "MDMUZAMMIL-19/Fusion-360-CAD-ECAD",
+   "page": "https://github.com/MDMUZAMMIL-19/Fusion-360-CAD-ECAD",
+   "seed": "Gas Sensor Robot – CAD/ECAD",
+   "commit": "b580d3f5ff30c354efc05926b81d3b0b37a01641",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Fusion Electronics/Basic Arduino/Basic_Arduino v1.f3d",
+     "blob": "64f148c54303997135508a12cc601ee2d1349e05"
+    },
+    {
+     "path": "Fusion Electronics/Fusion with Eagle/Tutorial_1/Eagle tutorial video v5.f3d",
+     "blob": "1bb2939f23f79fd6c06e7d254751735aca4d244b"
+    },
+    {
+     "path": "Fusion Electronics/Fusion with Eagle/Tutorial_1/Schematic practice v1.f3d",
+     "blob": "dc483463ec38d8799a00256053ab6da048afb784"
+    },
+    {
+     "path": "Fusion Electronics/Fusion with Eagle/Tutorial_2/PCB Module 3D PCB v1.f3d",
+     "blob": "498f8520ae8ccb9bd585da83881d9cb251cf4ac2"
+    },
+    {
+     "path": "Fusion Electronics/Fusion with Eagle/Tutorial_2/for 3D PCB design v1.f3d",
+     "blob": "5e2de39ab580557acd7307d4a7d0f6b7bbf97d39"
+    },
+    {
+     "path": "Fusion Electronics/Fusion with Eagle/Tutorial_2/tutorial2 v1.f3d",
+     "blob": "1b3f855852ae8fa3d5bd5185a3ec4dc9a9d4a0ab"
+    },
+    {
+     "path": "Fusion Electronics/Fusion with Eagle/Tutorial_3/tutorial3 v1.f3d",
+     "blob": "11e1043167107a9ba7dfcf56ed75a11b8108297d"
+    },
+    {
+     "path": "Fusion Electronics/Fusion with Eagle/Tutorial_4/tutorial4 v1.f3d",
+     "blob": "b76a4737fd4f2371e424a1e12cae68a9566a29d7"
+    },
+    {
+     "path": "Fusion Electronics/Fusion with Eagle/Tutorial_5/tutorial5 v1.f3d",
+     "blob": "ad48a5a801347a643d09e39258c8ddf9965f3318"
+    },
+    {
+     "path": "Fusion Electronics/Game Controller PCB/Game Controller PCB v7.f3d",
+     "blob": "1f3d7bc0a436426bc520a96abdea25ce920ca43c"
+    },
+    {
+     "path": "Fusion Electronics/Game Controller PCB/PicoW v1.f3d",
+     "blob": "8311de16546417b677d930223cfbc3737ef432b0"
+    },
+    {
+     "path": "Fusion Electronics/Tut_1/Tut_1 v5.f3d",
+     "blob": "8ed3931f35aec12dd1f0d03611c03958bcd793a0"
+    },
+    {
+     "path": "Gas Sensor Robot/Gas Sensor Robot v2.f3z",
+     "blob": "dd02f5784df42043c72d68d0b509d58382ad4022"
+    },
+    {
+     "path": "Starting Fusion360/extrude tool/extrude tool v1.f3d",
+     "blob": "83222d23b1231a0079490b14333d6d59f9eb8df5"
+    },
+    {
+     "path": "Starting Fusion360/glass bottle/glass bottle v1.f3d",
+     "blob": "67216ff471c55e3bf26e76038346421c2f96f811"
+    },
+    {
+     "path": "Starting Fusion360/ice cube tray/ice cube tray v1.f3d",
+     "blob": "710271cfb6746ffd6241d3fce6cb4f41d660ad7e"
+    },
+    {
+     "path": "Starting Fusion360/motor design/Motor design v3.f3d",
+     "blob": "66730de25fa7e2bb0c3574909571791189ed9b05"
+    },
+    {
+     "path": "Starting Fusion360/nut+bolt assembly/nut+bolt v1.f3d",
+     "blob": "eb0246bb2273f1b752c6898f77722c4369d45ce8"
+    },
+    {
+     "path": "Starting Fusion360/nut+bolt assembly/nut-bolt assembly v4.f3d",
+     "blob": "d9a37a124f848f457e8017ad93b9b550bb5d1d85"
+    },
+    {
+     "path": "Starting Fusion360/revolve tool/revolve tool v1.f3d",
+     "blob": "bc6de3aad19b9daa74d6bab3a78a3f65d0e580fe"
+    },
+    {
+     "path": "Starting Fusion360/safety pin/safety pin v2.f3d",
+     "blob": "579e37a4772685714ac9cfa4bd8f72125088fc7f"
+    },
+    {
+     "path": "Starting Fusion360/sheet metal/sheet metal v1.f3d",
+     "blob": "4c99c31b932241c8592cc280c8d7b1b9b412cf87"
+    }
+   ]
+  },
+  {
+   "repo": "vladiclick/greenarm-robot-arm",
+   "page": "https://github.com/vladiclick/greenarm-robot-arm",
+   "seed": "GreenArm Robot Arm with 11:1 Cycloidal Drives - vladiclick/greenarm-robot-arm (.f3d)",
+   "commit": "35cc47759699ac64fc12e6aa6a8da063cca2af17",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "CleanArm-01/CleanArm-01.f3d",
+     "blob": "f9db8208b5eb398d24786f9758cb836795ed503c"
+    },
+    {
+     "path": "GreenArm-03/GreenArm-03.f3d",
+     "blob": "d0b5dd851e6a5d03fdeb3963ea007ce194f8b5cd"
+    }
+   ]
+  },
+  {
+   "repo": "ripl/HapCompass",
+   "page": "https://github.com/ripl/HapCompass",
+   "seed": "HapCompass Rotational Haptic Feedback Device - ripl/HapCompass (.f3z)",
+   "commit": "5b11d813b3ed3d2f7e809af9a85c41de93d1e391",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "hardware/fusion/HapCompass.f3z",
+     "blob": "3ef83682a565e8fbcca7933d9284cf1eab8a5a23"
+    }
+   ]
+  },
+  {
+   "repo": "jcristancho2002/Hybrid-Air-land-Robot",
+   "page": "https://github.com/jcristancho2002/Hybrid-Air-land-Robot",
+   "seed": "Hybrid Air-Land Transforming Quadcopter/Rover - jcristancho2002/Hybrid-Air-land-Robot (.f3d)",
+   "commit": "c8289c06e1a527e96b8a55ca299b930bec755aca",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Arms_Body v1.f3d",
+     "blob": "8b9577e80e2a5493999fd36a401936727a6d4c14"
+    },
+    {
+     "path": "wheel_mesh.f3d",
+     "blob": "1eaec6468ac12dbf2e7858b014f6a576a5fe9c68"
+    }
+   ]
+  },
+  {
+   "repo": "lazarcloud/IntoTheDeep-Claw",
+   "page": "https://github.com/lazarcloud/IntoTheDeep-Claw",
+   "seed": "Into the Deep Double-Helical Gear Robot Claw - lazarcloud/IntoTheDeep-Claw (.f3d)",
+   "commit": "6f81091e21a8233e07ac60c268015f2c44091242",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "Claw/Claw2D2 v41.f3z",
+     "blob": "32a82fc706f05d69c91d15a354e8ecafaabc86ef"
+    }
+   ]
+  },
+  {
+   "repo": "azmat-bilal/modular-robotic-arm",
+   "page": "https://github.com/azmat-bilal/modular-robotic-arm",
+   "seed": "Modular Quasi-Direct-Drive Robot Arm - azmat-bilal/modular-robotic-arm (.f3z)",
+   "commit": "bd4455edff48e668070a608715617198b4dcb6ef",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "MOD_JOINT.f3z",
+     "blob": "4b3f9909fc5e61dc24a36a3a3522fcbac5a31212"
+    }
+   ]
+  },
+  {
+   "repo": "makerspet/oomwoo-cad",
+   "page": "https://github.com/makerspet/oomwoo-cad",
+   "seed": "OOMWOO One Open-Source DIY Robot Vacuum - makerspet/oomwoo-cad (.f3z)",
+   "commit": "b249410b598bfa83a67eb3f8b328e2a9f3f7fbba",
+   "licence": "Apache-2.0",
+   "files": [
+    {
+     "path": "designs/one/fusion360/old/03-01 Motor_Gearbox.f3d",
+     "blob": "d792b11fca9a9632d15cb43449c97c806c9a97b8"
+    },
+    {
+     "path": "designs/one/fusion360/old/03-02 Red_Brush_Gearbox_step.f3d",
+     "blob": "8c4b6380e27d45c2462d104a21bbaa5fa18922a1"
+    },
+    {
+     "path": "designs/one/fusion360/old/Assembly_2.f3z",
+     "blob": "d4b7dc295aa61eae6431ece05bf5a826571de0dc"
+    },
+    {
+     "path": "designs/one/fusion360/old/C01 Top Assembly.f3d",
+     "blob": "dcbf9c4b0c384ea0f5a17ace445712691b392cc7"
+    },
+    {
+     "path": "designs/one/fusion360/old/C01_2_base_snapshot.f3d",
+     "blob": "15e3777ed7aff3a41f60253b182989603b0695e8"
+    },
+    {
+     "path": "designs/one/fusion360/old/OOM-B03_Main_Assembly.f3d",
+     "blob": "b5aa3dd5db4c7bf7a8c9964a628673bdcc893723"
+    },
+    {
+     "path": "designs/one/fusion360/old/OOM-M02-Assembly.f3d",
+     "blob": "1356d0c84501d092dd2b3d48e9bbe9ad0d1065d2"
+    },
+    {
+     "path": "designs/one/fusion360/old/Top_Assembly_081426a.f3z",
+     "blob": "f5fd8baf6b5313b7106b090314ea8c9008f5be06"
+    }
+   ]
+  },
+  {
+   "repo": "parikshit0806/Planetary-Exploration-Rover-Fusion360",
+   "page": "https://github.com/parikshit0806/Planetary-Exploration-Rover-Fusion360",
+   "seed": "Planetary Exploration Rover (.f3z)",
+   "commit": "9bac39f5e01bfe4a8a11b2c26c7d4625b257ed85",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "entire assembly v5.f3z",
+     "blob": "edb191ae127414f84b04ee5861d08ba028c14543"
+    }
+   ]
+  },
+  {
+   "repo": "grupo-avispa/minibot",
+   "page": "https://github.com/grupo-avispa/minibot",
+   "seed": "Robotito V3 – Autonomous Robot (.f3z)",
+   "commit": "f00707d6b092c034c3af95cc017a573c824bcfae",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "designs/Fusion/Robotito v3.f3z",
+     "blob": "e3bdc3aec9763bb4598e49cab6852e78e938ee78"
+    }
+   ]
+  },
+  {
+   "repo": "dorianborian/sesame-robot-micro",
+   "page": "https://github.com/dorianborian/sesame-robot-micro",
+   "seed": "Sesame Micro Servo Quadruped Robot - dorianborian/sesame-robot-micro (.f3z)",
+   "commit": "90e554199b29ad0dd722618900297fcc5803eaca",
+   "licence": "Apache-2.0",
+   "files": [
+    {
+     "path": "hardware/CAD/Sesame-Micro.f3z",
+     "blob": "6bb861254cfc159f18acc71c9fe9021cd7a599a7"
+    }
+   ]
+  },
+  {
+   "repo": "doudar/SmartSpin2k",
+   "page": "https://github.com/doudar/SmartSpin2k",
+   "seed": "SmartSpin2k Motorized Spin Bike Resistance Controller - doudar/SmartSpin2k (.f3d)",
+   "commit": "b4474a66942388e5afec42896094e53b2bb95468",
+   "licence": "GPL-2.0",
+   "files": [
+    {
+     "path": "Hardware/Common Assets/Bike Mount/CAD/IC Bike SE v8.f3d",
+     "blob": "f7fa13473f871c64dbd2e0a7a30d2166f8c99053"
+    },
+    {
+     "path": "Hardware/Common Assets/Bike Mount/CAD/LeMond Promaster.f3d",
+     "blob": "63fd9e8f1247f062af01544c59db86baaec028f7"
+    },
+    {
+     "path": "Hardware/Common Assets/Bike Mount/CAD/Life Fitness IC7.f3d",
+     "blob": "ba68b3aaf4534b0240fcc8c44778db3c3b7d5c86"
+    },
+    {
+     "path": "Hardware/Common Assets/Bike Mount/CAD/Peloton.f3d",
+     "blob": "250a58b611c1345fa9d0d5437db4ebdc72ee46c7"
+    },
+    {
+     "path": "Hardware/Common Assets/Bike Mount/CAD/Yesoul S3.f3d",
+     "blob": "13b245b656813ef964c16023f56916deb134cb9f"
+    },
+    {
+     "path": "Hardware/Common Assets/Bike Mount/CAD/bike mount v4.f3d",
+     "blob": "c7b0265d8f2685b2667d9cf665cdc06ffaa78874"
+    },
+    {
+     "path": "Hardware/Common Assets/Inserts/F3D_Designs/BH SB3 spinbike Insert v2.f3d",
+     "blob": "ccf80bf4d1dd33eadcbc755a57a320d9d98648e3"
+    },
+    {
+     "path": "Hardware/Common Assets/Shifters/CAD/Shifter Cover.f3d",
+     "blob": "1b791f075b39e6ee543619c2f56ebe159bf58842"
+    },
+    {
+     "path": "Hardware/Common Assets/Shifters/CAD/Shifter_Cover_single.f3d",
+     "blob": "112da6db1f86cd050aa666af1967b7bf261ff5f1"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v14.f3d",
+     "blob": "48954050314c5682a4601cc2cd97d494ffe923c6"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v15.f3d",
+     "blob": "1cb7c749d0de149076e89d8b005f6e5e87c78f06"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v19.f3d",
+     "blob": "21237ee193f4a28c1caf2d601398872141cf126e"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v22.f3d",
+     "blob": "cdc7b558bd4d3c49d403db6d4d8574cfa69edbec"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v27.f3d",
+     "blob": "ffa9d5e17326a61b84eb7d4163f505002e3c0442"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v39.f3d",
+     "blob": "4b993207e5e0c000ec8b9e1d1e4ed16dad1a5706"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v48.f3d",
+     "blob": "5ca615cc9643534c3c1a298765707c3dc08cfa5d"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v49.f3d",
+     "blob": "ea7c1f6c7d886a1d72d2a3af5c7f88e4b788fefc"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v51.f3d",
+     "blob": "d1d9cb9948b103a3d83b4f1a9e237bfb2bbb4b3e"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/Case_Revision 1 v52.f3d",
+     "blob": "d4cd832183af3be9a8d28966e869ce5f7f8e20b6"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Case Version1/F3D Files/SmartBike2k Assembly v5.f3z",
+     "blob": "db463bfe9616ae4b2f467907ec35958cb8927385"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Inserts for V1 Cup/BH SB3 spinbike +Insert v3.f3d",
+     "blob": "f4f0ce1d01245f0ef7f82958da62cdd7fb3e7dd2"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Shifters/CAD/Shifter_Cover v10 v2.f3d",
+     "blob": "bf3c80827270dca235549fac95f1ffaff6f14002"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Shifters/CAD/Shifter_Cover v6.f3d",
+     "blob": "2d9447c2e69ddf5877fb2efd0ce8937fbe0dc690"
+    },
+    {
+     "path": "Hardware/V1 - Archive/Shifters/CAD/Shifter_Cover v9.f3d",
+     "blob": "c3e362303374db003181a344fd8faf32f617a236"
+    },
+    {
+     "path": "Hardware/V2 - Through Hole/Direct Mount/Case/CAD/Direct Mount Mod v12.f3z",
+     "blob": "d27d87e1339572fd364ce0c123e2e1e43460e0c3"
+    },
+    {
+     "path": "Hardware/V2 - Through Hole/Soldering Jig/CAD/soldering jig v4.f3d",
+     "blob": "ecf355f6675841ff222e17bc6f967aaef7f602ab"
+    },
+    {
+     "path": "Hardware/V2 - Through Hole/Ultra Short Mod/Case/CAD/Short case Body_Drawing_Left - bolt mod v1.f3d",
+     "blob": "ed97e5be5833c16ce144404043c58222e3ace6fa"
+    }
+   ]
+  },
+  {
+   "repo": "aav31/tangletron-3000",
+   "page": "https://github.com/aav31/tangletron-3000",
+   "seed": "Tangletron-3000 Parallel-Linkage Robot Arm - aav31/tangletron-3000 (.f3z)",
+   "commit": "741e1b12db646a053de3d809372d240836caed1b",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "tangletron-3000.f3z",
+     "blob": "853912af7b0b684c5dfaec01a838ca787f588512"
+    }
+   ]
+  },
+  {
+   "repo": "jamro/tiny-engineer",
+   "page": "https://github.com/jamro/tiny-engineer",
+   "seed": "TinyEngineer Parametric Robot - jamro/tiny-engineer (.f3d)",
+   "commit": "badafe036f511d3057400e9e5f4cc86c66ffeae8",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "3d_models/cad/TinyEngineer.f3d",
+     "blob": "24e8641ff298b1bd2714c592afb065ce997e314d"
+    },
+    {
+     "path": "mods/bell_button/3d_models/cad/TinyEngineerBellButton.f3d",
+     "blob": "76b5f8e06c5d9294c5643a5a66877835308c2e7d"
+    },
+    {
+     "path": "mods/halloween/3d_models/cad/TinyEngineerHalloween.f3d",
+     "blob": "5f06aa7e31c900ac48ac28da751339d8b23c7955"
+    },
+    {
+     "path": "mods/lcd_cabinet/3d_models/cad/TinyEngineerLcdCabinet.f3d",
+     "blob": "b08a0c6568f169b86eba9db0756a5b6a3d35ab4e"
+    }
+   ]
+  },
+  {
+   "repo": "Dold18/vex-2602e-high-stakes",
+   "page": "https://github.com/Dold18/vex-2602e-high-stakes",
+   "seed": "VEX V5 Competition Robot Assembly - Dold18/vex-2602e-high-stakes (.f3z)",
+   "commit": "15a6e889bad6891e9344a73f014486d4b2291a54",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "cad/2602e-worlds-robot.f3z",
+     "blob": "d8a9e55d0c4834ce198664e2c80ad879276dd823",
+     "lfs": {
+      "oid": "14d823f3faf1a4bfaed0b0485c4430c74ec5bb9c446809e2e9a6b8f7ae3a6e83",
+      "size": 134725725
+     }
+    }
+   ]
+  },
+  {
+   "repo": "VEX-CAD/VEX-CAD-Fusion-360-Library",
+   "page": "https://github.com/VEX-CAD/VEX-CAD-Fusion-360-Library",
+   "seed": "VEX V5RC Legal Parts Library - VEX-CAD/VEX-CAD-Fusion-360-Library",
+   "commit": "1cc3283171311d639e8e8880a6a2f322a7e15520",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Electronics/Brain & Battery Accessories/V5 Battery Clip.f3d",
+     "blob": "7c9559a81084fe18441e650a780784fbc5536169"
+    },
+    {
+     "path": "Electronics/Sensors/3-Wire/Light Sensor.f3d",
+     "blob": "711d7739f9da2767a8c17dce96ee4773521c3775"
+    },
+    {
+     "path": "Electronics/Sensors/V5 3-Wire Expander.f3d",
+     "blob": "5f73e950822b7d35f03e382467102d587267e5b9"
+    },
+    {
+     "path": "Electronics/V5 Battery.f3d",
+     "blob": "7e7d018833fb08ce2eb1672299c27ffdd45fd80b"
+    },
+    {
+     "path": "Electronics/V5 Radio Simple.f3d",
+     "blob": "2506ebcdcb8cc2e699718e01f471ef51755cc866"
+    },
+    {
+     "path": "Electronics/Wires & Cables/3-Wire 24 Extension Cable-Female.f3d",
+     "blob": "8ab9f61af03ae24bca8171059f3843a048ae37d8"
+    },
+    {
+     "path": "Electronics/Wires & Cables/3-Wire 6 Extension Cable-Female.f3d",
+     "blob": "aee5b9d250a0ff2564a4fd74cbecab3690548b46"
+    },
+    {
+     "path": "Electronics/Wires & Cables/3-Wire 7 Extension Cable-Female.f3d",
+     "blob": "b83dd2f519b7ac53896d12b5a8bbbcc040b22db3"
+    },
+    {
+     "path": "Field Elements/High Stakes/Alliance Stake.f3d",
+     "blob": "e6ff8678fb67fbe16409a73c7598faa87ba0c38e"
+    },
+    {
+     "path": "Field Elements/High Stakes/Red Ring.f3d",
+     "blob": "410e653e17dd87744def6e2259809efd96ee42c2"
+    },
+    {
+     "path": "Field Elements/Over Under/Match Load Station.f3d",
+     "blob": "7deed9c0dc34e9e38b9537fcc401570ac29dc391"
+    },
+    {
+     "path": "Field Elements/Override/AprilTags/AprilTag 4.f3d",
+     "blob": "3c8ecbca8fd6704f05f940f49a84d9c8958ae29c"
+    },
+    {
+     "path": "Field Elements/Override/Goals/Neutral 1.f3d",
+     "blob": "f87611a2709f61d537a102962f905a275deb15d0"
+    },
+    {
+     "path": "Field Elements/Override/Moving Field Elements (Unpin metal to move in your file)/Red Matchloader - Moving.f3d",
+     "blob": "fa29e909bfc1416aedd138b318382bcc221f64d9"
+    },
+    {
+     "path": "Field Elements/Override/Pins and Cup/Yellow-Yellow Pin.f3d",
+     "blob": "146f2cf684cc6ebf26193d16c7e05fc369f6cbbf"
+    },
+    {
+     "path": "Field Elements/Push Back/Full Field.f3d",
+     "blob": "6617efb2e3c1b6f425f29a58b65f2f2dcd410dee"
+    },
+    {
+     "path": "Hardware/Nuts/8-32 Nuts/Flange Nut (8-32, Nylon).f3d",
+     "blob": "f8861235edb8eccfdb565b8de7c77b76e8bf2dcc"
+    },
+    {
+     "path": "Hardware/Nuts/Hex Nut (Piston, 6-40, Steel).f3d",
+     "blob": "152adf22ca5b35ffba79d93639c585f186e36edb"
+    },
+    {
+     "path": "Hardware/Screws/8-32/Nylon/McMaster-Carr/0.500 McMaster-Carr Hex Screw (8-32, Nylon).f3d",
+     "blob": "6e66af2aa8ddc5c7d74e7bc0fcc76bcd52a923c8"
+    },
+    {
+     "path": "Hardware/Screws/8-32/Steel/Hex/0.500 Hex Screw (8-32, Steel).f3d",
+     "blob": "d6b953ee91e4e1d86f6c112a8201dddf82e26813"
+    },
+    {
+     "path": "Hardware/Screws/8-32/Steel/Hex/2.500 Hex Screw (8-32, Steel).f3d",
+     "blob": "bdeb6a0574fdf143daa797151b7e03b49a69fc5c"
+    },
+    {
+     "path": "Hardware/Screws/8-32/Steel/Torx (Star)/0.250 Torx (Star) Screw (8-32, Steel).f3d",
+     "blob": "7fb65bc497d020bcc2d17664233238f7703ddba3"
+    },
+    {
+     "path": "Hardware/Screws/8-32/Steel/Torx (Star)/1.750 Torx (Star) Screw (8-32, Steel).f3d",
+     "blob": "f82465fda2cf448cab7323eb6f608821ead5aa5a"
+    },
+    {
+     "path": "Hardware/Standoffs/1.000 Standoff (8-32, Aluminum).f3d",
+     "blob": "f1b9ff0db30ef19af437afbeb6d1f60fd301ea09"
+    },
+    {
+     "path": "Motion/Advanced/Cam Follower Mounting Bracket.f3d",
+     "blob": "6269c796adf70ec591ae17dd6f70afe3ee2db971"
+    },
+    {
+     "path": "Motion/Gears/High Strength (v1)/36T/HS 36T Gear, Pinion Insert.f3d",
+     "blob": "303dc31eba992cf2c3ab23699b91acd68e90d28b"
+    },
+    {
+     "path": "Motion/Gears/Low Strength/LS 12T Gear Steel.f3d",
+     "blob": "ffc91111d2227d89e54f2b4e71ee26a8d17f3e41"
+    },
+    {
+     "path": "Motion/HS Shafts/7.000 HS Shaft.f3d",
+     "blob": "f697426dc9ff3c7d11a2208e82b19d6338572c77"
+    },
+    {
+     "path": "Motion/Pneumatics/Legacy/Plug for Reservoir.f3d",
+     "blob": "63683c122bada3b5f40362ece65775c6d92c666e"
+    },
+    {
+     "path": "Motion/Sprockets/3P/48T Sprocket - 3P.f3d",
+     "blob": "5296a2e01732de6777356078fd16c84f6fd8eee2"
+    },
+    {
+     "path": "Motion/Turntables/Small Turntable Bearing.f3d",
+     "blob": "cf7a0aaf2dba95d2f6edac72162afb28b22af912"
+    },
+    {
+     "path": "Motion/Wheels/Omni Wheels/3.25 Inch/Antistatic/3.25 AS Omni, Round Insert.f3d",
+     "blob": "ad9ba0efdac5e4e6d4e788a91716461b6e0b12ff"
+    },
+    {
+     "path": "Structure/Aluminum/1x1 Angle (Regular 2-Wide)/1 - 1x1 Angle (Regular 2-Wide).f3d",
+     "blob": "928297afb2e6fadfee51eb19a2b519305773db4c"
+    },
+    {
+     "path": "Structure/Aluminum/1x1 Angle (Thick 5-Wide)/20 - 1x1 Angle (Thick 5-Wide).f3d",
+     "blob": "485adc2f2640afdc2b87707a5e13015707b5d4b0"
+    },
+    {
+     "path": "Structure/Aluminum/2x C-Channel/31 - 2x C-Chan.f3d",
+     "blob": "4ea10114f20ab2154ec65bce66f7dd327eb20c9f"
+    },
+    {
+     "path": "Structure/Aluminum/3x C-Channel/24 - 3x C-Chan.f3d",
+     "blob": "b8e53c1d27363d6d63280b63913830bdb2b6ddb9"
+    },
+    {
+     "path": "Structure/Steel/1x1 Angle (Regular 2-Wide)/14 - 1x1 Angle (Regular 2-Wide).f3d",
+     "blob": "4071b412101f7ee1daa03067d6926a7fe2cf2793"
+    },
+    {
+     "path": "Structure/Steel/1x1 Angle (Thick 5-Wide)/27 - 1x1 Angle (Thick 5-Wide).f3d",
+     "blob": "404dd32fa9a0abca25ffb8755e4b02f2fd948e1c"
+    },
+    {
+     "path": "Structure/Steel/2x C-Channel/6 - 2x C-Chan.f3d",
+     "blob": "7e16077785e814ce55fa1c435cd8e81bc4fa2283"
+    },
+    {
+     "path": "Structure/Steel/3x C-Channel/30 - 3x C-Chan.f3d",
+     "blob": "0efa17909b9d49c5203368a4fffa1878a2252bb2"
+    }
+   ]
+  },
+  {
+   "repo": "Philip-Mestenhauser/Fusion-Workflow-Template-Framework",
+   "page": "https://github.com/Philip-Mestenhauser/Fusion-Workflow-Template-Framework",
+   "seed": "CAM Programming & Fixturing Workflow Framework - Philip-Mestenhauser (.f3z)",
+   "commit": "dc064cf6a30a9daa6d2034ee4301dfcba3a21795",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "Workflow Template template v1.f3z",
+     "blob": "fcfbf3cdd8d1a6c9074b5662f9c1dfb751efcbf2"
+    }
+   ]
+  },
+  {
+   "repo": "olivierpieltain/cnc-cam-recipes",
+   "page": "https://github.com/olivierpieltain/cnc-cam-recipes",
+   "seed": "CNC CAM Recipes & Parametric Milling Projects - olivierpieltain/cnc-cam-recipes (.f3d)",
+   "commit": "573f044bc19a719277cc0a7761d6b0a7c20bfbe0",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "projects/03-one-ring-bronze/design/OneRing_v2.f3d",
+     "blob": "44f6caadc4ae91b557582c8e8b91afd84fbadb1a"
+    }
+   ]
+  },
+  {
+   "repo": "BenMakesEverything/Ben_CNC_v1",
+   "page": "https://github.com/BenMakesEverything/Ben_CNC_v1",
+   "seed": "DIY CNC Router v1 - BenMakesEverything/Ben_CNC_v1 (.f3z)",
+   "commit": "56cd558546342b61586a79f2e7afbb34ce297104",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Bens_CNC_v1.f3z",
+     "blob": "a8129c95aa46e3d14c4e4a264360ec37ef1462ac"
+    }
+   ]
+  },
+  {
+   "repo": "machineagency/jubilee",
+   "page": "https://github.com/machineagency/jubilee",
+   "seed": "Jubilee Open-Source Multi-Tool Motion Platform - machineagency/jubilee (.f3z / .f3d)",
+   "commit": "c877bd2e889560c83da2a68479641a4f7f0d9b83",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "tools/jubilee_tools/tool_posts/configurable_tool_post/cads/tool_dowel_fixture_cads/Tool_Dowel_Fixture-Parametric.f3d",
+     "blob": "bd240327c014e4569d0081320cec9b37cb2abff1"
+    }
+   ]
+  },
+  {
+   "repo": "TechCNC/Machine-Library",
+   "page": "https://github.com/TechCNC/Machine-Library",
+   "seed": "TechCNC AP4060 Machine Model - TechCNC/Machine-Library (.f3d)",
+   "commit": "a4cdb238f5114d9e1d1c44a2526408406e5e21f1",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "AP4060/Fusion_360/TechCNC_AP4060_25052026.f3d",
+     "blob": "16dd65053c05c2cc8ae8c8263ab3d3297b5e1777"
+    }
+   ]
+  },
+  {
+   "repo": "Roshan-Industries/UAV-Concept-V1",
+   "page": "https://github.com/Roshan-Industries/UAV-Concept-V1",
+   "seed": "Conceptual Fixed-Wing UAV - Roshan-Industries/UAV-Concept-V1 (.f3d)",
+   "commit": "8d3f805bdab5efb6e09daacd4521fd4ba90850aa",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "UAV_V1.f3d",
+     "blob": "31e1bdc17a8aa6b60c1920fc0e385d06d5b871cb"
+    }
+   ]
+  },
+  {
+   "repo": "davinciucberkeley-collab/DBF-VTOL",
+   "page": "https://github.com/davinciucberkeley-collab/DBF-VTOL",
+   "seed": "DBF-VTOL Capstone Aircraft Assembly - davinciucberkeley-collab/DBF-VTOL (.f3d)",
+   "commit": "c318d075656a20b364e4889c49d6beb0ea276659",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "concepts/variants/a1/fusion/a1.f3d",
+     "blob": "18ed0cd44251770889f52e61ec564aa2e74ffe95"
+    },
+    {
+     "path": "concepts/variants/a2/fusion/a2.f3d",
+     "blob": "7b29f6809c23a840df6cdcde7e28fd540b14baad"
+    },
+    {
+     "path": "concepts/variants/a3/fusion/a3.f3d",
+     "blob": "ffd3ca2ab252a4a165a691089eadd1c565befcd3"
+    },
+    {
+     "path": "inventory/fusion/VTOL_Fusion.f3d",
+     "blob": "1e384a961c11d1e785d1dcec4f89824807ce85c6"
+    }
+   ]
+  },
+  {
+   "repo": "Lucas-Kido/mira-imav2026",
+   "page": "https://github.com/Lucas-Kido/mira",
+   "seed": "MIRA Autonomous Quadcopter - Lucas-Kido/mira-imav2026 (.f3z / .f3d)",
+   "commit": "52a3503e966a00dca6faba7b8850fed54540f34d",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "3D_models/fusion360/mira_assembly.f3z",
+     "blob": "6ab0557f1ed3689fb3abc49d1447ce38c53e64df"
+    },
+    {
+     "path": "3D_models/fusion360/mira_main_body.f3d",
+     "blob": "77d7119801be8fcfad2916565a84bbfa74baad0a"
+    },
+    {
+     "path": "3D_models/fusion360/mira_propellers_guard.f3d",
+     "blob": "1b378ab7b54a27608f8aed5b89961dfec57dd5c3"
+    },
+    {
+     "path": "3D_models/fusion360/mira_spacer.f3d",
+     "blob": "62f64d9669ae21abaa2d80666b478d42db08d006"
+    }
+   ]
+  },
+  {
+   "repo": "ThanicsRobotics/ProjectHaloCAD",
+   "page": "https://github.com/ThanicsRobotics/ProjectHaloCAD",
+   "seed": "Project Halo Stereo-Vision Obstacle Avoidance Drone - ThanicsRobotics/ProjectHaloCAD (.f3d / .f3z)",
+   "commit": "404a2908ea9e2bf00ea2237647baeb2cb73248c1",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "MCAD-Files/Halo Assembly.f3z",
+     "blob": "65be0a64d00b411466cd7e1bc2cb4950e1c4507a"
+    },
+    {
+     "path": "MCAD-Files/Halo Controller v137.f3d",
+     "blob": "e429b2b07982814ae3fb79b3ba7c16652114c0d4"
+    }
+   ]
+  },
+  {
+   "repo": "jyjblrd/single-propeller-drone",
+   "page": "https://github.com/jyjblrd/single-propeller-drone",
+   "seed": "Single-Propeller Coaxial Drone - jyjblrd/single-propeller-drone (.f3z / .f3d)",
+   "commit": "efc9176bfc83777b870b967c1f62a686c099be2c",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "body.f3z",
+     "blob": "b2ff86408270e00ba8d559d4d69de36442cdc44b"
+    },
+    {
+     "path": "prop plate.f3d",
+     "blob": "ffcb3406b97edf80b55da1152eff4f78ed4818a6"
+    },
+    {
+     "path": "prop_v1.f3d",
+     "blob": "3480f21a4c7a4f6d8a1b33c2232397cb9921b100"
+    },
+    {
+     "path": "prop_v2.f3d",
+     "blob": "a12174bf14766bc41d74bf756d1cb66c627b6519"
+    }
+   ]
+  },
+  {
+   "repo": "MarvFPV/Annelise",
+   "page": "https://github.com/Marbelymarble/Annelise",
+   "seed": "Annelise Keyboard (MarvFPV)",
+   "commit": "f460fd90dfca5afe12754638e0a938f33d71c282",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "Annelise.f3z",
+     "blob": "d90d530e8b41319c715d5519aa3ea7b1a581e09b"
+    }
+   ]
+  },
+  {
+   "repo": "liorgonnen/bfo9000-keyboard-build",
+   "page": "https://github.com/liorgonnen/bfo9000-keyboard-build",
+   "seed": "BFO-9000 Split Ortholinear Keyboard Low-Profile Case - liorgonnen/bfo9000-keyboard-build (.f3d)",
+   "commit": "73a906b2088839b82b895528fca7d87194367918",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "case/BFO9000-Case v4.f3d",
+     "blob": "1e3f56b53da299019110b69c4a0a95de881c7f84"
+    }
+   ]
+  },
+  {
+   "repo": "gethin101/Gethin-75",
+   "page": "https://github.com/gethin101/Gethin-75",
+   "seed": "Gethin-75 Custom Mechanical Keyboard & Plate - gethin101/Gethin-75 (.f3d)",
+   "commit": "2e7ea8d6d87f8aacfba8fe6cb62766b3e2a8fd15",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "CAD/Final Assembly - Gethin75.f3z",
+     "blob": "1182a6367159f12242443443e80e367d2e1a59b3"
+    },
+    {
+     "path": "CAD/Half/case bottom - F3Z.f3z",
+     "blob": "37458e617914a51976d1f5e264545919d77bae15"
+    },
+    {
+     "path": "CAD/Half/plate - F3D.f3d",
+     "blob": "199897ea59146f31fac73a61e53153324711596d"
+    }
+   ]
+  },
+  {
+   "repo": "KOEGlike/hackxpansion",
+   "page": "https://github.com/KOEGlike/hackxpansion",
+   "seed": "Hackxpansion Modular RP2454 Handheld Game Console - KOEGlike/hackxpansion (.f3z)",
+   "commit": "f51b90a162edccace68d54f88634bad96cccac06",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "hardware/hackxpansion/Main.f3z",
+     "blob": "203358da1b6d3dca53df5171d9dfcfbd8c2351a5"
+    },
+    {
+     "path": "hardware/modules/empty/Empty.f3z",
+     "blob": "8d8628298694cb0e5fa66ec587ae9e578afd7353"
+    },
+    {
+     "path": "hardware/modules/four_button/Four Button Module.f3d",
+     "blob": "f5b7e139dbc50939914b1731b62bb316a8a38c03"
+    },
+    {
+     "path": "hardware/modules/two_button/Two Button.f3d",
+     "blob": "63e79937f18c97145f1ac5d4028633c933cc5e4b"
+    },
+    {
+     "path": "website/animation/mockup.f3d",
+     "blob": "edd85a19fdf85f07a88983fab1d2d96bbb7eaad0"
+    }
+   ]
+  },
+  {
+   "repo": "nitsuboy/hitbox-controller",
+   "page": "https://github.com/nitsuboy/hitbox-controller",
+   "seed": "Hitbox Arcade Controller - nitsuboy/hitbox-controller (.f3z)",
+   "commit": "ef9e9dbb90d38186b247ffa7dfb77f402cd68738",
+   "licence": "CC-BY-4.0",
+   "files": [
+    {
+     "path": "f3z/hitbox_shell.f3z",
+     "blob": "e490f82e3f7247e809d909309760d3ec707fa857"
+    }
+   ]
+  },
+  {
+   "repo": "jeevan8232/macrokeyboard",
+   "page": "https://github.com/jeevan8232/macrokeyboard",
+   "seed": "Open-Source 6-DoF Space Mouse & Macro Keyboard - jeevan8232/macrokeyboard (.f3z)",
+   "commit": "11daa98480e0aeed58e41d29e936673ef2e6088e",
+   "licence": "Apache-2.0",
+   "files": [
+    {
+     "path": "fusion360/macro keyboard v2.f3z",
+     "blob": "6fbeed8d903e88a98b833df5aa53e92f636bfe8e"
+    }
+   ]
+  },
+  {
+   "repo": "zli117/Pico-Keyboard",
+   "page": "https://github.com/zli117/Pico-Keyboard",
+   "seed": "Pico Mechanical Keyboard - zli117/Pico-Keyboard (.f3z)",
+   "commit": "66d9c1d73f4d51ef8788af3914dd74fe5595f95e",
+   "licence": "CC-BY-SA-4.0",
+   "files": [
+    {
+     "path": "Case/pico_keyboard v102.f3z",
+     "blob": "b2e0203b30121eabba3add3b44e4bcd7d9d5e65c"
+    }
+   ]
+  },
+  {
+   "repo": "daedalas1981/ProMicro-16-Keypad-Breakout",
+   "page": "https://github.com/daedalas1981/ProMicro-16-Keypad-Breakout",
+   "seed": "Pro Micro 16-Key Keypad Breakout Case - daedalas1981/ProMicro-16-Keypad-Breakout (.f3d)",
+   "commit": "fc673f73c630bd64b75b0e27d05a660a3b6de0d9",
+   "licence": "GPL-3.0",
+   "files": [
+    {
+     "path": "Fusion360/DUAL Encoder.f3d",
+     "blob": "e2e4119efa5fda406c398a509b0ad0f7aed2e447"
+    },
+    {
+     "path": "Fusion360/SINGLE Encoder.f3d",
+     "blob": "ba5198c1f8c13fffe077d73cc164083702be5a4b"
+    }
+   ]
+  },
+  {
+   "repo": "skifli/splad",
+   "page": "https://github.com/skifli/splad",
+   "seed": "Splad Ergonomic Split Keyboard & Mouse Combo - skifli/splad (.f3z)",
+   "commit": "7f2ab352f68dac533b42cb562faaf97048a8ad55",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "production/Splad v25.f3z",
+     "blob": "d3d44bcf2437b0e02395a3176f951323119038c6"
+    }
+   ]
+  },
+  {
+   "repo": "cwahlmann/vz200-remake",
+   "page": "https://github.com/cwahlmann/vz200-remake",
+   "seed": "VTech VZ200 Retro Computer & CRT Monitor Remake - cwahlmann/vz200-remake (.f3d)",
+   "commit": "346400ebe4a28f76dfc86ddb503e5c9d513b77f1",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "resources/3d-model/Monitor_5-Zoll.f3d",
+     "blob": "6e0b36173542114016842726d595af531367a014"
+    },
+    {
+     "path": "resources/3d-model/vz200.f3d",
+     "blob": "330e5fdb45f47fe941070ac9ed82dfeec3df5225"
+    }
+   ]
+  },
+  {
+   "repo": "liangy10/APP2",
+   "page": "https://github.com/liangy10/APP2",
+   "seed": "APP2 Single & Multi-Channel Spring-Loaded Pipettes - liangy10/APP2 (.f3z / .f3d)",
+   "commit": "7abc8c219c102743418bc5015e6cdd92f7482f97",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "butane torch v2.f3z",
+     "blob": "e7742637dbf8d2e82a37191464d8b4fc840011e7"
+    },
+    {
+     "path": "dual chanel end bit (spring.f3z",
+     "blob": "c587e7072b48adcd372d8fd18344aa27eefdf121"
+    },
+    {
+     "path": "dual chanel middle bit (spring).f3d",
+     "blob": "67d3e7f634996c7bf13654411e2190432014417d"
+    },
+    {
+     "path": "dual chanel puller (spring) (printing layout)_.f3z",
+     "blob": "6f79f814b578df3c8d41a82b7178d24a3a5ac7f1"
+    },
+    {
+     "path": "dual channel pipette holder (spring).f3d",
+     "blob": "a34d6c12c5c70a47ec9e3be52a75dcef1f6d432a"
+    },
+    {
+     "path": "multi_channel_assembled_v3.f3z",
+     "blob": "a6ef4a8a58448c4609c26e2390b13a234b6d1f6c"
+    },
+    {
+     "path": "single chanel assmebled (spring).f3z",
+     "blob": "c9d41cb3b268e50f1580ad24a58475769986f7d5"
+    },
+    {
+     "path": "single chanel end bit (spring).f3d",
+     "blob": "858f245e3ea06a7a0b277c976b39e1a7e637472e"
+    },
+    {
+     "path": "single chanel middle bit.f3d",
+     "blob": "5a670101e96e459aa40d8d0b5fc4f5e51d4661d7"
+    },
+    {
+     "path": "single chanel pipette holder (spring).f3d",
+     "blob": "835f373fa2e00c3b465623e7dd97476a2810737e"
+    },
+    {
+     "path": "single chanel puller (rubber band).f3d",
+     "blob": "6346f37bb7f618b7ab26ca0c3fc8a1da40898df3"
+    },
+    {
+     "path": "single chanel spring puller.f3z",
+     "blob": "549067bd76cc815dfdf7fa96860e505f6ae56339"
+    },
+    {
+     "path": "single puller  with rubber band (v4).f3z",
+     "blob": "c6e32547876725acdd9629da9dd8b0e8c2abe502"
+    },
+    {
+     "path": "single_channel_assembled_v3.f3z",
+     "blob": "b99a0751089ff7d965b65b660d35b9d7b79e5dba"
+    },
+    {
+     "path": "torch extender.f3d",
+     "blob": "79c71c2ada972a4c57089e788ec3d4854e69e44d"
+    }
+   ]
+  },
+  {
+   "repo": "OpenAstroTech/OpenAstroTracker",
+   "page": "https://github.com/OpenAstroTech/OpenAstroTracker",
+   "seed": "OpenAstroTracker Motorized Astrophotography Mount - OpenAstroTech/OpenAstroTracker (.f3d / .f3z)",
+   "commit": "0b26b6a1bc8354f86e5187fa6ec377147ada52b3",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "Addons/DigitalLevel/CAD/Digital Level Holder v7.f3d",
+     "blob": "2a68d6db2430e5f74e5ca37d586309f08b9207f9"
+    },
+    {
+     "path": "Addons/Improved Guider/CAD/oat_guide_scope.f3z",
+     "blob": "94b2f0e83908768bd20a45f76a63b371b2e3ddd6"
+    }
+   ]
+  },
+  {
+   "repo": "OpenEarable/open-earable-ExG",
+   "page": "https://github.com/OpenEarable/open-earable-ExG",
+   "seed": "OpenEarable ExG Biopotential Sensing Headset - OpenEarable/open-earable-ExG (.f3d / .f3z)",
+   "commit": "cf63db8906e9d807cd3d9a65073c72dbcec47047",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "CAD/OpenEarable ExG Earpiece.f3z",
+     "blob": "d82ec5ff649b890fdc4c7156482bc155f25c465c"
+    },
+    {
+     "path": "CAD/OpenEarable ExG Earplugs.f3d",
+     "blob": "38f02b3bc3200c287375f007775132832a59218b"
+    },
+    {
+     "path": "CAD/OpenEarable ExG Housing.f3d",
+     "blob": "0a8d0dd7ac491ac7168d9be1960ef4bf275e90e6"
+    }
+   ]
+  },
+  {
+   "repo": "AzelogluLab/Sensor",
+   "page": "https://github.com/AzelogluLab/Sensor",
+   "seed": "Organ-on-Chip Optical & Stepper Assay Hardware - AzelogluLab/Sensor (.f3z)",
+   "commit": "b0a72e72e6ccc5a9a073f9069f07b08b915e9859",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "3D Printable Parts/Optical Path/Optical Path.f3z",
+     "blob": "b7bd773d5ca84b87351039ceabf12fb0b95fa328"
+    },
+    {
+     "path": "Laser Cuttable Parts/Chip/Chip -- Editable.f3z",
+     "blob": "3d2b14d4a8a749358a984a51c516596097fa3992"
+    },
+    {
+     "path": "Laser Cuttable Parts/Optical Path Casing/Optical Path Casing.f3d",
+     "blob": "5c479474afa498597bb610f8fdd5299c3e6a4e2b"
+    }
+   ]
+  },
+  {
+   "repo": "JonathanCastilla/P4HBionics-Introduction-To-Parametric-Design-In-Fusion360",
+   "page": "https://github.com/JonathanCastilla/P4HBionics-Introduction-To-Parametric-Design-In-Fusion360",
+   "seed": "P4HBionics – Prosthetic Leg (.f3d/.f3z)",
+   "commit": "d2ea3d099085dca1cfe871cd391321d3cb5f606c",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "Exams/Exam_BiomechanicalLegProsthesisWithSocket/BiomechanicalLegProsthesisWithSocket.f3d",
+     "blob": "66c4666418ad4692fb7cb5f9ef60c9a752e18ff4"
+    },
+    {
+     "path": "Exercises/Exercise10_Box/Box.f3d",
+     "blob": "452c8e9bf893497673bdcbe1c99a371f5143ebd1"
+    },
+    {
+     "path": "Exercises/Exercise11_Vase/Vase.f3d",
+     "blob": "8e123006b9136fe1f6755dc59188685853260af5"
+    },
+    {
+     "path": "Exercises/Exercise12_Rudder/Rudder.f3d",
+     "blob": "524daaa394c50a7ac5ef0f6086bc0ab71704280f"
+    },
+    {
+     "path": "Exercises/Exercise13_sEMG_sensorCasing/sEMG_sensorCasing.f3d",
+     "blob": "4a94b13903cce1d8f35147ac08acf09ee807aedd"
+    },
+    {
+     "path": "Exercises/Exercise15_WonderWomanTiara/WonderWomanTiara.f3d",
+     "blob": "577587a7cd6ea95370495cba2b47732c397d5fde"
+    },
+    {
+     "path": "Exercises/Exercise16_RightLeg/RightLeg.f3d",
+     "blob": "8fcbb3bffe02e49b1deb3f7c89dc4a7ed7af3198"
+    },
+    {
+     "path": "Exercises/Exercise1_Tweezers/Tweezers.f3d",
+     "blob": "ad9ba571966006a522229b702632683c079db8da"
+    },
+    {
+     "path": "Exercises/Exercise2_ElbowBracket/ElbowBracket.f3d",
+     "blob": "042492d6975095216be6ca86d49a5000c4f19cd7"
+    },
+    {
+     "path": "Exercises/Exercise3_ThorHammer/ThorHammer.f3d",
+     "blob": "d4e146936ff14e2293f89fde505ec6d41695c378"
+    },
+    {
+     "path": "Exercises/Exercise4_ToolSet/ToolsSet.f3d",
+     "blob": "8b7aa3223bfa089b0d8b86a7f6e48f3eea46925c"
+    },
+    {
+     "path": "Exercises/Exercise5_VacuumCleanerNozzle/VacuumCleanerNozzle.f3d",
+     "blob": "86bb6399d74c01edc0a56afe5028dddf79cc9c2b"
+    },
+    {
+     "path": "Exercises/Exercise6_Spoon/Spoon.f3d",
+     "blob": "dd83860fa634a73fc67e46a96f1108010d6cec75"
+    },
+    {
+     "path": "Exercises/Exercise7_DecorativePieces/DecorativePieces.f3d",
+     "blob": "88f2ecb398faa0dcb8302af65048f7c572096608"
+    },
+    {
+     "path": "Exercises/Exercise8_FanBlades/FanBlades.f3d",
+     "blob": "f97d283e0569ba8634b656e5908fb0a19bd4bad3"
+    },
+    {
+     "path": "Exercises/Exercise9_Tire/Tire.f3d",
+     "blob": "4e698e415dd56d102fae23e104730066142ae2e6"
+    },
+    {
+     "path": "PracticeSessions/PracticeSession1_DecorativeVase/DecorativeVase.f3d",
+     "blob": "e455044a9c54b4339efe006b7ad730cac0b26091"
+    },
+    {
+     "path": "PracticeSessions/PracticeSession2_DecorativeVase/DecorativeVase.f3d",
+     "blob": "44d905c1d1ff8acdd79ad1e93ee4e175a0f19d02"
+    },
+    {
+     "path": "Projects/Project1_ArduinoUnoEnclosure/ArduinoUnoEnclosure.f3z",
+     "blob": "322c35e79795271569495ad0ae16756ef2d3540d"
+    },
+    {
+     "path": "Projects/Project1_ArduinoUnoEnclosure/ArduinoUno_AutodeskFusionFile.f3d",
+     "blob": "f45fc1c9daaadb9716df2ce833a36da403863ce0"
+    },
+    {
+     "path": "Projects/Project2_BiomecanichalLegProsthesisPrototype/BiomecanichalLegProsthesisPrototype.f3d",
+     "blob": "ac71baab9411a4a6c3501d91273d91805c0a4c35"
+    },
+    {
+     "path": "Projects/Project2_BiomecanichalLegProsthesisPrototype/BiomecanichalLegProsthesisPrototype_Version2.f3d",
+     "blob": "927366d3acb0819f59cac3423a97b5dcdc7a0b65"
+    },
+    {
+     "path": "Projects/Project3_SocketForLegProsthesis/SocketForLegProsthesis.f3d",
+     "blob": "a6f75f058caf0cfe35f557f6766738a2e2803fde"
+    }
+   ]
+  },
+  {
+   "repo": "SerioLab/SOL3D",
+   "page": "https://github.com/SerioLab/SOL3D",
+   "seed": "SOL3D Microfabrication & Biological Lab Hardware - SerioLab/SOL3D (.f3d)",
+   "commit": "0b84a5ab651603f3fd83e65bcdb20bc0cc96567b",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "100um_straight_triangle_grooves v1.f3d",
+     "blob": "aba0a0f3f61b4cd0815a747a84474698dfc1a6a7"
+    },
+    {
+     "path": "24wp_16.4-14.4_diameter_test_cone_open v2.f3d",
+     "blob": "396a01b1a5f820ecd178d79bf56486fffae1d49f"
+    },
+    {
+     "path": "400x400umx400um_63.5_triangle_microwells v2.f3d",
+     "blob": "5f15ef1fd0f81e59b17d965041ecc91b94256f52"
+    },
+    {
+     "path": "5mm_hydrogel_coverslip_adaptor v2.f3d",
+     "blob": "8c5e1aa6b10a550d2cd508287ad16c90da892630"
+    },
+    {
+     "path": "900x2600_straight_media_res v2.f3d",
+     "blob": "850063881ef40c8af64353933f29e9d647e44148"
+    },
+    {
+     "path": "ChamberSlideMould_v1 v1.f3d",
+     "blob": "f3a3ee4b04bdd84b551d18cd2c02431c7874b50e"
+    },
+    {
+     "path": "Microfluidic.f3d",
+     "blob": "51ec7b21cb1cb9f0872ee18cd9970b70ed57e1bb"
+    },
+    {
+     "path": "Round_Wells.f3d",
+     "blob": "19c15ba4f6ea9b0786f6b39d86bd28666a6c4815"
+    },
+    {
+     "path": "decreasing_well_size_350-600 v3.f3d",
+     "blob": "c26f972b34df9391cea88070d8af3d023ddb212b"
+    },
+    {
+     "path": "decreasing_well_size_50-300 v5.f3d",
+     "blob": "6db8e79c9cb8bfa5071eae5b35bb4c38048edd0c"
+    },
+    {
+     "path": "hydrogel_seeding_mould_5mm_diameter v8.f3d",
+     "blob": "a8c88f0e4c70fff2e8610a76e86ef46b906bf610"
+    },
+    {
+     "path": "resolution_test_plate_increasing_feature_size v6.f3d",
+     "blob": "ccd5a4d7418f63db437915b6e36f11458c7fd875"
+    },
+    {
+     "path": "round_hydrogel_mould_smaller v5.f3d",
+     "blob": "2f6d852397e5e69684a6d2711901111dd13640a6"
+    },
+    {
+     "path": "square_triple_2mm_ v2.f3d",
+     "blob": "35d7905bf3a74a2142af1ae4a8e85e2adadaeab7"
+    },
+    {
+     "path": "triangle_wells v5.f3d",
+     "blob": "d2b47d980f3730026bb94c84dc2200bc207a8b16"
+    }
+   ]
+  },
+  {
+   "repo": "Magum23/DTS-diy-wheel-truing-stand",
+   "page": "https://github.com/Magum23/DTS-diy-wheel-truing-stand",
+   "seed": "DIY Bicycle Wheel Truing Stand - Magum23/DTS-diy-wheel-truing-stand (.f3z / .f3d)",
+   "commit": "0c7df541c04dd903ccdfa4653535faca7e9ff32d",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "Adjust_screw.f3d",
+     "blob": "ddcf1d81925b09a25755edd9f3df38692bc6568a"
+    },
+    {
+     "path": "Connector_piece.f3d",
+     "blob": "e4706bc13cab27b5851d3dcc55be7b602863ee63"
+    },
+    {
+     "path": "Non_movable_piece.f3d",
+     "blob": "195fa85adfe832c75616bc9e20797186db62efcc"
+    },
+    {
+     "path": "Pin_height_adjuster.f3d",
+     "blob": "00c6b441c69f6eed54425f2343f1b15d9868e488"
+    },
+    {
+     "path": "QR_wheel_adapter.f3d",
+     "blob": "e19d203a51ba866f738b905ef464cbf0bcd5c55d"
+    },
+    {
+     "path": "Slider.f3d",
+     "blob": "14316b508188642bf54bbd8739fd2a66a29d8d9b"
+    },
+    {
+     "path": "Slider_bottom.f3d",
+     "blob": "2af030ab7e2c7810f23a6484d9c2b7726ba79a01"
+    },
+    {
+     "path": "Wheel truing stand (copy).f3z",
+     "blob": "8656516119c9ff9fc2fcbedbad3d98d621f2e92d"
+    },
+    {
+     "path": "base.f3d",
+     "blob": "c36f8a0d0e09a7ecdc2819e2d371549b302782a3"
+    },
+    {
+     "path": "pin.f3d",
+     "blob": "c1635e9950c8d98f468723c2cb597cc4e5880b97"
+    },
+    {
+     "path": "screw_handle.f3d",
+     "blob": "bcd52c4288d4135611bda5175b3575852be8e31e"
+    },
+    {
+     "path": "wheel_aligment_arm_left_20mm_offset.f3d",
+     "blob": "a2c5a22c1275b7fbaad7350f1379d9425babb8ce"
+    },
+    {
+     "path": "wheel_aligment_arm_right_20mm_offset.f3d",
+     "blob": "05998994c70899dbbbb28f36be4f8c1d272d5983"
+    }
+   ]
+  },
+  {
+   "repo": "cannam/minolta-2006-3309-2",
+   "page": "https://github.com/cannam/minolta-2006-3309-2",
+   "seed": "Minolta XG-Series Camera Rewinding Axis Receiver - cannam/minolta-2006-3309-2 (.f3d)",
+   "commit": "5ae6a64fc4a88c450655cb1ce7763b2e0b84946d",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Minolta 2006-3309-2 v9.f3d",
+     "blob": "2cc663cf74d883e16a6846b71f16af2b47e3333b"
+    }
+   ]
+  },
+  {
+   "repo": "jrsteensen/OpenHornet",
+   "page": "https://github.com/jrsteensen/OpenHornet",
+   "seed": "OpenHornet F/A-18C Cockpit Simulator",
+   "commit": "77c7b2c07240d9d6062c16ed6e533bf2ed8bfce6",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "release/OHM_Modifications/OH1 - Canopy Bow by Nick Zigaitis/OpenHornet Canopy Bow.f3z",
+     "blob": "4405531c5f940788e0406785c67884a8fb4e8976"
+    }
+   ]
+  },
+  {
+   "repo": "sahko123/Analog-Watch",
+   "page": "https://github.com/sahko123/Analog-Watch",
+   "seed": "Analog Meter RP2040 Wristwatch - sahko123/Analog-Watch (.f3d)",
+   "commit": "001dd061c819f873b584627fbeb88bc11de34a92",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "analclock v1/finger shim v4.f3d",
+     "blob": "a9f150ef61609ce5f043cc5a62d3623d510a99f1"
+    }
+   ]
+  },
+  {
+   "repo": "DragonComputer/DragonArmor",
+   "page": "https://github.com/DragonComputer/DragonArmor",
+   "seed": "Dragon Armor & Wearable Helmet Assembly - DragonComputer/DragonArmor (.f3z)",
+   "commit": "047047a404357fe47ae0af77f573f62281014cae",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "DragonHelmet/Fan.f3z",
+     "blob": "ee77180db464b08c0279d1cb254a27b0a6f56474"
+    },
+    {
+     "path": "DragonHelmet/TheHelmet.f3z",
+     "blob": "b1c9cc203f964dd6e8196308df32f09633ec6013"
+    }
+   ]
+  },
+  {
+   "repo": "DustinWatts/esp32-touchdown",
+   "page": "https://github.com/DustinWatts/esp32-touchdown",
+   "seed": "ESP32 Touchdown Handheld Touchscreen Enclosure - DustinWatts/esp32-touchdown (.f3z)",
+   "commit": "a7ba56cf3607a8628417bc593e9599291c3b2fdd",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "3D-model/ESP32_TouchDown_Model.f3d",
+     "blob": "c5a3446b32089e8e88812f61710aa467ce1a3e17"
+    },
+    {
+     "path": "Case/ESP32_TouchDown_Case.f3z",
+     "blob": "b92c36456dd4d444bfe9ea64dc9b8fb39f977062"
+    },
+    {
+     "path": "Case/ESP32_TouchDown_Case_with_Grid.f3z",
+     "blob": "71541b8847409903e31f8d2ccd41911dbb8c79d5"
+    }
+   ]
+  },
+  {
+   "repo": "roblatour/ESP32TimeServer",
+   "page": "https://github.com/roblatour/ESP32TimeServer",
+   "seed": "ESP32-P4-ETH + GPS Time Server Enclosure - roblatour/ESP32TimeServer (.f3z)",
+   "commit": "b3cdffe2ba7c7ae9429fe9dcdae5417d68834e67",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "3D printable case/ESP32 Time Server enclosure.f3z",
+     "blob": "0e4450a26e962c3c9e1a2da4d2f644cba7918541"
+    }
+   ]
+  },
+  {
+   "repo": "paulsamuel-w-e/Fusion-360-Projects",
+   "page": "https://github.com/paulsamuel-w-e/Fusion-360-Projects",
+   "seed": "FEA & Enclosure Projects - paulsamuel-w-e/Fusion-360-Projects (.f3z / .f3d)",
+   "commit": "1cfef0ec864952578b596aaa14cdef4cdcf29f0f",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "3D model Exercise.f3d",
+     "blob": "4e108c2ea1173a961b2d37abfb01bef721d853b9"
+    },
+    {
+     "path": "Cantilever Structural analysis.f3d",
+     "blob": "dcdc45ab2aa7cde661f9e5359581bfb7e4e7e960"
+    },
+    {
+     "path": "Cubic Torch/CUBIC TORCH v11.f3d",
+     "blob": "cb080bcdae93b67b3ab9b47f44d11214ff74c869"
+    },
+    {
+     "path": "PCB LED Matrix Light Enclosure.f3z",
+     "blob": "c9cd309e423ae29228eb3d6f856cac62f0c49ce6"
+    },
+    {
+     "path": "Raspberry Pi 5  case/Raspberry Pi 5 Case.f3z",
+     "blob": "dbb0571436e7453fc1bf48c54229b0363442586b"
+    },
+    {
+     "path": "Six Axis Robot Arm/Six Axial Cobot.f3d",
+     "blob": "944fa2c8075c2a1c5678295ee1044f1dbf394418"
+    },
+    {
+     "path": "Slider Joint Trial.f3d",
+     "blob": "cfdca1af70f9be7132ed4e9f40aeb18a44665c2b"
+    },
+    {
+     "path": "Toy Car with Animatiion.f3d",
+     "blob": "b2c1241a685bd2ab510f98a3f5eb4bb5a2188f30"
+    }
+   ]
+  },
+  {
+   "repo": "charlieforward9/Fenix3_BlndrStem_mount",
+   "page": "https://github.com/charlieforward9/Fenix3_BlndrStem_mount",
+   "seed": "Fenix 3 Watch-on-Handlebars Stem Mount - charlieforward9/Fenix3_BlndrStem_mount (.f3d)",
+   "commit": "80a90f5e157537b3b8dbd8b4e3f42f375f81427c",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "v1/Watch Mount v1.f3d",
+     "blob": "eeb0bd8bf3514590c8419eca567c0a9780534bc7"
+    }
+   ]
+  },
+  {
+   "repo": "milelo/SMBeeHiveF360",
+   "page": "https://github.com/milelo/SMBeeHiveF360",
+   "seed": "SMBeeHiveF360 (milelo)",
+   "commit": "777a6a8d3df448c56557edc597ef98d60c871976",
+   "licence": "CC-BY-4.0",
+   "files": [
+    {
+     "path": "design/SMBeeHive1.2.f3z",
+     "blob": "56f4be0b0d3bc2ae9598d96a07bf53eba8ae8ba7"
+    }
+   ]
+  },
+  {
+   "repo": "adafruit/Adafruit_CAD_Parts",
+   "page": "https://github.com/adafruit/Adafruit_CAD_Parts",
+   "seed": "Adafruit Official Electronics & Sensor CAD Parts Library - adafruit/Adafruit_CAD_Parts (.f3d)",
+   "commit": "9f2a89f3d5c3491886d58cb7fe83385417563cf4",
+   "licence": "MIT",
+   "files": [
+    {
+     "path": "1048 1.2in 8x8 Matrix Backpack/1048 1.2in 8x8 matrix backpack.f3d",
+     "blob": "464cee62350c2a89eb2c222cc566a259e77ba4d6"
+    },
+    {
+     "path": "1271 1.2in 7 Segment Backpack/1271 1.2in 7 Segment Backpack.f3d",
+     "blob": "d4a7abf2bb79e65291502534a79cd378786d4421"
+    },
+    {
+     "path": "1487 NeoMatrix 8x8/1487 NeoMatrix 8x8.f3d",
+     "blob": "2fc26305d3486edbe244b0f952ec3e186a30d05f"
+    },
+    {
+     "path": "1739 Pizero Large/1739 Pizero Large.f3d",
+     "blob": "91a829583a4db4872dad342858054505dd6e4a5a"
+    },
+    {
+     "path": "1910 Alphanumeric Backpack STEMMA QT/1910 Alphanumeric Backpack STEMMA QT.f3d",
+     "blob": "bb3a742a47e4de00890c26fbe6996b7e3ff40e60"
+    },
+    {
+     "path": "2133 Audio FX Soundboard with Headphone/2133 Adafruit EZ-SFX with Headphone.f3d",
+     "blob": "d7b473bd9c926e8d1665c4db9c4774b9dbfc5c04"
+    },
+    {
+     "path": "2307 MicroServo MG923B/2307 MicroServo MG923B.f3d",
+     "blob": "1543701ebebf2bbba85d870b8195589408529439"
+    },
+    {
+     "path": "258 1200mAh lipo/258 1200mAh lipo.f3d",
+     "blob": "5d814165c529022dd6ab60613ac65b9e944ba676"
+    },
+    {
+     "path": "2821 Feather HUZZAH ESP8266/2821 Adafruit ESP8266 Feather.f3d",
+     "blob": "d8b61de4607943983e5c3cb11100ca58a16c1207"
+    },
+    {
+     "path": "2927 Motor FeatherWing/2927 Motor FeatherWing.f3d",
+     "blob": "58224b81561207c657fd1111480f5a3bdfb4abf9"
+    },
+    {
+     "path": "3102 Mini Joystick/3102 Mini Joystick.f3d",
+     "blob": "dae43d8693979bdabf83c653e069219c77b487ba"
+    },
+    {
+     "path": "324 NEMA-17 Stepper Motor/324 NEMA-17 Stepper Motor.f3d",
+     "blob": "ca7bcf80a5a74d018c8b684814d47fe882dcec79"
+    },
+    {
+     "path": "3386 PiRTC PCF8523/3386 PiRTC PCF8523.f3d",
+     "blob": "293c8e815f69275fc9a182cb19ab671fce1141f4"
+    },
+    {
+     "path": "3538 AMG8833 IR Thermal Camera/3538 AMG8833 IR Thermal Camera.f3d",
+     "blob": "f8c032e5219311b28e0fe845929cad8ce2f2a51c"
+    },
+    {
+     "path": "3777 TT Motor/3777 TT Motor.f3d",
+     "blob": "4e25efa540a8e996295cf71a2eb6f01dd138f3cf"
+    },
+    {
+     "path": "3965 MPRLS Pressure Sensor/3965 MPRLS Pressure Sensor.f3d",
+     "blob": "c78e9434b8efca948da910f769b710c8b46d4d71"
+    },
+    {
+     "path": "4089 ADT7410 Sensor/4089 ADT7410 Sensor.f3d",
+     "blob": "e1a27b4bba2aecff4daac7466ba00716c1e2e7b2"
+    },
+    {
+     "path": "4242 Adafruit PyGamer/Adafruit PyGamer.f3d",
+     "blob": "46eb5360d8a0540e43c3a74dfebe3b5047d053f1"
+    },
+    {
+     "path": "4346 PDM Mic Breakout/PDM Mic with JST SH.f3d",
+     "blob": "5bf1891ef82900c25bae439fb9fb23fd795e97e5"
+    },
+    {
+     "path": "4469 MLX90640 Stemma/4469 MLX90640 Stemma.f3d",
+     "blob": "015abd67772655a6cf37a13e3a296464723b0dbc"
+    },
+    {
+     "path": "4566 AHT20 Sensor/4566-AHT20-Sensor.f3d",
+     "blob": "400cd52f5b112dabde9632067730611e6dfdb120"
+    },
+    {
+     "path": "4712 LC709203F Battey Monitor/4712 LC709203F.f3d",
+     "blob": "7557211d16438a14e2a36e947b1487126a9894b6"
+    },
+    {
+     "path": "4808 EMC2101 STEMMA QT/4808 EMC2101 STEMMA QT.f3d",
+     "blob": "6a18e9afcfb5ad6c748af2c036b6cfcb0f7e2801"
+    },
+    {
+     "path": "4900 QTPy RP2040/4900 QTPY-RP2040.f3d",
+     "blob": "29c454d40e69bc2e64e358880d3dd8b8980c8589"
+    },
+    {
+     "path": "5036 RGB Matrix 2.5mm/5036 RGB Matrix.f3d",
+     "blob": "ecf55a300199d310b2f2bcef6042f197686fba13"
+    },
+    {
+     "path": "5217 LED Glasses nRF52840/5217-LED-Glasses-nRF52840.f3d",
+     "blob": "705153de1de0b1d51d20a2a09dc39cfe6a530390"
+    },
+    {
+     "path": "5360 Mag Connector (3-pin, Right Angle)/5360 Mag Connector (3-pin, Right Angle, Pads).f3d",
+     "blob": "a8967837f587f3fbf22f5926c00f94b7426b04de"
+    },
+    {
+     "path": "5426 QT Py ESP32-S3/5426 QT Py ESP32-S3.f3d",
+     "blob": "41746dfa8202da03af32fcd65c68179dff82805a"
+    },
+    {
+     "path": "5639 IR LED Emitter/5639 IR LED Emitter.f3d",
+     "blob": "491fd5f498d138f679e0875460d549d909ba6d6b"
+    },
+    {
+     "path": "5703 PiCowbell Adalogger/5703 PiCowbell Adalogger.f3d",
+     "blob": "b40a043a8e8ed51f973487164dece7dc14a3237a"
+    },
+    {
+     "path": "5768 Feather RP2040 PropMaker/5768 Feather RP2040 PropMaker.f3d",
+     "blob": "5d8f05dff0b2883570e334aa50c8aaaf84002150"
+    },
+    {
+     "path": "5906 Proto Doubler PiCowBell/5906 Proto Doubler PiCowBell.f3d",
+     "blob": "758cfb44b7ca7350c8fa09dcd669c22478834057"
+    },
+    {
+     "path": "5980 Feather RP2040 Adalogger/5980 Feather RP2040 Adalogger.f3d",
+     "blob": "9e31856fa71002500776e95c89021fb10230bdfd"
+    },
+    {
+     "path": "6055 HSTX to DVI Adapter/6055 HSTX to DVI Adapter.f3d",
+     "blob": "18a4b5ea5a170fa4c2d8937b59952eacdc0b5e12"
+    },
+    {
+     "path": "6114 USB Solar Charger Case/6114 USB Solar Charger Case.f3z",
+     "blob": "409d3523082676c5db54d76dd8d08b40099817c1"
+    },
+    {
+     "path": "6280 TPS65131 Boost Converter/6280 TPS65131 Boost Converter.f3d",
+     "blob": "6fb1f51e39b91b5dc445d32e59cf10a90b7cc633"
+    },
+    {
+     "path": "6354 TPS61169 Constant Current/6354 TPS61169 Constant Current.f3d",
+     "blob": "4f7c6a9ab2ca3fe264a177e9ca9495a39eb9b0ab"
+    },
+    {
+     "path": "6413 BMP585 Pressure Sensor/6413 BMP585 Pressure Sensor.f3d",
+     "blob": "8ecef358521b9d8b79e968ccaca6dbebdfbe60a0"
+    },
+    {
+     "path": "6516 GP8403 I2C DAC/6516 GP8403 I2C DAC.f3d",
+     "blob": "a42535f3fc5d5de0083cc6ffcd9910036a46dad9"
+    },
+    {
+     "path": "815 Servo Driver 16 Channel/815 Servo Driver 16 Channel.f3d",
+     "blob": "b181d9d2c70e4b237520672f80cf1283d8594775"
+    }
+   ]
+  },
+  {
+   "repo": "AutodeskAILab/Fusion360GalleryDataset",
+   "page": "https://github.com/AutodeskAILab/Fusion360GalleryDataset",
+   "seed": "Autodesk Fusion 360 Gallery Dataset - AutodeskAILab (Native Dataset)",
+   "commit": "1084b881f3bb710267801d812d6e9286b8667059",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "tools/testdata/common/BooleanAdjacent.f3d",
+     "blob": "0a0e71eeac6a53bcaeed583d747cbc1ec17ab89c"
+    },
+    {
+     "path": "tools/testdata/common/BooleanExactOverlap.f3d",
+     "blob": "5f7f4c2365c5a9251c302a2e9dec2ceb1e929f6a"
+    },
+    {
+     "path": "tools/testdata/common/BooleanIntersectContained.f3d",
+     "blob": "7dd7d91ba58feeeb58a36c3d1fb89979df6bb60e"
+    },
+    {
+     "path": "tools/testdata/common/BooleanIntersectDouble.f3d",
+     "blob": "90e26f94368f3218ab833d00e79e0138e61c2064"
+    },
+    {
+     "path": "tools/testdata/common/BooleanIntersectMultiOverlap.f3d",
+     "blob": "73b9a57befa0cb4059bc3af514f38f058d3acaa3"
+    },
+    {
+     "path": "tools/testdata/common/BooleanIntersectMultiTool.f3d",
+     "blob": "6644e9336b7c7d47a6239c51f559c904796d1fb9"
+    },
+    {
+     "path": "tools/testdata/common/BooleanIntersectOverlap.f3d",
+     "blob": "a35ba9115c0a605a6c81706cc0f0b3df99758bec"
+    },
+    {
+     "path": "tools/testdata/common/BooleanIntersectOverlapSelfIntersect.f3d",
+     "blob": "e15e39d04508909418cdae1294c65af6254aae16"
+    },
+    {
+     "path": "tools/testdata/common/BooleanIntersectSeparate.f3d",
+     "blob": "af7dca9abcb11020000557f94c3b6c0547512cec"
+    },
+    {
+     "path": "tools/testdata/common/BooleanOverlap.f3d",
+     "blob": "abe56fe6277ba5195f8573865240948174b7a423"
+    },
+    {
+     "path": "tools/testdata/common/BooleanOverlap3Way.f3d",
+     "blob": "b52b6ae48a39cb60556796c8395a92ec3d284984"
+    },
+    {
+     "path": "tools/testdata/common/BooleanOverlapDouble.f3d",
+     "blob": "cb9cecc3f719e891382b0c532bcdb8b1ff9606f3"
+    },
+    {
+     "path": "tools/testdata/common/BooleanSeparate.f3d",
+     "blob": "6aad0ae59cb91ad49a6f24178cb25e947e463dec"
+    }
+   ]
+  },
+  {
+   "repo": "Ahmedshaikh77/Fusion-360",
+   "page": "https://github.com/Ahmedshaikh77/Fusion-360",
+   "seed": "Linked Robot Arm & Mechanical Portfolio (32 CAD Designs) - Ahmedshaikh77/Fusion-360 (.f3z / .f3d)",
+   "commit": "4191b0c11f2adf7d1c363b25a8206594106fdc75",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Advance Desing/Advance Design 1 v1.f3d",
+     "blob": "0779d297ba0f220fd1b08d5062a231c08515dec1"
+    },
+    {
+     "path": "Advance Desing/Advance Design 2 v1.f3d",
+     "blob": "b4e7ab4dc5eaae7153065ef40e4aadc263334bb8"
+    },
+    {
+     "path": "Advance Desing/Angular Transmitter Mechanism v0.f3d",
+     "blob": "f4ad132dfa797024e792aa6395d9cd2e653afa27"
+    },
+    {
+     "path": "Advance Desing/Ball Joint v0.f3d",
+     "blob": "f1892cd711969f36d7265f204386fb250e18f85d"
+    },
+    {
+     "path": "Advance Desing/Cardan Joint v1.f3d",
+     "blob": "1d49619a32d6d0f4402990cdd7fcaac81083d4df"
+    },
+    {
+     "path": "Advance Desing/Engine _ Piston & Crank Shaft v1.f3d",
+     "blob": "7f47c99c4d56a2d576ef33c44438a54f0fa653d8"
+    },
+    {
+     "path": "Advance Desing/Geneva Wheel Mechanism v1.f3d",
+     "blob": "238313ad5da47ceaafbf64be19bd89fc6694949f"
+    },
+    {
+     "path": "Basic Designs/Design 1 v1.f3d",
+     "blob": "a138fa1e8bdffa1d58be039eb55008c95c20d12d"
+    },
+    {
+     "path": "Basic Designs/Design 10 v1.f3d",
+     "blob": "0e0fcbae34518afad57e6464b467e8c8be6bd2f6"
+    },
+    {
+     "path": "Basic Designs/Design 11 v1.f3d",
+     "blob": "6b1c60f99b3e4831aedbbdc6f68a93b29cf8e003"
+    },
+    {
+     "path": "Basic Designs/Design 12 v1.f3d",
+     "blob": "8c239c9e35a023e75f598478f0d8ad7d1cc08cd2"
+    },
+    {
+     "path": "Basic Designs/Design 13 v1.f3d",
+     "blob": "7804dd408a9ae67ec2160545b7572f7c599da9a6"
+    },
+    {
+     "path": "Basic Designs/Design 14 v1.f3d",
+     "blob": "572c65da19323fc05d103b66e1edc99558a43be4"
+    },
+    {
+     "path": "Basic Designs/Design 15 v1.f3d",
+     "blob": "b4257d6aa70a8efb7be9779f8d64524092ca1123"
+    },
+    {
+     "path": "Basic Designs/Design 16 v1.f3d",
+     "blob": "f18673e027420a1bfe8f79ea173f479b247bf540"
+    },
+    {
+     "path": "Basic Designs/Design 17 v1.f3d",
+     "blob": "70188342260ef77a3c6423f2c073773dcad4e766"
+    },
+    {
+     "path": "Basic Designs/Design 18 v1.f3d",
+     "blob": "9343380602dd96c4c800b18c6801c7e62f62b3b0"
+    },
+    {
+     "path": "Basic Designs/Design 19 v1.f3d",
+     "blob": "93bb348797fb42f85c442b62888d3b19742f5b84"
+    },
+    {
+     "path": "Basic Designs/Design 2 v1.f3d",
+     "blob": "4875ce3ea5000f956a5878475c900d05a684ae71"
+    },
+    {
+     "path": "Basic Designs/Design 20 v1.f3d",
+     "blob": "11c8826ce13a4f41444773d8e6346b73eb7166cd"
+    },
+    {
+     "path": "Basic Designs/Design 21 v1.f3d",
+     "blob": "7948f9576f64d6faa9414a52285fcb943976a8c7"
+    },
+    {
+     "path": "Basic Designs/Design 22 v1.f3d",
+     "blob": "50e64c5c19c5b43ccccbda45afe552ac03abfbad"
+    },
+    {
+     "path": "Basic Designs/Design 23 v0.f3d",
+     "blob": "b0af147013cc7a8cc910d35354ff58010b91dbfe"
+    },
+    {
+     "path": "Basic Designs/Design 3 v1.f3d",
+     "blob": "0ff2cda3f9bf82fa3c76790251d45f3ff427dcb6"
+    },
+    {
+     "path": "Basic Designs/Design 4 v1.f3d",
+     "blob": "eec0e5864879ffb6315fdfc9526e8a59ec96c2c2"
+    },
+    {
+     "path": "Basic Designs/Design 5 v1.f3d",
+     "blob": "5dab485879eb0af2deb5bb2bc251ece8dac682af"
+    },
+    {
+     "path": "Basic Designs/Design 6 v1.f3d",
+     "blob": "b0a9daca28607b8fb6ed5937dfe64d09cfb72d1c"
+    },
+    {
+     "path": "Basic Designs/Design 7 v2.f3d",
+     "blob": "9f5b80ad97682d368dbd0402faec2d1fab4756bb"
+    },
+    {
+     "path": "Basic Designs/Design 8 v1.f3d",
+     "blob": "ed612f94993dce5bf7341edbb67631e20ee4a751"
+    },
+    {
+     "path": "Basic Designs/Design 9 v1.f3d",
+     "blob": "c37b6b3c0e88ac5710223542c6134254ac74a949"
+    },
+    {
+     "path": "Robot/ArmBot v1.f3d",
+     "blob": "23f355c37340e0389dd83910d2ae9afe8e42cfc4"
+    },
+    {
+     "path": "Robot/Robot Assemble.f3z",
+     "blob": "201a02ab68fff36e6f5137adf06d00f22aed9c00"
+    }
+   ]
+  },
+  {
+   "repo": "seanvelasco/fusion",
+   "page": "https://github.com/seanvelasco/fusion",
+   "seed": "seanvelasco/fusion Repository",
+   "commit": "c77998d4e42be651c095d31d7f664553a2d2f3eb",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Lego.f3d",
+     "blob": "1100e11dc758c280d52ebfca1fff0b5af2faf855"
+    }
+   ]
+  },
+  {
+   "repo": "tertiarycourses/TGS-2021005540-Product-Design-with-Fusion-360",
+   "page": "https://github.com/tertiarycourses/TGS-2021005540-Product-Design-with-Fusion-360",
+   "seed": "Autodesk Certified Fusion 360 Product Design Labs - tertiarycourses (.f3d)",
+   "commit": "e7c54ffbd7999b8ea3c70f9dce1cf366920a87a3",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "labs/Lab-01-tour-the-fusion-interface-and-establish-a-controlled-project/IntroCube.f3d",
+     "blob": "e2f791d6c3bd3d3385acfb69de2e83ed3cab133a"
+    },
+    {
+     "path": "labs/Lab-02-build-a-fully-constrained-parametric-part/2-14 Sample File v1.f3d",
+     "blob": "c2006eb2051e2b64d396d2544c6d4d4f0c49de4a"
+    },
+    {
+     "path": "labs/Lab-02-build-a-fully-constrained-parametric-part/2-15 Sample File.f3d",
+     "blob": "621f88e77b0ee5e4ab6fa433cf082e21997daf7d"
+    },
+    {
+     "path": "labs/Lab-02-build-a-fully-constrained-parametric-part/2-9 Sketching Dimensions Sample file v1.f3d",
+     "blob": "4e1ddafc23b16ed51428140aa45716032fac3113"
+    },
+    {
+     "path": "labs/Lab-03-create-a-lofted-surface-and-t-spline-form/2-11 Lofting Example File.f3d",
+     "blob": "c11df5ee6e7f18cd4f51869d31b31f7afcd82717"
+    },
+    {
+     "path": "labs/Lab-03-create-a-lofted-surface-and-t-spline-form/2-16 End Result Sample File.f3d",
+     "blob": "befbcd0c07350b8c56d5c6a17385784d3256c643"
+    },
+    {
+     "path": "labs/Lab-03-create-a-lofted-surface-and-t-spline-form/2-17 Surface Modeling Example File.f3d",
+     "blob": "d0eec5bb77534f12cfb5f665074d1bdb23df7560"
+    },
+    {
+     "path": "labs/Lab-04-create-a-robust-solid-model-from-sketches/3-4 Sample File.f3d",
+     "blob": "75c6830749e993f790236d12414ce6c2bdce46f1"
+    },
+    {
+     "path": "labs/Lab-04-create-a-robust-solid-model-from-sketches/3-8 Sample File.f3d",
+     "blob": "cc61e983e2652fe6b9ae96c2702a814da77ba999"
+    },
+    {
+     "path": "labs/Lab-04-create-a-robust-solid-model-from-sketches/3-9 Sample File.f3d",
+     "blob": "9585555dfc80242d4d03a054391644e67b11fde6"
+    },
+    {
+     "path": "labs/Lab-05-build-a-bottom-up-component-assembly/4-2 Sample File.f3d",
+     "blob": "cb99bf529e38dd457bbd3dfbcea568749b722a2c"
+    },
+    {
+     "path": "labs/Lab-05-build-a-bottom-up-component-assembly/4-3 Sample File.f3d",
+     "blob": "7043fac636e04fc47fcb87ac328d85221e1b1670"
+    },
+    {
+     "path": "labs/Lab-05-build-a-bottom-up-component-assembly/4-4 Sample File.f3d",
+     "blob": "b53dabb8561564edd487d79626f6e53211b5820e"
+    },
+    {
+     "path": "labs/Lab-05-build-a-bottom-up-component-assembly/4-5 Sample File.f3d",
+     "blob": "3dc1262a8a369eff0208b3e786edcc8199c8c21b"
+    },
+    {
+     "path": "labs/Lab-05-build-a-bottom-up-component-assembly/4-6 Sample File.f3d",
+     "blob": "4ecae4de03c0cf4be5ed400c6f93c38565a40bf6"
+    },
+    {
+     "path": "labs/Lab-06-create-a-top-down-mechanism-motion-study-and-exploded-view/5-2 Exercise file.f3d",
+     "blob": "fc1a6932f0cd9baa541b00379af48adfc9484054"
+    },
+    {
+     "path": "labs/Lab-06-create-a-top-down-mechanism-motion-study-and-exploded-view/5-3 Exercise File.f3d",
+     "blob": "4d2474a53f5526ff138ae6a664d3bb40806bfe95"
+    },
+    {
+     "path": "labs/Lab-07-assign-materials-and-produce-product-renders/6-10 Example File.f3d",
+     "blob": "b35f7d0de83a6f954fb2548426d21c14d2e57231"
+    },
+    {
+     "path": "labs/Lab-07-assign-materials-and-produce-product-renders/6-11 Example File.f3d",
+     "blob": "4a62953b61eb9b123dc4c8daabfef82c846a64b2"
+    },
+    {
+     "path": "labs/Lab-07-assign-materials-and-produce-product-renders/6-12 END File.f3d",
+     "blob": "6c0a30890c25440edf63cf86212eb75212980f17"
+    },
+    {
+     "path": "labs/Lab-07-assign-materials-and-produce-product-renders/6-12 Example File.f3d",
+     "blob": "25d5ea77e45574d61f74553bec856dc9b853ea5a"
+    },
+    {
+     "path": "labs/Lab-07-assign-materials-and-produce-product-renders/6-8 example file.f3d",
+     "blob": "ce5500c99c3b76e130082d5469f932d8ba94d96c"
+    },
+    {
+     "path": "labs/Lab-07-assign-materials-and-produce-product-renders/6-9 example file.f3d",
+     "blob": "c601faed05502e64e87d0818a9d59cd53567128c"
+    },
+    {
+     "path": "labs/Lab-08-animate-an-assembly-and-export-an-evidence-story/7-2 Example File.f3d",
+     "blob": "c04429b7d1f344af632d904ef0bbc5f2c01d441d"
+    },
+    {
+     "path": "labs/Lab-08-animate-an-assembly-and-export-an-evidence-story/7-3 Example File.f3d",
+     "blob": "5b966cb64332f80391f6ee6a84deea8305543fae"
+    },
+    {
+     "path": "labs/Lab-08-animate-an-assembly-and-export-an-evidence-story/7-4 Example File.f3d",
+     "blob": "be41eb90a8f5902ea5fcdb370e9f754f592ce79e"
+    },
+    {
+     "path": "labs/Lab-08-animate-an-assembly-and-export-an-evidence-story/7-5 Example File.f3d",
+     "blob": "94dfe7f05d8da698f783441f2aa147898b9b7b0f"
+    },
+    {
+     "path": "labs/Lab-08-animate-an-assembly-and-export-an-evidence-story/7-6 Example File.f3d",
+     "blob": "f901035fc83de552c8fc00168b57cc895116837a"
+    },
+    {
+     "path": "labs/Lab-08-animate-an-assembly-and-export-an-evidence-story/7-7 End File.f3d",
+     "blob": "871e9ba4dad597e36d7692aa7fbf48f8fbb76ba5"
+    },
+    {
+     "path": "labs/Lab-08-animate-an-assembly-and-export-an-evidence-story/7-7 Example File.f3d",
+     "blob": "88915223ada4e6a7e1d52d530827d902926f25d5"
+    },
+    {
+     "path": "labs/Lab-09-create-a-controlled-part-and-assembly-drawing-pack/8-2 Sample File.f3d",
+     "blob": "df67dc0b6e7ed6fd0547a76becdc3a62401672b4"
+    },
+    {
+     "path": "labs/Lab-09-create-a-controlled-part-and-assembly-drawing-pack/8-3 Sample File.f3d",
+     "blob": "9109fb5e0a998ad4e180820c99f256cc17d8b464"
+    }
+   ]
+  },
+  {
+   "repo": "railcore/parts",
+   "page": "https://github.com/railcore/parts",
+   "seed": "RailCore II CoreXY 3D Printer",
+   "commit": "66c525dc18d2b4cd8b46aac2c500beffcea8bd1b",
+   "licence": "CC-BY-SA-4.0",
+   "files": [
+    {
+     "path": "F3Z/RailCore II 300ZL - Nov 2019.f3z",
+     "blob": "d9185a64564c04e43b24ba12fb509b2e4a3511a6"
+    },
+    {
+     "path": "F3Z/RailCore II 300ZLT.f3z",
+     "blob": "04854e82bba35d92ca614363be475a8f2b6ac920"
+    },
+    {
+     "path": "F3Z/RailCoreII-ZL v1.f3z",
+     "blob": "0eee548e9f8a6bd3229be8378ca1d3fcf4158c30"
+    },
+    {
+     "path": "STL/cooling_shroud_hangtight_james_tongue/Alu_Mount_Adapter.f3d",
+     "blob": "ba8991bd58799fcae9714ab262f7419e90fc54af"
+    },
+    {
+     "path": "STL/cooling_shroud_hangtight_james_tongue/Duct_Printed_Mount_Adapter.f3d",
+     "blob": "691c1f693e7cdb3743ead4cd040deaa7948162e9"
+    },
+    {
+     "path": "STL/cooling_shroud_hangtight_james_tongue/Printed_Mount_Spacer.f3d",
+     "blob": "feb8fe313ca18d522bfb7d487c4af6771945b09e"
+    },
+    {
+     "path": "STL/cooling_shroud_hangtight_james_tongue/Spacer.f3d",
+     "blob": "9062db0d702b91934c401d35b2a9e62d3e69bfbe"
+    }
+   ]
+  },
+  {
+   "repo": "railcore/railcore-mini",
+   "page": "https://github.com/railcore/railcore-mini",
+   "seed": "RailCore II CoreXY 3D Printer",
+   "commit": "572277490c601bffcb7b0e34c1ddec345e271f02",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "parts/F360/RCM_f360_archive.f3z",
+     "blob": "7365af0b2ce0352d39efdaa0fb8fe7832e887b03"
+    }
+   ]
+  },
+  {
+   "repo": "Tecsmith/sr42-keyboard-case",
+   "page": "https://github.com/Tecsmith/sr42-keyboard-case",
+   "seed": "SR42 Keyboard Case (Tecsmith)",
+   "commit": "f9873ec41cbc500dc36f2957d9fb329fdb6ac8dc",
+   "licence": "own licence file in the repository",
+   "files": [
+    {
+     "path": "Fusion360/sr42-keyboard.f3d",
+     "blob": "c2d50f9cccbbb57fd639720611ea942c264fecf9"
+    }
+   ]
+  }
+ ],
+ "without": [
+  "Annex-Engineering/Chhogori-K2",
+  "Annex-Engineering/Gasherbrum-K3",
+  "Annex-Engineering/Sherpa_Mini-Extruder",
+  "RickG7191/EnderWire-Open",
+  "MirageC79/HevORT",
+  "Rat-Rig/V-Core-3",
+  "Rat-Rig/V-Minion",
+  "FrankenVoron/Voron-1.6-mod",
+  "bionicdl-sustech/ACDC4Robot",
+  "adisimaimulte1/ftc-cad-archive",
+  "NYU-robot-learning/hello-robot-stock",
+  "Gungun432-hub/Hexapod_Robotics",
+  "ZimdVienna/Robo4girls",
+  "opulo-inc/lumenpnp",
+  "mallemann/mycnc",
+  "OpenAstroTech/OpenAstroMount",
+  "xergioalex/fusion3603dProjects"
+ ]
+}

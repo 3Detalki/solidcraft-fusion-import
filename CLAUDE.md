@@ -28,7 +28,7 @@ first the exact solids, then the history checked against them.
   corpus is Inventor's, in force. Fusion follows the same rules (facts first, the reference,
   no silent loss) and gets its own sections as it is decoded. The corpus has one folder for each
   system (`corpus/inventor/`, `corpus/fusion/`: its lists, and `files/`, never committed);
-  `tools/` fetches and checks only Inventor's.
+  `tools/corpus.py fetch [--system fusion]` fetches either; only Inventor's is checked.
 
 ## Rules
 
@@ -262,5 +262,5 @@ The plan in force is `docs/roadmap.json`. The docs and the code name work by the
    rib, the rest of loft and Split, the features made in an assembly as editable features, the
    smaller gaps of the stored-solid reader. Until then such parts import as the exact solid.
 7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. Its solid blobs go
-   through the shared reader to STEP (`autodesk2sc FILE.f3d --emit step`); next are its corpus
-   and which bodies are the design (`docs/fusion/FORMAT.md` "Open questions").
+   through the shared reader to STEP (`autodesk2sc FILE.f3d --emit step`); its corpus is
+   `corpus/fusion/`; next is which bodies are the design (`docs/fusion/FORMAT.md` "Open questions").

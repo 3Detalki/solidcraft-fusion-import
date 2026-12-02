@@ -14,9 +14,9 @@ solid blobs; nothing is imported yet.
 | `Lego.f3d` | ASM 230.4.0.65535 OSX, May 2024 | 1 `.smb`, 1 `.smbh` |
 | `quadruped-v1-urdf-source.f3d` | ASM 231.6.3.65535 NT, April 2026 | 15 `.smb`, 14 `.smbh` |
 
-Both were given by the owner and lie in `corpus/fusion/files/owner/`. `corpus/fusion/curated_seed.md` lists public
-projects that publish Fusion files; none is fetched yet and `tools/corpus.py` knows only the
-Inventor sets.
+Both are corpus files (`corpus/fusion/README.md`): `Lego.f3d` from `seanvelasco/fusion`,
+`quadruped-v1-urdf-source.f3d` from `danielzhang122/quadruped-robot` (folder `cad/`), under
+`corpus/fusion/files/github/`. The rest of the corpus is not studied yet.
 
 ## 1. The container
 

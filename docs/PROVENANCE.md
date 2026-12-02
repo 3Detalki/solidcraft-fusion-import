@@ -40,6 +40,12 @@ and the fixtures in `tests/fixtures/`; `CC-BY-4.0` (see `docs/LICENSE.md`) for t
   Inventor conversion of Citrus Circuits' 2026 robot). Each licence is recorded with its
   source in `corpus/inventor/sources.json` or `corpus/inventor/github.json`. Whatever the licence allows, they
   stay in `corpus/inventor/files` like the rest and are never committed.
+- Fusion designs (`corpus/fusion/sources.json`, `corpus/fusion/github.json`, drawn from
+  `corpus/fusion/curated_seed.md`): public GitHub repositories and release assets, and files
+  that FIRST, NXP, hackaday.io and a course page offer for download; each licence (GPL, MIT,
+  Apache, CC BY, CERN OHL, own or none stated) is recorded with its source. Sets that only a
+  browser can fetch are marked `manual`. They stay in `corpus/fusion/files` like the Inventor
+  sets and are never committed.
 - `tests/fixtures/` holds parts made by the project's author, published under the project's
   licence.
 - `tests/fixtures/nist/` holds the Inventor parts of NIST's PMI test cases, unchanged. They are

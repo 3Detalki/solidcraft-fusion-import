@@ -1,0 +1,19 @@
+# Fusion corpus
+
+`curated_seed.md` lists public projects that publish Fusion designs (`.f3d`, `.f3z`). The corpus
+is drawn from it:
+
+- `github.json`: the Fusion files of the seed's GitHub repositories (and of the organisations it
+  names), each repository pinned to a commit and each file checked by its git blob hash, or by
+  its sha256 when the repository keeps it in Git LFS. Its `note` says what was left out
+  (symbolic links, copies, most of the two part libraries); `without` lists the seed
+  repositories that hold no Fusion file.
+- `sources.json`: GitHub release assets (the newest version of each design) and files from
+  other hosts, each checked by its sha256; and the sets that only a browser can fetch
+  (`manual`: download them into `files/NAME/`). `catalogs` are sites to search for more.
+
+`python3 tools/corpus.py fetch --system fusion [NAME...]` downloads them into `files/`
+(git-ignored): `files/github/OWNER__REPO/PATH` and `files/NAME/`. Nothing checks them yet
+(`docs/fusion/FORMAT.md`).
+
+The files are third-party data and are not part of this repository. See `docs/PROVENANCE.md`.
