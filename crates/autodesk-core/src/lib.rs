@@ -5,6 +5,15 @@
 //! [`System::of_file_name`]. Code that more than one system needs moves here from the system
 //! that has it, when the second one needs it (docs/DEVELOPMENT.md "Systems").
 
+pub mod brep;
+pub mod budget;
+pub mod curve;
+pub mod geom;
+pub mod helix;
+pub mod layouts;
+pub mod step;
+pub mod winding;
+
 /// An Autodesk program whose files are imported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum System {

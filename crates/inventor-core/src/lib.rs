@@ -21,12 +21,9 @@ pub mod cfb;
 pub mod constraints;
 pub mod container;
 mod convert;
-pub mod curve;
 pub mod document;
 pub mod drill;
 pub mod finder;
-pub mod geom;
-pub mod helix;
 pub mod iprops;
 pub mod layouts;
 pub mod model;
@@ -38,8 +35,8 @@ pub mod regions;
 pub mod script;
 pub mod selfcheck;
 pub mod status_colors;
-pub mod step;
-pub mod winding;
+
+pub use autodesk_core::{curve, geom, helix, step, winding};
 
 use std::cell::OnceCell;
 

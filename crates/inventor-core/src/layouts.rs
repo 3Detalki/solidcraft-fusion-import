@@ -13,10 +13,7 @@ const NODE_TAIL: [(u32, bool); 2] = [(FIRST_YEAR, false), (2015, true)]; // prop
                                                                          // what follows the points of an ellipse or spline of a sketch: one list, or a count with two lists when it is 1
 const CURVE_COUNTED: [(u32, bool); 2] = [(FIRST_YEAR, false), (2020, true)];
 
-/// The stored solid (FORMAT.md section 6): millimetres per stored unit, as its header says.
-pub const SOLID_MM_PER_UNIT: f64 = 10.0;
-/// Stream versions of the stored solid the layout was worked out on: Inventor 2016 to 2026.
-const SOLID_VERSIONS: (u32, u32) = (22100, 23100);
+pub use autodesk_core::layouts::{solid_coedge_numbered, solid_version_known, SOLID_MM_PER_UNIT};
 
 /// The node that describes a body of the stored solid: where the `index` of its body node in
 /// the design segment, its kind byte and the body's identifier lie, and the kind of a solid
@@ -45,19 +42,6 @@ pub fn body_descriptor(node: &[u8]) -> Option<(u32, u8, i32)> {
         *node.get(BODY_KIND_AT + shift)?,
         i32::from_le_bytes(four(BODY_ID_AT)?),
     ))
-}
-
-/// The first stream version whose `coedge` records hold a number before the pcurve, and whose
-/// tolerant coedges hold more after their curve (FORMAT.md "The stream of releases 2008 to
-/// 2013"): Inventor 2013. The streams of 2008 to 2012 (21300 to 21700) have neither.
-const SOLID_COEDGE_NUMBERED_FROM: u32 = 21800;
-
-pub fn solid_coedge_numbered(version: u32) -> bool {
-    version >= SOLID_COEDGE_NUMBERED_FROM
-}
-
-pub fn solid_version_known(version: u32) -> bool {
-    (SOLID_VERSIONS.0..=SOLID_VERSIONS.1).contains(&version)
 }
 
 fn pick<T: Copy>(table: &[(u32, T)], year: u32) -> T {

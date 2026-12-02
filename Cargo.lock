@@ -29,6 +29,9 @@ dependencies = [
 [[package]]
 name = "autodesk-core"
 version = "0.2.4"
+dependencies = [
+ "inventor-core",
+]
 
 [[package]]
 name = "autodesk-plugin"

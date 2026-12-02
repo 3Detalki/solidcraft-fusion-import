@@ -7,3 +7,7 @@ license.workspace = true
 description = "What the importers for the Autodesk systems share"
 
 [dependencies]
+
+[dev-dependencies]
+# the solid reader is tested on Inventor fixtures: only bytes cross (the types are two)
+inventor-core = { path = "../inventor-core" }

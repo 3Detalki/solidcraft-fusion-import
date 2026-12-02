@@ -79,67 +79,7 @@ pub struct FeatureNote {
     pub solid: Option<SolidEffect>,
 }
 
-/// What a feature that is not carried over did to the solids of the part, as the history
-/// kept with the stored solid shows it ([`crate::brep::effects_on_solids`]). Only the first
-/// three are a proof that the solid is the same without the feature.
-#[derive(Debug, Clone, PartialEq)]
-pub enum SolidEffect {
-    /// The history has no step of the feature, and none that could be its.
-    NoStep,
-    /// Its steps (or every step that could be its) left each solid of the part as it was:
-    /// they made or changed other bodies, or hung names on faces.
-    NoSolidChanged,
-    /// Its steps divided faces of a solid of the part: the same surfaces with the same
-    /// outlines before and after.
-    FacesDivided,
-    /// A step of it (or one that could be its) made or reshaped a solid of the part: what
-    /// that step did.
-    Changed(String),
-    /// The history does not answer: why.
-    NotKnown(String),
-}
-
-impl SolidEffect {
-    /// Whether it is proven that the feature left every solid of the part as it was.
-    pub fn unchanged(&self) -> bool {
-        matches!(
-            self,
-            SolidEffect::NoStep | SolidEffect::NoSolidChanged | SolidEffect::FacesDivided
-        )
-    }
-
-    /// As written in the reports (`solid`): `unchanged`, `changed` or `not known`.
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            SolidEffect::Changed(_) => "changed",
-            SolidEffect::NotKnown(_) => "not known",
-            _ => "unchanged",
-        }
-    }
-
-    /// The finding in a few words (`history` in the reports): `no step`, `no part solid
-    /// changed`, `faces divided only`, `changed the solid`, `not known`.
-    pub fn finding(&self) -> &'static str {
-        match self {
-            SolidEffect::NoStep => "no step",
-            SolidEffect::NoSolidChanged => "no part solid changed",
-            SolidEffect::FacesDivided => "faces divided only",
-            SolidEffect::Changed(_) => "changed the solid",
-            SolidEffect::NotKnown(_) => "not known",
-        }
-    }
-
-    /// The finding as a clause for a loss message.
-    pub fn words(&self) -> String {
-        match self {
-            SolidEffect::NoStep => "it did not change the solid: the history kept with the stored solid has no step of it".into(),
-            SolidEffect::NoSolidChanged => "it did not change the solid: in the history kept with the stored solid no step that is or may be its own changed a solid of the part".into(),
-            SolidEffect::FacesDivided => "it did not change the solid: in the history kept with the stored solid its step only divided faces".into(),
-            SolidEffect::Changed(what) => format!("it changed the solid: {what}"),
-            SolidEffect::NotKnown(why) => format!("whether it changed the solid is not known: {why}"),
-        }
-    }
-}
+pub use crate::brep::SolidEffect;
 
 /// Something that is not carried over exactly.
 #[derive(Debug, Clone, PartialEq)]
