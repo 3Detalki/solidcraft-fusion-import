@@ -1215,7 +1215,8 @@ Every value starts with one tag byte that says what follows:
 | `16` | 2 × f64 |
 | `17` | 8 bytes (a 64-bit number; one occurrence) |
 
-Tags `13`/`14` carry lengths in **cm**. No other tag bytes occur in the corpus; the lengths above
+Tags `13`/`14` carry lengths in **cm**. One more tag byte occurs, `09` (a long text, in five parts of 2019:
+"Open questions"); no others in the corpus; the lengths above
 are confirmed by every stream of the corpus parsing exactly up to its end marker.
 
 The stream starts with three texts (`Inventor`, `ASM 229.6.0.65535 NT`, a date) and three f64
@@ -3617,10 +3618,14 @@ as it stands are in `docs/STATUS.md`.
   tvertex 9; transform not identity 9; **unknown tag 09** 5; SolidCraft cannot measure the
   STEP 10 (`Tuned Pipe.ipt`, `Shock Bushing.ipt`). The 374 files with no solid body are
   NO SOLID.
-- **Tag byte `09`.** "Unknown tag 09" (5 parts in run 30) stands against "No other tag bytes
-  occur in the corpus" ("The tagged stream"). A sketch curve store of 2019 with a tag byte `09` is not read
-  (`Lower Seat Cushion.ipt`, section 4 "Sketch"). Which files, and what tag `09` carries,
-  is open.
+- **Tag byte `09`** is a text with a u32 byte count in front, as `12` is: the text of the
+  T-spline a `t_spl_sur` face was made from, in a `t_spl_subtrans_object` record (found on
+  Fusion's blobs, `docs/fusion/FORMAT.md` "The tag `09`"). The stored solid's reader takes
+  it and skips the text. The five parts that hold it (2019: four freeform parts of
+  `autodesk-car-seat`, `test.ipt` of `vas0x59__copter_inventor_model`): four now give a
+  reference SolidCraft reads whole, the fifth has no solid body in the stream. The sketch
+  curve store of 2019 with the tag (`Lower Seat Cushion.ipt`, section 4 "Sketch") is a
+  different reader and still not read.
 
 - **Volumes calculated by hand**, to validate a reader of the stored solid without any CAD
   program: `seitenteil.ipt` 257026.85 mm³ and `verbinder.ipt` 312000 mm³ (both in
