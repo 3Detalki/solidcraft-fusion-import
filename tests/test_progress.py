@@ -22,6 +22,9 @@ class Progress(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); d = self.tmp.name
         self.data, self.roadmap, self.log = (os.path.join(d, n) for n in ('results.json', 'roadmap.json', 'check-run.log'))
         json.dump(RUNS, open(self.data, 'w')); json.dump(ROADMAP, open(self.roadmap, 'w'))
+        # Fusion's recorded runs are the test's own: none, so the tile is the one before a first run
+        self.fusion_data, progress.record_run.FUSION_DATA = progress.record_run.FUSION_DATA, os.path.join(d, 'results-fusion.json')
+        self.addCleanup(setattr, progress.record_run, 'FUSION_DATA', self.fusion_data)
         old = [{'part': 'a/one.ipt', 'result': 'DIFFERS'}, {'part': 'b.ipt', 'result': 'NO REFERENCE', 'file': '/x/b.ipt'}, {'part': 'a/two (2).ipt', 'result': 'EXACT'},
                {'part': 'c.ipt', 'result': 'DIFFERS'}]
         json.dump(old, open(os.path.join(d, 'check-report.prev.json'), 'w'))
@@ -161,6 +164,23 @@ class Kinds(unittest.TestCase):
         html = progress.runs_card(RUNS)
         self.assertIn('<td>11-21 <span class="dim">19:39</span></td>', html)
         self.assertIn('<td>11-20</td>', html)            # an old run without a time: the date alone
+
+    def test_fusion_log_and_tile(self):
+        folder = os.path.join(self.tmp.name, 'fusion')
+        os.makedirs(folder)
+        open(os.path.join(folder, 'check-fusion.log'), 'w').write(
+            '# fusion check: 4 files, 6 jobs, limit 300 s, started 2026-11-20T11:50:00\n'
+            'SOLIDS        a.f3d\nNO SOLID      b.f3z!1.f3d\nNO REFERENCE  b.f3z!2.f3d  (SolidCraft turns faces of the stored solid over)\n')
+        s = progress.fusion_state(self.tmp.name, NOW)
+        self.assertEqual((s['total'], s['done'], s['finished']), (4, 2, False))
+        self.assertEqual(dict(s['counts']), {'SOLIDS': 1, 'NO SOLID': 1, 'NO REFERENCE': 1})
+        self.assertIn('Fusion check running: 2 of 4 files', progress.fusion_text(s))
+        self.assertIn('Check running', self.page())
+        json.dump([{'run': 1, 'date': '2026-11-20', 'commit': 'abc', 'change': 'first', 'designs': 4, 'files': 3, 'solids': 3, 'no_solid': 1, 'bodies': 7}],
+                  open(progress.record_run.FUSION_DATA, 'w'))
+        text = self.page()
+        self.assertIn('<p class="big">75.0 %</p><p class="what">all solids read, and read by SolidCraft as written: 3 of 4 designs. Nothing opens yet.</p>', text)
+        self.assertNotIn('not measured by a run yet', text)
 
     def test_page_without_an_assembly_run(self):
         text = self.page()

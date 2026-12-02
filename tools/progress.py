@@ -551,11 +551,60 @@ def assemblies_headline(runs):
 FUSION_FILES = os.path.join(ROOT, 'corpus', 'fusion', 'files')
 
 
-def fusion_headline(rm, files=FUSION_FILES):
-    """The tile of the system no run measures yet (record_run.NOT_MEASURED): where its milestone
-    of the roadmap stands, its next step and the designs of its corpus on this machine."""
+FUSION_SEGMENTS = [('solids', 'Solids', '--import'), ('incomplete', 'Incomplete', '--differs'), ('no_reference', 'No reference', '--noref'),
+                   ('no_solid', 'No solid', '--nosolid'), ('timeout', 'Timeout', '--failed'), ('error', 'Error', '--failed')]
+
+
+def fusion_state(out=OUT, now=None):
+    """What the log of the Fusion check says (tools/check_fusion.py, OUT/fusion/check-fusion.log):
+    files to check and checked, the designs' verdicts so far, whether it finished and the seconds
+    left; None when there is no log."""
+    log = os.path.join(out, 'fusion', 'check-fusion.log')
+    try: lines = open(log, encoding='utf-8', errors='replace').read().splitlines()
+    except OSError: return None
+    now = now or datetime.datetime.now()
+    s = {'total': None, 'start': None, 'files': set(), 'counts': collections.Counter(), 'finished': False, 'left': None}
+    verdicts = sorted((v for _k, v in record_run.FUSION_VERDICTS), key=len, reverse=True)      # NO SOLID before a shorter one
+    for line in lines:
+        if line.startswith('# fusion check: '):
+            words = line.split()
+            s['total'] = int(words[3])
+            s['start'] = datetime.datetime.fromisoformat(words[words.index('started') + 1])
+        elif line.startswith('report: '):
+            s['finished'] = True
+        else:
+            v = next((v for v in verdicts if line.startswith(v + ' ')), None)
+            if v:
+                s['counts'][v] += 1
+                s['files'].add(line[len(v):].split('  (')[0].strip().split('!')[0])
+    s['done'] = len(s['files'])
+    if s['start'] and s['done'] and s['total'] and not s['finished']:
+        s['left'] = (now - s['start']).total_seconds() / s['done'] * (s['total'] - s['done'])
+    return s
+
+
+def fusion_text(s):
+    """The Fusion check in a line or two for the terminal ('' when there is no log)."""
+    if not s:
+        return ''
+    counts = ', '.join('%s %d' % (v.lower(), s['counts'][v]) for _k, v in record_run.FUSION_VERDICTS if s['counts'][v])
+    head = ('Fusion check finished: %d files' % s['done'] if s['finished'] else
+            'Fusion check running: %d of %s files%s' % (s['done'], s['total'] or '?', ', about %s left' % clock(s['left']) if s['left'] else ''))
+    return '%s\n  designs: %s' % (head, counts or 'none yet')
+
+
+def fusion_headline(rm, files=FUSION_FILES, out=OUT, now=None):
+    """Fusion's tile. Its designs do not open yet, so the share it shows is of the designs whose
+    solids are all read and confirmed by SolidCraft (the latest recorded run of
+    docs/results-fusion.json); before the first such run a dash. With it: where the roadmap's
+    milestone stands, its next step, the corpus on this machine and a check that is running."""
     title, sub, where = record_run.NOT_MEASURED[0]
+    runs = record_run.fusion_runs()
     facts = []
+    if runs:
+        r = runs[-1]
+        facts.append(('Run', f'{r["run"]} <span class="dim">· {r["date"]}</span>'))
+        facts.append(('Solid bodies', f'{r["bodies"]:,}'))
     ms = next((m for m in rm['milestones'] if m['title'].startswith('Fusion')), None) if isinstance(rm, dict) else None
     if ms:
         steps = ms['steps']
@@ -566,9 +615,22 @@ def fusion_headline(rm, files=FUSION_FILES):
     n = sum(f.lower().endswith(('.f3d', '.f3z')) and not f.startswith('._') for _d, _s, fs in os.walk(files) for f in fs)
     if n:
         facts.append(('Corpus', f'{n:,} <span class="dim">files</span>'))
+    state = fusion_state(out, now)
+    if state and not state['finished']:
+        facts.append(('Check running', f'{state["done"]:,} <span class="dim">of {state["total"] or "?"} files'
+                      + (f', about {clock(state["left"])} left' if state['left'] else '') + '</span>'))
     dl = ''.join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in facts)
-    return (f'<section class="kpi empty wide"><h2>{e(title)} <span class="dim">({e(sub)})</span></h2><p class="big">–</p>'
-            f'<p class="what">not measured by a run yet. {e(where)}.</p><dl class="facts">{dl}</dl></section>')
+    head = f'<h2>{e(title)} <span class="dim">(.f3d, .f3z)</span></h2>'
+    if not runs:
+        return (f'<section class="kpi empty wide">{head}<p class="big">–</p>'
+                f'<p class="what">not measured by a run yet. {e(where)}.</p><dl class="facts">{dl}</dl></section>')
+    r = runs[-1]; d = r['designs']
+    segs = [(label, var, r.get(k, 0)) for k, label, var in FUSION_SEGMENTS if r.get(k, 0)]
+    bar = ''.join(f'<span style="flex:{v};--c:var({var})" title="{label}: {v:,} designs"></span>' for label, var, v in segs)
+    legend = ''.join(f'<li>{dot(var)}<span>{label}</span><b>{v:,}</b><em>{share(v, d)}</em></li>' for label, var, v in segs)
+    return (f'<section class="kpi wide fusion">{head}<p class="big">{share(r["solids"], d)}</p>'
+            f'<p class="what">all solids read, and read by SolidCraft as written: {r["solids"]:,} of {d:,} designs. Nothing opens yet.</p>'
+            f'<div class="bar">{bar}</div><ul class="legend">{legend}</ul><dl class="facts">{dl}</dl></section>')
 
 
 def status(run, now):
@@ -847,7 +909,7 @@ main:not(:has(.tab:target)) nav a[href="#overview"]{background:var(--raise);colo
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px}.kpis section{margin-top:14px}
 @media (max-width:760px){.kpis{grid-template-columns:1fr}}
 .kpi .big{font-size:3rem;font-weight:700;line-height:1;margin:14px 0 4px;color:var(--exact);letter-spacing:-.03em}
-.kpi.empty .big{color:var(--faint)}.kpi.wide{grid-column:1/-1}
+.kpi.empty .big{color:var(--faint)}.kpi.wide{grid-column:1/-1}.kpi.fusion .big{color:var(--import)}
 .kpi .what{color:var(--dim);font-size:.82rem}
 .bar{display:flex;gap:2px;height:8px;margin:14px 0 12px;border-radius:99px;overflow:hidden}.bar span{background:var(--c)}
 .legend{list-style:none;margin:0;padding:0;font-size:.8rem;display:grid;grid-template-columns:1fr 1fr;gap:3px 18px}
@@ -931,14 +993,14 @@ footer{color:var(--faint);font-size:.74rem;margin-top:24px;line-height:1.6}
 """
 
 
-def page(runs, rm, run, commits, now):
+def page(runs, rm, run, commits, now, out=OUT):
     """The page; `run`: the state of each kind of the last check ({key: state}, states())."""
     run = run or {}
     whole = whole_left(run) if len([s for s in run.values() if not s['finished']]) > 1 else None      # more than one kind to come
     cards = ''.join(run_card(s, now, whole) for s in run.values())
     lists = ''.join(parts_card(s) for s in run.values())
     log = ''.join(commit_row(c) for c in commits) or '<li class="dim">none yet</li>'
-    kpis = (f'<div class="kpis">{headline(runs)}{assemblies_headline(runs)}{fusion_headline(rm)}</div>' if runs
+    kpis = (f'<div class="kpis">{headline(runs)}{assemblies_headline(runs)}{fusion_headline(rm, out=out, now=now)}</div>' if runs
             else '<section><p class="dim">No corpus run recorded yet.</p></section>')
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -957,7 +1019,8 @@ def page(runs, rm, run, commits, now):
 <div class="tab" id="parts">{lists or '<section><p class="dim">No corpus check yet.</p></section>'}</div>
 <div class="tab" id="roadmap">{roadmap_card(rm)}</div>
 <div class="tab" id="runs">{runs_card(runs) if runs else '<section><p class="dim">No run recorded yet.</p></section>'}</div>
-<footer>Inventor: correct = exact + within tolerance + import only + no solid in the file, measured against the solid stored in
+<footer>Fusion: solids = every solid body of the design read, and read by SolidCraft as written; nothing opens yet.
+Inventor: correct = exact + within tolerance + import only + no solid in the file, measured against the solid stored in
 each file. Assemblies are counted apart: exact = every occurrence placed, each body where its part and placement put it.
 Written {now:%Y-%m-%d %H:%M:%S} by tools/progress.py; reloads every {REFRESH} s, keeping the open tab.</footer>
 </main><script>{COPY_JS}{RUNS_JS}{FOLD_JS}{RELOAD_JS.replace('REFRESH', str(REFRESH))}</script></body></html>
@@ -980,7 +1043,7 @@ def write(out=OUT, data=DATA, roadmap=ROADMAP, git=True, now=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = f'{path}.{os.getpid()}.tmp'          # its own: check.py and record_run.py write the page too, at the same time
     with open(tmp, 'w', encoding='utf-8') as f:
-        f.write(page(runs, rm, run, commits_today() if git else [], now))
+        f.write(page(runs, rm, run, commits_today() if git else [], now, out))
     os.replace(tmp, path)                      # a reloading tab never sees half a page
     return run
 
@@ -1010,6 +1073,7 @@ def main(argv=None):
             ap.error(str(x))
     out = os.path.abspath(a.out)
     print(runs_text(write(out, a.data, a.roadmap)))      # the state read once: the report of the run before is large
+    if fusion_text(fusion_state(out)): print(fusion_text(fusion_state(out)))
     print(os.path.join(out, 'progress.html'))
     if a.open:
         webbrowser.open('file://' + os.path.join(out, 'progress.html'))

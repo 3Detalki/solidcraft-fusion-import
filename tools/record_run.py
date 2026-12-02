@@ -3,6 +3,9 @@
 
     python3 tools/record_run.py "what changed since the last run" [REPORT.json] [--commit REV] [--date YYYY-MM-DD] [--docs DIR]
     python3 tools/record_run.py --render [--docs DIR]
+    python3 tools/record_run.py --system fusion "what changed since the last run" [REPORT.json]
+        (a run of tools/check_fusion.py, default out/fusion/check-fusion.json, into
+        docs/results-fusion.json: Fusion's runs are numbered and counted on their own, in designs)
 
 Run it once after every full `python3 tools/corpus.py run`. The report is
 out/check-report.json unless another one is named. docs/results.json is the record
@@ -29,6 +32,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "docs", "results.json")
 TABLE = os.path.join(ROOT, "docs", "RESULTS.md")
 CHART = os.path.join(ROOT, "docs", "img", "status.svg")
+# Fusion's runs: a system's numbers are its own (tools/check_fusion.py; --system fusion).
+FUSION_DATA = os.path.join(ROOT, "docs", "results-fusion.json")
+FUSION_VERDICTS = [("solids", "SOLIDS"), ("incomplete", "INCOMPLETE"), ("no_reference", "NO REFERENCE"),
+                   ("no_solid", "NO SOLID"), ("timeout", "TIMEOUT"), ("error", "ERROR")]
 VERDICTS = [("exact", "EXACT"), ("within_tolerance", "WITHIN TOLERANCE"), ("import_only", "IMPORT ONLY"),
             ("differs", "DIFFERS"), ("no_reference", "NO REFERENCE"), ("no_solid", "NO SOLID")]
 # What the plugin would give (the check's second measurement, `plugin.gives` of each part).
@@ -138,6 +145,50 @@ def measure_assemblies(rows, record):
     return b
 
 
+def measure_fusion(report):
+    """The counts of a report of tools/check_fusion.py, and why it is not to be recorded (a
+    sample) or None."""
+    got = json.load(open(report))
+    rows = got["designs"]
+    run = {"designs": len(rows), "files": got["files"]}
+    for key, verdict in FUSION_VERDICTS:
+        run[key] = sum(1 for r in rows if r["result"] == verdict)
+    run["bodies"] = sum(r.get("solids", 0) for r in rows)
+    run["not_solids"] = sum(r.get("others", 0) for r in rows)
+    if got.get("solidcraft"): run["solidcraft"] = got["solidcraft"]
+    return run, got.get("sample")
+
+
+def fusion_runs():
+    try: return json.load(open(FUSION_DATA))
+    except (OSError, ValueError): return []
+
+
+def fusion_section(runs):
+    """Fusion's part of RESULTS.md: the latest run and every run, counted in designs."""
+    if not runs:
+        return ["\n## Fusion designs (.f3d, .f3z)\n\nNo run yet: their solids are read, and nothing opens.\n"]
+    r = runs[-1]; n = r["designs"]
+    date = datetime.date.fromisoformat(r["date"]).strftime("%-d %B %Y")
+    out = [f"\n## Fusion designs (.f3d, .f3z)\n\nNothing opens yet: a run measures the solids the importer reads from each design, as "
+           f"SolidCraft reads them. Latest: run {r['run']}, {date}, {n} designs in {r['files']} files.\n\n",
+           "| Result | Designs | Share |\n|---|---:|---:|\n"]
+    out += [f"| {'**' if k == 'solids' else ''}{v.capitalize()}{'**' if k == 'solids' else ''} | {r.get(k, 0)} | {share(r.get(k, 0), n)} |\n" for k, v in FUSION_VERDICTS]
+    out.append(f"\n{r['bodies']} solid bodies carried over and read by SolidCraft as written.\n\n"
+               "| Run | Date | Designs | Solids | Incomplete | No reference | No solid | Timeout | Error |\n|---:|---|---:|---:|---:|---:|---:|---:|---:|\n")
+    for r in reversed(runs):
+        n = r["designs"]
+        out.append(f"| {r['run']} | {r['date']} | {n} | **{share(r['solids'], n)}** | " + " | ".join(share(r.get(k, 0), n) for k, _ in FUSION_VERDICTS[1:]) + " |\n")
+    out.append("\n")
+    out += [f"- **Fusion run {r['run']}** (`{r['commit']}`): {r['change']}\n" for r in reversed(runs)]
+    out.append("\n- **Solids**: every solid body of the design is carried over, and SolidCraft reads each as it was written "
+               "(closed, the same number of bodies, no face left out or turned over).\n"
+               "- **Incomplete**: what is carried over is read as written; solid bodies are left out.\n"
+               "- **No reference**: SolidCraft does not read a solid as written, or it cannot be read at all.\n"
+               "- **No solid**: the design holds no solid body (sketches, surfaces, or only other designs).\n")
+    return out
+
+
 def beside(report):
     """The blocks of the other kinds measured with the parts' report: {key: block}. A kind's report
     is taken when its record names the same importer binary and SolidCraft build."""
@@ -230,8 +281,8 @@ def all_assemblies(runs):
 def render(runs):
     out = ["<!-- Written by tools/record_run.py from docs/results.json; do not edit by hand. -->\n",
            "# Test results\n\n",
-           "How the importer does on the test corpus of Inventor files, measured after every full run. Fusion\n"
-           "designs have no run yet: their solids are read, and nothing opens.\n"]
+           "How the importer does on the test corpus, measured after every full run: Inventor's parts and\n"
+           "assemblies first, Fusion's designs after them. Each system has its own files, runs and numbers.\n"]
     if runs:
         r = runs[-1]
         n = r["parts"]
@@ -271,6 +322,7 @@ def render(runs):
         for r in reversed(runs):
             out.append(f"- **Run {r['run']}** (`{r['commit']}`): {r['change']}\n")
     out.append(MEANING)
+    out += fusion_section(fusion_runs())
     open(TABLE, "w").write("".join(out))
     if runs:
         svgpng.write_svg(CHART, chart(runs[-1], next((x for x in reversed(runs) if "assemblies" in x), None)))
@@ -291,8 +343,19 @@ ASSEMBLY_GROUPS = [("good", "Exact", ["exact"]), ("solid", "Incomplete (parts le
 # The legend: one line for both bars.
 LEGEND = {"good": "Opens correctly", "solid": "Exact solid without history", "bad": "Not yet"}
 LEGEND_WITH_ASSEMBLIES = {"solid": "Exact solid without history, or parts left out"}
-# The systems no run measures yet: a row with no bar (title, its files, where it stands).
+# The systems whose files do not open yet: a row with no bar (title, its files, where it stands).
 NOT_MEASURED = [("Fusion designs", ".f3d and .f3z files", "In work: the solids are read, designs do not open yet")]
+
+
+def not_open():
+    """NOT_MEASURED with what Fusion's latest run says: the share of designs whose solids are
+    all read, since that is measured although nothing opens."""
+    runs = fusion_runs()
+    if not runs:
+        return NOT_MEASURED
+    r = runs[-1]
+    return [("Fusion designs", f"{r['designs']:,} designs",
+             f"In work: all solids read in {100 * r['solids'] / r['designs']:.0f} % of the designs; they do not open yet")]
 
 
 def chart(r, a=None):
@@ -317,9 +380,10 @@ def chart(r, a=None):
         label += f"; assemblies, counted apart: {good(rows[1][4])} of {rows[1][3]} exact (run {a['run']})"
         if a["run"] != r["run"]:
             when += f" · assemblies: test run {a['run']}, {day(a)}"
-    label += "".join(f"; {title}: not measured yet" for title, _sub, _where in NOT_MEASURED)
+    pending = not_open()
+    label += "".join(f"; {title}: {where[0].lower() + where[1:]}" for title, _sub, where in pending)
     top, head = 36, 76          # the title's baseline; the rows start below the header's rule
-    H = head + ROW * (len(rows) + len(NOT_MEASURED)) + 30
+    H = head + ROW * (len(rows) + len(pending)) + 30
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
            f'role="img" aria-label="{label}">',
            "<style>",
@@ -351,7 +415,7 @@ def chart(r, a=None):
                            f'style="fill:var(--{k}-t)">{share}</text>')
             x += w + GAP
         y += ROW
-    for title, sub, where in NOT_MEASURED:
+    for title, sub, where in pending:
         out += [f'<text x="{PAD}" y="{y + 12}" font-size="15" font-weight="600">{title}</text>',
                 f'<text x="{PAD}" y="{y + 30}" class="s">{sub}</text>',
                 f'<text x="{BAR_X - 16}" y="{y + 25}" font-size="30" font-weight="600" text-anchor="end" style="fill:var(--ink2)">–</text>',
@@ -377,12 +441,30 @@ def main():
     ap.add_argument("--date")
     ap.add_argument("--render", action="store_true", help="only rewrite RESULTS.md from results.json")
     ap.add_argument("--docs", help="the folder of results.json, RESULTS.md and img/status.svg (default docs/)")
+    ap.add_argument("--system", choices=("inventor", "fusion"), default="inventor",
+                    help="the system whose run is recorded: fusion reads out/fusion/check-fusion.json and writes docs/results-fusion.json")
     a = ap.parse_args()
-    global DATA, TABLE, CHART
+    global DATA, TABLE, CHART, FUSION_DATA
     if a.docs:
-        DATA, TABLE, CHART = (os.path.join(os.path.abspath(a.docs), *f) for f in (["results.json"], ["RESULTS.md"], ["img", "status.svg"]))
+        DATA, TABLE, CHART, FUSION_DATA = (os.path.join(os.path.abspath(a.docs), *f) for f in (["results.json"], ["RESULTS.md"], ["img", "status.svg"], ["results-fusion.json"]))
     runs = json.load(open(DATA)) if os.path.exists(DATA) else []
-    if not a.render:
+    if a.system == "fusion" and not a.render:
+        if not a.change:
+            ap.error("say what changed since the last run")
+        report = a.report if a.report != os.path.join(ROOT, "out", "check-report.json") else os.path.join(ROOT, "out", "fusion", "check-fusion.json")
+        counts, sample = measure_fusion(report)
+        if sample and not a.docs:
+            sys.exit("the report is %s: a sample is not recorded in docs/ (give --docs DIR for a scratch record)" % sample)
+        fruns = fusion_runs()
+        now = datetime.datetime.now()
+        commit = a.commit or subprocess.check_output(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], text=True).strip()
+        run = dict({"run": len(fruns) + 1, "date": a.date or now.date().isoformat(), "time": now.strftime("%H:%M"), "commit": commit, "change": a.change}, **counts)
+        fruns.append(run)
+        with open(FUSION_DATA, "w") as f:
+            json.dump(fruns, f, indent=1)
+            f.write("\n")
+        print(json.dumps(run))
+    elif not a.render:
         if not a.change:
             ap.error("say what changed since the last run")
         commit = a.commit or subprocess.check_output(

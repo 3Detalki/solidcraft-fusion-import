@@ -4,6 +4,45 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import record_run
 
 
+
+def setUpModule():
+    # Fusion's recorded runs are each test's own: none unless it writes them
+    global FUSION_SAVED, FUSION_TMP
+    FUSION_SAVED, FUSION_TMP = record_run.FUSION_DATA, tempfile.TemporaryDirectory()
+    record_run.FUSION_DATA = os.path.join(FUSION_TMP.name, 'results-fusion.json')
+
+
+def tearDownModule():
+    record_run.FUSION_DATA = FUSION_SAVED
+    FUSION_TMP.cleanup()
+
+
+class Fusion(unittest.TestCase):
+    def test_a_fusion_run_is_counted_in_designs_and_shown_without_a_bar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = os.path.join(tmp, 'check-fusion.json')
+            rows = [{'file': 'a.f3d', 'design': '', 'result': 'SOLIDS', 'solids': 3, 'others': 1},
+                    {'file': 'b.f3z', 'design': '1.f3d', 'result': 'SOLIDS', 'solids': 1, 'others': 0},
+                    {'file': 'b.f3z', 'design': '2.f3d', 'result': 'NO REFERENCE', 'solids': 0, 'others': 0},
+                    {'file': 'c.f3d', 'design': '', 'result': 'NO SOLID', 'solids': 0, 'others': 0}]
+            json.dump({'files': 3, 'sample': None, 'solidcraft': 'b1', 'designs': rows}, open(report, 'w'))
+            run, sample = record_run.measure_fusion(report)
+            self.assertEqual((run['designs'], run['files'], run['solids'], run['no_reference'], run['no_solid'], run['bodies'], sample), (4, 3, 2, 1, 1, 4, None))
+            json.dump({'files': 1, 'sample': 'a sample of 1 files', 'designs': rows[:1]}, open(report, 'w'))
+            self.assertEqual(record_run.measure_fusion(report)[1], 'a sample of 1 files')
+            self.assertIn('No run yet', ''.join(record_run.fusion_section([])))
+            self.assertEqual(record_run.not_open(), record_run.NOT_MEASURED)
+            recorded = dict(run, run=1, date='2026-12-02', commit='abc', change='the first run')
+            text = ''.join(record_run.fusion_section([recorded]))
+            self.assertIn('| **Solids** | 2 | 50.0 % |', text)
+            self.assertIn('- **Fusion run 1** (`abc`): the first run', text)
+            json.dump([recorded], open(record_run.FUSION_DATA, 'w'))
+            try:
+                self.assertEqual(record_run.not_open(), [('Fusion designs', '4 designs', 'In work: all solids read in 50 % of the designs; they do not open yet')])
+            finally:
+                os.remove(record_run.FUSION_DATA)
+
+
 class RecordRun(unittest.TestCase):
     def test_a_run_names_its_solidcraft_version(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -193,7 +193,8 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
   crate is followed by that system's run only; a change in `crates/autodesk-core` by the run
   of every system. Inventor's run is described below; Fusion's is `python3 tools/corpus.py run
   --system fusion --jobs 6` (`tools/check_fusion.py`: each design's solids as SolidCraft reads
-  them; report `out/fusion/check-fusion.md`, numbers its own).
+  them; report `out/fusion/check-fusion.md`, numbers its own; a full run is recorded with
+  `python3 tools/record_run.py --system fusion "what changed"` into `docs/results-fusion.json`).
 - Every run starts in a memory-capped scope of its own, never as a plain command: `systemd-run
   --user --scope -p MemoryMax=14G -p MemorySwapMax=2G python3 tools/corpus.py run ...`. A run
   without the cap filled the machine's memory and took every session down (2026-12-02).
