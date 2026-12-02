@@ -660,8 +660,20 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   every design asks everything again, and most such assemblies are not inside 300 s on one cold
   pass. Read a TIMEOUT count after `--only-timeouts` (twice when a change rewrote most designs)
   and say how many passes it took.
+- **One input gets two attempts, the second in `--only-timeouts`; after that its mark is
+  confirmed** (`KEY.tried` when the retry forgets a mark, `KEY.confirmed` when the input is
+  marked again there) and the retries after it do not ask SolidCraft for the same bytes again:
+  a quiet pass costs what is new or what the importer now writes differently, not every known
+  timeout (2026-12-02: 16 parts took 40 minutes two at a time, every round). The price: an input
+  near the limit (205 s once, past 300 s twice) stays TIMEOUT; `--retry-timeouts` or a longer
+  `--timeout` ask again, and a new SolidCraft build starts a new cache. The marks of whole files
+  (`file-*`, `assembly-*`, `importer-*`) are never confirmed.
+- The marks are cleared once in a run, before its parts. (Cleared again before the assemblies,
+  the marks the parts' retry had just set were gone.)
 - `tools/check.py` on an overloaded machine writes "no result after 299 s" into the cache; a
-  later plain run then says TIMEOUT without trying. `--only-timeouts` clears it.
+  later plain run then says TIMEOUT without trying. `--only-timeouts` clears it, once: run that
+  pass on a machine that does nothing else, or its second timeout is confirmed
+  (`--retry-timeouts` undoes it).
 - **A timeout is paid in full in every run unless it is marked.** An input `solidcraft-cli` ran
   on alone for 80 % of the limit is marked (`out/cache/*/HASH.timeout`) and is TIMEOUT at once
   in later runs until the importer writes something else for it; `--retry-timeouts` tries again.
@@ -1397,8 +1409,8 @@ MAPPING.md "Assemblies: the plugin".
   new build starts a new folder and the folders of other builds are deleted at the start). A run
   asks SolidCraft only for scripts and STEP files the importer now writes differently; the
   importer still runs on every part. `--no-cache` asks everything again; `rm -rf out/cache` is
-  always safe. The cache is small (some 200 MB for the corpus): a scratch copy for an experiment
-  costs little. There is no option for the cache folder: `--out` moves the reports only; to
+  always safe. The cache is 1.9 GB for the corpus (2026-12-02; the assemblies' answers are
+  1.3 GB of it). There is no option for the cache folder: `--out` moves the reports only; to
   measure without touching it, run check.py from a small script that sets `check.cache_folder`
   to a copy. A worktree keeps its own answers (`out/cache` below the checkout it runs from).
 - The cache key leaves out the file properties (`KEY_IGNORES_PARAMS_OF`,

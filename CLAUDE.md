@@ -203,7 +203,9 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
   `--out DIR` to keep the last full report.
 - Each file has `--timeout` seconds (default 300); a slower one is TIMEOUT. After a full run,
   `python3 tools/corpus.py run --only-timeouts --jobs 2` measures those again on a machine that
-  does nothing else; read a TIMEOUT count only after that.
+  does nothing else; read a TIMEOUT count only after that. What runs out again there is kept:
+  the next full run does not start that file, and the passes after it do not ask SolidCraft a
+  third time for an input it did not finish twice. `--retry-timeouts` asks everything again.
 - SolidCraft's answers are kept in `out/cache/`, so a run after a small change is short; the
   results are the same either way (`--no-cache` asks everything again).
 - After every full run: `python3 tools/record_run.py "what changed"` (writes

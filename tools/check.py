@@ -75,7 +75,7 @@ within the limit is marked there and not tried again: the part is TIMEOUT at onc
 route (the script's, the plugin's) that has no result again in --only-timeouts or
 --retry-timeouts is marked for the file, whatever importer reads it: the runs after it do not
 start that route, until the next retry.
---retry-timeouts tries those again; --no-cache asks SolidCraft for everything and keeps nothing
+--retry-timeouts tries all of those again; --no-cache asks SolidCraft for everything and keeps nothing
 (runs with pictures do that too: a kept answer has no design to draw). Deleting out/cache/ is
 always safe. The key of a kept answer leaves out what cannot change it (the file properties;
 `autodesk2sc --cache-key`).
@@ -83,7 +83,9 @@ always safe. The key of a kept answer leaves out what cannot change it (the file
 --only-timeouts runs only the parts of the last report (check-report.json in the --out folder)
 that were TIMEOUT or whose plugin column is "not known" for a timeout, tries their marked inputs
 again, and writes the three reports again with those rows replaced; the other rows stay as they
-were. Those parts are the heavy ones: give it few jobs (--jobs 2 to 4), and --timeout to give
+were. An input marked again there is confirmed: the --only-timeouts after it do not ask
+SolidCraft for the same bytes a third time (clear_marks), so a retry costs only what is new
+or what the importer now writes differently; --retry-timeouts or a longer --timeout ask again. Those parts are the heavy ones: give it few jobs (--jobs 2 to 4), and --timeout to give
 them more time. It refuses when the report is of another set of parts, has no record of the
 run (check-report.run.json: the importer's hash, the SolidCraft build, whether the plugin
 column was measured) or was written by another importer binary or SolidCraft build: rows of
@@ -154,6 +156,7 @@ KIND = {k['key']: k for k in KINDS}
 PICTURES_UP_TO = 60
 TIMEOUT = 300      # seconds per part
 STUCK = 0.8        # an input solidcraft-cli ran on alone for this share of the limit is not tried again
+OF_FILES = ('file-', 'assembly-', 'importer-')      # the marks of a whole file's route or call, not of an input's bytes
 
 
 def project_only(manifest=os.path.join(ROOT, 'corpus', 'inventor', 'github.json')):
@@ -234,26 +237,50 @@ def cache_folder(limit, retry=False, keep_parts=False):
 
 def clear_marks(cache, limit, retry=False, keep_parts=False):
     """Forget which inputs did not finish: all of them (`retry`), or those given less time than `limit` allows now.
-    `keep_parts`: a retry keeps the marks of the parts measured alone for assemblies (`part-*`): such a
-    measure is one call that keeps nothing between attempts, so a retry would only repeat it, and an
-    assembly placing the part has it "not compared" instead (tools/check_assembly.py; --retry-timeouts
-    clears them too)."""
-    for mark in glob.glob(os.path.join(cache, '*.timeout')) + glob.glob(os.path.join(cache, 'assemblies', '*.timeout')):
-        kept_part = keep_parts and os.path.basename(os.path.dirname(mark)) == 'assemblies' and os.path.basename(mark).startswith('part-')
-        try: stale = (retry and not kept_part) or float(open(mark).read()) < STUCK * limit
-        except ValueError: stale = True
-        if stale: os.remove(mark)
+    `keep_parts` (--only-timeouts without --retry-timeouts) keeps two kinds of mark:
+    - of the parts measured alone for assemblies (`part-*`): such a measure is one call that keeps
+      nothing between attempts, so a retry would only repeat it, and an assembly placing the part
+      has it "not compared" instead (tools/check_assembly.py);
+    - of an input that was marked, tried again in such a retry and marked again there
+      (`KEY.confirmed` beside it, mark_input): the same bytes on the same SolidCraft build are the
+      same work, whatever importer wrote them, so only a longer limit or --retry-timeouts asks
+      again. A mark it does forget leaves `KEY.tried`: the input is on its second attempt.
+    The marks of whole files (OF_FILES) are never confirmed: a retry is where a new importer gets
+    its try at them."""
+    folders = (cache, os.path.join(cache, 'assemblies'))
+    for mark in (m for f in folders for m in glob.glob(os.path.join(f, '*.timeout'))):
+        key = mark[:-len('.timeout')]
+        try: longer = float(open(mark).read()) < STUCK * limit
+        except ValueError: longer = True
+        kept = keep_parts and ((os.path.basename(os.path.dirname(mark)) == 'assemblies' and os.path.basename(mark).startswith('part-'))
+                               or os.path.exists(key + '.confirmed'))
+        if not (longer or (retry and not kept)): continue
+        os.remove(mark)
+        # an input tried again in this retry, at the limit it was marked at
+        again = keep_parts and not longer and not os.path.basename(mark).startswith(OF_FILES)
+        for note, wanted in (('.tried', again), ('.confirmed', False)):
+            if wanted: open(key + note, 'w').close()
+            elif os.path.exists(key + note): os.remove(key + note)
+    if retry and not keep_parts:      # --retry-timeouts: also what is known of inputs with no mark now
+        for note in (n for f in folders for e in ('.tried', '.confirmed') for n in glob.glob(os.path.join(f, '*' + e))): os.remove(note)
 
 
-def mark_stuck(folder, cache, timeout):
+def mark_input(cache, key, ran, confirm=False):
+    """Mark the input `key` as not finishing: solidcraft-cli ran `ran` seconds on it alone.
+    `confirm` (--only-timeouts): when it was marked before and is tried again now (`KEY.tried`,
+    clear_marks), the mark is confirmed and the retries after this one keep it."""
+    with open(os.path.join(cache, key + '.timeout'), 'w') as f: f.write('%d' % ran)
+    if confirm and os.path.exists(os.path.join(cache, key + '.tried')): open(os.path.join(cache, key + '.confirmed'), 'w').close()
+
+
+def mark_stuck(folder, cache, timeout, confirm=False):
     """After a part was killed: when solidcraft-cli had run on one input for most of the limit,
     mark that input (named in the part's `running` file) so the next run does not try it again."""
     try:
         running = os.path.join(folder, 'running')
-        ran, key = time.time() - os.path.getmtime(running), open(running).read().strip()
+        with open(running) as f: ran, key = time.time() - os.path.getmtime(running), f.read().strip()
     except OSError: return
-    if key.isalnum() and ran >= STUCK * timeout:
-        with open(os.path.join(cache, key + '.timeout'), 'w') as f: f.write('%d' % ran)
+    if key.isalnum() and ran >= STUCK * timeout: mark_input(cache, key, ran, confirm)
 
 
 def importer_hash():
@@ -347,7 +374,7 @@ def verdict(report):
     return 'NO REFERENCE', ref.get('blocked') or []
 
 
-def plugin_gives(path, folder, row, left, timeout, cache=None):
+def plugin_gives(path, folder, row, left, timeout, cache=None, confirm=False):
     """What the plugin would hand the user for the part (`autodesk2sc --as-plugin`, docs/inventor/MAPPING.md
     "Checking a rebuild"): `gives` (one of PLUGIN), the `reason`, and what stands behind it.
     `left` seconds remain of the part's `timeout`; `row` holds the script route's result."""
@@ -356,7 +383,7 @@ def plugin_gives(path, folder, row, left, timeout, cache=None):
     if left <= 0: return unknown('timeout: the script route took the whole limit of %g s' % timeout)
     run = run_limited([autodesk2sc.tool(), path, '--as-plugin', '-o', folder] + (['--cache', cache] if cache else []), left)
     if run is None:
-        if cache: mark_stuck(folder, cache, timeout)
+        if cache: mark_stuck(folder, cache, timeout, confirm)
         return unknown('timeout: no result in the %.0f s the script route left of %g s (killed)' % (left, timeout))
     if run[0] == 4: return unknown('timeout: ' + autodesk2sc._last_line(run[2])[:200])
     name = os.path.splitext(os.path.basename(path))[0]
@@ -366,17 +393,19 @@ def plugin_gives(path, folder, row, left, timeout, cache=None):
     return {k: r[k] for k in keys if r.get(k) not in (None, [])}
 
 
-def check_one(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None, document=False, retry=False):
+def check_one(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None, document=False, retry=False, confirm=False):
     """The part's row: the script route's verdict and, with `document`, what the plugin would
     give (`plugin`), both within `timeout` seconds. `retry`: the timeouts of an earlier run are
     checked again; a route with no result again is marked and not started by the runs after it
     (again_mark). The plugin's route is marked also when the script route left it no time: with
-    the script route not started, a run would give it the whole limit and pay it every time."""
+    the script route not started, a run would give it the whole limit and pay it every time.
+    `confirm` (--only-timeouts): an input marked again is kept by the retries after this one
+    (mark_input)."""
     start = time.time()
     mark = again_mark(cache, path, 'script')
     if mark and not retry and os.path.exists(mark): row = dict(blank(path, tops), result='TIMEOUT', differences=[check_assembly.AGAIN])
     else:
-        row = check_script(n, path, tops, out, pictures, timeout, cache)
+        row = check_script(n, path, tops, out, pictures, timeout, cache, confirm)
         if mark and retry and row['result'] == 'TIMEOUT': write_mark(mark, timeout)
     row['seconds'] = round(time.time() - start, 2)
     if document:
@@ -384,7 +413,7 @@ def check_one(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None, documen
         mark = again_mark(cache, path, 'plugin')
         if mark and not retry and os.path.exists(mark): row['plugin'] = {'gives': 'not known', 'reason': 'timeout: ' + check_assembly.AGAIN}
         else:
-            row['plugin'] = plugin_gives(path, os.path.join(out, 'parts', '%05d' % n), row, timeout - (began - start), timeout, cache)
+            row['plugin'] = plugin_gives(path, os.path.join(out, 'parts', '%05d' % n), row, timeout - (began - start), timeout, cache, confirm)
             if mark and retry and plugin_timed_out(row['plugin']): write_mark(mark, timeout)
         row['plugin']['seconds'] = round(time.time() - began, 2)
     return row
@@ -402,7 +431,7 @@ def times(rows, timeout):
             + ('; the %d at the limit took %.0f s' % (len(limit), sum(limit)) if limit else ''))
 
 
-def check_script(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None):
+def check_script(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None, confirm=False):
     name = os.path.splitext(os.path.basename(path))[0]
     folder = os.path.join(out, 'parts', '%05d' % n)
     shutil.rmtree(folder, ignore_errors=True)
@@ -410,7 +439,7 @@ def check_script(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None):
     run = run_limited([autodesk2sc.tool(), path, '-o', folder] + (['--cache', cache] if cache else []), timeout)
     if run is None:
         row.update(result='TIMEOUT', differences=['no result after %g s (killed)' % timeout])
-        if cache: mark_stuck(folder, cache, timeout)
+        if cache: mark_stuck(folder, cache, timeout, confirm)
         return row
     if run[0] == 4:      # an input marked as not finishing in an earlier run
         row.update(result='TIMEOUT', differences=[autodesk2sc._last_line(run[2])[:200]])
@@ -745,7 +774,7 @@ def main(argv):
     no_cache, retry, document, only = '--no-cache' in args, '--retry-timeouts' in args, '--no-document' not in args, '--only-timeouts' in args
     no_asm, only_asm, keep_asm = '--no-assemblies' in args, '--only-assemblies' in args, '--keep-assemblies' in args
     opt['plugin'] = 'history' if '--plugin-history' in args else '--plugin' in args
-    opt['recheck'], opt['retry'] = '--recheck' in args, '--retry-timeouts' in args or '--only-timeouts' in args
+    opt['recheck'], opt['retry'], opt['confirm'] = '--recheck' in args, '--retry-timeouts' in args or '--only-timeouts' in args, only
     args = [a for a in args if a not in ('--no-cache', '--retry-timeouts', '--no-document', '--only-timeouts', '--no-assemblies', '--only-assemblies', '--keep-assemblies', '--plugin', '--plugin-history', '--recheck')]
     if any(a.startswith('-') for a in args): sys.exit(__doc__)
     tops = args or [os.path.join(ROOT, 'tests', 'fixtures')]
@@ -781,7 +810,9 @@ def main(argv):
                    else '%s: not checked (--only-timeouts: no assembly report with its record to take them from)' % title if only and asm_old is None else None)
     if not_checked and only: asm = []
     asm_todo = len(asm_old[2]) if asm_old else len(asm)
-    cache = None if no_cache or pictures else cache_folder(opt['timeout'], retry or only, only and not retry)
+    # the marks are cleared once, here: what the parts' phase marks holds for the assemblies' and the runs after
+    kept = None if no_cache else cache_folder(opt['timeout'], retry or only, only and not retry)
+    cache = None if pictures else kept
     if os.path.exists(base + '.json'): shutil.copyfile(base + '.json', base + '.prev.json')      # tools/progress.py compares with it
     log, lock = open(os.path.join(top, 'check-run.log'), 'w', encoding='utf-8'), threading.Lock()
 
@@ -806,7 +837,7 @@ def main(argv):
     before, started = answers() if cache else 0, time.time()
 
     def one(item):
-        try: row = check_one(item[0], item[1], tops, out, pictures, opt['timeout'], cache, document, opt['retry'])
+        try: row = check_one(item[0], item[1], tops, out, pictures, opt['timeout'], cache, document, opt['retry'], opt['confirm'])
         except Exception as e: row = dict(blank(item[1], tops), differences=['%s: %s' % (type(e).__name__, str(e)[:160])])
         detail = (row['differences'] + row.get('notes', [])) or row['blocked']
         say('%-14s %-6s %s%s' % (row['result'], row['release'], row['part'], '  (' + '; '.join(detail)[:160] + ')' if detail else ''))
@@ -831,12 +862,12 @@ def main(argv):
     waiting = not_checked or '%s: %d being checked after the parts (%s)' % (title, asm_todo, KIND['assemblies']['log'])
     write_report(base, rows, codes, reasons, [waiting], [(title, waiting.split(': ', 1)[1], 'assemblies')], None, run['timeout'])
     where = os.path.relpath(base, ROOT) if top.startswith(ROOT + os.sep) else base
-    kept = '\nSolidCraft was asked for %d new inputs; the other answers came from out/cache' % (answers() - before) if cache else ''
+    asked = '\nSolidCraft was asked for %d new inputs; the other answers came from out/cache' % (answers() - before) if cache else ''
     lines = markdown(rows, codes, reasons)
     took = times(again.values() if old else rows, opt['timeout'])
-    say('\n' + lines[2] + ('\n' + plugin_line(rows) if plugin_line(rows) else '') + ('\n' + took if took else '') + retried + kept + '\nreport: %s.html, %s.md' % (where, where), last=True)
+    say('\n' + lines[2] + ('\n' + plugin_line(rows) if plugin_line(rows) else '') + ('\n' + took if took else '') + retried + asked + '\nreport: %s.html, %s.md' % (where, where), last=True)
     if not asm: return
-    section, arows = check_assemblies(asm, tops, top, opt, cache_folder(opt['timeout'], retry or only, only and not retry) if not no_cache else None, keep_asm, asm_old)
+    section, arows = check_assemblies(asm, tops, top, opt, kept, keep_asm, asm_old)
     write_report(base, rows, codes, reasons, kind_lines(arows), [(title, check_assembly.summary(arows), 'assemblies')], section, run['timeout'])
     print('\n' + lines[2] + '\n%s: %s' % (title, check_assembly.summary(arows)) + '\nreport: %s.html, %s.md (a section per kind)' % (where, where))
 
@@ -888,7 +919,7 @@ def check_assemblies(asm, tops, top, opt, cache, keep, old=None):
     tell('# assemblies: %d, %s%d jobs, limit %g s, started %s' % (len(numbers), 'only the timeouts of the last report (%d assemblies), ' % len(asm) if old else '',
                                                                  opt['jobs'], opt['timeout'], datetime.datetime.now().isoformat(timespec='seconds')))
     rows, new, work = check_assembly.run_all([asm[n] for n in numbers], tops, out, opt['jobs'], opt['timeout'], os.path.join(cache, 'assemblies') if cache else None,
-                                             tell, keep, opt.get('plugin', False), numbers, opt.get('recheck', False), opt.get('retry', False))
+                                             tell, keep, opt.get('plugin', False), numbers, opt.get('recheck', False), opt.get('retry', False), opt.get('confirm', False))
     record = {'importer': importer_hash(), 'solidcraft': solidcraft_build(), 'plugin': opt.get('plugin', False), 'timeout': opt['timeout'],
               'started': datetime.datetime.fromtimestamp(started).isoformat(timespec='seconds'), 'seconds': round(time.time() - started), 'work': work}
     where = check_assembly.work_line(work, opt['jobs'], record['seconds'])

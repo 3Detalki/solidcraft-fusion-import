@@ -128,14 +128,15 @@ class OutOfTime(Exception):
 class Checker:
     """Checks assemblies side by side: at most `jobs` processes at once over all of them; a part
     measured for one assembly is measured once for all."""
-    def __init__(self, jobs, timeout, cache=None, keep=False, plugin=False, recheck=False, retry=False):
+    def __init__(self, jobs, timeout, cache=None, keep=False, plugin=False, recheck=False, retry=False, confirm=False):
         self.slots, self.timeout, self.cache, self.keep, self.plugin = threading.BoundedSemaphore(jobs), timeout, cache, keep, plugin
         self.lock, self.measuring = threading.Lock(), {}
         self.new_parts = 0
         # `recheck`: every design opened by the check itself, none of the importer's replies taken
         self.recheck, self.build = recheck, solidcraft_build()
         # `retry` (--only-timeouts): an assembly that runs out of time again is marked as not finishing
-        self.retry = retry
+        # `confirm` (--only-timeouts): an input marked again is kept by the retries after this one
+        self.retry, self.confirm = retry, confirm
         # the importer's replies taken for the check's first opening, and why not when they were offered
         self.shared, self.not_shared, self.not_shared_at = 0, collections.Counter(), collections.defaultdict(list)
         # where the run's time goes: per kind of work, the processes started, the seconds they ran
@@ -207,9 +208,13 @@ class Checker:
         try: return read(os.path.join(self.cache, key + '.timeout')).decode().strip()
         except OSError: return None
 
-    def _mark(self, key, ran):
+    def _mark(self, key, ran, of_input=True):
+        """Mark `key` as not finishing when it ran most of the limit. `of_input`: the key is the
+        bytes SolidCraft was given, so a mark set again in --only-timeouts is confirmed
+        (tools/check.py mark_input); the importer's own call is keyed by the file and is not."""
         if self.cache and ran >= STUCK * self.timeout:
-            with open(os.path.join(self.cache, key + '.timeout'), 'w') as f: f.write('%d' % ran)
+            import check
+            check.mark_input(self.cache, key, ran, self.confirm and of_input)
 
     stuck_key = staticmethod(lambda kind, *what: stuck_key(kind, *what))
 
@@ -787,7 +792,7 @@ def _check(row, path, root, folder, checker, clock, plan, after_write, as_plugin
     if checker._stuck(stuck): raise OutOfTime('the design was not written in an earlier run (not tried again)')
     ran, seconds = checker.run(cmd, clock, kind='plugin' if as_plugin else 'prove' if looked else 'write')
     if ran is None:
-        checker._mark(stuck, seconds)
+        checker._mark(stuck, seconds, of_input=False)
         checker.mark_running(folder)
         raise OutOfTime('the design was not written')
     if ran[0] == 4:      # an input of the importer's own opening marked as not finishing in an earlier run
@@ -1138,12 +1143,13 @@ def page(rows, timeout):
     return '\n'.join(out)
 
 
-def run_all(paths, tops, out, jobs, timeout, cache=None, say=print, keep=False, plugin=False, numbers=None, recheck=False, retry=False):
+def run_all(paths, tops, out, jobs, timeout, cache=None, say=print, keep=False, plugin=False, numbers=None, recheck=False, retry=False, confirm=False):
     """The rows of every assembly in `paths`; with `plugin` also what the plugin would give.
     `numbers`: each assembly's number (its folder in `out`/assemblies), else 0, 1, ...; `recheck`:
-    the check opens every design itself; `retry`: the timeouts of an earlier run checked again."""
+    the check opens every design itself; `retry`: the timeouts of an earlier run checked again;
+    `confirm`: that retry is --only-timeouts (Checker)."""
     from concurrent.futures import ThreadPoolExecutor
-    checker = Checker(jobs, timeout, cache, keep, plugin, recheck, retry)
+    checker = Checker(jobs, timeout, cache, keep, plugin, recheck, retry, confirm)
 
     def one(item):
         try: row = check(item[0], item[1], tops, out, checker)

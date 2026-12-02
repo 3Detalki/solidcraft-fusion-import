@@ -215,7 +215,14 @@ class AssemblyCheck(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(cache, key + '.json')))
         with open(os.path.join(cache, 'design-x.timeout'), 'w') as f: f.write('300')
         check.clear_marks(top, 300, retry=True, keep_parts=True)
-        self.assertEqual(sorted(os.listdir(cache)), [key + '.timeout'])
+        self.assertEqual(sorted(os.listdir(cache)), ['design-x.tried', key + '.timeout'])      # the design is on its second attempt
+        # the design's opening runs out again in that retry: confirmed, and kept by the retries after it;
+        # the importer's own call is keyed by the file and is not
+        retry = check_assembly.Checker(jobs=1, timeout=300, cache=cache, retry=True, confirm=True)
+        retry._mark('design-x', 290); retry._mark('importer-y', 290, of_input=False); retry._mark('design-z', 100)
+        self.assertEqual(sorted(os.listdir(cache)), ['design-x.confirmed', 'design-x.timeout', 'design-x.tried', 'importer-y.timeout', key + '.timeout'])
+        check.clear_marks(top, 300, retry=True, keep_parts=True)
+        self.assertEqual(sorted(os.listdir(cache)), ['design-x.confirmed', 'design-x.timeout', 'design-x.tried', key + '.timeout'])
         check.clear_marks(top, 300, retry=True)
         self.assertEqual(os.listdir(cache), [])
 

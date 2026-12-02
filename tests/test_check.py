@@ -2,7 +2,7 @@
 time limit, the kept answers of solidcraft-cli (`Cache` needs the built `autodesk2sc` and
 solidcraft-cli) and what the plugin would give beside each verdict (`Routes`; `Fixtures` needs
 the built `autodesk2sc` and solidcraft-cli)."""
-import contextlib, glob, io, json, os, shutil, stat, subprocess, sys, tempfile, time, unittest
+import contextlib, glob, io, json, os, shutil, stat, subprocess, sys, tempfile, time, unittest, unittest.mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools')); sys.path.insert(0, ROOT)
 import check
@@ -124,8 +124,8 @@ class Stuck(unittest.TestCase):
         self.cache = os.path.join(self.tmp.name, 'cache'); os.makedirs(self.cache)
         self.part = os.path.join(self.tmp.name, 'slow.ipt'); open(self.part, 'wb').close()
 
-    def killed(self, script, timeout=1):
-        return check_with(stub(self.tmp.name, script), self.part, os.path.join(self.tmp.name, 'out'), timeout=timeout, cache=self.cache)
+    def killed(self, script, timeout=1, **more):
+        return check_with(stub(self.tmp.name, script), self.part, os.path.join(self.tmp.name, 'out'), timeout=timeout, cache=self.cache, **more)
 
     def test_input_that_took_the_whole_limit_is_marked(self):
         row = self.killed('mkdir -p "$3"; echo abc123 > "$3/running"; sleep 60\n')
@@ -152,6 +152,45 @@ class Stuck(unittest.TestCase):
         self.assertTrue(left(300))
         self.assertFalse(left(600))
         self.assertFalse(left(300, retry=True))
+        self.assertEqual(os.listdir(self.cache), [])
+
+    def test_an_input_marked_again_in_a_retry_of_the_timeouts_stays_marked(self):
+        """--only-timeouts tries a marked input once more; marked again there, the retries after
+        it keep the mark: the same bytes are the same work. --retry-timeouts and a longer limit ask again."""
+        slow = 'mkdir -p "$3"; echo abc123 > "$3/running"; sleep 60\n'
+        only = lambda limit=300: check.clear_marks(self.cache, limit, retry=True, keep_parts=True)
+        here = lambda: sorted(os.listdir(self.cache))
+        def killed(**more):      # at the test's limit of 1 s; the mark as a run with 300 s writes it
+            self.killed(slow, **more)
+            with open(os.path.join(self.cache, 'abc123.timeout'), 'w') as f: f.write('290')
+        killed()                                             # a run marks it
+        only()                                               # the retry forgets the mark and notes the second attempt
+        self.assertEqual(here(), ['abc123.tried'])
+        killed(confirm=True)                                 # no result again
+        self.assertEqual(here(), ['abc123.confirmed', 'abc123.timeout', 'abc123.tried'])
+        only()                                               # the next retry keeps it
+        self.assertIn('abc123.timeout', here())
+        check.clear_marks(self.cache, 300)                   # and so does a plain run
+        self.assertIn('abc123.timeout', here())
+        only(600)                                            # a longer limit asks again, from the start
+        self.assertEqual(here(), [])
+        # an input marked for the first time in such a retry is tried once more by the next
+        killed(confirm=True)
+        self.assertEqual(here(), ['abc123.timeout'])
+        only()
+        self.assertEqual(here(), ['abc123.tried'])
+        killed(confirm=True)
+        check.clear_marks(self.cache, 300, retry=True)       # --retry-timeouts forgets everything
+        self.assertEqual(here(), [])
+        # a plain run that marks an input tried before does not confirm it: only a retry of the timeouts does
+        killed(); only(); killed()
+        self.assertEqual(here(), ['abc123.timeout', 'abc123.tried'])
+
+    def test_the_mark_of_a_whole_file_is_never_kept(self):
+        for name in ('file-abc', 'abc123'): check.mark_input(self.cache, name, 300)
+        open(os.path.join(self.cache, 'abc123.tried'), 'w').close(); check.mark_input(self.cache, 'abc123', 300, confirm=True)
+        check.clear_marks(self.cache, 300, retry=True, keep_parts=True)
+        self.assertEqual(sorted(os.listdir(self.cache)), ['abc123.confirmed', 'abc123.timeout', 'abc123.tried'])
 
 
 def row(part, result, gives=None, **more):
@@ -367,9 +406,30 @@ class OnlyTimeouts(unittest.TestCase):
         self.env = os.environ.get('AUTODESK2SC'); os.environ['AUTODESK2SC'] = self.tool
         self.addCleanup(lambda: os.environ.pop('AUTODESK2SC') if self.env is None else os.environ.update(AUTODESK2SC=self.env))
 
-    def run_check(self, *more, timeout=2):
-        check.main([self.parts, '--out', self.out, '--no-cache', '--no-pictures', '--jobs', '4', '--timeout', str(timeout)] + list(more))
+    def run_check(self, *more, timeout=2, cache=False):
+        check.main([self.parts, '--out', self.out, '--no-pictures', '--jobs', '4', '--timeout', str(timeout)] + ([] if cache else ['--no-cache']) + list(more))
         with open(os.path.join(self.out, 'check-report.json')) as f: return {r['part']: r for r in json.load(f)}
+
+    def test_what_a_retry_marks_holds_for_the_runs_after_it(self):
+        """The marks are cleared once in a run, before its parts: those the parts' retry sets are
+        there after the assemblies', and the next run does not start those routes."""
+        cache = os.path.join(self.tmp.name, 'cache', 'build'); os.makedirs(cache)
+        open(os.path.join(self.parts, 'x.iam'), 'wb').close()
+        def run_all(paths, tops, out, *more, **named):
+            return [{'assembly': os.path.basename(p), 'file': p, 'set': 'files', 'result': 'ASSEMBLY EXACT', 'differences': [], 'left_out': {}, 'loss_codes': {},
+                     'bodies': {}, 'seconds': 1, 'totals': {'occurrences': 2, 'placed': 2}} for p in paths], 0, {}
+        marks = lambda: sorted(m for m in os.listdir(cache) if m.endswith('.timeout'))
+        with unittest.mock.patch.object(check, 'answers_folder', return_value=cache), unittest.mock.patch.object(check.check_assembly, 'run_all', run_all):
+            self.run_check(cache=True)
+            self.assertEqual(marks(), [])                    # a plain run marks no file
+            self.run_check('--only-timeouts', cache=True)
+            self.assertEqual(len(marks()), 3)                # heavy: both routes; plug: the plugin's
+            os.remove(self.calls)
+            rows = self.run_check(cache=True)                # (a longer limit would ask again)
+        with open(self.calls) as f: self.assertEqual(sorted(l.strip() for l in f), ['a --as-plugin', 'a -o', 'b --as-plugin', 'b -o', 'plug -o'])
+        self.assertEqual((rows['heavy.ipt']['result'], rows['plug.ipt']['result'], rows['plug.ipt']['plugin']['gives']), ('TIMEOUT', 'EXACT', 'not known'))
+        self.assertIn('not tried again until the next retry', rows['heavy.ipt']['differences'][0])
+        self.assertEqual(len(marks()), 3)
 
     def test_only_the_parts_that_ran_out_of_time_run_again(self):
         first = self.run_check()
@@ -453,7 +513,7 @@ class Kinds(unittest.TestCase):
         check.check_assembly.run_all = self.run_all
         self.addCleanup(lambda: setattr(check.check_assembly, 'run_all', real))
 
-    def run_all(self, paths, tops, out, jobs, timeout, cache=None, say=print, keep=False, plugin=False, numbers=None, recheck=False, retry=False):
+    def run_all(self, paths, tops, out, jobs, timeout, cache=None, say=print, keep=False, plugin=False, numbers=None, recheck=False, retry=False, confirm=False):
         self.calls.append((list(numbers), [os.path.basename(p) for p in paths], plugin))
         rows = []
         for p in paths:
