@@ -172,6 +172,7 @@ dependencies = [
  "autodesk-core",
  "miniz_oxide 0.8.9",
  "ruzstd",
+ "serde_json",
 ]
 
 [[package]]

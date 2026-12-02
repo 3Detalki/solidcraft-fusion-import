@@ -1,10 +1,12 @@
 //! Autodesk Fusion designs (`.f3d`, `.f3z`), written from docs/fusion/FORMAT.md and
 //! docs/fusion/MAPPING.md. Read so far: the archive ([`zip`]), the designs in it
-//! ([`designs`]), a design's solid blobs ([`solid_blobs`]), which of them hold its bodies
-//! ([`design_blobs`]) and their closed bodies ([`solid_of`]) with the reader Inventor's
-//! stored solid shares (`autodesk_core::brep`). Nothing is imported yet ([`NOT_YET`]).
+//! ([`designs`]), a design's components and occurrences ([`structure`]), its solid blobs
+//! ([`solid_blobs`]), which of them hold its bodies ([`design_blobs`]) and their closed
+//! bodies ([`solid_of`]) with the reader Inventor's stored solid shares
+//! (`autodesk_core::brep`). Nothing is imported yet ([`NOT_YET`]).
 
 pub mod check;
+pub mod structure;
 pub mod zip;
 
 use autodesk_core::brep::{self, Blocked, Solid};
@@ -84,12 +86,73 @@ fn nested(
     Ok(())
 }
 
-/// The blobs of `blobs` that hold the design's bodies: those with a history when the design
-/// has any (the current model of each), else all of them (docs/fusion/FORMAT.md "The
-/// solids").
-pub fn design_blobs(blobs: &[Blob]) -> Vec<&Blob> {
-    let history = blobs.iter().any(|b| b.history);
-    blobs.iter().filter(|b| b.history == history).collect()
+/// A blob that holds bodies of the design.
+pub struct Chosen<'a> {
+    pub blob: &'a Blob,
+    /// The keys of the design's bodies in it ([`solid_of`]); `None`: every body, when the
+    /// design's structure does not say which.
+    pub bodies: Option<Vec<u64>>,
+}
+
+/// The blobs of `blobs` that hold the design's bodies, with what is lost in choosing them
+/// (docs/fusion/MAPPING.md "A design's structure"). By the design's `structure`: for each
+/// component its blobs with a history when it has any, else its others, and of each only the
+/// bodies it lists. When the structure is not read (`Err`: why) or does not give every blob's
+/// bodies: the blobs with a history when the design has any, else all of them, every body of
+/// each, which is a loss.
+pub fn design_blobs<'a>(
+    blobs: &'a [Blob],
+    structure: Result<&structure::Structure, &str>,
+) -> (Vec<Chosen<'a>>, Vec<structure::Loss>) {
+    let mut losses = Vec::new();
+    let why = match structure {
+        Ok(s) if s.blobs_read => None,
+        Ok(_) => Some("a blob object or its component is not read"),
+        Err(why) => Some(why),
+    };
+    let (Ok(structure), None) = (structure, why) else {
+        let history = blobs.iter().any(|b| b.history);
+        let all = blobs.iter().filter(|b| b.history == history);
+        let message = format!(
+            "which bodies are the design's is not read ({}): every body of the blobs with a history, or without one of all blobs",
+            why.unwrap_or_default()
+        );
+        structure::lose(&mut losses, "bodies-not-chosen", &message);
+        let all = all.map(|blob| Chosen { blob, bodies: None });
+        return (all.collect(), losses);
+    };
+    let own = |b: &&Blob| structure.folder.is_empty() || b.folder == structure.folder;
+    let mut chosen: Vec<Chosen<'a>> = Vec::new();
+    let mut named = Vec::new();
+    for component in &structure.components {
+        named.extend(component.blobs.iter().map(|b| b.name.as_str()));
+        for list in component.body_blobs().filter(|l| !l.bodies.is_empty()) {
+            let Some(blob) = blobs.iter().filter(own).find(|b| b.name == list.name) else {
+                structure::lose(
+                    &mut losses,
+                    "blob-missing",
+                    "a blob that lists bodies of a component is not in the file",
+                );
+                continue;
+            };
+            let keys = list.bodies.iter().map(|&(key, _)| key);
+            match chosen.iter_mut().find(|c| std::ptr::eq(c.blob, blob)) {
+                Some(Chosen { bodies: Some(bodies), .. }) => bodies.extend(keys),
+                _ => chosen.push(Chosen {
+                    blob,
+                    bodies: Some(keys.collect()),
+                }),
+            }
+        }
+    }
+    for _ in blobs.iter().filter(own).filter(|b| !named.contains(&b.name.as_str())) {
+        structure::lose(
+            &mut losses,
+            "blob-unnamed",
+            "a blob of the design's folder that no component names is left out",
+        );
+    }
+    (chosen, losses)
 }
 
 /// The solid blobs of the design in `data` (`.smb`, `.smbh`), in the archive's order.
@@ -117,11 +180,55 @@ pub fn solid_blobs(data: &[u8]) -> Result<Vec<Blob>, Error> {
     Ok(out)
 }
 
-/// The bodies of the current model of the solid blob `blob` that are solids, as one model with lengths in mm, and
-/// for each body that is none its record number and why (a body that is not closed: a sketch, a
-/// surface; a face the reader does not carry over). `Err` when the blob cannot be read at
-/// all or none of its bodies is a solid.
-pub fn solid_of(blob: &Blob) -> Result<(Solid, Vec<(usize, Blocked)>), Blocked> {
+/// What [`solid_of`] says when a body the design lists is not in the blob.
+pub const NOT_IN_BLOB: &str = "listed body is not in the blob";
+
+/// The bodies of a blob that are solids, and what was left out.
+pub struct Solids {
+    /// The solids as one model, lengths in mm.
+    pub solid: Solid,
+    /// Each body that is no solid, by its record number, and why (a body that is not closed:
+    /// a sketch, a surface; a face the reader does not carry over).
+    pub others: Vec<(usize, Blocked)>,
+    /// The keys asked for that the blob has no body for.
+    pub missing: Vec<u64>,
+}
+
+/// The record numbers of the bodies with the keys `keys` in a blob whose bodies are
+/// `bodies` (record number and identifier), and the keys it has no body for
+/// (docs/fusion/FORMAT.md "Bodies"): in a blob with a history (`history`) the key is the
+/// body's identifier; in one without, the keys count the blob's last bodies (the bodies it
+/// holds beyond the listed ones come first).
+fn listed(bodies: &[(usize, Option<i32>)], keys: &[u64], history: bool) -> (Vec<usize>, Vec<u64>) {
+    let first = bodies.len().saturating_sub(keys.len());
+    let (mut records, mut missing) = (Vec::new(), Vec::new());
+    for &key in keys {
+        let found = match history {
+            false => usize::try_from(key)
+                .ok()
+                .and_then(|k| bodies.get(k.checked_add(first)?)),
+            true => bodies
+                .iter()
+                .find(|&&(_, id)| id.is_some_and(|id| i64::from(id) == key as i64)),
+        };
+        match found {
+            Some(&(record, _)) if !records.contains(&record) => records.push(record),
+            Some(_) => {}
+            None => missing.push(key),
+        }
+    }
+    (records, missing)
+}
+
+/// The identifiers of the bodies of the current model of `blob`, in the blob's order.
+pub fn body_identifiers(blob: &Blob) -> Result<Vec<Option<i32>>, Blocked> {
+    let (parsed, stream) = parsed(blob)?;
+    let bodies = brep::body_identifiers(&parsed, &stream);
+    Ok(bodies.into_iter().map(|(_, id)| id).collect())
+}
+
+/// The blob's stream as the shared reader takes it, split into its records.
+fn parsed(blob: &Blob) -> Result<(brep::Parsed, std::borrow::Cow<'_, [u8]>), Blocked> {
     // the integers of a blob are 8 bytes wide or, as in Inventor, 4: its first text says
     let stream = match brep::is_wide(&blob.data) {
         true => std::borrow::Cow::Owned(brep::narrowed(&blob.data)?),
@@ -131,18 +238,37 @@ pub fn solid_of(blob: &Blob) -> Result<(Solid, Vec<(usize, Blocked)>), Blocked> 
         true => brep::Parsed::of_history_blob(&stream)?,
         false => brep::Parsed::of_model(&stream)?,
     };
+    Ok((parsed, stream))
+}
+
+/// The bodies of the current model of the solid blob `blob` that are solids: of those with
+/// the keys `bodies` ([`Chosen::bodies`]), or of all. `Err` when the blob cannot be read at
+/// all or none of the bodies asked for is a solid.
+pub fn solid_of(blob: &Blob, bodies: Option<&[u64]>) -> Result<Solids, Blocked> {
+    let (parsed, stream) = parsed(blob)?;
+    let (asked, missing) = match bodies {
+        None => (brep::body_records(&parsed), Vec::new()),
+        Some(keys) => listed(&brep::body_identifiers(&parsed, &stream), keys, blob.history),
+    };
     let mut solids = Vec::new();
     let mut others = Vec::new();
-    for body in brep::body_records(&parsed) {
+    for body in asked {
         match brep::read_bodies(&parsed, &stream, &[body]) {
             Ok(_) => solids.push(body),
             Err(why) => others.push((body, why)),
         }
     }
     if solids.is_empty() {
-        return Err(Blocked::one(brep::NO_SOLID));
+        return Err(Blocked::one(match missing.is_empty() {
+            true => brep::NO_SOLID,
+            false => NOT_IN_BLOB,
+        }));
     }
-    Ok((brep::read_bodies(&parsed, &stream, &solids)?, others))
+    Ok(Solids {
+        solid: brep::read_bodies(&parsed, &stream, &solids)?,
+        others,
+        missing,
+    })
 }
 
 /// A Fusion design as read from its file. Empty until the format is decoded.
@@ -167,17 +293,87 @@ mod tests {
         }
     }
 
+    fn names(chosen: &[Chosen]) -> Vec<(String, Option<Vec<u64>>)> {
+        let all = chosen.iter();
+        all.map(|c| (c.blob.name.clone(), c.bodies.clone())).collect()
+    }
+
     #[test]
-    fn the_blobs_with_a_history_are_the_design_when_it_has_any() {
-        let names = |blobs: &[Blob]| -> Vec<String> {
-            design_blobs(blobs).iter().map(|b| b.name.clone()).collect()
+    fn without_the_structure_the_blobs_with_a_history_are_the_design() {
+        let all = |blobs: &[Blob]| -> Vec<String> {
+            let (chosen, losses) = design_blobs(blobs, Err("no design segment"));
+            assert_eq!(losses.len(), 1);
+            assert_eq!((losses[0].code, losses[0].count), ("bodies-not-chosen", 1));
+            assert!(losses[0].message.contains("no design segment"));
+            assert!(chosen.iter().all(|c| c.bodies.is_none()));
+            chosen.iter().map(|c| c.blob.name.clone()).collect()
         };
         assert_eq!(
-            names(&[blob("a.smb"), blob("b.smbh"), blob("c.smbh")]),
+            all(&[blob("a.smb"), blob("b.smbh"), blob("c.smbh")]),
             ["b.smbh", "c.smbh"]
         );
-        assert_eq!(names(&[blob("a.smb"), blob("b.smb")]), ["a.smb", "b.smb"]);
-        assert!(names(&[]).is_empty());
+        assert_eq!(all(&[blob("a.smb"), blob("b.smb")]), ["a.smb", "b.smb"]);
+        assert!(all(&[]).is_empty());
+    }
+
+    #[test]
+    fn each_component_gives_the_listed_bodies_of_its_history_blob_or_else_of_its_other() {
+        use structure::{BlobList, Component, Structure};
+        let list = |name: &str, keys: &[u64]| BlobList {
+            name: name.to_string(),
+            history: name.ends_with(".smbh"),
+            bodies: keys.iter().map(|&k| (k, 100 + k)).collect(),
+        };
+        let component = |id, blobs: Vec<BlobList>| Component {
+            id,
+            name: None,
+            blobs,
+        };
+        let mut s = Structure {
+            blobs_read: true,
+            components: vec![
+                // a history: its listed bodies, not those of its .smb
+                component(1, vec![list("a.smbh", &[7, 6]), list("a.smb", &[0])]),
+                // no history: the .smb
+                component(2, vec![list("b.smb", &[0, 1])]),
+                // a history that lists no body, a blob that is not in the file
+                component(3, vec![list("c.smbh", &[]), list("c.smb", &[0])]),
+                component(4, vec![list("gone.smbh", &[3])]),
+            ],
+            ..Structure::default()
+        };
+        let blobs: Vec<Blob> = ["a.smb", "a.smbh", "b.smb", "c.smbh", "c.smb", "stray.smb"]
+            .map(blob)
+            .into();
+        let (chosen, losses) = design_blobs(&blobs, Ok(&s));
+        assert_eq!(
+            names(&chosen),
+            [
+                ("a.smbh".to_string(), Some(vec![7, 6])),
+                ("b.smb".to_string(), Some(vec![0, 1]))
+            ]
+        );
+        let codes: Vec<_> = losses.iter().map(|l| (l.code, l.count)).collect();
+        assert_eq!(codes, [("blob-missing", 1), ("blob-unnamed", 1)]);
+        // a blob object that was not read: the choice by design, named
+        s.blobs_read = false;
+        let (chosen, losses) = design_blobs(&blobs, Ok(&s));
+        assert_eq!(names(&chosen), [("a.smbh".to_string(), None), ("c.smbh".to_string(), None)]);
+        assert_eq!(losses[0].code, "bodies-not-chosen");
+    }
+
+    #[test]
+    fn a_key_is_the_bodys_identifier_or_counts_the_bodies() {
+        // a blob with a history: the identifiers
+        let bodies = [(4, Some(7)), (9, Some(8)), (12, Some(6)), (20, Some(-1))];
+        assert_eq!(listed(&bodies, &[6, 7, 8], true), (vec![12, 4, 9], vec![]));
+        assert_eq!(listed(&bodies, &[8, 5, 8], true), (vec![9], vec![5]));
+        // one without: the keys count its last bodies, whatever the identifiers are
+        assert_eq!(listed(&bodies, &[1, 0, 3, 2], false), (vec![9, 4, 20, 12], vec![]));
+        assert_eq!(listed(&bodies, &[0, 1], false), (vec![12, 20], vec![]));
+        let bodies = [(4, Some(-1)), (9, Some(-1))];
+        assert_eq!(listed(&bodies, &[1, 0, 2], false), (vec![9, 4], vec![2]));
+        assert_eq!(listed(&[], &[0], true), (vec![], vec![0]));
     }
 
     #[test]

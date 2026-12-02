@@ -3287,6 +3287,17 @@ pub fn read_bodies(parsed: &Parsed, node: &[u8], bodies: &[usize]) -> Result<Sol
     model(parsed.stream(node), bodies, all.len() - bodies.len())
 }
 
+/// The `body` records of the current model with their identifiers, in stream order
+/// ([`body_records`]); `None` where the record has none to read. `node` is the stream
+/// `parsed` was made of.
+pub fn body_identifiers(parsed: &Parsed, node: &[u8]) -> Vec<(usize, Option<i32>)> {
+    let bodies = parsed.records.iter().enumerate();
+    bodies
+        .filter(|(_, r)| r.name == "body")
+        .map(|(i, r)| (i, body_id(node, r)))
+        .collect()
+}
+
 /// The identifier of a `body` record: the second of its common fields.
 fn body_id(data: &[u8], record: &Record) -> Option<i32> {
     if record.name != "body" {

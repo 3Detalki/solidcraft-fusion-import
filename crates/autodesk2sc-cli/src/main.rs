@@ -32,6 +32,7 @@ const USAGE: &str =
        autodesk2sc plan.json --plan [-o OUTDIR] [--no-run | --check-only | --as-plugin [--exact-only | --keep-history]]
        autodesk2sc design.f3d|.f3z --emit step | --check [-o OUTDIR] [--cache DIR]
        autodesk2sc designs.f3z --designs [-o OUTDIR]
+       autodesk2sc design.f3d|.f3z --structure [-o OUTDIR]
 
   design.f3d, design.f3z  a Fusion file is not imported yet. --emit step writes, for each
               design in it, the closed bodies of each solid blob that holds the design's
@@ -43,7 +44,11 @@ const USAGE: &str =
               cannot be read; NO SOLID: the design holds no solid body), its reasons and
               its blobs (docs/fusion/MAPPING.md \"Checking a design\"). --designs writes
               each design of the file as a file of its own, N.f3d, and their names in the
-              file as designs.json (tools/check_fusion.py unpacks a .f3z once that way)
+              file as designs.json (tools/check_fusion.py unpacks a .f3z once that way).
+              --structure prints each design's components with the blobs that list their
+              bodies, its occurrences (what each places, the component it is placed in,
+              its transform by rows in mm) and what was not read, a line each; with -o
+              also as structure.json (docs/fusion/MAPPING.md \"A design's structure\")
 
   --references for an assembly: print as JSON the files it refers to (sub-assemblies followed
               down) and where they were found. --reach project
@@ -172,6 +177,10 @@ struct Args {
     check: bool,
     /// For a Fusion file: its designs are written out as files of their own (`--designs`).
     designs: bool,
+    /// For a Fusion file: its designs' components and occurrences are printed (`--structure`).
+    structure: bool,
+    /// Whether `-o` was given.
+    outdir_given: bool,
     plugin_reach: bool,
     root: Option<PathBuf>,
     /// The plugin's file-properties options given with `--option KEY=VALUE`.
@@ -211,6 +220,8 @@ fn parse(args: &[String]) -> Result<Args, String> {
         features: false,
         check: false,
         designs: false,
+        structure: false,
+        outdir_given: false,
         plugin_reach: false,
         root: None,
         properties: Default::default(),
@@ -230,7 +241,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 .ok_or_else(|| format!("{a} needs {what}"))
         };
         match a.as_str() {
-            "-o" => out.outdir = value("a folder")?.into(),
+            "-o" => {
+                out.outdir = value("a folder")?.into();
+                out.outdir_given = true;
+            }
             "--no-run" => out.no_run = true,
             "--cache" => out.cache = Some(value("a folder")?.into()),
             "--json" => out.json = true,
@@ -289,6 +303,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 }
             }
             "--designs" => out.designs = true,
+            "--structure" => out.structure = true,
             "--year" => {
                 out.year = Some(
                     value("a year")?
@@ -317,8 +332,8 @@ fn parse(args: &[String]) -> Result<Args, String> {
     }
     let fusion = autodesk_core::System::of_file_name(&out.part.to_string_lossy())
         == Some(fusion_core::SYSTEM);
-    if out.designs && !fusion {
-        return Err("--designs goes with a Fusion file".into());
+    if (out.designs || out.structure) && !fusion {
+        return Err("--designs and --structure go with a Fusion file".into());
     }
     if out.check && !out.occurrences && !out.constraints && !out.features && !fusion {
         return Err(
@@ -2319,10 +2334,13 @@ fn properties(args: &Args) -> Result<inventor_core::iprops::Options, String> {
 fn fusion(args: &Args) -> Result<u8, String> {
     use fusion_core::check::{self, BlobCheck, Carried};
     let shown = args.part.display();
-    if args.emit != Emit::Step && !args.check && !args.designs {
+    if args.emit != Emit::Step && !args.check && !args.designs && !args.structure {
         return Err(format!("{shown}: {}", fusion_core::NOT_YET));
     }
     let data = std::fs::read(&args.part).map_err(|e| format!("{shown}: cannot be read ({e})"))?;
+    if args.structure {
+        return fusion_structure(args, &data);
+    }
     let designs = fusion_core::designs(&data).map_err(|e| format!("{shown}: {e}"))?;
     std::fs::create_dir_all(&args.outdir).map_err(|e| format!("{}: {e}", args.outdir.display()))?;
     if args.designs {
@@ -2352,18 +2370,32 @@ fn fusion(args: &Args) -> Result<u8, String> {
             _ => (format!("{design}: "), format!("{}.", number + 1)),
         };
         let blobs = fusion_core::solid_blobs(data).map_err(|e| format!("{shown}: {label}{e}"))?;
-        let chosen = fusion_core::design_blobs(&blobs);
+        // which bodies are the design's: by its structure, or with a loss by the kind of blob
+        let structure = fusion_core::structure::of_design(data).map_err(|e| e.to_string());
+        let (chosen, losses) =
+            fusion_core::design_blobs(&blobs, structure.as_ref().map_err(String::as_str));
         if !args.check {
             println!(
                 "{label}{} solid blobs, {} hold the design's bodies",
                 blobs.len(),
                 chosen.len()
             );
+            for loss in &losses {
+                println!("{label}loss {}: {} ({})", loss.code, loss.count, loss.message);
+            }
         }
         let mut checked = Vec::new();
-        for blob in &chosen {
+        // a blob that lists bodies and is not in the file cannot be read
+        for loss in losses.iter().filter(|l| l.code == "blob-missing") {
+            checked.extend((0..loss.count).map(|_| BlobCheck {
+                name: String::new(),
+                read: Err(loss.message.clone()),
+            }));
+        }
+        for one in &chosen {
+            let blob = one.blob;
             let name = blob.name.as_str();
-            let read = match fusion_core::solid_of(blob) {
+            let read = match fusion_core::solid_of(blob, one.bodies.as_deref()) {
                 Err(blocked) => {
                     if !args.check {
                         println!("{label}{name}: no reference ({blocked})");
@@ -2371,7 +2403,11 @@ fn fusion(args: &Args) -> Result<u8, String> {
                     }
                     Err(blocked.to_string())
                 }
-                Ok((solid, others)) => {
+                Ok(fusion_core::Solids {
+                    solid,
+                    others,
+                    missing,
+                }) => {
                     let file = format!("{prefix}{name}.step");
                     let text = inventor_core::step::write(&solid, name);
                     std::fs::write(args.outdir.join(&file), &text)
@@ -2404,8 +2440,14 @@ fn fusion(args: &Args) -> Result<u8, String> {
                         for (id, why) in &others {
                             println!("{label}{name}: body {id} is no solid ({why})");
                         }
+                        for key in &missing {
+                            println!(
+                                "{label}{name}: body {key}: {}",
+                                fusion_core::NOT_IN_BLOB
+                            );
+                        }
                         println!(
-                            "{label}{name}: written to {file}: {solids} solids, {} faces, {} edges, {} other bodies left out, tolerance {tolerance_mm} mm",
+                            "{label}{name}: written to {file}: {solids} solids, {} faces, {} edges, {} other bodies of the blob left out, tolerance {tolerance_mm} mm",
                             solid.faces.len(),
                             solid.edges.len(),
                             solid.other_bodies,
@@ -2415,7 +2457,11 @@ fn fusion(args: &Args) -> Result<u8, String> {
                         solids,
                         faces,
                         tolerance_mm,
-                        left_out: others.iter().map(|(_, why)| why.to_string()).collect(),
+                        left_out: others
+                            .iter()
+                            .map(|(_, why)| why.to_string())
+                            .chain(missing.iter().map(|_| fusion_core::NOT_IN_BLOB.to_string()))
+                            .collect(),
                         stored,
                         unusable,
                     })
@@ -2449,6 +2495,9 @@ fn fusion(args: &Args) -> Result<u8, String> {
                 "design": design, "result": verdict.as_str(), "reasons": counted.reasons,
                 "solids": counted.solids, "others": counted.others,
                 "blobs_in_file": blobs.len(), "blobs": blobs_json,
+                "losses": losses.iter().map(|l| json!({
+                    "code": l.code, "count": l.count, "message": l.message,
+                })).collect::<Vec<_>>(),
             }));
         }
     }
@@ -2458,6 +2507,156 @@ fn fusion(args: &Args) -> Result<u8, String> {
             .map_err(|e| format!("{}: {e}", file.display()))?;
     }
     Ok(status)
+}
+
+/// `--structure`: the components, occurrences and losses of each design of a Fusion file, a
+/// line each, and as `structure.json` when a folder was given.
+fn fusion_structure(args: &Args, data: &[u8]) -> Result<u8, String> {
+    use fusion_core::structure::{self, Placed};
+    let shown = args.part.display();
+    let file = structure::of_file(data).map_err(|e| format!("{shown}: {e}"))?;
+    // the designs' bytes, in the same order: for the blobs of each
+    let designs = fusion_core::designs(data).map_err(|e| format!("{shown}: {e}"))?;
+    let several = file.designs.len() > 1;
+    let mut report = Vec::new();
+    for (number, (name, read)) in file.designs.iter().enumerate() {
+        let label = match several {
+            true => format!("{name}: "),
+            false => String::new(),
+        };
+        let root = file.root.as_deref() == Some(name.as_str());
+        let s = match read {
+            Ok(s) => s,
+            Err(why) => {
+                println!("{label}loss structure-unread: 1 ({why})");
+                report.push(json!({ "design": name, "root": root, "error": why.to_string() }));
+                continue;
+            }
+        };
+        // what the choice of the design's bodies says beside the structure
+        let blobs = match designs.get(number) {
+            Some((_, design)) => fusion_core::solid_blobs(design).map_err(|e| e.to_string())?,
+            None => Vec::new(),
+        };
+        let (chosen, more) = fusion_core::design_blobs(&blobs, Ok(s));
+        println!(
+            "{label}{}{}, stream version {}: {} components, {} occurrences",
+            s.folder,
+            if root { " (the file's root design)" } else { "" },
+            s.stream_version,
+            s.components.len(),
+            s.occurrences.len()
+        );
+        let quoted = |name: &Option<String>| match name {
+            Some(name) => format!(" {name:?}"),
+            None => String::new(),
+        };
+        let mut components = Vec::new();
+        for c in &s.components {
+            let mut lists = Vec::new();
+            let mut blobs_json = Vec::new();
+            for list in &c.blobs {
+                let picked = chosen.iter().find(|p| p.blob.name == list.name);
+                let design = picked.is_some() && c.body_blobs().any(|b| b.name == list.name);
+                let keys: Vec<String> = list.bodies.iter().map(|b| b.0.to_string()).collect();
+                let in_blob = picked.and_then(|p| fusion_core::body_identifiers(p.blob).ok());
+                lists.push(match keys.is_empty() {
+                    true => format!("{} no body listed", list.name),
+                    false => format!(
+                        "{} bodies {}{}",
+                        list.name,
+                        keys.join(", "),
+                        if design { " (the design's)" } else { "" }
+                    ),
+                });
+                blobs_json.push(json!({
+                    "name": list.name, "history": list.history, "design": design,
+                    "bodies": list.bodies.iter().map(|&(key, object)| json!({ "key": key, "object": object })).collect::<Vec<_>>(),
+                    "identifiers_in_blob": in_blob,
+                }));
+            }
+            let is_root = s.root() == Some(c.id);
+            println!(
+                "{label}component {}{}{}{}{}",
+                c.id,
+                quoted(&c.name),
+                if is_root { " (root)" } else { "" },
+                if lists.is_empty() { "" } else { ": " },
+                lists.join("; ")
+            );
+            components.push(json!({ "id": c.id, "name": c.name, "root": is_root, "blobs": blobs_json }));
+        }
+        let member = |key: u64| {
+            let other = s.others.iter().find(|o| o.key == key);
+            other.and_then(|o| o.member.clone())
+        };
+        let mut occurrences = Vec::new();
+        for o in &s.occurrences {
+            let identity = (0..4).all(|i| (0..4).all(|j| o.transform[i][j] == f64::from(i == j)));
+            let rows: Vec<String> = o.transform[..3]
+                .iter()
+                .map(|r| r.map(|v| format!("{v:?}")).join(" "))
+                .collect();
+            let (what, placed) = match &o.placed {
+                Placed::Component(id) => (format!("component {id}"), json!({ "component": id })),
+                Placed::Other { key, object, guid } => (
+                    format!(
+                        "object {object} of design {key:016x} ({guid}, {})",
+                        member(*key).unwrap_or_else(|| "not in the file".into())
+                    ),
+                    json!({ "design": { "key": format!("{key:016x}"), "object": object, "guid": guid, "member": member(*key) } }),
+                ),
+            };
+            println!(
+                "{label}occurrence {}{} of {what}, {}{}: {}",
+                o.id,
+                quoted(&o.name),
+                match o.parent {
+                    Some(parent) => format!("in component {parent}"),
+                    None => "root".into(),
+                },
+                if o.listed { "" } else { " (not in its list)" },
+                if identity { "identity".into() } else { rows.join(" / ") }
+            );
+            let mut entry = json!({ "id": o.id, "name": o.name });
+            entry.as_object_mut().expect("an object").extend(placed.as_object().expect("an object").clone());
+            entry["parent"] = json!(o.parent);
+            entry["listed"] = json!(o.listed);
+            entry["transform"] = json!(o.transform);
+            occurrences.push(entry);
+        }
+        for other in &s.others {
+            println!(
+                "{label}other design {:016x} {} {}: {}",
+                other.key,
+                other.guid,
+                other.urn,
+                other.member.as_deref().unwrap_or("not in the file")
+            );
+        }
+        let losses: Vec<&structure::Loss> = s.losses.iter().chain(&more).collect();
+        for loss in &losses {
+            println!("{label}loss {}: {} ({})", loss.code, loss.count, loss.message);
+        }
+        report.push(json!({
+            "design": name, "root": root, "folder": s.folder, "stream_version": s.stream_version,
+            "components": components, "occurrences": occurrences,
+            "others": s.others.iter().map(|o| json!({
+                "key": format!("{:016x}", o.key), "guid": o.guid, "urn": o.urn, "member": o.member,
+            })).collect::<Vec<_>>(),
+            "losses": losses.iter().map(|l| json!({
+                "code": l.code, "count": l.count, "message": l.message,
+            })).collect::<Vec<_>>(),
+        }));
+    }
+    if args.outdir_given {
+        std::fs::create_dir_all(&args.outdir)
+            .map_err(|e| format!("{}: {e}", args.outdir.display()))?;
+        let out = args.outdir.join("structure.json");
+        std::fs::write(&out, pretty(&json!({ "designs": report })))
+            .map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+    Ok(0)
 }
 
 fn run(args: &Args) -> Result<u8, String> {
