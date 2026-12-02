@@ -4,8 +4,9 @@ What this project knows about Autodesk Fusion design files (`.f3d`, and `.f3z`, 
 publish for designs made of several), stated as facts about the bytes found by studying sample
 files. `crates/fusion-core` is written from this document and `MAPPING.md`, and from nothing else.
 
-Studied so far: two files, by their bytes only. `crates/fusion-core` reads the archive and the
-solid blobs; nothing is imported yet.
+Studied so far: two files in detail, and every file of the corpus at the level of the archive
+and of the tags of its solid blobs ("The corpus at a glance"). `crates/fusion-core` reads the
+archive and the solid blobs; nothing is imported yet.
 
 ## Sample files
 
@@ -16,7 +17,51 @@ solid blobs; nothing is imported yet.
 
 Both are corpus files (`corpus/fusion/README.md`): `Lego.f3d` from `seanvelasco/fusion`,
 `quadruped-v1-urdf-source.f3d` from `danielzhang122/quadruped-robot` (folder `cad/`), under
-`corpus/fusion/files/github/`. The rest of the corpus is not studied yet.
+`corpus/fusion/files/github/`.
+
+## The corpus at a glance
+
+All 723 files of the corpus (611 `.f3d`, 112 `.f3z`) walked on 2026-12-02 with a script like
+`tools/fusion_solids.py` (archive members; each `.smb`/`.smbh` by its tags up to the end marker).
+
+- **Not designs:** 32 files are macOS resource forks (`._NAME.f3d`, most under `__MACOSX/`), as
+  in the Inventor corpus. One `.f3z` (`OpenEarable ExG Earpiece.f3z`, 67 MB) starts as a ZIP but
+  has no end record where one is looked for (cut off, or a ZIP64 archive: not examined).
+- **A `.f3z` is a ZIP of designs:** its members are `.f3d` files named by a GUID (2 to 11 in
+  most, 1801 in all 111), `.json` files, a `RedirectionsStream.dat`, and no solid blobs of its
+  own. A few hold a further `.zip` or an `.f2d`. With them the corpus holds 2491 designs.
+- **Archive members** are stored and deflated (1261 designs), stored and Zstandard (1121) or
+  all deflated (109).
+- **Solid blobs:** 32609, of which 32579 end exactly at their end marker with no tag outside
+  Inventor's table (seen: `04 06 07 08 0A 0B 0C 0D 0E 0F 10 11 13 14 15 17`). The other 30
+  stop at a tag byte `09`, which Inventor's table does not have (`docs/inventor/FORMAT.md`
+  knows one store of 2019 with it); not examined. First file: `Reciprocating Motion.f3d`.
+- **The width follows the platform that wrote the blob**, not the release: every blob whose
+  second text ends in `NT` is narrow (27853), every one ending in `OSX` is wide (4691), and
+  35 old ones (version 22100, platform `Unknown`) are wide. Both widths occur in every version
+  from 22300 to 23200.
+- **Versions** 22100 to 23200. 23200 (7577 narrow, 747 wide blobs) is beyond what Inventor's
+  reader was worked out on (`autodesk_core::layouts`, up to 23100).
+- **The first text** is `Autodesk Neutron` in every blob; the two tolerances 1e-6 and 1e-10.
+- **`.smb` against `.smbh`:** all 20303 `.smb` have 10 as the first f64, no history, and 2, 4
+  or 6 as the fourth header number; all 12276 `.smbh` hold a history and have 3, 5 or 7 there.
+  The first f64 of a `.smbh` is a multiple of 10 from 0 to 230 (50 most often) and the same in
+  every `.smbh` of a design (1820 of 1821 designs): a number of the design, not a unit.
+- **Designs and blobs:** 1825 designs hold both kinds, 503 only `.smb`, 162 no blob at all,
+  1 only `.smbh`. Blobs also lie in folders other than `FusionAssetName[Active]`:
+  `FusionAssetName`, `AggregationAsset`, `MfgWorkingModel`.
+- **Design streams:** the folder with `MetaStream.dat` and `BulkStream.dat` is `Design1` in
+  most designs, else `FusionDesignSegmentType1`, often with `FusionACTSegmentType1` and
+  `FusionBrowserSegmentType1`; `Animation…`, `SimCase…`, `SimStudies…`, `SimModel…` and `CAM…`
+  segments, `Toolpath` and `Simulation Model` folders occur in designs that use those workspaces.
+- **Record names:** 112. Beyond those of the two files studied: `t_spl_sur` (T-spline, with
+  `t_spl_subtrans_object`), `loft_spl_sur`, `cl_loft_spl_sur`, `sweep_sur`, `rot_spl_sur`,
+  `sum_spl_sur`, `off_spl_sur`, `ortho_spl_sur`, `defm_spl_sur`, `sss_blend_spl_sur`,
+  `srf_srf_v_bl_spl_sur`, `helix_spl_circ`, `helix_spl_line`, `helix_int_cur`, `proj_int_cur`,
+  `surf_int_cur`, `spring_int_cur`, `sss_int_cur`, `offset_int_cur`, `off_surf_int_cur`,
+  `defm_int_cur`, `degenerate_curve`, `wire`, and attributes (`NMx_…-NamingMatching-attrib`,
+  `rgb_color-st-attrib`, `name_attrib-gen-attrib` kinds, `DXID-attrib`). Which of them the
+  shared reader carries over is not measured.
 
 ## 1. The container
 
@@ -41,18 +86,18 @@ Each `.smb` and `.smbh` member is the tagged stream Inventor keeps in `PmBRepSeg
 (`autodesk_core::brep`). What differs:
 
 - No bytes in front: the member starts with the text.
-- **Two widths.** The blobs of `Lego.f3d` (2024, written on macOS) start with
-  `ASM BinaryFile8`: the four numbers after the text and the tags `04` (integer), `0C`
-  (reference) and `15` (enumeration) carry 8 bytes. The blobs of the 2026 file (written on
-  Windows) start with `ASM BinaryFile4` and are as wide as Inventor's (4 bytes). Whether the
-  width follows the release or the platform is not known (one file each). The reader rewrites
-  a wide stream into the narrow form first (`brep::narrowed`).
+- **Two widths.** A blob written on macOS (`Lego.f3d`) starts with `ASM BinaryFile8`: the four
+  numbers after the text and the tags `04` (integer), `0C` (reference) and `15` (enumeration)
+  carry 8 bytes. A blob written on Windows (the 2026 file) starts with `ASM BinaryFile4` and
+  is as wide as Inventor's (4 bytes). The reader rewrites a wide stream into the narrow form
+  first (`brep::narrowed`).
 - The four numbers: the version (23000 in the 2024 file, 23100 in the 2026 one, the numbers
   Inventor uses), 0, a count, and 2 in every `.smb`, 3 in every `.smbh`.
 - The first text is `Autodesk Neutron` (Inventor: `Inventor`).
 - The three f64 after the texts are 10, 1e-6, 1e-10 in every `.smb`. In a `.smbh` the first
-  is 40 (`Lego.f3d`) or 60 (the 2026 file), not 10. In Inventor it is the millimetres per
-  unit; what 40 and 60 mean is not known, so the reader refuses a `.smbh` (`unit scale 40`).
+  is a multiple of 10 that all `.smbh` of a design share (40 in `Lego.f3d`, 60 in the 2026
+  file), so it is not the millimetres per unit it is in Inventor and in a `.smb`. What it
+  counts is not known; the reader still refuses a `.smbh` for it (`unit scale 40`).
 - A `.smb` holds the current model alone: `End-of-ASM-data` follows its records, with no
   history marker (`brep::Parsed::of_model`). Every `.smbh` holds a `history_stream` record
   (15 of 15 in the two files, no `.smb`).
@@ -100,9 +145,12 @@ So the timeline, sketches and parameters need a reader of their own; nothing of 
 ## Open questions, in the order to answer them
 
 1. Which bodies of which blob are the design as the user sees it, and what the first f64 of
-   a `.smbh` means (section 2).
+   a `.smbh` counts (section 2).
+1a. The tag `09` (30 blobs), and which of the record names the shared reader does not carry
+   over, counted over the corpus (needs a run of the reader, not of the tags alone).
 2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
    Inventor's `seitenteil`).
 3. How components, occurrences and joints are stored; a Fusion design holds parts and
-   assembly in one file. What a `.f3z` adds to a `.f3d` (no sample yet).
+   assembly in one file. How the designs of a `.f3z` refer to each other (its `.json` members
+   and `RedirectionsStream.dat`).
 4. Where the timeline, the sketches and the parameters are in the design streams.
