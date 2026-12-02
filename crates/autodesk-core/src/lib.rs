@@ -11,6 +11,7 @@ pub mod curve;
 pub mod geom;
 pub mod helix;
 pub mod layouts;
+pub mod measure;
 pub mod step;
 pub mod winding;
 

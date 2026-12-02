@@ -31,6 +31,7 @@ name = "autodesk-core"
 version = "0.2.4"
 dependencies = [
  "inventor-core",
+ "serde_json",
 ]
 
 [[package]]
