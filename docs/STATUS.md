@@ -34,7 +34,7 @@ the solids that assembly features changed, the weld beads, the assembly's own wo
 The milestone "Fusion designs (.f3d, .f3z)" of `docs/roadmap.json` comes first (owner,
 2026-12-02): the tools take a system, the Fusion corpus, which bodies are the design.
 
-After it the milestone "Parts: history that matches": the histories that differ.
+After it the milestone "Inventor parts: history that matches": the histories that differ.
 Of the parts that differ where a hole is the first feature to depart from the stored history
 (62 in run 64), 49 still differ: a centre inside the material (SolidCraft's through hole then
 drills the whole body, both ways), counterbores, countersinks and drill points over the air

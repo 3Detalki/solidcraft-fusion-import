@@ -227,7 +227,8 @@ def all_assemblies(runs):
 def render(runs):
     out = ["<!-- Written by tools/record_run.py from docs/results.json; do not edit by hand. -->\n",
            "# Test results\n\n",
-           "How the importer does on the test corpus, measured after every full run.\n"]
+           "How the importer does on the test corpus of Inventor files, measured after every full run. Fusion\n"
+           "designs have no run yet: their solids are read, and nothing opens.\n"]
     if runs:
         r = runs[-1]
         n = r["parts"]
@@ -287,32 +288,35 @@ ASSEMBLY_GROUPS = [("good", "Exact", ["exact"]), ("solid", "Incomplete (parts le
 # The legend: one line for both bars.
 LEGEND = {"good": "Opens correctly", "solid": "Exact solid without history", "bad": "Not yet"}
 LEGEND_WITH_ASSEMBLIES = {"solid": "Exact solid without history, or parts left out"}
+# The systems no run measures yet: a row with no bar (title, its files, where it stands).
+NOT_MEASURED = [("Fusion designs", ".f3d and .f3z files", "In work: the solids are read, designs do not open yet")]
 
 
 def chart(r, a=None):
     """The picture of run `r`; with `a` (the latest run that measured the assemblies) a second bar
     for them below the parts'."""
     W, PAD, GAP, ROW, BAR_H = 760, 24, 2, 54, 26
-    BAR_X = 260
-    rows = [("Parts", f"{r['parts']:,} .ipt files", "parts", r["parts"],
+    BAR_X = 296
+    rows = [("Inventor parts", f"{r['parts']:,} .ipt files", "parts", r["parts"],
              [(k, name, sum(r.get(v, 0) for v in verdicts)) for k, name, verdicts, *_ in GROUPS])]
     if a:
         b = a["assemblies"]
-        rows.append(("Assemblies", f"{b['assemblies']:,} .iam files", "assemblies", b["assemblies"],
+        rows.append(("Inventor assemblies", f"{b['assemblies']:,} .iam files", "assemblies", b["assemblies"],
                      [(k, name, sum(b.get(v, 0) for v in verdicts)) for k, name, verdicts in ASSEMBLY_GROUPS]))
     rows = [(t, sub, unit, n, [s for s in segs if s[2]]) for t, sub, unit, n, segs in rows]
     used = [g for g in GROUPS if any(s[0] == g[0] for *_, segs in rows for s in segs)]
     var = lambda i: "".join(f"--{g[0]}:{g[3 + i]};--{g[0]}-t:{g[5 + i]};" for g in used)
     good = lambda segs: segs[0][2] if segs and segs[0][0] == "good" else 0
     day = lambda x: datetime.date.fromisoformat(x["date"]).strftime("%-d %B %Y")
-    label = f"Test run {r['run']}: {good(rows[0][4])} of {r['parts']} parts open correctly"
+    label = f"Test run {r['run']}: {good(rows[0][4])} of {r['parts']} Inventor parts open correctly"
     when = f"test run {r['run']}, {day(r)}"
     if a:
         label += f"; assemblies, counted apart: {good(rows[1][4])} of {rows[1][3]} exact (run {a['run']})"
         if a["run"] != r["run"]:
             when += f" · assemblies: test run {a['run']}, {day(a)}"
+    label += "".join(f"; {title}: not measured yet" for title, _sub, _where in NOT_MEASURED)
     top, head = 36, 76          # the title's baseline; the rows start below the header's rule
-    H = head + ROW * len(rows) + 30
+    H = head + ROW * (len(rows) + len(NOT_MEASURED)) + 30
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
            f'role="img" aria-label="{label}">',
            "<style>",
@@ -343,6 +347,14 @@ def chart(r, a=None):
                 out.append(f'<text x="{x + 8:.1f}" y="{y + 17.5}" font-size="12" font-weight="600" '
                            f'style="fill:var(--{k}-t)">{share}</text>')
             x += w + GAP
+        y += ROW
+    for title, sub, where in NOT_MEASURED:
+        out += [f'<text x="{PAD}" y="{y + 12}" font-size="15" font-weight="600">{title}</text>',
+                f'<text x="{PAD}" y="{y + 30}" class="s">{sub}</text>',
+                f'<text x="{BAR_X - 16}" y="{y + 25}" font-size="30" font-weight="600" text-anchor="end" style="fill:var(--ink2)">–</text>',
+                f'<rect x="{BAR_X + .5}" y="{y + .5}" width="{W - PAD - BAR_X - 1}" height="{BAR_H - 1}" rx="4" fill="none" '
+                f'stroke="var(--ink2)" stroke-opacity=".45" stroke-dasharray="4 4"/>',
+                f'<text x="{BAR_X + 10}" y="{y + 17.5}" class="s">{where}</text>']
         y += ROW
     names = dict(LEGEND, **(LEGEND_WITH_ASSEMBLIES if a else {}))
     lx, ly = PAD, y + 8         # the legend flows: each entry takes the room its text needs

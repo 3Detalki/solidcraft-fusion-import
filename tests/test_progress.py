@@ -58,6 +58,9 @@ class Progress(unittest.TestCase):
     def test_page(self):
         text = self.page()
         self.assertIn('70.0 %', text)                          # correct, 14 of 20
+        self.assertIn('<h1>Autodesk import</h1>', text)        # one page for every system
+        self.assertIn('Fusion designs', text)                  # no run yet: a tile without a share
+        self.assertIn('not measured by a run yet', text)
         self.assertIn('14 of 20 parts', text)
         self.assertIn('45.0 %', text)                          # the plugin gives the history
         self.assertIn('holes &amp; &lt;slots&gt;', text)
@@ -163,7 +166,7 @@ class Kinds(unittest.TestCase):
         text = self.page()
         self.assertIn('No run has measured the assemblies yet', text)
         self.assertNotIn('exact, every part in place', text)
-        self.assertIn('<h2>Parts (.ipt)</h2><p class="big">70.0 %</p><p class="what">open correctly: 14 of 20 parts', text)
+        self.assertIn('<h2>Inventor parts (.ipt)</h2><p class="big">70.0 %</p><p class="what">open correctly: 14 of 20 parts', text)
 
     def test_a_first_check_in_a_folder_of_its_own(self):
         os.remove(os.path.join(self.tmp.name, 'check-report.prev.json'))      # no run before to compare with

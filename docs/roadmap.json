@@ -4,8 +4,8 @@
   "readme_link": "Every milestone with its steps: [detailed roadmap]{link}.",
   "milestones": [
     {
-      "title": "Parts import",
-      "short": "Parts",
+      "title": "Inventor: parts import",
+      "short": "Inventor parts",
       "goal": "Every .ipt part opens with exact geometry and as much editable history as possible. Closed 22 November; what was deferred comes back in the later parts milestones.",
       "note": null,
       "steps": [
@@ -56,8 +56,8 @@
       ]
     },
     {
-      "title": "Assemblies import",
-      "short": "Assemblies",
+      "title": "Inventor: assemblies import",
+      "short": "Inventor assemblies",
       "goal": "Assemblies with their parts in place, then the constraints between them. Closed 27 November with run 56; the rest comes back in a later assemblies milestone.",
       "note": null,
       "steps": [
@@ -141,7 +141,7 @@
     },
     {
       "title": "Fusion designs (.f3d, .f3z)",
-      "short": "Fusion",
+      "short": "Fusion designs",
       "goal": "Autodesk Fusion as the second system beside Inventor: a design opens as its exact solids first, then with its timeline as editable history.",
       "note": null,
       "steps": [
@@ -172,8 +172,8 @@
       ]
     },
     {
-      "title": "Parts: history that matches",
-      "short": "Parts: more exact history",
+      "title": "Inventor parts: history that matches",
+      "short": "Inventor parts: more exact history",
       "goal": "Parts that open as the exact solid today because their history differs from it get their history: the stored-solid gaps and the history that differs.",
       "note": null,
       "steps": [
@@ -208,8 +208,8 @@
       ]
     },
     {
-      "title": "Parts: more feature kinds",
-      "short": "Parts: more features",
+      "title": "Inventor parts: more feature kinds",
+      "short": "Inventor parts: more features",
       "goal": "Features deferred from the parts import; until then such parts open as the exact solid.",
       "note": null,
       "steps": [
@@ -228,8 +228,8 @@
       ]
     },
     {
-      "title": "Assemblies: linked parts and assembly features",
-      "short": "Assemblies: linked parts",
+      "title": "Inventor assemblies: linked parts and assembly features",
+      "short": "Inventor assemblies: linked parts",
       "goal": "Assemblies as in Inventor: each part its own file that the assembly links to, and the features made in an assembly editable.",
       "note": "Linked parts in the plugin wait for SolidCraft: an imported design reads a relative link path against the program's folder, not the opened file's.",
       "steps": [
@@ -244,8 +244,8 @@
       ]
     },
     {
-      "title": "Drawings (.idw, .dwg)",
-      "short": "Drawings",
+      "title": "Inventor drawings (.idw, .dwg)",
+      "short": "Inventor drawings",
       "goal": "Sheets, views, dimensions and annotations in SolidCraft's drawing workspace.",
       "note": null,
       "steps": [

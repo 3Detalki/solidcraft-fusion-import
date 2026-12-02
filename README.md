@@ -12,9 +12,12 @@
 
 ## What it does
 
-- **Parts (`.ipt`)** open with their parameters, sketches and features, ready to edit.
-- **Assemblies (`.iam`)** open with every part in its place.
-- **Never a wrong model.** Every Inventor file stores its finished solid. The plugin checks its
+- **Inventor parts (`.ipt`)** open with their parameters, sketches and features, ready to edit.
+- **Inventor assemblies (`.iam`)** open with every part in its place.
+- **Fusion designs (`.f3d`, `.f3z`)** are in work: their solids are read, and they do not open
+  yet.
+- **Never a wrong model.** Every Inventor file stores its finished solid (a Fusion design does
+  too). The plugin checks its
   rebuilt history against that solid; when the two differ, you get the exact solid (with the
   parameters and sketches) instead.
 - **Nothing lost in silence.** An import report lists whatever could not be carried over.
@@ -31,11 +34,12 @@ supported: [user guide](docs/GUIDE.md).
 
 ## How well it works
 
-Every change is measured on more than 25,000 real Inventor files. The latest run
+Every change is measured on more than 25,000 real Inventor files. Fusion designs get a
+measurement of their own, on real designs, before they open. The latest run
 ([all runs](docs/RESULTS.md)):
 
 <p align="center">
-  <img src="docs/img/status.svg" alt="Latest test run: share of real Inventor parts and assemblies that open correctly" width="760">
+  <img src="docs/img/status.svg" alt="Latest test run: share of real Inventor parts and assemblies that open correctly; Fusion designs are not measured yet" width="760">
 </p>
 
 Against other Inventor readers: over 3× more parts open with editable history than with the next
@@ -49,7 +53,7 @@ best, and 99.5 % with the exact shape.
 
 <!-- roadmap: written by tools/progress.py from docs/roadmap.json -->
 <p align="center">
-  <a href="docs/ROADMAP.md"><img src="docs/img/roadmap.svg" alt="Roadmap: 1 Parts: done; 2 Assemblies: done; 3 Release pipeline: done; 4 Fusion: 2 of 6 steps; 5 Parts: more exact history: 2 of 7 steps; 6 Parts: more features: next; 7 Assemblies: linked parts: later; 8 Drawings: later" width="760"></a>
+  <a href="docs/ROADMAP.md"><img src="docs/img/roadmap.svg" alt="Roadmap: 1 Inventor parts: done; 2 Inventor assemblies: done; 3 Release pipeline: done; 4 Fusion designs: 2 of 6 steps; 5 Inventor parts: more exact history: 2 of 7 steps; 6 Inventor parts: more features: next; 7 Inventor assemblies: linked parts: later; 8 Inventor drawings: later" width="760"></a>
 </p>
 
 Every milestone with its steps: [detailed roadmap](docs/ROADMAP.md).
@@ -70,10 +74,11 @@ what to fix next.
 
 ## How it is made
 
-Inventor's file format is closed and undocumented. This project decodes it from the bytes of
-sample files, with no Inventor installation and no Autodesk code or SDK. Autonomous AI agents
-study the files, write down what they find in a [format description](docs/inventor/FORMAT.md), and build
-the importer from it.
+The file formats of Inventor and Fusion are closed and undocumented. This project decodes them
+from the bytes of sample files, with no Autodesk software installed and no Autodesk code or SDK.
+Autonomous AI agents study the files, write down what they find in a format description
+([Inventor](docs/inventor/FORMAT.md), [Fusion](docs/fusion/FORMAT.md)), and build the importer
+from it.
 
 ## More
 
@@ -85,4 +90,4 @@ documents in `docs/`: [CC-BY-4.0](docs/LICENSE.md). The test parts in `tests/fix
 NIST's, in the public domain ([details](tests/fixtures/nist/README.md)). Copyright (c) 2026
 Patrick Demichiel.
 
-Not affiliated with or endorsed by Autodesk. Autodesk and Inventor are trademarks of Autodesk, Inc.
+Not affiliated with or endorsed by Autodesk. Autodesk, Inventor and Fusion are trademarks of Autodesk, Inc.

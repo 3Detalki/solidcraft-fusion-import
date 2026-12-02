@@ -8,7 +8,7 @@ Each milestone is usable when it is done, and they come in this order.
 
 Last changed 2 December 2026.
 
-## 1. Parts import
+## 1. Inventor: parts import
 
 **Done**, 11 of 11 steps done.
 
@@ -26,7 +26,7 @@ Every .ipt part opens with exact geometry and as much editable history as possib
 - ✅ The part as one component; iProperties as its properties (material, free properties)
 - ✅ Check: the cache ignores properties, retry of timed-out parts only
 
-## 2. Assemblies import
+## 2. Inventor: assemblies import
 
 **Done**, 6 of 6 steps done.
 
@@ -70,7 +70,7 @@ Autodesk Fusion as the second system beside Inventor: a design opens as its exac
 - ⬜ Fusion designs open as exact solids through the plugin and autodesk2sc
 - ⬜ The timeline as feature history, checked against the stored solid
 
-## 5. Parts: history that matches
+## 5. Inventor parts: history that matches
 
 **In progress**, 2 of 7 steps done.
 
@@ -84,7 +84,7 @@ Parts that open as the exact solid today because their history differs from it g
 - ⬜ Small leftovers: the solid the thin-face guard holds back, the closed-spline trade, the part near the time limit
 - ⬜ Stored solid: a transform on the body, a body outside the stream, the remaining spline surface kinds
 
-## 6. Parts: more feature kinds
+## 6. Inventor parts: more feature kinds
 
 **Not started**, 0 of 3 steps done.
 
@@ -94,7 +94,7 @@ Features deferred from the parts import; until then such parts open as the exact
 - ⬜ Surface features
 - ⬜ Emboss, coil, sweep kinds, face draft, rib, the rest of loft and split
 
-## 7. Assemblies: linked parts and assembly features
+## 7. Inventor assemblies: linked parts and assembly features
 
 **Not started**, 0 of 2 steps done.
 
@@ -105,7 +105,7 @@ Assemblies as in Inventor: each part its own file that the assembly links to, an
 
 > Linked parts in the plugin wait for SolidCraft: an imported design reads a relative link path against the program's folder, not the opened file's.
 
-## 8. Drawings (.idw, .dwg)
+## 8. Inventor drawings (.idw, .dwg)
 
 **Not started**, 0 of 5 steps done.
 

@@ -527,7 +527,7 @@ def headline(runs):
     facts = [('Run', f'{last["run"]} <span class="dim">· {last["date"]}</span>'), ('Exact', share(last.get('exact', 0), n))]
     if 'plugin' in last:
         facts.append(('Plugin gives the history', share(last['plugin']['history'], n)))
-    return kpi(KIND['parts']['title'], share(c, n), f'open correctly: {c:,} of {n:,} parts', segs, n, 'parts', facts)
+    return kpi('Inventor ' + KIND['parts']['title'].lower(), share(c, n), f'open correctly: {c:,} of {n:,} parts', segs, n, 'parts', facts)
 
 
 def assemblies_headline(runs):
@@ -535,7 +535,7 @@ def assemblies_headline(runs):
     from the parts' (a placeholder before the first such run)."""
     last = next((r for r in reversed(runs) if 'assemblies' in r), None)
     if not last:
-        return (f'<section class="kpi empty"><h2>{e(KIND["assemblies"]["title"])}</h2><p class="big">–</p>'
+        return (f'<section class="kpi empty"><h2>{e("Inventor " + KIND["assemblies"]["title"].lower())}</h2><p class="big">–</p>'
                 '<p class="what">not measured by a recorded run yet</p></section>')
     b = last['assemblies']; n = b['assemblies']
     segs = [(label, var, b.get(k, 0)) for k, label, var in ASSEMBLY_SEGMENTS if b.get(k, 0)]
@@ -544,8 +544,31 @@ def assemblies_headline(runs):
              ('Occurrences placed', f'{o["placed"]:,} <span class="dim">of {o["read"]:,}</span>')]
     if 'plugin' in b:
         facts.append(('Plugin exact', share(b['plugin']['exact'], n)))
-    return kpi(KIND['assemblies']['title'], share(b['exact'], n), f'exact, every part in place: {b["exact"]:,} of {n:,} assemblies, run {last["run"]}',
+    return kpi('Inventor ' + KIND['assemblies']['title'].lower(), share(b['exact'], n), f'exact, every part in place: {b["exact"]:,} of {n:,} assemblies, run {last["run"]}',
                segs, n, 'assemblies', facts)
+
+
+FUSION_FILES = os.path.join(ROOT, 'corpus', 'fusion', 'files')
+
+
+def fusion_headline(rm, files=FUSION_FILES):
+    """The tile of the system no run measures yet (record_run.NOT_MEASURED): where its milestone
+    of the roadmap stands, its next step and the designs of its corpus on this machine."""
+    title, sub, where = record_run.NOT_MEASURED[0]
+    facts = []
+    ms = next((m for m in rm['milestones'] if m['title'].startswith('Fusion')), None) if isinstance(rm, dict) else None
+    if ms:
+        steps = ms['steps']
+        facts.append(('Roadmap', f'{sum(s["state"] == "done" for s in steps)} <span class="dim">of {len(steps)} steps done</span>'))
+        todo = next((s['text'] for s in steps if s['state'] != 'done'), None)
+        if todo:
+            facts.append(('Now', e(todo)))
+    n = sum(f.lower().endswith(('.f3d', '.f3z')) and not f.startswith('._') for _d, _s, fs in os.walk(files) for f in fs)
+    if n:
+        facts.append(('Corpus', f'{n:,} <span class="dim">files</span>'))
+    dl = ''.join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in facts)
+    return (f'<section class="kpi empty wide"><h2>{e(title)} <span class="dim">({e(sub)})</span></h2><p class="big">–</p>'
+            f'<p class="what">not measured by a run yet. {e(where)}.</p><dl class="facts">{dl}</dl></section>')
 
 
 def status(run, now):
@@ -824,7 +847,7 @@ main:not(:has(.tab:target)) nav a[href="#overview"]{background:var(--raise);colo
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px}.kpis section{margin-top:14px}
 @media (max-width:760px){.kpis{grid-template-columns:1fr}}
 .kpi .big{font-size:3rem;font-weight:700;line-height:1;margin:14px 0 4px;color:var(--exact);letter-spacing:-.03em}
-.kpi.empty .big{color:var(--faint)}
+.kpi.empty .big{color:var(--faint)}.kpi.wide{grid-column:1/-1}
 .kpi .what{color:var(--dim);font-size:.82rem}
 .bar{display:flex;gap:2px;height:8px;margin:14px 0 12px;border-radius:99px;overflow:hidden}.bar span{background:var(--c)}
 .legend{list-style:none;margin:0;padding:0;font-size:.8rem;display:grid;grid-template-columns:1fr 1fr;gap:3px 18px}
@@ -915,14 +938,14 @@ def page(runs, rm, run, commits, now):
     cards = ''.join(run_card(s, now, whole) for s in run.values())
     lists = ''.join(parts_card(s) for s in run.values())
     log = ''.join(commit_row(c) for c in commits) or '<li class="dim">none yet</li>'
-    kpis = (f'<div class="kpis">{headline(runs)}{assemblies_headline(runs)}</div>' if runs
+    kpis = (f'<div class="kpis">{headline(runs)}{assemblies_headline(runs)}{fusion_headline(rm)}</div>' if runs
             else '<section><p class="dim">No corpus run recorded yet.</p></section>')
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><noscript><meta http-equiv="refresh" content="{REFRESH}"></noscript>
-{FAVICON}<title>Inventor import progress</title><style>{CSS}{COPY_CSS}</style></head>
+{FAVICON}<title>Autodesk import progress</title><style>{CSS}{COPY_CSS}</style></head>
 <body><div id="tick" style="--t:{REFRESH}s"></div><div id="toast" role="status"><i></i>Updated {now:%H:%M:%S}</div><main>
-<div class="top"><div><h1>Inventor import</h1><p class="sub">progress · written {now:%H:%M:%S} · reloads every {REFRESH} s</p></div>{status(run, now)}</div>
+<div class="top"><div><h1>Autodesk import</h1><p class="sub">progress · written {now:%H:%M:%S} · reloads every {REFRESH} s</p></div>{status(run, now)}</div>
 <nav><a href="#overview">Overview</a><a href="#parts">Parts</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a>
 <a class="ext" href="check-report.html">All parts ↗</a></nav>
 <div class="tab" id="overview">
@@ -934,7 +957,7 @@ def page(runs, rm, run, commits, now):
 <div class="tab" id="parts">{lists or '<section><p class="dim">No corpus check yet.</p></section>'}</div>
 <div class="tab" id="roadmap">{roadmap_card(rm)}</div>
 <div class="tab" id="runs">{runs_card(runs) if runs else '<section><p class="dim">No run recorded yet.</p></section>'}</div>
-<footer>Correct = exact + within tolerance + import only + no solid in the file, measured against the solid stored in
+<footer>Inventor: correct = exact + within tolerance + import only + no solid in the file, measured against the solid stored in
 each file. Assemblies are counted apart: exact = every occurrence placed, each body where its part and placement put it.
 Written {now:%Y-%m-%d %H:%M:%S} by tools/progress.py; reloads every {REFRESH} s, keeping the open tab.</footer>
 </main><script>{COPY_JS}{RUNS_JS}{FOLD_JS}{RELOAD_JS.replace('REFRESH', str(REFRESH))}</script></body></html>
