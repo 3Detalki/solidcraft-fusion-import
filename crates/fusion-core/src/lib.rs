@@ -4,6 +4,7 @@
 //! ([`design_blobs`]) and their closed bodies ([`solid_of`]) with the reader Inventor's
 //! stored solid shares (`autodesk_core::brep`). Nothing is imported yet ([`NOT_YET`]).
 
+pub mod check;
 pub mod zip;
 
 use autodesk_core::brep::{self, Blocked, Solid};

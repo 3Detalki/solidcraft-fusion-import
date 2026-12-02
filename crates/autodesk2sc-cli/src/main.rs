@@ -30,6 +30,20 @@ const USAGE: &str =
        autodesk2sc assembly.iam [-o OUTDIR] [--no-run | --check-only [--check-also FILE] [--refused FILE]] [--root DIR] [--cache DIR]
        autodesk2sc assembly.iam --as-plugin [--exact-only | --keep-history] [-o OUTDIR] [--cache DIR]
        autodesk2sc plan.json --plan [-o OUTDIR] [--no-run | --check-only | --as-plugin [--exact-only | --keep-history]]
+       autodesk2sc design.f3d|.f3z --emit step | --check [-o OUTDIR] [--cache DIR]
+       autodesk2sc designs.f3z --designs [-o OUTDIR]
+
+  design.f3d, design.f3z  a Fusion file is not imported yet. --emit step writes, for each
+              design in it, the closed bodies of each solid blob that holds the design's
+              bodies as NAME.step (N.NAME.step for design N of a file of several) and says
+              what was left out. --check has SolidCraft measure each of them too and writes
+              fusion.report.json: each design's verdict (SOLIDS: every solid body carried
+              over and read by SolidCraft as written; INCOMPLETE: solid bodies left out;
+              NO REFERENCE: SolidCraft does not read a blob's solids as written, or a blob
+              cannot be read; NO SOLID: the design holds no solid body), its reasons and
+              its blobs (docs/fusion/MAPPING.md \"Checking a design\"). --designs writes
+              each design of the file as a file of its own, N.f3d, and their names in the
+              file as designs.json (tools/check_fusion.py unpacks a .f3z once that way)
 
   --references for an assembly: print as JSON the files it refers to (sub-assemblies followed
               down) and where they were found. --reach project
@@ -156,6 +170,8 @@ struct Args {
     constraints: bool,
     features: bool,
     check: bool,
+    /// For a Fusion file: its designs are written out as files of their own (`--designs`).
+    designs: bool,
     plugin_reach: bool,
     root: Option<PathBuf>,
     /// The plugin's file-properties options given with `--option KEY=VALUE`.
@@ -194,6 +210,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
         constraints: false,
         features: false,
         check: false,
+        designs: false,
         plugin_reach: false,
         root: None,
         properties: Default::default(),
@@ -271,6 +288,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
                     }
                 }
             }
+            "--designs" => out.designs = true,
             "--year" => {
                 out.year = Some(
                     value("a year")?
@@ -297,8 +315,16 @@ fn parse(args: &[String]) -> Result<Args, String> {
     if out.references && out.occurrences {
         return Err("--references or --occurrences, not both".into());
     }
-    if out.check && !out.occurrences && !out.constraints && !out.features {
-        return Err("--check goes with --occurrences, --constraints or --features".into());
+    let fusion = autodesk_core::System::of_file_name(&out.part.to_string_lossy())
+        == Some(fusion_core::SYSTEM);
+    if out.designs && !fusion {
+        return Err("--designs goes with a Fusion file".into());
+    }
+    if out.check && !out.occurrences && !out.constraints && !out.features && !fusion {
+        return Err(
+            "--check goes with --occurrences, --constraints or --features, or with a Fusion file"
+                .into(),
+        );
     }
     if out.features
         && (out.references
@@ -2285,18 +2311,40 @@ fn properties(args: &Args) -> Result<inventor_core::iprops::Options, String> {
     Ok(options.with_file(&name, read))
 }
 
-/// A Fusion design: with `--emit step` every body of each of its solid blobs as STEP, one
-/// file for each blob (for measuring the shared solid reader on them; which bodies are the
-/// design is not known yet). Nothing else is imported.
+/// A Fusion file (`.f3d`, `.f3z`): the solids of each of its designs, from the blobs that hold
+/// the design's bodies (`fusion_core::design_blobs`), one STEP file for each blob. With
+/// `--emit step` they are written and counted; with `--check` SolidCraft measures each STEP
+/// too, each design gets its verdict (`fusion_core::check::verdict`) and `fusion.report.json`
+/// holds them all. Nothing is imported.
 fn fusion(args: &Args) -> Result<u8, String> {
+    use fusion_core::check::{self, BlobCheck, Carried};
     let shown = args.part.display();
-    if args.emit != Emit::Step {
+    if args.emit != Emit::Step && !args.check && !args.designs {
         return Err(format!("{shown}: {}", fusion_core::NOT_YET));
     }
     let data = std::fs::read(&args.part).map_err(|e| format!("{shown}: cannot be read ({e})"))?;
     let designs = fusion_core::designs(&data).map_err(|e| format!("{shown}: {e}"))?;
     std::fs::create_dir_all(&args.outdir).map_err(|e| format!("{}: {e}", args.outdir.display()))?;
+    if args.designs {
+        // the names in the file are kept beside the files, which are named by their number
+        let mut names = Vec::new();
+        for (number, (design, data)) in designs.iter().enumerate() {
+            let file = args.outdir.join(format!("{}.f3d", number + 1));
+            std::fs::write(&file, data).map_err(|e| format!("{}: {e}", file.display()))?;
+            names.push(design.as_str());
+        }
+        let file = args.outdir.join("designs.json");
+        std::fs::write(&file, pretty(&json!(names)))
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+        println!(
+            "{} designs written to {}",
+            names.len(),
+            args.outdir.display()
+        );
+        return Ok(0);
+    }
     let mut status = 0;
+    let mut report = Vec::new();
     for (number, (design, data)) in designs.iter().enumerate() {
         // a file of several designs: each is named, and its files carry its number
         let (label, prefix) = match designs.len() {
@@ -2305,37 +2353,109 @@ fn fusion(args: &Args) -> Result<u8, String> {
         };
         let blobs = fusion_core::solid_blobs(data).map_err(|e| format!("{shown}: {label}{e}"))?;
         let chosen = fusion_core::design_blobs(&blobs);
-        println!(
-            "{label}{} solid blobs, {} hold the design's bodies",
-            blobs.len(),
-            chosen.len()
-        );
-        for blob in chosen {
+        if !args.check {
+            println!(
+                "{label}{} solid blobs, {} hold the design's bodies",
+                blobs.len(),
+                chosen.len()
+            );
+        }
+        let mut checked = Vec::new();
+        for blob in &chosen {
             let name = blob.name.as_str();
-            match fusion_core::solid_of(blob) {
+            let read = match fusion_core::solid_of(blob) {
+                Err(blocked) => {
+                    if !args.check {
+                        println!("{label}{name}: no reference ({blocked})");
+                        status = NO_REFERENCE;
+                    }
+                    Err(blocked.to_string())
+                }
                 Ok((solid, others)) => {
                     let file = format!("{prefix}{name}.step");
-                    for (id, why) in &others {
-                        println!("{label}{name}: body {id} is no solid ({why})");
-                    }
                     let text = inventor_core::step::write(&solid, name);
-                    std::fs::write(args.outdir.join(&file), text)
+                    std::fs::write(args.outdir.join(&file), &text)
                         .map_err(|e| format!("{file}: {e}"))?;
-                    println!(
-                        "{label}{name}: written to {file}: {} solids, {} faces, {} edges, {} other bodies left out, tolerance {} mm",
+                    let (solids, faces) = (
                         solid.solids.len(),
-                        solid.faces.len(),
-                        solid.edges.len(),
-                        solid.other_bodies,
-                        oracle::Tolerance::of(&solid).mm
+                        solid.solids.iter().map(Vec::len).sum::<usize>(),
                     );
+                    let tolerance_mm = oracle::Tolerance::of(&solid).mm;
+                    // SolidCraft's reading of the STEP, and whether it is what was written
+                    let (stored, unusable) = match args.check {
+                        false => (None, Vec::new()),
+                        true => {
+                            match eval(&args.outdir, &file, text.as_ref(), args.cache.as_deref()) {
+                                Err(e) => (
+                                    None,
+                                    vec![format!(
+                                        "SolidCraft cannot measure the stored solid: {e}"
+                                    )],
+                                ),
+                                Ok(None) => (None, Vec::new()),
+                                Ok(Some(m)) => {
+                                    let why = oracle::unusable(&m, solids, faces);
+                                    (Some(m), why)
+                                }
+                            }
+                        }
+                    };
+                    if !args.check {
+                        for (id, why) in &others {
+                            println!("{label}{name}: body {id} is no solid ({why})");
+                        }
+                        println!(
+                            "{label}{name}: written to {file}: {solids} solids, {} faces, {} edges, {} other bodies left out, tolerance {tolerance_mm} mm",
+                            solid.faces.len(),
+                            solid.edges.len(),
+                            solid.other_bodies,
+                        );
+                    }
+                    Ok(Carried {
+                        solids,
+                        faces,
+                        tolerance_mm,
+                        left_out: others.iter().map(|(_, why)| why.to_string()).collect(),
+                        stored,
+                        unusable,
+                    })
                 }
-                Err(blocked) => {
-                    println!("{label}{name}: no reference ({blocked})");
-                    status = NO_REFERENCE;
-                }
-            }
+            };
+            checked.push(BlobCheck {
+                name: name.to_string(),
+                read,
+            });
         }
+        if args.check {
+            let (verdict, counted) = check::verdict(&checked);
+            let why = match counted.reasons.is_empty() {
+                true => String::new(),
+                false => format!("  ({})", counted.reasons.join("; ")),
+            };
+            println!("{}  {}{why}", verdict.as_str(), design);
+            let blobs_json: Vec<Value> = checked
+                .iter()
+                .map(|b| match &b.read {
+                    Err(why) => json!({ "name": b.name, "blocked": why }),
+                    Ok(c) => json!({
+                        "name": b.name, "solids": c.solids, "faces": c.faces,
+                        "tolerance_mm": c.tolerance_mm, "left_out": c.left_out,
+                        "stored": c.stored.as_ref().map(Measure::to_json),
+                        "unusable": c.unusable,
+                    }),
+                })
+                .collect();
+            report.push(json!({
+                "design": design, "result": verdict.as_str(), "reasons": counted.reasons,
+                "solids": counted.solids, "others": counted.others,
+                "blobs_in_file": blobs.len(), "blobs": blobs_json,
+            }));
+        }
+    }
+    if args.check {
+        let file = args.outdir.join("fusion.report.json");
+        std::fs::write(&file, pretty(&json!({ "designs": report })))
+            .map_err(|e| format!("{}: {e}", file.display()))?;
     }
     Ok(status)
 }

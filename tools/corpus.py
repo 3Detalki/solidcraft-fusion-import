@@ -18,10 +18,14 @@ usage: tools/corpus.py fetch [--system S] [NAME...]
                                         and every .iam after the parts, each kind counted and reported apart
                                         (--no-assemblies: parts only, --only-assemblies: only them,
                                         --assembly-sample N, --plugin, --plugin-history: see tools/check.py)
+       tools/corpus.py run --system fusion [DIR...] [--sample N | --percent P [--seed S]] [--jobs J] [--timeout S] [--no-cache]
+                                        tools/check_fusion.py on every .f3d and .f3z under corpus/fusion/files
+                                        (and DIR...): each design's solids as SolidCraft reads them
+                                        (out/fusion/check-fusion.md). Its own run and numbers
 
 Corpus files are third-party data. They stay in corpus/SYSTEM/files (git-ignored) and are never
 committed or redistributed; corpus/SYSTEM/sources.json and github.json record where each set comes
-from. Only Inventor's corpus is run so far."""
+from. Each system has its own run; start one in a memory-capped scope (CLAUDE.md)."""
 import hashlib, json, os, subprocess, sys, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -163,6 +167,13 @@ def fetch_github(manifest=os.path.join(ROOT, 'corpus', 'inventor', 'github.json'
 
 def run(argv):
     sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    argv = list(argv)
+    if argv[:1] == ['--system']:
+        if len(argv) < 2 or argv[1] not in SYSTEMS: sys.exit(__doc__)
+        system, argv = argv[1], argv[2:]
+        if system == 'fusion':
+            import check_fusion
+            return check_fusion.main([os.path.join(ROOT, 'corpus', 'fusion', 'files')] + argv)
     import check
     # parts and assemblies, each kind counted on its own (the parts' numbers stay comparable with
     # the runs before, which measured parts only)

@@ -16,8 +16,9 @@ first the exact solids, then the history checked against them.
   has its own docs folder (`docs/inventor/`, `docs/fusion/`: `FORMAT.md`, `MAPPING.md`).
 - `crates/autodesk-core` holds what the systems share: the list of systems (`System`: name,
   extensions, whether it imports), the reader of the stored solid's stream (`brep`), the STEP
-  writer (`step`, `winding`), their geometry (`geom`, `curve`, `helix`) and the work counters
-  (`budget`). `inventor-core` re-exports them under their old paths. Code moves there from the
+  writer (`step`, `winding`), their geometry (`geom`, `curve`, `helix`), the work counters
+  (`budget`) and SolidCraft's measure of a stored solid with the rule that makes it the
+  reference (`measure`). `inventor-core` re-exports them under their old paths. Code moves there from the
   system that has it when a second system needs it, not before; a system crate never depends
   on another. The shared reader's tests use Inventor fixtures (a dev-dependency on
   `inventor-core`): only bytes cross, the types of the two builds differ.
@@ -28,7 +29,7 @@ first the exact solids, then the history checked against them.
   corpus is Inventor's, in force. Fusion follows the same rules (facts first, the reference,
   no silent loss) and gets its own sections as it is decoded. The corpus has one folder for each
   system (`corpus/inventor/`, `corpus/fusion/`: its lists, and `files/`, never committed);
-  `tools/corpus.py fetch [--system fusion]` fetches either; only Inventor's is checked.
+  `tools/corpus.py fetch [--system fusion]` fetches either, `run [--system fusion]` checks either.
 
 ## Rules
 
@@ -190,7 +191,12 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
 
 - Each system has its own corpus, run and numbers, never one total. A change in a system's
   crate is followed by that system's run only; a change in `crates/autodesk-core` by the run
-  of every system that has one. Today only Inventor has a run (below).
+  of every system. Inventor's run is described below; Fusion's is `python3 tools/corpus.py run
+  --system fusion --jobs 6` (`tools/check_fusion.py`: each design's solids as SolidCraft reads
+  them; report `out/fusion/check-fusion.md`, numbers its own).
+- Every run starts in a memory-capped scope of its own, never as a plain command: `systemd-run
+  --user --scope -p MemoryMax=14G -p MemorySwapMax=2G python3 tools/corpus.py run ...`. A run
+  without the cap filled the machine's memory and took every session down (2026-12-02).
 - `python3 tools/corpus.py run --jobs 6` (6 of the 8 cores, never more), in the background, after
   a task is finished, not after each edit. Never wait for it inside an agent turn; `python3
   tools/progress.py` says how far it is. Read only the summary at the top of
@@ -239,13 +245,19 @@ of `check-assemblies.run.json`. `autodesk2sc X.iam --references | --occurrences 
 --features [--check]` print what the readers give. The check's rules are in `docs/inventor/MAPPING.md`
 "Checking an assembly".
 
-Fusion has no check yet (`tools/` knows only Inventor). Until it has: take the first open step
-of the roadmap's Fusion milestone, or the first of `docs/fusion/FORMAT.md` "Open questions";
-study the bytes on the files in `corpus/fusion/files/` (`tools/fusion_solids.py`,
-`autodesk2sc FILE.f3d --emit step` and SolidCraft's measure of that STEP are the instruments);
-write the finding into `docs/fusion/FORMAT.md` and the rule into `docs/fusion/MAPPING.md`, then
-the code. Fusion's extensions go into the plugin's manifest only when a design opens as its
-exact solids, checked.
+Fusion, the same loop on its own check: `python3 tools/check_fusion.py [DIR...] [--sample N |
+--percent P]` (default `corpus/fusion/files`), then read the top of
+`out/fusion/check-fusion.md`. Each design is SOLIDS (every solid body carried over and read by
+SolidCraft as written), INCOMPLETE (solid bodies left out), NO REFERENCE (SolidCraft does not
+read a blob as written, or a blob cannot be read), NO SOLID, TIMEOUT or ERROR
+(`docs/fusion/MAPPING.md` "Checking a design"). Take the top entry of "What blocks the most
+designs" and the smallest file it names; work out the bytes (`tools/fusion_solids.py`,
+`autodesk2sc FILE --emit step | --check`), write the finding into `docs/fusion/FORMAT.md` and
+the rule into `docs/fusion/MAPPING.md`, then the code; run the check again and report designs
+SOLIDS before and after. A reason the shared reader gives is Inventor's too: its run follows.
+While no blocker is the next step, take the first open step of the roadmap's Fusion milestone
+or the first of `docs/fusion/FORMAT.md` "Open questions". Fusion's extensions go into the
+plugin's manifest only when a design opens as its exact solids, checked.
 
 ## Stages
 
