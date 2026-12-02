@@ -59,15 +59,15 @@ The repository is public and releases come out of it: the plugin zip, the batch 
 
 ## 4. Fusion designs (.f3d, .f3z)
 
-**In progress**, 3 of 6 steps done.
+**In progress**, 4 of 6 steps done.
 
 Autodesk Fusion as the second system beside Inventor: a design opens as its exact solids first, then with its timeline as editable history.
 
 - ✅ One project for the Autodesk systems: shared core, one crate per system, one plugin and command line
 - ✅ Fusion corpus: the seed projects fetched and listed like the Inventor sets
-- 🔄 What a .f3d and a .f3z hold (docs/fusion/FORMAT.md)
+- ✅ What a .f3d and a .f3z hold (docs/fusion/FORMAT.md)
 - ✅ The stored solid as STEP, the reference; the shared readers and the check moved to autodesk-core
-- ⬜ Fusion designs open as exact solids through the plugin and autodesk2sc
+- 🔄 Fusion designs open as exact solids through the plugin and autodesk2sc
 - ⬜ The timeline as feature history, checked against the stored solid
 
 ## 5. Inventor parts: history that matches

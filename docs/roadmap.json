@@ -155,7 +155,7 @@
         },
         {
           "text": "What a .f3d and a .f3z hold (docs/fusion/FORMAT.md)",
-          "state": "in progress"
+          "state": "done"
         },
         {
           "text": "The stored solid as STEP, the reference; the shared readers and the check moved to autodesk-core",
@@ -163,7 +163,7 @@
         },
         {
           "text": "Fusion designs open as exact solids through the plugin and autodesk2sc",
-          "state": "not started"
+          "state": "in progress"
         },
         {
           "text": "The timeline as feature history, checked against the stored solid",
