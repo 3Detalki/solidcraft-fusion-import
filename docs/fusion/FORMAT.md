@@ -97,7 +97,7 @@ Each `.smb` and `.smbh` member is the tagged stream Inventor keeps in `PmBRepSeg
   is a multiple of 10 that all `.smbh` of a design share (40 in `Lego.f3d`, 60 in the 2026
   file), so it is not the millimetres per unit it is in Inventor and in a `.smb`. What it
   counts is not known; the lengths of a `.smbh` are 10 mm per unit all the same ("Open",
-  below). The reader still refuses a `.smbh` for it (`unit scale 40`).
+  below), so the reader does not ask it of a `.smbh` (`brep::Parsed::of_history_blob`).
 - A `.smb` holds the current model alone: `End-of-ASM-data` follows its records, with no
   history marker (`brep::Parsed::of_model`). Every `.smbh` holds a `history_stream` record
   (15 of 15 in the two files, no `.smb`).
@@ -110,7 +110,8 @@ blobs that hold it end exactly at their end marker. All 143 values stand in a
 `t_spl_subtrans_object` record (the T-spline a `t_spl_sur` surface was made from): 139 start
 with `#TS0200` and go on as lines of text (`degree 3`, `cap-type G1CAPS`, `star-smooth`), 4
 start with numbers (`0 73`, `0 115`). The longest seen are over 100 KB. First file:
-`Reciprocating Motion.f3d`. The reader does not take the tag yet (`unknown tag 09`).
+`Reciprocating Motion.f3d` (all 46 of its `.smbh` read with it). The reader takes it as a
+text and skips it; whether a `t_spl_sur` face is carried over is not measured.
 
 The records have Inventor's names and fields: `autodesk2sc FILE.f3d --emit step -o DIR` reads
 every body of every `.smb` with Inventor's record readers. Of the 16 `.smb` of the two files,
@@ -139,8 +140,9 @@ Open:
   a hole (6.3 x 6.3 x 8.1 mm, 4992 mm3 together: the three tubes under the brick, bodies a
   feature of the timeline used), beside 11 bodies that are not closed. What a `.smb` is for
   (tool bodies, sketch profiles) is not decoded.
-  Tried by setting the f64 to 10 in a copy and reading it with `autodesk2sc --emit step`;
-  the reader itself still refuses a `.smbh`.
+  `fusion_core::design_blobs` is this rule: the blobs with a history when the design has
+  any, else all of them. `autodesk2sc FILE --emit step` writes those, for each design of a
+  `.f3z` (`fusion_core::designs`).
 - **The rule on the corpus** (2026-12-02; every `.smbh` of the 2491 designs, the f64 set to
   10 in a copy, read by `autodesk2sc --emit step`; not measured in SolidCraft):
   - 12290 blobs in 1826 designs. 11720 give closed bodies and no body is refused (9014 one
@@ -200,13 +202,11 @@ So the timeline, sketches and parameters need a reader of their own; nothing of 
 
 ## Open questions, in the order to answer them
 
-1. The reader takes a `.smbh` as a model (it refuses it for its first f64) and a design gives
-   the bodies of its `.smbh` blobs, or of its `.smb` blobs when it has none; then SolidCraft
-   measures a sample. Open beside it: a design with a timeline whose `.smb` bodies are not
-   the design (how to tell the two kinds of design apart other than by the `.smbh`), what
-   the first f64 of a `.smbh` counts, hidden bodies (section 2).
-1a. The reader takes the tag `09` (30 blobs; then whether a `t_spl_sur` face is carried
-   over at all).
+1. Whether the bodies `design_blobs` gives are the design as the user sees it: SolidCraft
+   has measured one (`Lego.f3d`); a sample of the corpus is next. Open beside it: a design
+   with only `.smb` blobs (are those its bodies), blobs outside `FusionAssetName[Active]`,
+   hidden bodies, what the first f64 of a `.smbh` counts (section 2).
+1a. Whether a `t_spl_sur` face is carried over (the tag `09` is read).
 2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
    Inventor's `seitenteil`).
 3. How components, occurrences and joints are stored; a Fusion design holds parts and

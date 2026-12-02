@@ -2294,32 +2294,46 @@ fn fusion(args: &Args) -> Result<u8, String> {
         return Err(format!("{shown}: {}", fusion_core::NOT_YET));
     }
     let data = std::fs::read(&args.part).map_err(|e| format!("{shown}: cannot be read ({e})"))?;
-    let blobs = fusion_core::solid_blobs(&data).map_err(|e| format!("{shown}: {e}"))?;
+    let designs = fusion_core::designs(&data).map_err(|e| format!("{shown}: {e}"))?;
     std::fs::create_dir_all(&args.outdir).map_err(|e| format!("{}: {e}", args.outdir.display()))?;
     let mut status = 0;
-    for blob in &blobs {
-        let name = blob.name.as_str();
-        match fusion_core::solid_of(&blob.data) {
-            Ok((solid, others)) => {
-                let file = format!("{name}.step");
-                for (id, why) in &others {
-                    println!("{name}: body {id} is no solid ({why})");
+    for (number, (design, data)) in designs.iter().enumerate() {
+        // a file of several designs: each is named, and its files carry its number
+        let (label, prefix) = match designs.len() {
+            1 => (String::new(), String::new()),
+            _ => (format!("{design}: "), format!("{}.", number + 1)),
+        };
+        let blobs = fusion_core::solid_blobs(data).map_err(|e| format!("{shown}: {label}{e}"))?;
+        let chosen = fusion_core::design_blobs(&blobs);
+        println!(
+            "{label}{} solid blobs, {} hold the design's bodies",
+            blobs.len(),
+            chosen.len()
+        );
+        for blob in chosen {
+            let name = blob.name.as_str();
+            match fusion_core::solid_of(blob) {
+                Ok((solid, others)) => {
+                    let file = format!("{prefix}{name}.step");
+                    for (id, why) in &others {
+                        println!("{label}{name}: body {id} is no solid ({why})");
+                    }
+                    let text = inventor_core::step::write(&solid, name);
+                    std::fs::write(args.outdir.join(&file), text)
+                        .map_err(|e| format!("{file}: {e}"))?;
+                    println!(
+                        "{label}{name}: written to {file}: {} solids, {} faces, {} edges, {} other bodies left out, tolerance {} mm",
+                        solid.solids.len(),
+                        solid.faces.len(),
+                        solid.edges.len(),
+                        solid.other_bodies,
+                        oracle::Tolerance::of(&solid).mm
+                    );
                 }
-                let text = inventor_core::step::write(&solid, name);
-                std::fs::write(args.outdir.join(&file), text)
-                    .map_err(|e| format!("{file}: {e}"))?;
-                println!(
-                    "{name}: written to {file}: {} solids, {} faces, {} edges, {} other bodies left out, tolerance {} mm",
-                    solid.solids.len(),
-                    solid.faces.len(),
-                    solid.edges.len(),
-                    solid.other_bodies,
-                    oracle::Tolerance::of(&solid).mm
-                );
-            }
-            Err(blocked) => {
-                println!("{name}: no reference ({blocked})");
-                status = NO_REFERENCE;
+                Err(blocked) => {
+                    println!("{label}{name}: no reference ({blocked})");
+                    status = NO_REFERENCE;
+                }
             }
         }
     }

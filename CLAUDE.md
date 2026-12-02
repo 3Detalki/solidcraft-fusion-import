@@ -128,7 +128,7 @@ the owner first. Decided so far:
 Every Inventor file contains the exact final body (`PmBRepSegment`). The importer decodes it and
 writes it as STEP (`inventor_core::reference`). That one piece does three jobs, and the same
 three in every system (a Fusion design stores its solids as blobs in the same encoding;
-which of their bodies are the design is the first thing to decode,
+which of them hold the design's bodies is `fusion_core::design_blobs`,
 `docs/fusion/FORMAT.md`):
 
 - **Reference for testing.** SolidCraft measures the STEP (volume, area, centre of mass, bodies);
@@ -265,4 +265,4 @@ The plan in force is `docs/roadmap.json`. The docs and the code name work by the
    smaller gaps of the stored-solid reader. Until then such parts import as the exact solid.
 7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. Its solid blobs go
    through the shared reader to STEP (`autodesk2sc FILE.f3d --emit step`); its corpus is
-   `corpus/fusion/`; next is which bodies are the design (`docs/fusion/FORMAT.md` "Open questions").
+   `corpus/fusion/`; next is the first of `docs/fusion/FORMAT.md` "Open questions".

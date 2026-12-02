@@ -1037,7 +1037,8 @@ fn value(data: &[u8], at: usize) -> Result<(Value<'_>, usize), String> {
             let n = u16::from_le_bytes(bytes(p, 2)?.try_into().unwrap_or_default()) as usize;
             (Value::Text(bytes(p + 2, n)?), p + 2 + n)
         }
-        0x12 => {
+        // 09: the text of a T-spline (docs/fusion/FORMAT.md "The tag `09`"), counted as 12 is
+        0x09 | 0x12 => {
             let n = u32::from_le_bytes(bytes(p, 4)?.try_into().unwrap_or_default()) as usize;
             (Value::Text(bytes(p + 4, n)?), p + 4 + n)
         }
@@ -1146,16 +1147,23 @@ pub struct Parsed {
 impl Parsed {
     /// Splits `node` into the records of the current model (everything before the history).
     pub fn of(node: &[u8]) -> Result<Parsed, Blocked> {
-        Parsed::of_stream(node, false)
+        Parsed::of_stream(node, false, true)
     }
 
     /// As [`Parsed::of`] for a stream that may hold the current model alone, with no history
     /// behind it: what asks for the history is then refused.
     pub fn of_model(stream: &[u8]) -> Result<Parsed, Blocked> {
-        Parsed::of_stream(stream, true)
+        Parsed::of_stream(stream, true, true)
     }
 
-    fn of_stream(node: &[u8], may_end: bool) -> Result<Parsed, Blocked> {
+    /// As [`Parsed::of_model`] for a solid blob of a Fusion design that has a history
+    /// (`.smbh`): the first number of its header is not the millimetres per unit, which are
+    /// [`layouts::SOLID_MM_PER_UNIT`] all the same (docs/fusion/FORMAT.md "The solids").
+    pub fn of_history_blob(stream: &[u8]) -> Result<Parsed, Blocked> {
+        Parsed::of_stream(stream, true, false)
+    }
+
+    fn of_stream(node: &[u8], may_end: bool, unit_given: bool) -> Result<Parsed, Blocked> {
         let malformed = |what: &str| Blocked::one(format!("malformed stream ({what})"));
         let at = node
             .windows(MAGIC.len())
@@ -1170,7 +1178,7 @@ impl Parsed {
             match value(node, p) {
                 Ok((Value::Text(_), next)) if i < 3 => p = next,
                 Ok((Value::Float(scale), next)) if i >= 3 => {
-                    if i == 3 && scale != layouts::SOLID_MM_PER_UNIT {
+                    if i == 3 && unit_given && scale != layouts::SOLID_MM_PER_UNIT {
                         return Err(Blocked::one(format!("unit scale {scale}")));
                     }
                     p = next;
@@ -3248,7 +3256,7 @@ pub fn narrowed(wide: &[u8]) -> Result<Vec<u8>, Blocked> {
             0x06 | 0x17 => plain(8)?,
             0x07 | 0x0d | 0x0e => length(1)?,
             0x08 => length(2)?,
-            0x12 => length(4)?,
+            0x09 | 0x12 => length(4)?,
             0x0a | 0x0b | 0x0f | 0x10 | 0x11 => 1,
             0x13 | 0x14 => plain(24)?,
             0x16 => plain(16)?,
@@ -5078,6 +5086,7 @@ mod tests {
         wide.extend_from_slice(&10f64.to_le_bytes());
         wide.extend_from_slice(&[0x0d, 4, b'b', b'o', b'd', b'y', 0x0c]);
         wide.extend_from_slice(&(-1i64).to_le_bytes());
+        wide.extend_from_slice(&[0x09, 3, 0, 0, 0, b'#', b'T', b'S']);
         wide.push(0x04);
         wide.extend_from_slice(&7i64.to_le_bytes());
         wide.push(0x11);
@@ -5089,10 +5098,14 @@ mod tests {
         narrow.extend_from_slice(&10f64.to_le_bytes());
         narrow.extend_from_slice(&[0x0d, 4, b'b', b'o', b'd', b'y', 0x0c]);
         narrow.extend_from_slice(&(-1i32).to_le_bytes());
+        narrow.extend_from_slice(&[0x09, 3, 0, 0, 0, b'#', b'T', b'S']);
         narrow.push(0x04);
         narrow.extend_from_slice(&7i32.to_le_bytes());
         narrow.push(0x11);
         assert_eq!(narrowed(&wide).unwrap(), narrow);
+        // the tag 09 is a text with its length in four bytes
+        let at = narrow.len() - 14;
+        assert_eq!(value(&narrow, at), Ok((Value::Text(b"#TS"), at + 8)));
         // a number that does not fit, a tag outside the table, a narrow stream
         let mut large = wide.clone();
         let at = large.len() - 9;
