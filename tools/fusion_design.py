@@ -77,7 +77,7 @@ class Design:
         if d[p] == 0: return None, None, p + 1
         assert d[p] == 1, d[p]
         i = u64(d, p + 1); q = p + 9
-        if self.stream <= 3:                     # the class of the target follows as text
+        if self.stream == 3:                     # the class of the target follows as text
             g, q = s8(d, q); assert len(g) == 36 and d[q:q + 2] == b'\0\0'; return i, None, q + 2
         if d[q] == 1:                            # an object of another design
             key = u64(d, q + 1); assert d[q + 9] == 0

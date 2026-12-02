@@ -7,7 +7,9 @@ files. `crates/fusion-core` is written from this document and `MAPPING.md`, and 
 Studied so far: two files in detail, every file of the corpus at the level of the archive and
 of the tags of its solid blobs ("The corpus at a glance"), and the design streams of every
 design as far as components, occurrences and the ownership of bodies go (section 3).
-`crates/fusion-core` reads the archive and the solid blobs; nothing is imported yet.
+`crates/fusion-core` reads the archive, the solid blobs and a design's structure
+(`fusion_core::structure`: components, occurrences, the bodies each component lists);
+nothing is imported yet.
 
 ## Sample files
 
@@ -156,9 +158,10 @@ Open:
   a hole (6.3 x 6.3 x 8.1 mm, 4992 mm3 together: the three tubes under the brick, bodies a
   feature of the timeline used), beside 11 bodies that are not closed. What a `.smb` is for
   (tool bodies, sketch profiles) is not decoded.
-  `fusion_core::design_blobs` is this rule: the blobs with a history when the design has
-  any, else all of them. `autodesk2sc FILE --emit step` writes those, for each design of a
-  `.f3z` (`fusion_core::designs`).
+  `fusion_core::design_blobs` applies this for each component, to the bodies it lists
+  (section 3, "Bodies"), and for the whole design (the blobs with a history when the design
+  has any, else all of them) only where the design streams are not read. `autodesk2sc FILE
+  --emit step` writes those, for each design of a `.f3z` (`fusion_core::designs`).
 - **The rule on the corpus** (2026-12-02; every `.smbh` of the 2491 designs, the f64 set to
   10 in a copy, read by `autodesk2sc --emit step`; not measured in SolidCraft):
   - 12290 blobs in 1826 designs. 11720 give closed bodies and no body is refused (9014 one
@@ -191,9 +194,9 @@ Open:
     design, a copy for another workspace or an older version is open.
 - **Which blob holds a component's bodies** is answered by the design streams (section 3,
   "Bodies"): a component's `.smbh` when it has one, else its `.smb`, and in either only the
-  bodies the stream lists. `design_blobs` chooses for the whole design instead; that differs
-  in the 15 designs that mix components with and without a history, and wherever a blob
-  holds bodies the stream does not list.
+  bodies the stream lists (`fusion_core::design_blobs`). The corpus numbers above are of
+  the choice for the whole design, which differs in the 15 designs that mix components with
+  and without a history, and wherever a blob holds bodies the stream does not list.
 - No volume from Fusion itself was at hand, so the numbers SolidCraft measures on the STEP
   files are not compared with anything yet.
 
@@ -205,7 +208,9 @@ together: `BulkStream.dat` is one object after the other, `MetaStream.dat` is th
 `RSe Meta Stream Version`, no compressed block. Everything is little-endian; a text is a u32
 count and that many bytes (ASCII, "s8" below) or that many UTF-16 units ("s16").
 
-`python3 -I tools/fusion_design.py FILE [--objects]` prints what this section describes.
+`python3 -I tools/fusion_design.py FILE [--objects]` prints what this section describes (the
+study tool; `--objects` lists every object with its class); `autodesk2sc FILE --structure` is
+the reader's own print. The two agree on every design compared ("Occurrences", at the end).
 
 Counted on 2026-12-02 over the 2382 designs of the corpus (the `.f3d` files and the designs
 unpacked from every `.f3z`). 2346 have a design segment in a folder `FusionAssetName...[Active]`
@@ -264,8 +269,8 @@ In this order; all 2346 parse to the last byte this way.
 
 | Form | Bytes | Seen |
 |---|---|---|
-| plain | `01`, u64 id, `00 00` | versions 4 to 8 |
-| with class | `01`, u64 id, s8 the target's class GUID, `00 00` | versions 2 and 3, every reference |
+| plain | `01`, u64 id, `00 00` | versions 2 and 4 to 8 |
+| with class | `01`, u64 id, s8 the target's class GUID, `00 00` | version 3, every reference |
 | into another design | `01`, u64 id, `01`, u64 key, `00`, s8 class GUID, `00` | versions 5 to 8 |
 
 The key of the third form is a key of the MetaStream's list of other designs; the id is an
@@ -297,11 +302,22 @@ are inch values in centimetres (2.54, 3.302, 4.318, 4.826, 6.858).
   `Part Number` text and a date. The first part holds references to the component's
   one-of-each objects (origin planes and axes `XY`, `X`, `O` of module Geometry, the sketch
   and feature containers), the second part to its body containers.
-- **Children**: one object of the class "a component's occurrences" for each component. It
-  ends with a reference to its component (26303 of 26343) and lists the occurrences placed
-  in it: after the header `00`, u32 (1 when it lists any), `00 00`, u32 count, references;
-  then, when the first u32 is 1, u32 count and (reference, u32) pairs (seen: the same
-  occurrence with 1). Empty: 11 zero bytes and the reference.
+- **Children**: one object of the class "a component's occurrences" (class version 1
+  everywhere) for each component. It ends with a reference to its component (26303 of
+  26343) and holds references to the occurrences placed in it, each once or twice (4465
+  and 3549 of the lists that hold any; 18329 hold none). The fields around them differ
+  from file to file within one class version and one stream version, so they follow
+  something else (a base class's version, most likely) and are not pinned down. Seen after
+  the header:
+  - `00`, u32 (0 or 1), `00 00`, u32 count, references, then when the u32 is 1 a u32 count
+    and (reference, u32 1) pairs, then the component (stream versions 5 to 8; the pairs
+    name the same occurrences in most, others in 1602 lists); empty: 15 zero bytes;
+  - the same without the count and the lists when the u32 is 0 (stream versions 3 to 5;
+    empty: 11 zero bytes), and with a list and no pairs when it is 1;
+  - `00 00 00`, u32 count, references, u32 count, pairs (no u32 in front);
+  - two more references (to objects 4 and 1) in front of the component.
+  The reader therefore takes every well-formed reference to an occurrence object in the
+  list as "names it" (`structure::references_to`).
 
 ### Occurrences
 
@@ -343,13 +359,15 @@ Inventor). Layout, the parts that hold in every version:
 Read this way: 53521 of 54318 occurrences, to the last byte in all but two (84 bytes left);
 every occurrence of 2214 designs, each of which has exactly one root. Not read: 797, by
 stream version 2: 89, 3: 393, 4: 281, 5: 6, 8: 28 (the older forms of a reference into
-another design, mostly).
+another design, mostly; the 89 of stream version 2 are every occurrence of its two designs:
+their layout is another, not looked at).
 
-Open on occurrences: 873 occurrences (107 designs; `Reciprocating Motion.f3d` 14 of 68) name
-a parent whose list does not name them, though `ComponentInstancesRoot` does. Whether these
-are occurrences the timeline removed, or of another state of the design, is not followed:
-until then only the occurrences a parent lists are safe to place. Visibility (the light
-bulb) and grounding were not looked for.
+Open on occurrences: 874 occurrences (107 designs; `Reciprocating Motion.f3d` 14 of 68) name
+a parent whose list holds no reference to them, though `ComponentInstancesRoot` does. Whether
+these are occurrences the timeline removed, or of another state of the design, is not
+followed: until then only the occurrences a parent lists are safe to place (the reader
+marks the others, loss `occurrence-unlisted`). Visibility (the light bulb) and grounding
+were not looked for.
 
 ### Other designs (a `.f3z`)
 
@@ -388,7 +406,10 @@ The chain is body object, blob object, container, component:
   u64 the id of a body object)**; a reference to its container; `00`; **s16 the member name**
   `BREP.<guid>.smbh` or `.smb` in `Breps.BlobParts` of the same asset folder (empty when the
   container has no blob: 24258 of 55787 in 2336 designs). 55884 of 55964 read to the last byte (80 not, in
-  the two designs of stream version 2). Every blob member of the design's folder is named by
+  the two designs of stream version 2, read with the reference form of version 3; with the
+  plain form the two of design 8 of `out/fusion-extracted/5aa75ed4fac99dc7476a` read, and
+  the 78 of `ArduinoUno_AutodeskFusionFile.f3d` have a byte `01` more in front of the first
+  reference: not read). Every blob member of the design's folder is named by
   one in 2335 of 2336 designs; the named member exists in all but 6.
 - The key is **the identifier of the body in the blob**. In a `.smbh` it is the second
   field of the `body` record: the keys are exactly the identifiers of the blob's bodies in
@@ -397,12 +418,41 @@ The chain is body object, blob object, container, component:
   Assembly.f3d`, `BREP.0957e3de...smbh`, bodies 7, 8, 6, keys 6, 7, 8. In a `.smb` the keys
   are 0 to n-1 (all 19602) and the bodies' identifiers are -1 in 5109 of 5970 blobs; the
   count of keys equals the count of `body` records in 4630, none is listed in 690, they
-  differ in 650. That key k is the k-th `body` record is the likely reading, not shown.
+  differ in 650. Where a `.smb` has identifiers they are not the keys (6 of 6 blobs of a
+  twelfth of the corpus have a key that is no identifier).
+- **In a `.smb` the keys count the blob's last bodies**: key k is the `body` record k + (the
+  blob's bodies - the listed keys), so the k-th when the two counts agree; the bodies a
+  blob holds beyond the listed ones come first. Shown by the box each body object stores
+  (next point) against the box of the vertices of the body read, on every sixth design of
+  the corpus (the blobs of components without a history, the bodies that are closed):
+  with as many keys as bodies 1656 of 1671 bodies lie in their box (896 fill it on four
+  sides or more), with one body 650 of 675; with more bodies than keys 73 of 73 counted
+  from the end and 2 of 66 counted from the start. In all nine such blobs looked at the
+  one body more is the first and is not closed (`a3.f3d` of `davinciucberkeley-collab__DBF-VTOL`:
+  13 bodies, 12 keys; design 95 of `out/fusion-extracted/fc149a5a7d76ad524c1d`: 2 and 1).
+  Blobs with more than one body beyond the keys, or with fewer bodies than keys, were not
+  looked at one by one.
 - A **body object** refers to the container of the blob object that lists it (109330 of
   109343) and to a box object, whose last 49 bytes are 6 f64 (maximum x y z, minimum x y z,
   centimetres) and a byte. Of 109683 body objects 109343 are listed by exactly one blob
-  object, none by two, 340 by none (23 designs). The rest of the object is materials and
+  object, none by two, 340 by none (23 designs). A body object also refers to another body
+  object (not followed). The rest of the object is materials and
   appearance (GUIDs, `PrismMaterial-018`); from version 19 its first text is `0_<id>`.
+- **Open: the box of a body object is not always the box of its body in a `.smbh`.** On
+  every sixth design, of the closed bodies a `.smbh` lists (found by their identifier),
+  4203 have their vertices inside the box of their body object and 2733 have not (280 of
+  1727 where the blob holds one body, so the identifier is not the cause; where the blob holds
+  further bodies another one fills the box for 3 of 1592). In most of them the two boxes have the same
+  size and lie apart (design 46 of `out/fusion-extracted/9edd175c9209f8c6817a`: one
+  component, one body, 37.7 x 2 x 400 mm, 131.7 mm apart in y; design 7 of
+  `31dcfa06e9a983d63bbc`, `BREP.db48aa20...smbh`: 35 mm in y, 6 mm in z), in some turned
+  (370 x 6 x 370 against 370 x 370 x 6). The placement of the component's occurrences does
+  not explain it (0 of 2520 bodies of 60 designs come to lie in their box by any chain of
+  occurrences from the root). So either the box is of another state of the body than the
+  blob's current model (a move the timeline applies; a body object refers to another body
+  object), or the body carries a transform the reader does not apply. Of the bodies of a
+  `.smb` 2379 of 2419 lie in their box. Until this is answered the solids of a `.smbh` are
+  exact in shape and not shown to be where the design has them.
 - **Name**: a body the user named has the name as s16 near the end, after two references
   and in front of four f32 (`Body1 (Context1)` in the 2026 file). Default names (`Body1`) are
   not stored: `Lego.f3d` holds no text `Body`. Where the number of a default name is, and a
@@ -434,7 +484,8 @@ The chain is body object, blob object, container, component:
 - So the rule for an importer: for each component, the bodies its `.smbh` blob object
   lists, or without a `.smbh` those its `.smb` blob object lists; placed by the chain of
   occurrences from the root. 15 designs have components of both kinds (41 bodies that a
-  choice by design leaves out).
+  choice by design leaves out). `fusion_core::design_blobs` is this rule; whether every
+  component is placed by an occurrence the design shows is not asked yet.
 
 ### Looked at and ruled out
 
@@ -457,18 +508,21 @@ were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
 
 ## Open questions, in the order to answer them
 
-1. Whether the bodies `design_blobs` gives are the design as the user sees it: SolidCraft
-   has measured one (`Lego.f3d`); a sample of the corpus is next. Open beside it: blobs
-   outside `FusionAssetName[Active]`, hidden bodies, what the first f64 of a `.smbh` counts
-   (section 2); `design_blobs` by component, as the design streams give it (section 3).
+1. Whether the bodies `design_blobs` gives are the design as the user sees it. First: why
+   the box of a body object lies apart from its body in a `.smbh` for two bodies in five
+   (section 3, "Bodies"): which state of the body the blob's current model is, or a
+   transform of the body. Open beside it: blobs outside `FusionAssetName[Active]`, hidden
+   bodies, components no shown occurrence places, what the first f64 of a `.smbh` counts
+   (section 2).
 1a. Whether a `t_spl_sur` face is carried over (the tag `09` is read).
 2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
    Inventor's `seitenteil`).
 3. The design streams, what is left of the structure (section 3 has each with its
    numbers): which occurrences and bodies are in the design as the user sees it (the 873
-   occurrences their parent's list does not name; visibility); how the keys of a `.smb`
-   blob object map onto its bodies when it lists several; a reader for a body's name and
-   for a component's name where the backward search fails (447); the occurrences of another
-   design in stream versions 2 to 4 (797 occurrences not read); the 36 designs whose design
-   folder is not the active one. Joints are not looked at.
+   occurrences their parent's list does not name; visibility); the fields of a component's
+   list of occurrences; a `.smb` with several bodies beyond its keys; a reader for a body's
+   name and for a component's name where the backward search fails (447); the occurrences
+   of another design in stream versions 2 to 4 (797 occurrences not read); the 36 designs
+   whose design folder is not the active one; a `BulkStream.dat` above 512 MiB (one design:
+   the archive reader's limit). Joints are not looked at.
 4. Where the timeline, the sketches and the parameters are in the design streams.
