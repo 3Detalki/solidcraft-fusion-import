@@ -2571,7 +2571,11 @@ fn fusion_structure(args: &Args, data: &[u8]) -> Result<u8, String> {
                 });
                 blobs_json.push(json!({
                     "name": list.name, "history": list.history, "design": design,
-                    "bodies": list.bodies.iter().map(|&(key, object)| json!({ "key": key, "object": object })).collect::<Vec<_>>(),
+                    "bodies": list.bodies.iter().map(|&(key, object)| json!({
+                        "key": key, "object": object,
+                        // what the body keeps for its display, not where it is
+                        "box": s.boxes.get(&object).map(|b| json!({ "min": b.min, "max": b.max, "motion": b.motion })),
+                    })).collect::<Vec<_>>(),
                     "identifiers_in_blob": in_blob,
                 }));
             }

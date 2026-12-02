@@ -16,6 +16,8 @@ const CONTAINER: &str = "CD57BC48-50EC-47DC-975A-FB6DEA72F4DA";
 const BLOB_HISTORY: &str = "74CA4562-59F8-4C97-8AD1-F8297C21F9AA";
 /// Names a `.smb` (the file writes the GUID so).
 const BLOB_MODEL: &str = "40DCC3F41D-E94F-B3B1-3E95-9B6ABE572C";
+/// What the design keeps for the display of a body: a box and a motion.
+const BODY_BOX: &str = "702B9CD2-537C-429E-8CC4-22BEEEB98C37";
 
 /// In this stream version every reference names the class of its target.
 const CLASS_IN_REFERENCE: u32 = 3;
@@ -60,6 +62,18 @@ pub struct BlobList {
     pub history: bool,
     /// The bodies: (the body's key in the blob, the id of its body object).
     pub bodies: Vec<(u64, u64)>,
+}
+
+/// What a body object keeps for the display (docs/fusion/FORMAT.md "Bodies", the box
+/// object). It does not say where the body is: that is the blob's current model. With a
+/// motion the box is not the body's either.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BodyBox {
+    /// The motion, by rows, lengths in mm; `None` when the file flags the identity.
+    pub motion: Option<[[f64; 4]; 4]>,
+    /// The box in mm.
+    pub min: [f64; 3],
+    pub max: [f64; 3],
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -126,6 +140,9 @@ pub struct Structure {
     pub components: Vec<Component>,
     pub occurrences: Vec<Occurrence>,
     pub others: Vec<OtherDesign>,
+    /// For each listed body, by the id of its body object, what its box object holds; none
+    /// for a body whose box object is not found or not read.
+    pub boxes: BTreeMap<u64, BodyBox>,
     /// False when a blob object was not read: which bodies are the design's is then not known.
     pub blobs_read: bool,
     pub losses: Vec<Loss>,
@@ -355,23 +372,61 @@ struct Tail {
     end: usize,
 }
 
+/// A 4x4 matrix by rows, its translation (the fourth column) brought to mm; the last row is
+/// 0 0 0 1.
+fn matrix(c: &mut Cursor) -> Option<[[f64; 4]; 4]> {
+    let mut out = [[0.0; 4]; 4];
+    for row in out.iter_mut() {
+        for value in row.iter_mut() {
+            *value = c.f64()?;
+        }
+    }
+    let finite = out.iter().flatten().all(|v| v.is_finite());
+    if !finite || out[3] != [0.0, 0.0, 0.0, 1.0] {
+        return None;
+    }
+    (0..3).for_each(|i| out[i][3] *= MM);
+    Some(out)
+}
+
+/// A box object, read from its end: a byte, in front of it six f64 (maximum, minimum), in
+/// front of them the byte 1 (no motion) or a 0 and a matrix.
+fn body_box(d: &[u8]) -> Option<BodyBox> {
+    /// Six f64 and the last byte; a flag and a matrix.
+    const BOX: usize = 49;
+    const MOTION: usize = 129;
+    let at = d.len().checked_sub(BOX).filter(|&p| p > HEADER + 4)?;
+    let mut c = Cursor { d, p: at };
+    let mut corners = [0.0; 6];
+    for value in corners.iter_mut() {
+        *value = c.f64()? * MM;
+    }
+    if !corners.iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let motion = match d[at - 1] {
+        1 => None,
+        _ => {
+            let from = at.checked_sub(MOTION).filter(|&p| p > HEADER + 4)?;
+            if d[from] != 0 {
+                return None;
+            }
+            Some(matrix(&mut Cursor { d, p: from + 1 })?)
+        }
+    };
+    Some(BodyBox {
+        motion,
+        max: [corners[0], corners[1], corners[2]],
+        min: [corners[3], corners[4], corners[5]],
+    })
+}
+
 fn tail(d: &[u8], at: usize, version: u32) -> Option<Tail> {
     let mut c = Cursor { d, p: at };
     let mut transform = [[0.0; 4]; 4];
     match c.u8()? {
         1 => (0..4).for_each(|i| transform[i][i] = 1.0),
-        0 => {
-            for row in transform.iter_mut() {
-                for value in row.iter_mut() {
-                    *value = c.f64()?;
-                }
-            }
-            let finite = transform.iter().flatten().all(|v| v.is_finite());
-            if !finite || transform[3] != [0.0, 0.0, 0.0, 1.0] {
-                return None;
-            }
-            (0..3).for_each(|i| transform[i][3] *= MM);
-        }
+        0 => transform = matrix(&mut c)?,
         _ => return None,
     }
     let name = c.s16()?;
@@ -556,6 +611,17 @@ impl Structure {
                     history,
                     bodies,
                 });
+            }
+        }
+        // what each listed body keeps for its display: the one box object it refers to
+        let box_ids: BTreeSet<u64> = of(BODY_BOX).into_iter().map(|(id, _)| id).collect();
+        for &(_, body) in blobs.values().flatten().flat_map(|list| &list.bodies) {
+            let refers = objects.get(&body).map(|d| references_to(d, &box_ids, version));
+            let mut ids = refers.iter().flatten();
+            if let (Some(id), None) = (ids.next(), ids.next()) {
+                if let Some(read) = objects.get(id).and_then(|d| body_box(d)) {
+                    out.boxes.insert(body, read);
+                }
             }
         }
         for (id, d) in of(COMPONENT) {
@@ -1138,6 +1204,83 @@ pub(crate) mod tests {
         );
         let chosen: Vec<_> = part.body_blobs().map(|b| b.name.as_str()).collect();
         assert_eq!(chosen, ["BREP.a.smbh"]);
+    }
+
+    /// The fields of a box object: two references, the flag of the motion, the box.
+    fn box_fields(motion: Option<[f64; 16]>, max: [f64; 3], min: [f64; 3], version: u32) -> Vec<u8> {
+        let mut out = vec![0, 0];
+        out.extend([2u32.to_le_bytes(), 2u32.to_le_bytes()].concat());
+        out.extend(plain(901, version));
+        out.extend(3u32.to_le_bytes());
+        out.extend(plain(902, version));
+        out.extend([0; 28]);
+        match motion {
+            None => out.push(1),
+            Some(m) => {
+                out.push(0);
+                m.iter().for_each(|v| out.extend(v.to_le_bytes()));
+            }
+        }
+        max.iter().chain(&min).for_each(|v| out.extend(v.to_le_bytes()));
+        out.push(1);
+        out
+    }
+
+    /// A body object's fields: references to another body, its container and its box
+    /// objects among other bytes.
+    fn body_fields(boxes: &[u64], version: u32) -> Vec<u8> {
+        let mut out = vec![0, 1, 0, 0, 0];
+        out.extend(plain(50, version));
+        out.extend(plain(30, version));
+        boxes.iter().for_each(|&b| out.extend(plain(b, version)));
+        out.extend(s16("PrismMaterial-018"));
+        out.extend(1.0f32.to_le_bytes());
+        out
+    }
+
+    #[test]
+    fn a_listed_body_has_what_its_box_object_holds() {
+        const BODY: &str = "D3937028-C20C-4E65-B010-94AD418A5C20";
+        for v in [3, 5, 8] {
+            let (max, min) = ([3.25, 1.5, 1.125], [0.0, -0.5, 0.0]);
+            let mut bad = MATRIX;
+            bad[15] = 2.0;
+            let (meta, bulk) = streams(
+                v,
+                &[
+                    (COMPONENT, 20, "", component("Part", Some(10), v)),
+                    (OCCURRENCE, 10, "rootInstance", occurrence_fields(&plain(20, v), None, "", "", None, v)),
+                    (CONTAINER, 30, "", container(40, 20, v)),
+                    (BLOB_HISTORY, 40, "", blob("BREP.a.smbh", &[(7, 50), (6, 51), (5, 52), (4, 53), (3, 54)], 30, v)),
+                    (BODY, 50, "", body_fields(&[60], v)),
+                    (BODY, 51, "", body_fields(&[61], v)),
+                    // a matrix whose last row is not 0 0 0 1; two box objects; one that is cut off
+                    (BODY, 52, "", body_fields(&[62], v)),
+                    (BODY, 53, "", body_fields(&[60, 61], v)),
+                    (BODY, 54, "", body_fields(&[63], v)),
+                    (BODY_BOX, 60, "", box_fields(None, max, min, v)),
+                    (BODY_BOX, 61, "", box_fields(Some(MATRIX), max, min, v)),
+                    (BODY_BOX, 62, "", box_fields(Some(bad), max, min, v)),
+                    (BODY_BOX, 63, "", vec![0; 30]),
+                ],
+                &[],
+            );
+            let s = Structure::of(&meta, &bulk).unwrap();
+            assert_eq!(s.losses, []);
+            assert_eq!(s.boxes.keys().copied().collect::<Vec<_>>(), [50, 51]);
+            // centimetres in the file; the flag says that there is no motion
+            let plain = &s.boxes[&50];
+            assert_eq!(plain.motion, None);
+            assert_eq!((plain.min, plain.max), ([0.0, -5.0, 0.0], [32.5, 15.0, 11.25]));
+            let moved = &s.boxes[&51];
+            let motion = moved.motion.unwrap();
+            assert_eq!(motion[0], [0.0, -1.0, 0.0, 25.4]);
+            assert_eq!(motion[2], [0.0, 0.0, 1.0, 30.0]);
+            assert_eq!(moved.max, [32.5, 15.0, 11.25]);
+            for cut in (0..bulk.len()).step_by(5) {
+                let _ = Structure::of(&meta, &bulk[..cut]);
+            }
+        }
     }
 
     #[test]

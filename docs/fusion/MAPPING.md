@@ -35,8 +35,11 @@ it, a line for each component, occurrence, other design and loss (`structure.jso
   of the asset folder the design's segment lies in. A body a blob holds and no component
   lists is not a body of the design: it is not read and not counted as left out. In a
   `.smbh` a listed key is the body's identifier, in a `.smb` the keys count the blob's last
-  bodies. Where a body lies is as the blob has it; that this is where the design has it is
-  not shown for a `.smbh` ([FORMAT.md](FORMAT.md) "Bodies", the open point on boxes).
+  bodies. A body lies where the blob's current model has it; no motion is applied to it.
+  The box and the matrix its body object keeps are read (`Structure::boxes`, `box` in
+  `structure.json`) and used for nothing: the matrix is a motion the blob's body already
+  has, and the box is that of the moved body for one `.smbh` body in seven, so it is no
+  check of a body's place ([FORMAT.md](FORMAT.md) "Bodies").
 
 Losses, each with a count (`structure::Loss`); nothing of them is left out in silence:
 
