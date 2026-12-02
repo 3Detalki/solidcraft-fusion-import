@@ -6,5 +6,4 @@ part of this repository; see `docs/PROVENANCE.md`.
 
 - [`inventor/`](inventor/README.md): `sources.json` and `github.json`, fetched and checked by
   `tools/corpus.py`.
-- [`fusion/`](fusion/README.md): `sources.json` and `github.json`, drawn from `curated_seed.md`,
-  fetched by `tools/corpus.py fetch --system fusion`; nothing checks them yet.
+- [`fusion/`](fusion/README.md): `sources.json` and `github.json`, fetched by `tools/corpus.py fetch --system fusion`; nothing checks them yet.

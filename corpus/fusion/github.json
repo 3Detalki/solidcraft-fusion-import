@@ -1,10 +1,10 @@
 {
- "note": "Fusion designs (.f3d, .f3z) in the public GitHub repositories of corpus/fusion/curated_seed.md (2026-12-02), and of the organisations it names (Positron3D, VzBoT3D, XRobots, RootCNC: their repositories that hold one), plus five linked from seed pages (railcore/parts and railcore/railcore-mini from railcore.org, Tecsmith/sr42-keyboard-case, RaisingAwesome/JumboLaserEtcher from the Instructable, PrintNC-V4/Design from the PrintNC wiki). Each repository is pinned to the newest commit of its default branch (OpenAstroTracker: branch develop-ui, the default one holds none) and each file checked by its git blob hash, or, kept in Git LFS (`lfs`), by its sha256 and size. Every Fusion file of a repository is listed, except: symbolic links (12), copies of a file listed before (5), and the two part libraries thinned to 40 files each, an even spread over their folders (VEX-CAD 1270, Adafruit_CAD_Parts 496; 1686 left out). `without`: seed repositories with no Fusion file at that commit (the archives of Robo4girls, HevORT, V-Core-3 and Sherpa_Mini hold STEP and STL only; Annex-Engineering publishes Parasolid and STEP); XRobots and RootCNC have no repository that holds one. Release assets are in sources.json. Files stay in corpus/fusion/files/github, never committed. One file is broken as committed: OpenEarable/open-earable-ExG \"CAD/OpenEarable ExG Earpiece.f3z\" (67105350 bytes) ends inside its second member (local headers name members of about 100 MB) and has no central directory; kept as a case of a damaged file.",
+ "note": "Fusion designs (.f3d, .f3z) in public GitHub repositories found on 2026-12-02 from a curated list of public Fusion projects, and in those of the organisations it named (Positron3D, VzBoT3D, XRobots, RootCNC: their repositories that hold one), plus five linked from the project pages (railcore/parts and railcore/railcore-mini from railcore.org, Tecsmith/sr42-keyboard-case, RaisingAwesome/JumboLaserEtcher from the Instructable, PrintNC-V4/Design from the PrintNC wiki). Each repository is pinned to the newest commit of its default branch (OpenAstroTracker: branch develop-ui, the default one holds none) and each file checked by its git blob hash, or, kept in Git LFS (`lfs`), by its sha256 and size. Every Fusion file of a repository is listed, except: symbolic links (12), copies of a file listed before (5), and the two part libraries thinned to 40 files each, an even spread over their folders (VEX-CAD 1270, Adafruit_CAD_Parts 496; 1686 left out). `without`: listed repositories with no Fusion file at that commit (the archives of Robo4girls, HevORT, V-Core-3 and Sherpa_Mini hold STEP and STL only; Annex-Engineering publishes Parasolid and STEP); XRobots and RootCNC have no repository that holds one. Release assets are in sources.json. Files stay in corpus/fusion/files/github, never committed. One file is broken as committed: OpenEarable/open-earable-ExG \"CAD/OpenEarable ExG Earpiece.f3z\" (67105350 bytes) ends inside its second member (local headers name members of about 100 MB) and has no central directory; kept as a case of a damaged file.",
  "repos": [
   {
    "repo": "boubounokefalos/Ender_SW",
    "page": "https://github.com/boubounokefalos/Ender_SW",
-   "seed": "Ender 3 Pro/V2 to Voron Switchwire Conversion - boubounokefalos/Ender_SW (.f3d)",
+   "title": "Ender 3 Pro/V2 to Voron Switchwire Conversion - boubounokefalos/Ender_SW (.f3d)",
    "commit": "f5556ba3f83db3e15cfd411859f369d85cbd6634",
    "licence": "GPL-3.0",
    "files": [
@@ -17,7 +17,7 @@
   {
    "repo": "EtteGit/EnragedRabbitProject",
    "page": "https://github.com/EtteGit/EnragedRabbitProject",
-   "seed": "Enraged Rabbit Carrot Feeder (ERCF) Multi-Material Unit - EtteGit/EnragedRabbitProject (.f3d)",
+   "title": "Enraged Rabbit Carrot Feeder (ERCF) Multi-Material Unit - EtteGit/EnragedRabbitProject (.f3d)",
    "commit": "fb9a6c7daaf881ab507368386e733a800b26f595",
    "licence": "GPL-3.0",
    "files": [
@@ -50,7 +50,7 @@
   {
    "repo": "Positron3D/Positron",
    "page": "https://github.com/Positron3D/Positron",
-   "seed": "Positron V3 Portable Upside-Down 3D Printer - Positron3D (.f3z)",
+   "title": "Positron V3 Portable Upside-Down 3D Printer - Positron3D (.f3z)",
    "commit": "75ac17a07e02694e1fc80a3a256ede64cca90e6d",
    "licence": "none stated",
    "files": [
@@ -79,7 +79,7 @@
   {
    "repo": "Positron3D/Positron-CLEAR-Enclosure",
    "page": "https://github.com/Positron3D/Positron-CLEAR-Enclosure",
-   "seed": "Positron V3 Portable Upside-Down 3D Printer - Positron3D (.f3z)",
+   "title": "Positron V3 Portable Upside-Down 3D Printer - Positron3D (.f3z)",
    "commit": "678d07513e9fbd15a134bf0c90bfc4c6290e5fff",
    "licence": "own licence file in the repository",
    "files": [
@@ -96,7 +96,7 @@
   {
    "repo": "Positron3D/Prusawire",
    "page": "https://github.com/Positron3D/Prusawire",
-   "seed": "Positron V3 Portable Upside-Down 3D Printer - Positron3D (.f3z)",
+   "title": "Positron V3 Portable Upside-Down 3D Printer - Positron3D (.f3z)",
    "commit": "e5ca1ce3add16f1866977fa7bed7b01c3271de59",
    "licence": "GPL-3.0",
    "files": [
@@ -141,7 +141,7 @@
   {
    "repo": "Icyconfusion/T1-toolchanger-3d-printer",
    "page": "https://github.com/Icyconfusion/T1-toolchanger-3d-printer",
-   "seed": "T1 Large-Format Toolchanger 3D Printer - Icyconfusion/T1-toolchanger-3d-printer (.f3z)",
+   "title": "T1 Large-Format Toolchanger 3D Printer - Icyconfusion/T1-toolchanger-3d-printer (.f3z)",
    "commit": "ce5ba2306416377576c17ce11fbac546cd1cca9a",
    "licence": "none stated",
    "files": [
@@ -154,7 +154,7 @@
   {
    "repo": "RustyWraith/uniDelta",
    "page": "https://github.com/RustyWraith/uniDelta",
-   "seed": "uniDelta Parametric Delta 3D Printer Frame - RustyWraith/uniDelta (.f3z)",
+   "title": "uniDelta Parametric Delta 3D Printer Frame - RustyWraith/uniDelta (.f3z)",
    "commit": "75ac71faef5c208b81a85457d7707122e7a2c3a9",
    "licence": "none stated",
    "files": [
@@ -167,7 +167,7 @@
   {
    "repo": "VoronDesign/Voron-0",
    "page": "https://github.com/VoronDesign/Voron-0",
-   "seed": "Voron 0 Mini CoreXY 3D Printer - VoronDesign/Voron-0 (.f3d)",
+   "title": "Voron 0 Mini CoreXY 3D Printer - VoronDesign/Voron-0 (.f3d)",
    "commit": "a0d5d1bc91d1b3bc0af6109384d8704f2bf97d10",
    "licence": "GPL-3.0",
    "files": [
@@ -180,7 +180,7 @@
   {
    "repo": "VoronDesign/Voron-2",
    "page": "https://github.com/VoronDesign/Voron-2",
-   "seed": "Voron 2.4 CoreXY 3D Printer - VoronDesign/Voron-2 (.f3d)",
+   "title": "Voron 2.4 CoreXY 3D Printer - VoronDesign/Voron-2 (.f3d)",
    "commit": "7b32e405f0719881cca782500c822e01e3b16bf2",
    "licence": "GPL-3.0",
    "files": [
@@ -193,7 +193,7 @@
   {
    "repo": "VoronDesign/Voron-Afterburner",
    "page": "https://github.com/VoronDesign/Voron-Afterburner",
-   "seed": "Voron Afterburner Toolhead - VoronDesign/Voron-Afterburner (.f3d)",
+   "title": "Voron Afterburner Toolhead - VoronDesign/Voron-Afterburner (.f3d)",
    "commit": "3c03b4457e23b3b5e065233691127fd70c8889d4",
    "licence": "GPL-3.0",
    "files": [
@@ -206,7 +206,7 @@
   {
    "repo": "VoronDesign/Voron-Legacy",
    "page": "https://github.com/VoronDesign/Voron-Legacy",
-   "seed": "Voron Legacy 3D Printer - VoronDesign/Voron-Legacy (.f3d)",
+   "title": "Voron Legacy 3D Printer - VoronDesign/Voron-Legacy (.f3d)",
    "commit": "f89a32d7e21395170373096b9fd7d5918b2facdd",
    "licence": "GPL-3.0",
    "files": [
@@ -219,7 +219,7 @@
   {
    "repo": "VoronDesign/Mobius-Extruder",
    "page": "https://github.com/VoronDesign/Mobius-Extruder",
-   "seed": "Voron Mobius Extruder - VoronDesign/Mobius-Extruder (.f3d)",
+   "title": "Voron Mobius Extruder - VoronDesign/Mobius-Extruder (.f3d)",
    "commit": "81650d7b63a8b68385243514b2eaf618c75536c7",
    "licence": "GPL-3.0",
    "files": [
@@ -232,7 +232,7 @@
   {
    "repo": "matthewlloyd/Voron-Parametric",
    "page": "https://github.com/matthewlloyd/Voron-Parametric",
-   "seed": "Voron Parametric (matthewlloyd)",
+   "title": "Voron Parametric (matthewlloyd)",
    "commit": "adabd6e2ffbc406f067997e9d0d18104ecc540e6",
    "licence": "GPL-3.0",
    "files": [
@@ -445,7 +445,7 @@
   {
    "repo": "Jaans/Voron-Printer-Mods",
    "page": "https://github.com/Jaans/Voron-Printer-Mods",
-   "seed": "Voron Printer Mods Collection - Jaans/Voron-Printer-Mods",
+   "title": "Voron Printer Mods Collection - Jaans/Voron-Printer-Mods",
    "commit": "6c12c9d6ae010fee6ddffb1413fa8f7facdc81f2",
    "licence": "MIT",
    "files": [
@@ -518,7 +518,7 @@
   {
    "repo": "VoronDesign/Voron-Stealthburner",
    "page": "https://github.com/VoronDesign/Voron-Stealthburner",
-   "seed": "Voron StealthBurner Toolhead & Clockwork 2 - VoronDesign/Voron-Stealthburner (.f3d)",
+   "title": "Voron StealthBurner Toolhead & Clockwork 2 - VoronDesign/Voron-Stealthburner (.f3d)",
    "commit": "1572a42e6df5d2f0ddf04a2145be4dc9c3693723",
    "licence": "GPL-3.0",
    "files": [
@@ -531,7 +531,7 @@
   {
    "repo": "VoronDesign/Voron-Switchwire",
    "page": "https://github.com/VoronDesign/Voron-Switchwire",
-   "seed": "Voron Switchwire CoreXZ 3D Printer - VoronDesign/Voron-Switchwire (.f3d)",
+   "title": "Voron Switchwire CoreXZ 3D Printer - VoronDesign/Voron-Switchwire (.f3d)",
    "commit": "92cc013ca2af94e6c09950dbe05c0973ee49aa00",
    "licence": "GPL-3.0",
    "files": [
@@ -548,7 +548,7 @@
   {
    "repo": "VoronDesign/Voron-Trident",
    "page": "https://github.com/VoronDesign/Voron-Trident",
-   "seed": "Voron Trident CoreXY 3D Printer - VoronDesign/Voron-Trident (.f3d)",
+   "title": "Voron Trident CoreXY 3D Printer - VoronDesign/Voron-Trident (.f3d)",
    "commit": "7fcb3257a3063225934d9608f82037aa6587d844",
    "licence": "none stated",
    "files": [
@@ -637,7 +637,7 @@
   {
    "repo": "VzBoT3D/VzBoT-UserMods",
    "page": "https://github.com/VzBoT3D/VzBoT-UserMods",
-   "seed": "VzBoT High-Speed CoreXY 3D Printers (Vz235 / Vz330) - VzBoT3D (.f3d / .f3z)",
+   "title": "VzBoT High-Speed CoreXY 3D Printers (Vz235 / Vz330) - VzBoT3D (.f3d / .f3z)",
    "commit": "d3b75347292976d38936cbccdfb5c3af4c6c19c1",
    "licence": "none stated",
    "files": [
@@ -650,7 +650,7 @@
   {
    "repo": "VzBoT3D/VzBoT-Vz330",
    "page": "https://github.com/VzBoT3D/VzBoT-Vz330",
-   "seed": "VzBoT High-Speed CoreXY 3D Printers (Vz235 / Vz330) - VzBoT3D (.f3d / .f3z)",
+   "title": "VzBoT High-Speed CoreXY 3D Printers (Vz235 / Vz330) - VzBoT3D (.f3d / .f3z)",
    "commit": "a7b1cdc7121c1d36c73704aa3c7d74c42bc0c959",
    "licence": "none stated",
    "files": [
@@ -667,7 +667,7 @@
   {
    "repo": "danielzhang122/quadruped-robot",
    "page": "https://github.com/danielzhang122/quadruped-robot",
-   "seed": "12-Servo Quadruped Robot - danielzhang122/quadruped-robot (.f3z / .f3d)",
+   "title": "12-Servo Quadruped Robot - danielzhang122/quadruped-robot (.f3z / .f3d)",
    "commit": "af4a5f259ecca8668ab7dbd04815cf695929e462",
    "licence": "MIT",
    "files": [
@@ -684,7 +684,7 @@
   {
    "repo": "itsebuka/3-DOF-Robotic-Arm",
    "page": "https://github.com/itsebuka/3-DOF-Robotic-Arm",
-   "seed": "3-DOF Robotic Arm (.f3z)",
+   "title": "3-DOF Robotic Arm (.f3z)",
    "commit": "a051761c03acb73699b21043ed56fe4e00379f07",
    "licence": "MIT",
    "files": [
@@ -729,7 +729,7 @@
   {
    "repo": "Adriaeik/fusion2URDF",
    "page": "https://github.com/Adriaeik/fusion2URDF",
-   "seed": "6-DOF Industrial Robotic Arm (.f3z)",
+   "title": "6-DOF Industrial Robotic Arm (.f3z)",
    "commit": "4411ffbdffc0364dc6f5922c40b3e14fd7b642f8",
    "licence": "MIT",
    "files": [
@@ -746,7 +746,7 @@
   {
    "repo": "real-stanford/behavior_prompting",
    "page": "https://github.com/real-stanford/behavior_prompting",
-   "seed": "DrawAnything Real Robot End-Effector & Mounts - real-stanford/behavior_prompting (.f3d / .f3z)",
+   "title": "DrawAnything Real Robot End-Effector & Mounts - real-stanford/behavior_prompting (.f3d / .f3z)",
    "commit": "58125e682acceefef3d60c071212dc483a4db1c9",
    "licence": "MIT",
    "files": [
@@ -763,7 +763,7 @@
   {
    "repo": "jakkra/Mars-Rover",
    "page": "https://github.com/jakkra/Mars-Rover",
-   "seed": "Drivable 6-Wheel Mars Rover with 6-DoF Arm - jakkra/Mars-Rover (.f3z / .f3d)",
+   "title": "Drivable 6-Wheel Mars Rover with 6-DoF Arm - jakkra/Mars-Rover (.f3z / .f3d)",
    "commit": "85823c30ba935148a07f5b883f9e1ce0de1699e5",
    "licence": "MIT",
    "files": [
@@ -780,7 +780,7 @@
   {
    "repo": "Hyperspawn/dropbear_hardware",
    "page": "https://github.com/Hyperspawn/dropbear_hardware",
-   "seed": "Dropbear Hybrid 3D-Printed/CNC Humanoid Robot - Hyperspawn/dropbear_hardware (.f3z)",
+   "title": "Dropbear Hybrid 3D-Printed/CNC Humanoid Robot - Hyperspawn/dropbear_hardware (.f3z)",
    "commit": "634e616255d672e2ac523d4d6862ab52aab91f00",
    "licence": "own licence file in the repository",
    "files": [
@@ -797,7 +797,7 @@
   {
    "repo": "Dold18/munchmobile",
    "page": "https://github.com/Dold18/munchmobile",
-   "seed": "ESP32 Autonomous Delivery Robot - Dold18/munchmobile (.f3z)",
+   "title": "ESP32 Autonomous Delivery Robot - Dold18/munchmobile (.f3z)",
    "commit": "d26f496665d18d551f244f7546ea1223edaab384",
    "licence": "none stated",
    "files": [
@@ -822,7 +822,7 @@
   {
    "repo": "MDMUZAMMIL-19/Fusion-360-CAD-ECAD",
    "page": "https://github.com/MDMUZAMMIL-19/Fusion-360-CAD-ECAD",
-   "seed": "Gas Sensor Robot – CAD/ECAD",
+   "title": "Gas Sensor Robot – CAD/ECAD",
    "commit": "b580d3f5ff30c354efc05926b81d3b0b37a01641",
    "licence": "none stated",
    "files": [
@@ -919,7 +919,7 @@
   {
    "repo": "vladiclick/greenarm-robot-arm",
    "page": "https://github.com/vladiclick/greenarm-robot-arm",
-   "seed": "GreenArm Robot Arm with 11:1 Cycloidal Drives - vladiclick/greenarm-robot-arm (.f3d)",
+   "title": "GreenArm Robot Arm with 11:1 Cycloidal Drives - vladiclick/greenarm-robot-arm (.f3d)",
    "commit": "35cc47759699ac64fc12e6aa6a8da063cca2af17",
    "licence": "MIT",
    "files": [
@@ -936,7 +936,7 @@
   {
    "repo": "ripl/HapCompass",
    "page": "https://github.com/ripl/HapCompass",
-   "seed": "HapCompass Rotational Haptic Feedback Device - ripl/HapCompass (.f3z)",
+   "title": "HapCompass Rotational Haptic Feedback Device - ripl/HapCompass (.f3z)",
    "commit": "5b11d813b3ed3d2f7e809af9a85c41de93d1e391",
    "licence": "MIT",
    "files": [
@@ -949,7 +949,7 @@
   {
    "repo": "jcristancho2002/Hybrid-Air-land-Robot",
    "page": "https://github.com/jcristancho2002/Hybrid-Air-land-Robot",
-   "seed": "Hybrid Air-Land Transforming Quadcopter/Rover - jcristancho2002/Hybrid-Air-land-Robot (.f3d)",
+   "title": "Hybrid Air-Land Transforming Quadcopter/Rover - jcristancho2002/Hybrid-Air-land-Robot (.f3d)",
    "commit": "c8289c06e1a527e96b8a55ca299b930bec755aca",
    "licence": "none stated",
    "files": [
@@ -966,7 +966,7 @@
   {
    "repo": "lazarcloud/IntoTheDeep-Claw",
    "page": "https://github.com/lazarcloud/IntoTheDeep-Claw",
-   "seed": "Into the Deep Double-Helical Gear Robot Claw - lazarcloud/IntoTheDeep-Claw (.f3d)",
+   "title": "Into the Deep Double-Helical Gear Robot Claw - lazarcloud/IntoTheDeep-Claw (.f3d)",
    "commit": "6f81091e21a8233e07ac60c268015f2c44091242",
    "licence": "own licence file in the repository",
    "files": [
@@ -979,7 +979,7 @@
   {
    "repo": "azmat-bilal/modular-robotic-arm",
    "page": "https://github.com/azmat-bilal/modular-robotic-arm",
-   "seed": "Modular Quasi-Direct-Drive Robot Arm - azmat-bilal/modular-robotic-arm (.f3z)",
+   "title": "Modular Quasi-Direct-Drive Robot Arm - azmat-bilal/modular-robotic-arm (.f3z)",
    "commit": "bd4455edff48e668070a608715617198b4dcb6ef",
    "licence": "MIT",
    "files": [
@@ -992,7 +992,7 @@
   {
    "repo": "makerspet/oomwoo-cad",
    "page": "https://github.com/makerspet/oomwoo-cad",
-   "seed": "OOMWOO One Open-Source DIY Robot Vacuum - makerspet/oomwoo-cad (.f3z)",
+   "title": "OOMWOO One Open-Source DIY Robot Vacuum - makerspet/oomwoo-cad (.f3z)",
    "commit": "b249410b598bfa83a67eb3f8b328e2a9f3f7fbba",
    "licence": "Apache-2.0",
    "files": [
@@ -1033,7 +1033,7 @@
   {
    "repo": "parikshit0806/Planetary-Exploration-Rover-Fusion360",
    "page": "https://github.com/parikshit0806/Planetary-Exploration-Rover-Fusion360",
-   "seed": "Planetary Exploration Rover (.f3z)",
+   "title": "Planetary Exploration Rover (.f3z)",
    "commit": "9bac39f5e01bfe4a8a11b2c26c7d4625b257ed85",
    "licence": "none stated",
    "files": [
@@ -1046,7 +1046,7 @@
   {
    "repo": "grupo-avispa/minibot",
    "page": "https://github.com/grupo-avispa/minibot",
-   "seed": "Robotito V3 – Autonomous Robot (.f3z)",
+   "title": "Robotito V3 – Autonomous Robot (.f3z)",
    "commit": "f00707d6b092c034c3af95cc017a573c824bcfae",
    "licence": "own licence file in the repository",
    "files": [
@@ -1059,7 +1059,7 @@
   {
    "repo": "dorianborian/sesame-robot-micro",
    "page": "https://github.com/dorianborian/sesame-robot-micro",
-   "seed": "Sesame Micro Servo Quadruped Robot - dorianborian/sesame-robot-micro (.f3z)",
+   "title": "Sesame Micro Servo Quadruped Robot - dorianborian/sesame-robot-micro (.f3z)",
    "commit": "90e554199b29ad0dd722618900297fcc5803eaca",
    "licence": "Apache-2.0",
    "files": [
@@ -1072,7 +1072,7 @@
   {
    "repo": "doudar/SmartSpin2k",
    "page": "https://github.com/doudar/SmartSpin2k",
-   "seed": "SmartSpin2k Motorized Spin Bike Resistance Controller - doudar/SmartSpin2k (.f3d)",
+   "title": "SmartSpin2k Motorized Spin Bike Resistance Controller - doudar/SmartSpin2k (.f3d)",
    "commit": "b4474a66942388e5afec42896094e53b2bb95468",
    "licence": "GPL-2.0",
    "files": [
@@ -1189,7 +1189,7 @@
   {
    "repo": "aav31/tangletron-3000",
    "page": "https://github.com/aav31/tangletron-3000",
-   "seed": "Tangletron-3000 Parallel-Linkage Robot Arm - aav31/tangletron-3000 (.f3z)",
+   "title": "Tangletron-3000 Parallel-Linkage Robot Arm - aav31/tangletron-3000 (.f3z)",
    "commit": "741e1b12db646a053de3d809372d240836caed1b",
    "licence": "none stated",
    "files": [
@@ -1202,7 +1202,7 @@
   {
    "repo": "jamro/tiny-engineer",
    "page": "https://github.com/jamro/tiny-engineer",
-   "seed": "TinyEngineer Parametric Robot - jamro/tiny-engineer (.f3d)",
+   "title": "TinyEngineer Parametric Robot - jamro/tiny-engineer (.f3d)",
    "commit": "badafe036f511d3057400e9e5f4cc86c66ffeae8",
    "licence": "own licence file in the repository",
    "files": [
@@ -1227,7 +1227,7 @@
   {
    "repo": "Dold18/vex-2602e-high-stakes",
    "page": "https://github.com/Dold18/vex-2602e-high-stakes",
-   "seed": "VEX V5 Competition Robot Assembly - Dold18/vex-2602e-high-stakes (.f3z)",
+   "title": "VEX V5 Competition Robot Assembly - Dold18/vex-2602e-high-stakes (.f3z)",
    "commit": "15a6e889bad6891e9344a73f014486d4b2291a54",
    "licence": "none stated",
    "files": [
@@ -1244,7 +1244,7 @@
   {
    "repo": "VEX-CAD/VEX-CAD-Fusion-360-Library",
    "page": "https://github.com/VEX-CAD/VEX-CAD-Fusion-360-Library",
-   "seed": "VEX V5RC Legal Parts Library - VEX-CAD/VEX-CAD-Fusion-360-Library",
+   "title": "VEX V5RC Legal Parts Library - VEX-CAD/VEX-CAD-Fusion-360-Library",
    "commit": "1cc3283171311d639e8e8880a6a2f322a7e15520",
    "licence": "none stated",
    "files": [
@@ -1413,7 +1413,7 @@
   {
    "repo": "Philip-Mestenhauser/Fusion-Workflow-Template-Framework",
    "page": "https://github.com/Philip-Mestenhauser/Fusion-Workflow-Template-Framework",
-   "seed": "CAM Programming & Fixturing Workflow Framework - Philip-Mestenhauser (.f3z)",
+   "title": "CAM Programming & Fixturing Workflow Framework - Philip-Mestenhauser (.f3z)",
    "commit": "dc064cf6a30a9daa6d2034ee4301dfcba3a21795",
    "licence": "MIT",
    "files": [
@@ -1426,7 +1426,7 @@
   {
    "repo": "olivierpieltain/cnc-cam-recipes",
    "page": "https://github.com/olivierpieltain/cnc-cam-recipes",
-   "seed": "CNC CAM Recipes & Parametric Milling Projects - olivierpieltain/cnc-cam-recipes (.f3d)",
+   "title": "CNC CAM Recipes & Parametric Milling Projects - olivierpieltain/cnc-cam-recipes (.f3d)",
    "commit": "573f044bc19a719277cc0a7761d6b0a7c20bfbe0",
    "licence": "MIT",
    "files": [
@@ -1439,7 +1439,7 @@
   {
    "repo": "BenMakesEverything/Ben_CNC_v1",
    "page": "https://github.com/BenMakesEverything/Ben_CNC_v1",
-   "seed": "DIY CNC Router v1 - BenMakesEverything/Ben_CNC_v1 (.f3z)",
+   "title": "DIY CNC Router v1 - BenMakesEverything/Ben_CNC_v1 (.f3z)",
    "commit": "56cd558546342b61586a79f2e7afbb34ce297104",
    "licence": "none stated",
    "files": [
@@ -1452,7 +1452,7 @@
   {
    "repo": "machineagency/jubilee",
    "page": "https://github.com/machineagency/jubilee",
-   "seed": "Jubilee Open-Source Multi-Tool Motion Platform - machineagency/jubilee (.f3z / .f3d)",
+   "title": "Jubilee Open-Source Multi-Tool Motion Platform - machineagency/jubilee (.f3z / .f3d)",
    "commit": "c877bd2e889560c83da2a68479641a4f7f0d9b83",
    "licence": "own licence file in the repository",
    "files": [
@@ -1465,7 +1465,7 @@
   {
    "repo": "TechCNC/Machine-Library",
    "page": "https://github.com/TechCNC/Machine-Library",
-   "seed": "TechCNC AP4060 Machine Model - TechCNC/Machine-Library (.f3d)",
+   "title": "TechCNC AP4060 Machine Model - TechCNC/Machine-Library (.f3d)",
    "commit": "a4cdb238f5114d9e1d1c44a2526408406e5e21f1",
    "licence": "none stated",
    "files": [
@@ -1478,7 +1478,7 @@
   {
    "repo": "Roshan-Industries/UAV-Concept-V1",
    "page": "https://github.com/Roshan-Industries/UAV-Concept-V1",
-   "seed": "Conceptual Fixed-Wing UAV - Roshan-Industries/UAV-Concept-V1 (.f3d)",
+   "title": "Conceptual Fixed-Wing UAV - Roshan-Industries/UAV-Concept-V1 (.f3d)",
    "commit": "8d3f805bdab5efb6e09daacd4521fd4ba90850aa",
    "licence": "none stated",
    "files": [
@@ -1491,7 +1491,7 @@
   {
    "repo": "davinciucberkeley-collab/DBF-VTOL",
    "page": "https://github.com/davinciucberkeley-collab/DBF-VTOL",
-   "seed": "DBF-VTOL Capstone Aircraft Assembly - davinciucberkeley-collab/DBF-VTOL (.f3d)",
+   "title": "DBF-VTOL Capstone Aircraft Assembly - davinciucberkeley-collab/DBF-VTOL (.f3d)",
    "commit": "c318d075656a20b364e4889c49d6beb0ea276659",
    "licence": "none stated",
    "files": [
@@ -1516,7 +1516,7 @@
   {
    "repo": "Lucas-Kido/mira-imav2026",
    "page": "https://github.com/Lucas-Kido/mira",
-   "seed": "MIRA Autonomous Quadcopter - Lucas-Kido/mira-imav2026 (.f3z / .f3d)",
+   "title": "MIRA Autonomous Quadcopter - Lucas-Kido/mira-imav2026 (.f3z / .f3d)",
    "commit": "52a3503e966a00dca6faba7b8850fed54540f34d",
    "licence": "none stated",
    "files": [
@@ -1541,7 +1541,7 @@
   {
    "repo": "ThanicsRobotics/ProjectHaloCAD",
    "page": "https://github.com/ThanicsRobotics/ProjectHaloCAD",
-   "seed": "Project Halo Stereo-Vision Obstacle Avoidance Drone - ThanicsRobotics/ProjectHaloCAD (.f3d / .f3z)",
+   "title": "Project Halo Stereo-Vision Obstacle Avoidance Drone - ThanicsRobotics/ProjectHaloCAD (.f3d / .f3z)",
    "commit": "404a2908ea9e2bf00ea2237647baeb2cb73248c1",
    "licence": "MIT",
    "files": [
@@ -1558,7 +1558,7 @@
   {
    "repo": "jyjblrd/single-propeller-drone",
    "page": "https://github.com/jyjblrd/single-propeller-drone",
-   "seed": "Single-Propeller Coaxial Drone - jyjblrd/single-propeller-drone (.f3z / .f3d)",
+   "title": "Single-Propeller Coaxial Drone - jyjblrd/single-propeller-drone (.f3z / .f3d)",
    "commit": "efc9176bfc83777b870b967c1f62a686c099be2c",
    "licence": "none stated",
    "files": [
@@ -1583,7 +1583,7 @@
   {
    "repo": "MarvFPV/Annelise",
    "page": "https://github.com/Marbelymarble/Annelise",
-   "seed": "Annelise Keyboard (MarvFPV)",
+   "title": "Annelise Keyboard (MarvFPV)",
    "commit": "f460fd90dfca5afe12754638e0a938f33d71c282",
    "licence": "GPL-3.0",
    "files": [
@@ -1596,7 +1596,7 @@
   {
    "repo": "liorgonnen/bfo9000-keyboard-build",
    "page": "https://github.com/liorgonnen/bfo9000-keyboard-build",
-   "seed": "BFO-9000 Split Ortholinear Keyboard Low-Profile Case - liorgonnen/bfo9000-keyboard-build (.f3d)",
+   "title": "BFO-9000 Split Ortholinear Keyboard Low-Profile Case - liorgonnen/bfo9000-keyboard-build (.f3d)",
    "commit": "73a906b2088839b82b895528fca7d87194367918",
    "licence": "MIT",
    "files": [
@@ -1609,7 +1609,7 @@
   {
    "repo": "gethin101/Gethin-75",
    "page": "https://github.com/gethin101/Gethin-75",
-   "seed": "Gethin-75 Custom Mechanical Keyboard & Plate - gethin101/Gethin-75 (.f3d)",
+   "title": "Gethin-75 Custom Mechanical Keyboard & Plate - gethin101/Gethin-75 (.f3d)",
    "commit": "2e7ea8d6d87f8aacfba8fe6cb62766b3e2a8fd15",
    "licence": "none stated",
    "files": [
@@ -1630,7 +1630,7 @@
   {
    "repo": "KOEGlike/hackxpansion",
    "page": "https://github.com/KOEGlike/hackxpansion",
-   "seed": "Hackxpansion Modular RP2454 Handheld Game Console - KOEGlike/hackxpansion (.f3z)",
+   "title": "Hackxpansion Modular RP2454 Handheld Game Console - KOEGlike/hackxpansion (.f3z)",
    "commit": "f51b90a162edccace68d54f88634bad96cccac06",
    "licence": "GPL-3.0",
    "files": [
@@ -1659,7 +1659,7 @@
   {
    "repo": "nitsuboy/hitbox-controller",
    "page": "https://github.com/nitsuboy/hitbox-controller",
-   "seed": "Hitbox Arcade Controller - nitsuboy/hitbox-controller (.f3z)",
+   "title": "Hitbox Arcade Controller - nitsuboy/hitbox-controller (.f3z)",
    "commit": "ef9e9dbb90d38186b247ffa7dfb77f402cd68738",
    "licence": "CC-BY-4.0",
    "files": [
@@ -1672,7 +1672,7 @@
   {
    "repo": "jeevan8232/macrokeyboard",
    "page": "https://github.com/jeevan8232/macrokeyboard",
-   "seed": "Open-Source 6-DoF Space Mouse & Macro Keyboard - jeevan8232/macrokeyboard (.f3z)",
+   "title": "Open-Source 6-DoF Space Mouse & Macro Keyboard - jeevan8232/macrokeyboard (.f3z)",
    "commit": "11daa98480e0aeed58e41d29e936673ef2e6088e",
    "licence": "Apache-2.0",
    "files": [
@@ -1685,7 +1685,7 @@
   {
    "repo": "zli117/Pico-Keyboard",
    "page": "https://github.com/zli117/Pico-Keyboard",
-   "seed": "Pico Mechanical Keyboard - zli117/Pico-Keyboard (.f3z)",
+   "title": "Pico Mechanical Keyboard - zli117/Pico-Keyboard (.f3z)",
    "commit": "66d9c1d73f4d51ef8788af3914dd74fe5595f95e",
    "licence": "CC-BY-SA-4.0",
    "files": [
@@ -1698,7 +1698,7 @@
   {
    "repo": "daedalas1981/ProMicro-16-Keypad-Breakout",
    "page": "https://github.com/daedalas1981/ProMicro-16-Keypad-Breakout",
-   "seed": "Pro Micro 16-Key Keypad Breakout Case - daedalas1981/ProMicro-16-Keypad-Breakout (.f3d)",
+   "title": "Pro Micro 16-Key Keypad Breakout Case - daedalas1981/ProMicro-16-Keypad-Breakout (.f3d)",
    "commit": "fc673f73c630bd64b75b0e27d05a660a3b6de0d9",
    "licence": "GPL-3.0",
    "files": [
@@ -1715,7 +1715,7 @@
   {
    "repo": "skifli/splad",
    "page": "https://github.com/skifli/splad",
-   "seed": "Splad Ergonomic Split Keyboard & Mouse Combo - skifli/splad (.f3z)",
+   "title": "Splad Ergonomic Split Keyboard & Mouse Combo - skifli/splad (.f3z)",
    "commit": "7f2ab352f68dac533b42cb562faaf97048a8ad55",
    "licence": "MIT",
    "files": [
@@ -1728,7 +1728,7 @@
   {
    "repo": "cwahlmann/vz200-remake",
    "page": "https://github.com/cwahlmann/vz200-remake",
-   "seed": "VTech VZ200 Retro Computer & CRT Monitor Remake - cwahlmann/vz200-remake (.f3d)",
+   "title": "VTech VZ200 Retro Computer & CRT Monitor Remake - cwahlmann/vz200-remake (.f3d)",
    "commit": "346400ebe4a28f76dfc86ddb503e5c9d513b77f1",
    "licence": "none stated",
    "files": [
@@ -1745,7 +1745,7 @@
   {
    "repo": "liangy10/APP2",
    "page": "https://github.com/liangy10/APP2",
-   "seed": "APP2 Single & Multi-Channel Spring-Loaded Pipettes - liangy10/APP2 (.f3z / .f3d)",
+   "title": "APP2 Single & Multi-Channel Spring-Loaded Pipettes - liangy10/APP2 (.f3z / .f3d)",
    "commit": "7abc8c219c102743418bc5015e6cdd92f7482f97",
    "licence": "none stated",
    "files": [
@@ -1814,7 +1814,7 @@
   {
    "repo": "OpenAstroTech/OpenAstroTracker",
    "page": "https://github.com/OpenAstroTech/OpenAstroTracker",
-   "seed": "OpenAstroTracker Motorized Astrophotography Mount - OpenAstroTech/OpenAstroTracker (.f3d / .f3z)",
+   "title": "OpenAstroTracker Motorized Astrophotography Mount - OpenAstroTech/OpenAstroTracker (.f3d / .f3z)",
    "commit": "0b26b6a1bc8354f86e5187fa6ec377147ada52b3",
    "licence": "own licence file in the repository",
    "files": [
@@ -1831,7 +1831,7 @@
   {
    "repo": "OpenEarable/open-earable-ExG",
    "page": "https://github.com/OpenEarable/open-earable-ExG",
-   "seed": "OpenEarable ExG Biopotential Sensing Headset - OpenEarable/open-earable-ExG (.f3d / .f3z)",
+   "title": "OpenEarable ExG Biopotential Sensing Headset - OpenEarable/open-earable-ExG (.f3d / .f3z)",
    "commit": "cf63db8906e9d807cd3d9a65073c72dbcec47047",
    "licence": "none stated",
    "files": [
@@ -1852,7 +1852,7 @@
   {
    "repo": "AzelogluLab/Sensor",
    "page": "https://github.com/AzelogluLab/Sensor",
-   "seed": "Organ-on-Chip Optical & Stepper Assay Hardware - AzelogluLab/Sensor (.f3z)",
+   "title": "Organ-on-Chip Optical & Stepper Assay Hardware - AzelogluLab/Sensor (.f3z)",
    "commit": "b0a72e72e6ccc5a9a073f9069f07b08b915e9859",
    "licence": "none stated",
    "files": [
@@ -1873,7 +1873,7 @@
   {
    "repo": "JonathanCastilla/P4HBionics-Introduction-To-Parametric-Design-In-Fusion360",
    "page": "https://github.com/JonathanCastilla/P4HBionics-Introduction-To-Parametric-Design-In-Fusion360",
-   "seed": "P4HBionics – Prosthetic Leg (.f3d/.f3z)",
+   "title": "P4HBionics – Prosthetic Leg (.f3d/.f3z)",
    "commit": "d2ea3d099085dca1cfe871cd391321d3cb5f606c",
    "licence": "MIT",
    "files": [
@@ -1974,7 +1974,7 @@
   {
    "repo": "SerioLab/SOL3D",
    "page": "https://github.com/SerioLab/SOL3D",
-   "seed": "SOL3D Microfabrication & Biological Lab Hardware - SerioLab/SOL3D (.f3d)",
+   "title": "SOL3D Microfabrication & Biological Lab Hardware - SerioLab/SOL3D (.f3d)",
    "commit": "0b84a5ab651603f3fd83e65bcdb20bc0cc96567b",
    "licence": "none stated",
    "files": [
@@ -2043,7 +2043,7 @@
   {
    "repo": "Magum23/DTS-diy-wheel-truing-stand",
    "page": "https://github.com/Magum23/DTS-diy-wheel-truing-stand",
-   "seed": "DIY Bicycle Wheel Truing Stand - Magum23/DTS-diy-wheel-truing-stand (.f3z / .f3d)",
+   "title": "DIY Bicycle Wheel Truing Stand - Magum23/DTS-diy-wheel-truing-stand (.f3z / .f3d)",
    "commit": "0c7df541c04dd903ccdfa4653535faca7e9ff32d",
    "licence": "MIT",
    "files": [
@@ -2104,7 +2104,7 @@
   {
    "repo": "cannam/minolta-2006-3309-2",
    "page": "https://github.com/cannam/minolta-2006-3309-2",
-   "seed": "Minolta XG-Series Camera Rewinding Axis Receiver - cannam/minolta-2006-3309-2 (.f3d)",
+   "title": "Minolta XG-Series Camera Rewinding Axis Receiver - cannam/minolta-2006-3309-2 (.f3d)",
    "commit": "5ae6a64fc4a88c450655cb1ce7763b2e0b84946d",
    "licence": "none stated",
    "files": [
@@ -2117,7 +2117,7 @@
   {
    "repo": "jrsteensen/OpenHornet",
    "page": "https://github.com/jrsteensen/OpenHornet",
-   "seed": "OpenHornet F/A-18C Cockpit Simulator",
+   "title": "OpenHornet F/A-18C Cockpit Simulator",
    "commit": "77c7b2c07240d9d6062c16ed6e533bf2ed8bfce6",
    "licence": "own licence file in the repository",
    "files": [
@@ -2130,7 +2130,7 @@
   {
    "repo": "sahko123/Analog-Watch",
    "page": "https://github.com/sahko123/Analog-Watch",
-   "seed": "Analog Meter RP2040 Wristwatch - sahko123/Analog-Watch (.f3d)",
+   "title": "Analog Meter RP2040 Wristwatch - sahko123/Analog-Watch (.f3d)",
    "commit": "001dd061c819f873b584627fbeb88bc11de34a92",
    "licence": "none stated",
    "files": [
@@ -2143,7 +2143,7 @@
   {
    "repo": "DragonComputer/DragonArmor",
    "page": "https://github.com/DragonComputer/DragonArmor",
-   "seed": "Dragon Armor & Wearable Helmet Assembly - DragonComputer/DragonArmor (.f3z)",
+   "title": "Dragon Armor & Wearable Helmet Assembly - DragonComputer/DragonArmor (.f3z)",
    "commit": "047047a404357fe47ae0af77f573f62281014cae",
    "licence": "MIT",
    "files": [
@@ -2160,7 +2160,7 @@
   {
    "repo": "DustinWatts/esp32-touchdown",
    "page": "https://github.com/DustinWatts/esp32-touchdown",
-   "seed": "ESP32 Touchdown Handheld Touchscreen Enclosure - DustinWatts/esp32-touchdown (.f3z)",
+   "title": "ESP32 Touchdown Handheld Touchscreen Enclosure - DustinWatts/esp32-touchdown (.f3z)",
    "commit": "a7ba56cf3607a8628417bc593e9599291c3b2fdd",
    "licence": "MIT",
    "files": [
@@ -2181,7 +2181,7 @@
   {
    "repo": "roblatour/ESP32TimeServer",
    "page": "https://github.com/roblatour/ESP32TimeServer",
-   "seed": "ESP32-P4-ETH + GPS Time Server Enclosure - roblatour/ESP32TimeServer (.f3z)",
+   "title": "ESP32-P4-ETH + GPS Time Server Enclosure - roblatour/ESP32TimeServer (.f3z)",
    "commit": "b3cdffe2ba7c7ae9429fe9dcdae5417d68834e67",
    "licence": "MIT",
    "files": [
@@ -2194,7 +2194,7 @@
   {
    "repo": "paulsamuel-w-e/Fusion-360-Projects",
    "page": "https://github.com/paulsamuel-w-e/Fusion-360-Projects",
-   "seed": "FEA & Enclosure Projects - paulsamuel-w-e/Fusion-360-Projects (.f3z / .f3d)",
+   "title": "FEA & Enclosure Projects - paulsamuel-w-e/Fusion-360-Projects (.f3z / .f3d)",
    "commit": "1cfef0ec864952578b596aaa14cdef4cdcf29f0f",
    "licence": "none stated",
    "files": [
@@ -2235,7 +2235,7 @@
   {
    "repo": "charlieforward9/Fenix3_BlndrStem_mount",
    "page": "https://github.com/charlieforward9/Fenix3_BlndrStem_mount",
-   "seed": "Fenix 3 Watch-on-Handlebars Stem Mount - charlieforward9/Fenix3_BlndrStem_mount (.f3d)",
+   "title": "Fenix 3 Watch-on-Handlebars Stem Mount - charlieforward9/Fenix3_BlndrStem_mount (.f3d)",
    "commit": "80a90f5e157537b3b8dbd8b4e3f42f375f81427c",
    "licence": "MIT",
    "files": [
@@ -2248,7 +2248,7 @@
   {
    "repo": "milelo/SMBeeHiveF360",
    "page": "https://github.com/milelo/SMBeeHiveF360",
-   "seed": "SMBeeHiveF360 (milelo)",
+   "title": "SMBeeHiveF360 (milelo)",
    "commit": "777a6a8d3df448c56557edc597ef98d60c871976",
    "licence": "CC-BY-4.0",
    "files": [
@@ -2261,7 +2261,7 @@
   {
    "repo": "adafruit/Adafruit_CAD_Parts",
    "page": "https://github.com/adafruit/Adafruit_CAD_Parts",
-   "seed": "Adafruit Official Electronics & Sensor CAD Parts Library - adafruit/Adafruit_CAD_Parts (.f3d)",
+   "title": "Adafruit Official Electronics & Sensor CAD Parts Library - adafruit/Adafruit_CAD_Parts (.f3d)",
    "commit": "9f2a89f3d5c3491886d58cb7fe83385417563cf4",
    "licence": "MIT",
    "files": [
@@ -2430,7 +2430,7 @@
   {
    "repo": "AutodeskAILab/Fusion360GalleryDataset",
    "page": "https://github.com/AutodeskAILab/Fusion360GalleryDataset",
-   "seed": "Autodesk Fusion 360 Gallery Dataset - AutodeskAILab (Native Dataset)",
+   "title": "Autodesk Fusion 360 Gallery Dataset - AutodeskAILab (Native Dataset)",
    "commit": "1084b881f3bb710267801d812d6e9286b8667059",
    "licence": "own licence file in the repository",
    "files": [
@@ -2491,7 +2491,7 @@
   {
    "repo": "Ahmedshaikh77/Fusion-360",
    "page": "https://github.com/Ahmedshaikh77/Fusion-360",
-   "seed": "Linked Robot Arm & Mechanical Portfolio (32 CAD Designs) - Ahmedshaikh77/Fusion-360 (.f3z / .f3d)",
+   "title": "Linked Robot Arm & Mechanical Portfolio (32 CAD Designs) - Ahmedshaikh77/Fusion-360 (.f3z / .f3d)",
    "commit": "4191b0c11f2adf7d1c363b25a8206594106fdc75",
    "licence": "none stated",
    "files": [
@@ -2628,7 +2628,7 @@
   {
    "repo": "seanvelasco/fusion",
    "page": "https://github.com/seanvelasco/fusion",
-   "seed": "seanvelasco/fusion Repository",
+   "title": "seanvelasco/fusion Repository",
    "commit": "c77998d4e42be651c095d31d7f664553a2d2f3eb",
    "licence": "none stated",
    "files": [
@@ -2641,7 +2641,7 @@
   {
    "repo": "tertiarycourses/TGS-2021005540-Product-Design-with-Fusion-360",
    "page": "https://github.com/tertiarycourses/TGS-2021005540-Product-Design-with-Fusion-360",
-   "seed": "Autodesk Certified Fusion 360 Product Design Labs - tertiarycourses (.f3d)",
+   "title": "Autodesk Certified Fusion 360 Product Design Labs - tertiarycourses (.f3d)",
    "commit": "e7c54ffbd7999b8ea3c70f9dce1cf366920a87a3",
    "licence": "none stated",
    "files": [
@@ -2778,7 +2778,7 @@
   {
    "repo": "railcore/parts",
    "page": "https://github.com/railcore/parts",
-   "seed": "RailCore II CoreXY 3D Printer",
+   "title": "RailCore II CoreXY 3D Printer",
    "commit": "66c525dc18d2b4cd8b46aac2c500beffcea8bd1b",
    "licence": "CC-BY-SA-4.0",
    "files": [
@@ -2815,7 +2815,7 @@
   {
    "repo": "railcore/railcore-mini",
    "page": "https://github.com/railcore/railcore-mini",
-   "seed": "RailCore II CoreXY 3D Printer",
+   "title": "RailCore II CoreXY 3D Printer",
    "commit": "572277490c601bffcb7b0e34c1ddec345e271f02",
    "licence": "own licence file in the repository",
    "files": [
@@ -2828,7 +2828,7 @@
   {
    "repo": "Tecsmith/sr42-keyboard-case",
    "page": "https://github.com/Tecsmith/sr42-keyboard-case",
-   "seed": "SR42 Keyboard Case (Tecsmith)",
+   "title": "SR42 Keyboard Case (Tecsmith)",
    "commit": "f9873ec41cbc500dc36f2957d9fb329fdb6ac8dc",
    "licence": "own licence file in the repository",
    "files": [
@@ -2841,7 +2841,7 @@
   {
    "repo": "RaisingAwesome/JumboLaserEtcher",
    "page": "https://github.com/RaisingAwesome/JumboLaserEtcher",
-   "seed": "Jumbo CNC Laser Etcher (Instructables)",
+   "title": "Jumbo CNC Laser Etcher (Instructables)",
    "commit": "479401c4e5832ee04ce1e2c794f37faa55ff5eae",
    "licence": "none stated",
    "files": [
@@ -2854,7 +2854,7 @@
   {
    "repo": "PrintNC-V4/Design",
    "page": "https://github.com/PrintNC-V4/Design",
-   "seed": "PrintNC Open-Source Steel-Frame CNC Router - PrintNC Wiki (.f3z)",
+   "title": "PrintNC Open-Source Steel-Frame CNC Router - PrintNC Wiki (.f3z)",
    "commit": "6b00a9a0db5e317d44c0f8019430c758825448dc",
    "licence": "CC-BY-4.0",
    "files": [

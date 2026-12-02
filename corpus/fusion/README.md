@@ -1,12 +1,11 @@
 # Fusion corpus
 
-`curated_seed.md` lists public projects that publish Fusion designs (`.f3d`, `.f3z`). The corpus
-is drawn from it:
+Public projects that publish Fusion designs (`.f3d`, `.f3z`), each listed with its page and
+licence:
 
-- `github.json`: the Fusion files of the seed's GitHub repositories (and of the organisations it
-  names), each repository pinned to a commit and each file checked by its git blob hash, or by
+- `github.json`: the Fusion files of the projects' GitHub repositories, each repository pinned to a commit and each file checked by its git blob hash, or by
   its sha256 when the repository keeps it in Git LFS. Its `note` says what was left out
-  (symbolic links, copies, most of the two part libraries); `without` lists the seed
+  (symbolic links, copies, most of the two part libraries); `without` lists the listed
   repositories that hold no Fusion file.
 - `sources.json`: GitHub release assets (the newest version of each design) and files from
   other hosts, each checked by its sha256; and the sets that only a browser can fetch

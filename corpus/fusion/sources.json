@@ -1,5 +1,5 @@
 {
- "note": "Third-party test data for Fusion, from corpus/fusion/curated_seed.md. Fetched by `tools/corpus.py fetch --system fusion` into corpus/fusion/files (git-ignored), never committed. The GitHub repositories are in github.json; here are the sets from other hosts and GitHub release assets (each file checked by its sha256), and the sets that only a browser can fetch (`manual`: `got` holds the sha256 of the files fetched by hand, `status` why a set is missing). Add a source only with its page and terms.",
+ "note": "Third-party test data for Fusion, from a curated list of public Fusion projects (2026-12-02). Fetched by `tools/corpus.py fetch --system fusion` into corpus/fusion/files (git-ignored), never committed. The GitHub repositories are in github.json; here are the sets from other hosts and GitHub release assets (each file checked by its sha256), and the sets that only a browser can fetch (`manual`: `got` holds the sha256 of the files fetched by hand, `status` why a set is missing). Add a source only with its page and terms.",
  "sources": [
   {
    "name": "ftc-cad-archive",
