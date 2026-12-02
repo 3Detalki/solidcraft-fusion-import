@@ -1,19 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="450" viewBox="0 0 600 450" role="img" aria-label="Autodesk Import for SolidCraft: Inventor parts and assemblies with editable history">
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="450" viewBox="0 0 600 450" role="img" aria-label="Autodesk Import for SolidCraft: Inventor and Fusion parts and assemblies with editable history">
 <defs><radialGradient id="glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#1a3566" stop-opacity="0.9"/><stop offset="1" stop-color="#0f1117" stop-opacity="0"/></radialGradient></defs>
 <rect width="600" height="450" fill="#0f1117"/>
 <circle cx="300" cy="143" r="150" fill="url(#glow)"/>
-<svg x="195" y="38" width="210" height="210" viewBox="0 0 512 512"><defs><linearGradient id="g4f95ff2f6fe6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f95ff"/><stop offset="1" stop-color="#2f6fe6"/></linearGradient><linearGradient id="g1c4cae143a8a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c4cae"/><stop offset="1" stop-color="#143a8a"/></linearGradient><linearGradient id="g2a66d81d4fb4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a66d8"/><stop offset="1" stop-color="#1d4fb4"/></linearGradient></defs><path d="M190.9 287.4L254.6 250.6L287.8 157.2L224.2 194Z" fill="url(#g1c4cae143a8a)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /><path d="M257.4 325.7L321.1 289L254.6 250.6L190.9 287.4Z" fill="url(#g4f95ff2f6fe6)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /><path d="M162.5 367.4L226.1 330.7L240.4 290.6L176.7 327.4Z" fill="url(#g1c4cae143a8a)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /><path d="M343.6 472L407.2 435.2L315.7 72.2L252 108.9Z" fill="url(#g1c4cae143a8a)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /><path d="M252 108.9L315.7 72.2L260 40L196.3 76.8Z" fill="url(#g4f95ff2f6fe6)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /><path d="M104.8 334.1L162.5 367.4L176.7 327.4L271.6 382.2L285.9 438.7L343.6 472L252 108.9L196.3 76.8ZM190.9 287.4L224.2 194L257.4 325.7Z" fill="url(#g2a66d81d4fb4)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /></svg>
+<svg x="195" y="38" width="210" height="210" viewBox="0 0 512 512"><defs><linearGradient id="g4f95ff2f6fe6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f95ff"/><stop offset="1" stop-color="#2f6fe6"/></linearGradient><linearGradient id="g1c4cae143a8a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c4cae"/><stop offset="1" stop-color="#143a8a"/></linearGradient><linearGradient id="g2a66d81d4fb4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a66d8"/><stop offset="1" stop-color="#1d4fb4"/></linearGradient></defs><path d="M162.5 367.4L226.1 330.7L240.4 290.6L176.7 327.4Z" fill="url(#g1c4cae143a8a)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /><path d="M343.6 472L407.2 435.2L315.7 72.2L252 108.9Z" fill="url(#g1c4cae143a8a)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /><path d="M252 108.9L315.7 72.2L260 40L196.3 76.8Z" fill="url(#g4f95ff2f6fe6)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /><path d="M190.9 287.4L224.2 194L257.4 325.7Z" fill="url(#g1c4cae143a8a)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /><path d="M104.8 334.1L162.5 367.4L176.7 327.4L271.6 382.2L285.9 438.7L343.6 472L252 108.9L196.3 76.8ZM190.9 287.4L224.2 194L257.4 325.7Z" fill="url(#g2a66d81d4fb4)" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" /></svg>
 <g font-family="'Liberation Sans', Arial, Helvetica, sans-serif" text-anchor="middle">
 <text x="300" y="298" font-size="40" font-weight="700" fill="#e8edf5">Autodesk Import</text>
 <text x="300" y="328" font-size="17" fill="#9aa4b2">for SolidCraft</text>
-<g font-size="15" font-family="'Liberation Mono', 'DejaVu Sans Mono', monospace">
-<rect x="166" y="356" width="68" height="30" rx="7" fill="#1a2233" stroke="#2f6fe6" stroke-width="1.2"/>
-<text x="200" y="376" fill="#cfd8e6">.ipt</text>
-<rect x="246" y="356" width="68" height="30" rx="7" fill="#1a2233" stroke="#2f6fe6" stroke-width="1.2"/>
-<text x="280" y="376" fill="#cfd8e6">.iam</text>
-<text x="340" y="377" fill="#7d8796" font-family="'Liberation Sans', Arial, sans-serif" font-size="18">&#8594;</text>
-<rect x="366" y="356" width="68" height="30" rx="7" fill="#2f6fe6"/>
-<text x="400" y="376" fill="#ffffff">.sc</text>
+<g font-size="15">
+<rect x="124" y="356" width="96" height="30" rx="7" fill="#1a2233" stroke="#2f6fe6" stroke-width="1.2"/>
+<text x="172" y="376" fill="#cfd8e6">Inventor</text>
+<rect x="232" y="356" width="96" height="30" rx="7" fill="#1a2233" stroke="#2f6fe6" stroke-width="1.2"/>
+<text x="280" y="376" fill="#cfd8e6">Fusion</text>
+<text x="352" y="377" fill="#7d8796" font-size="18">&#8594;</text>
+<rect x="376" y="356" width="100" height="30" rx="7" fill="#2f6fe6"/>
+<text x="426" y="376" fill="#ffffff">SolidCraft</text>
 </g>
 <text x="300" y="418" font-size="13" fill="#7d8796">parts and assemblies, with editable feature history</text>
 </g>
