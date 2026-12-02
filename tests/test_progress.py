@@ -185,6 +185,20 @@ class Kinds(unittest.TestCase):
         text = self.page()
         self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">75.0 %</p><p class="what">all solids read: 3 of 4 designs, run 1; they do not open yet</p>', text)
         self.assertIn('<h2>Fusion designs (.f3d, .f3z) by run</h2>', text)
+        # the second stage: the files written as designs and opened, live and recorded
+        with open(os.path.join(folder, 'check-fusion.log'), 'a') as f:
+            f.write('# opened as designs: 2 files\nopened: DESIGN EXACT a.f3d\nopened: DESIGN INCOMPLETE b.f3z  (2 left out: body-not-read)\n')
+        s = progress.fusion_state(self.tmp.name, NOW)
+        self.assertEqual((s['finished'], s['opened']['done'], s['opened']['total'], dict(s['opened']['counts'])),
+                         (True, 2, 2, {'DESIGN EXACT': 1, 'DESIGN INCOMPLETE': 1}))
+        self.assertIn('opened as designs: 2 of 2 files (running): design exact 1, design incomplete 1', progress.fusion_text(s))
+        self.assertIn('Fusion check running: 2 of 2 files opened as designs', self.page())
+        run = {'run': 2, 'date': '2026-11-21', 'commit': 'abc', 'change': 'opened', 'designs': 4, 'files': 3, 'solids': 3, 'no_solid': 1, 'bodies': 7,
+               'opened': {'files': 3, 'exact': 2, 'incomplete': 1, 'bodies': {'read': 7, 'placed': 6}, 'occurrences': {'read': 5, 'placed': 5}}}
+        json.dump([run], open(progress.record_run.FUSION_DATA, 'w'))
+        text = self.page()
+        self.assertIn('<h2>Fusion files opened as designs</h2><p class="big">66.7 %</p>', text)
+        self.assertIn('not in the plugin yet', text)
 
     def test_page_without_an_assembly_run(self):
         text = self.page()

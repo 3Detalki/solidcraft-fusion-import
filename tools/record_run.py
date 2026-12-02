@@ -145,6 +145,11 @@ def measure_assemblies(rows, record):
     return b
 
 
+# The second stage of Fusion's check: each file written as a design and opened, counted in files.
+FUSION_OPENED = [("exact", "DESIGN EXACT"), ("incomplete", "DESIGN INCOMPLETE"), ("differs", "DESIGN DIFFERS"),
+                 ("no_reference", "NO REFERENCE"), ("no_solid", "NO SOLID"), ("timeout", "TIMEOUT"), ("error", "ERROR")]
+
+
 def measure_fusion(report):
     """The counts of a report of tools/check_fusion.py, and why it is not to be recorded (a
     sample) or None."""
@@ -156,6 +161,15 @@ def measure_fusion(report):
     run["bodies"] = sum(r.get("solids", 0) for r in rows)
     run["not_solids"] = sum(r.get("others", 0) for r in rows)
     if got.get("solidcraft"): run["solidcraft"] = got["solidcraft"]
+    opened = [r["opened"] for r in rows if r.get("opened")]
+    if opened:                                # the run wrote each file as a design and opened it
+        o = {"files": len(opened)}
+        for key, verdict in FUSION_OPENED:
+            o[key] = sum(1 for x in opened if x["result"] == verdict)
+        t = lambda name: sum((x.get("totals") or {}).get(name, 0) for x in opened)
+        o["bodies"] = {"read": t("bodies"), "placed": t("bodies_placed")}
+        o["occurrences"] = {"read": t("occurrences"), "placed": t("placed")}
+        run["opened"] = o
     if got.get("seconds") is not None: run["seconds"] = got["seconds"]      # the run, without the pass over its timeouts
     return run, got.get("sample")
 
@@ -171,8 +185,9 @@ def fusion_section(runs):
         return ["\n## Fusion designs (.f3d, .f3z)\n\nNo run yet: their solids are read, and nothing opens.\n"]
     r = runs[-1]; n = r["designs"]
     date = datetime.date.fromisoformat(r["date"]).strftime("%-d %B %Y")
-    out = [f"\n## Fusion designs (.f3d, .f3z)\n\nNothing opens yet: a run measures the solids the importer reads from each design, as "
-           f"SolidCraft reads them. Latest: run {r['run']}, {date}, {n} designs in {r['files']} files.\n\n",
+    out = [f"\n## Fusion designs (.f3d, .f3z)\n\nNot in the plugin yet. A run measures the solids the importer reads from each design, as "
+           f"SolidCraft reads them, and then each file written as a design on the command line and opened. "
+           f"Latest: run {r['run']}, {date}, {n} designs in {r['files']} files.\n\n",
            "| Result | Designs | Share |\n|---|---:|---:|\n"]
     out += [f"| {'**' if k == 'solids' else ''}{v.capitalize()}{'**' if k == 'solids' else ''} | {r.get(k, 0)} | {share(r.get(k, 0), n)} |\n" for k, v in FUSION_VERDICTS]
     out.append(f"\n{r['bodies']} solid bodies carried over and read by SolidCraft as written.\n\n"
@@ -180,6 +195,20 @@ def fusion_section(runs):
     for r in reversed(runs):
         n = r["designs"]
         out.append(f"| {r['run']} | {r['date']} | {n} | **{share(r['solids'], n)}** | " + " | ".join(share(r.get(k, 0), n) for k, _ in FUSION_VERDICTS[1:]) + " |\n")
+    done = [r for r in runs if r.get("opened")]
+    if done:
+        o = done[-1]["opened"]; f = o["files"]
+        out.append(f"\n### Opened as designs\n\nEach file written as one design (a `.f3z` with its member designs) and opened in SolidCraft: "
+                   f"{o['bodies']['placed']:,} of {o['bodies']['read']:,} solid bodies and {o['occurrences']['placed']:,} of "
+                   f"{o['occurrences']['read']:,} occurrences placed in run {done[-1]['run']}.\n\n"
+                   "| Run | Date | Files | Exact | Incomplete | Differs | No reference | No solid | Timeout | Error |\n|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|\n")
+        for r in reversed(done):
+            o = r["opened"]; f = o["files"]
+            out.append(f"| {r['run']} | {r['date']} | {f} | **{share(o['exact'], f)}** | " + " | ".join(share(o.get(k, 0), f) for k, _ in FUSION_OPENED[1:]) + " |\n")
+        out.append("\n- **Exact**: every body and occurrence of the file is in the design, each body where its chain of occurrences has it "
+                   "(volume, area and centre of mass of its stored solid).\n"
+                   "- **Incomplete**: what is placed is right; bodies or occurrences are left out, each named.\n"
+                   "- **Differs**: a body is not where the file has it, or SolidCraft did not open the design.\n")
     out.append("\n")
     out += [f"- **Fusion run {r['run']}** (`{r['commit']}`): {r['change']}\n" for r in reversed(runs)]
     out.append("\n- **Solids**: every solid body of the design is carried over, and SolidCraft reads each as it was written "
@@ -355,6 +384,10 @@ def not_open():
     if not runs:
         return NOT_MEASURED
     r = runs[-1]
+    if r.get("opened"):
+        o = r["opened"]
+        return [("Fusion designs", f"{o['files']:,} files",
+                 f"In work: {100 * o['exact'] / o['files']:.0f} % open exact on the command line; not in the plugin yet")]
     return [("Fusion designs", f"{r['designs']:,} designs",
              f"In work: all solids read in {100 * r['solids'] / r['designs']:.0f} % of the designs; they do not open yet")]
 

@@ -559,7 +559,12 @@ FUSION_SEGMENTS = [('solids', 'Solids', '--exact'), ('incomplete', 'Incomplete',
 FUSION = {'key': 'fusion', 'title': 'Fusion designs (.f3d, .f3z)', 'noun': 'designs', 'ext': '.f3d, .f3z', 'report': 'fusion/check-fusion',
           'page': 'fusion/check-fusion.md', 'log': 'fusion/check-fusion.log', 'verdicts': [v for _k, v in record_run.FUSION_VERDICTS],
           'exact': 'SOLIDS', 'failed': ('TIMEOUT', 'ERROR')}
-COLOUR.update({'SOLIDS': '--exact', 'INCOMPLETE': '--differs'})
+# The check's second stage: each file written as a design and opened, counted in files.
+FUSION_OPENED = {'key': 'fusion-opened', 'title': 'Fusion files opened as designs', 'noun': 'files opened as designs', 'ext': '.f3d, .f3z',
+                 'report': 'fusion/check-fusion', 'page': 'fusion/check-fusion.md', 'log': 'fusion/check-fusion.log',
+                 'verdicts': [v for _k, v in record_run.FUSION_OPENED], 'exact': 'DESIGN EXACT', 'failed': ('TIMEOUT', 'ERROR')}
+COLOUR.update({'SOLIDS': '--exact', 'INCOMPLETE': '--differs', 'DESIGN EXACT': '--exact', 'DESIGN INCOMPLETE': '--differs', 'DESIGN DIFFERS': '--failed'})
+RANKS['fusion-opened'] = {'DESIGN EXACT': 0, 'NO SOLID': 1, 'DESIGN INCOMPLETE': 2, 'NO REFERENCE': 3, 'DESIGN DIFFERS': 4, 'TIMEOUT': 5, 'ERROR': 5}
 RANKS['fusion'] = {'SOLIDS': 0, 'NO SOLID': 1, 'INCOMPLETE': 2, 'NO REFERENCE': 3, 'TIMEOUT': 4, 'ERROR': 4}
 
 
@@ -572,7 +577,7 @@ def fusion_state(out=OUT, now=None, files=FUSION_FILES):
     try: lines = open(log, encoding='utf-8', errors='replace').read().splitlines()
     except OSError: return None
     now = now or datetime.datetime.now()
-    total = start = known = None; new = {}; finished = False
+    total = start = known = stage = None; new = {}; opened = {}; finished = False
     verdicts = sorted(FUSION['verdicts'], key=len, reverse=True)      # NO SOLID is not a SOLIDS
     for line in lines:
         if line.startswith('# fusion check: '):
@@ -581,6 +586,11 @@ def fusion_state(out=OUT, now=None, files=FUSION_FILES):
             start = datetime.datetime.fromisoformat(words[words.index('started') + 1])
         elif line.startswith('# designs: '):
             known = int(line.split()[2])
+        elif line.startswith('# opened as designs: '):
+            stage = [int(line.split()[4]), datetime.datetime.fromtimestamp(os.path.getmtime(log))]
+        elif line.startswith('opened: '):
+            v = next((v for v in sorted(FUSION_OPENED['verdicts'], key=len, reverse=True) if line[8:].startswith(v + ' ')), None)
+            if v: opened[line[8 + len(v):].split('  (')[0].strip()] = v
         elif line.startswith('report: '):
             finished = True
         else:
@@ -606,6 +616,12 @@ def fusion_state(out=OUT, now=None, files=FUSION_FILES):
         s['left'] = (now - start).total_seconds() / done_files * (total - done_files)
     if start and known and done and not finished:
         s['left'] = (now - start).total_seconds() / done * (known - done)
+    if stage:                                 # the designs are done: the files are being opened
+        s['finished'] = True
+        s['opened'] = {'total': stage[0], 'done': len(opened), 'finished': finished, 'counts': collections.Counter(opened.values()),
+                       'ended': s['ended'], 'left': None, 'moves': collections.Counter(), 'gained': 0, 'lost': 0, 'before': None, 'forecast': None,
+                       'new': opened, 'out': out, 'kind': FUSION_OPENED, 'start': start, 'waiting': False, 'changed': [],
+                       'paths': {k: os.path.join(files, k) for k in opened}}
     both = [k for k in new if k in old]
     if both:
         s['moves'] = collections.Counter((a, b) for _, a, b in s['changed'])
@@ -627,6 +643,10 @@ def fusion_text(s):
     lines = [head, '  designs: %s' % (counts or 'none yet')]
     if s['before'] is not None:
         lines.append('  against the run before: %d became solids, %d no longer solids' % (s['gained'], s['lost']))
+    o = s.get('opened')
+    if o:
+        lines.append('  opened as designs: %d of %d files%s: %s' % (o['done'], o['total'], '' if o['finished'] else ' (running)',
+                     ', '.join('%s %d' % (v.lower(), o['counts'][v]) for v in FUSION_OPENED['verdicts'] if o['counts'][v]) or 'none yet'))
     return '\n'.join(lines)
 
 
@@ -669,8 +689,28 @@ def fusion_headline(rm, files=FUSION_FILES):
                 f'<p class="what">not measured by a recorded run yet</p><dl class="facts">{dl}</dl></section>')
     r = runs[-1]; d = r['designs']
     segs = [(label, var, r.get(k, 0)) for k, label, var in FUSION_SEGMENTS if r.get(k, 0)]
-    return kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs, run {r["run"]}; they do not open yet',
-               segs, d, 'designs', facts)
+    where = 'not in the plugin yet' if r.get('opened') else 'they do not open yet'
+    return kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs, run {r["run"]}; {where}',
+               segs, d, 'designs', facts) + fusion_opened_headline(runs)
+
+
+OPENED_SEGMENTS = [('exact', 'Exact', '--exact'), ('incomplete', 'Incomplete', '--differs'), ('differs', 'Differs', '--failed'),
+                   ('no_reference', 'No reference', '--noref'), ('no_solid', 'No solid', '--nosolid'), ('timeout', 'Timeout', '--failed'), ('error', 'Error', '--failed')]
+
+
+def fusion_opened_headline(runs):
+    """The tile of the files written as designs and opened (the check's second stage), as the
+    assemblies' tile is: '' until a run measured it."""
+    done = [r for r in runs if r.get('opened')]
+    if not done:
+        return ''
+    r = done[-1]; o = r['opened']; f = o['files']
+    segs = [(label, var, o.get(k, 0)) for k, label, var in OPENED_SEGMENTS if o.get(k, 0)]
+    facts = [('Run', f'{r["run"]} <span class="dim">· {r["date"]}</span>'),
+             ('Bodies placed', f'{o["bodies"]["placed"]:,} <span class="dim">of {o["bodies"]["read"]:,}</span>'),
+             ('Occurrences placed', f'{o["occurrences"]["placed"]:,} <span class="dim">of {o["occurrences"]["read"]:,}</span>')]
+    return kpi('Fusion files opened as designs', share(o['exact'], f),
+               f'exact, every body in place: {o["exact"]:,} of {f:,} files, run {r["run"]}; on the command line', segs, f, 'files', facts)
 
 
 def status(run, now):
@@ -699,7 +739,7 @@ def run_card(s, now, whole=None):
                 else 'no earlier assemblies\' check to reckon with')
         return (f'<section class="run queued"><header><h2>{e(kind["title"])}: {t:,} to check after the parts</h2>'
                 f'<span class="eta dim">queued</span></header><p class="dim">{when}</p></section>')
-    system = 'Fusion' if kind['key'] == 'fusion' else 'Inventor'      # each system's check is its own
+    system = 'Fusion' if kind['key'].startswith('fusion') else 'Inventor'      # each system's check is its own
     head = (f'{system} check running: {n:,} of {t:,} {what}' if not s['finished']
             else f'Last {system} check finished {s["ended"]:%H:%M}: {n:,} {what}')
     eta = (f'<span class="eta"><b>{clock(s["left"])}</b> left</span>' if s['left'] is not None and not s['finished']
@@ -1050,8 +1090,9 @@ def fusion_runs_card():
         return f'<section>{head}<p class="dim">No Fusion run recorded yet.</p></section>'
     rows = ''.join(f'<tr><td>{r["run"]}</td><td>{when(r)}</td><td>{r["designs"]:,}</td><td>{took(r.get("seconds"))}</td><td class="up">{share(r["solids"], r["designs"])}</td>'
                    f'<td>{share(r.get("incomplete", 0), r["designs"])}</td><td>{share(r.get("no_reference", 0), r["designs"])}</td>'
+                   f'<td>{share(r["opened"]["exact"], r["opened"]["files"]) if r.get("opened") else "–"}</td>'
                    f'<td class="what">{e(r["change"])}</td></tr>' for r in reversed(runs))
-    return (f'<section>{head}<table><tr><th>Run</th><th>Date</th><th>Designs</th><th>Duration</th><th>Solids</th><th>Incomplete</th><th>No reference</th>'
+    return (f'<section>{head}<table><tr><th>Run</th><th>Date</th><th>Designs</th><th>Duration</th><th>Solids</th><th>Incomplete</th><th>No reference</th><th>Opened exact</th>'
             f'<th class="what">What changed</th></tr>{rows}</table></section>')
 
 
@@ -1071,7 +1112,8 @@ def page(runs, rm, run, commits, now, out=OUT):
     whole = whole_left(run) if len([s for s in run.values() if not s['finished']]) > 1 else None      # more than one kind to come
     fusion = fusion_state(out, now)
     # the badge: Inventor's run when one is going, else Fusion's
-    badge = run if any(not s['finished'] for s in run.values()) or not fusion else dict(run, fusion=fusion)
+    opened = (fusion or {}).get('opened')
+    badge = run if any(not s['finished'] for s in run.values()) or not fusion else dict(run, fusion=fusion, **({'fusion-opened': opened} if opened else {}))
     who_out = next(iter(run.values()))['out'] if run else out
     log = ''.join(commit_row(c) for c in commits) or '<li class="dim">none yet</li>'
     none = '<section><p class="dim">No corpus check yet.</p></section>'
@@ -1079,12 +1121,12 @@ def page(runs, rm, run, commits, now, out=OUT):
     inventor_tiles = (headline(runs) + assemblies_headline(runs) if runs
                       else '<section class="kpi empty"><p class="dim">No corpus run recorded yet.</p></section>')
     overview = (system_block('Inventor', 'parts and assemblies open in the plugin', 'inventor', inventor_tiles)
-                + system_block('Fusion', 'designs do not open yet; the solids read from them are measured', 'fusion', fusion_headline(rm)))
+                + system_block('Fusion', 'not in the plugin yet; the solids read and the designs written on the command line are measured', 'fusion', fusion_headline(rm)))
     inventor = (''.join(who_card(who_out, k) for k in ('parts', 'assemblies')) + inventor_cards
                 + (''.join(parts_card(s) for s in run.values()) or none)
                 + '<p class="dim reports">Every part: <a href="check-report.html">check-report.html</a> · every assembly: '
                   '<a href="check-assemblies.html">check-assemblies.html</a></p>')
-    fusion_tab = (who_card(who_out, 'fusion') + run_card(fusion, now) + (parts_card(fusion) or none)
+    fusion_tab = (who_card(who_out, 'fusion') + run_card(fusion, now) + run_card(opened, now) + (parts_card(fusion) or none) + parts_card(opened)
                   + '<p class="dim reports">Every design that is not solids, and what blocks the most designs: '
                     '<a href="fusion/check-fusion.md">fusion/check-fusion.md</a></p>')
     return f"""<!doctype html>
@@ -1096,7 +1138,7 @@ def page(runs, rm, run, commits, now, out=OUT):
 <nav><a href="#overview">Overview</a><a href="#inventor">Inventor</a><a href="#fusion">Fusion</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a></nav>
 <div class="tab" id="overview">
 {overview}
-{inventor_cards}{run_card(fusion, now)}
+{inventor_cards}{run_card(fusion, now)}{run_card(opened, now)}
 <section><header><h2>Commits today</h2><span class="dim">the last 10</span></header><ul class="commits">{log}</ul></section>
 </div>
 <div class="tab" id="inventor">{inventor}</div>
@@ -1106,7 +1148,7 @@ def page(runs, rm, run, commits, now, out=OUT):
 <footer>Each system has its own files, checks and numbers; none are added together. Inventor: correct = exact + within
 tolerance + import only + no solid in the file, measured against the solid stored in each file; assemblies exact = every
 occurrence placed, each body where its part and placement put it. Fusion: solids = every solid body of the design read, and
-read by SolidCraft as written; its designs do not open yet.
+read by SolidCraft as written; opened exact = the file written as one design, every body and occurrence in it and in place. Not in the plugin yet.
 Written {now:%Y-%m-%d %H:%M:%S} by tools/progress.py; reloads every {REFRESH} s, keeping the open tab.</footer>
 </main><script>{COPY_JS}{RUNS_JS}{FOLD_JS}{RELOAD_JS.replace('REFRESH', str(REFRESH))}</script></body></html>
 """

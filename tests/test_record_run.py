@@ -30,6 +30,15 @@ class Fusion(unittest.TestCase):
             self.assertEqual((run['designs'], run['files'], run['solids'], run['no_reference'], run['no_solid'], run['bodies'], sample), (4, 3, 2, 1, 1, 4, None))
             json.dump({'files': 1, 'sample': 'a sample of 1 files', 'designs': rows[:1]}, open(report, 'w'))
             self.assertEqual(record_run.measure_fusion(report)[1], 'a sample of 1 files')
+            opened = lambda result, placed: {'result': result, 'totals': {'bodies': 2, 'bodies_placed': placed, 'occurrences': 3, 'placed': 3}}
+            both = [dict(rows[0], opened=opened('DESIGN EXACT', 2)), rows[1], dict(rows[2], opened=opened('DESIGN INCOMPLETE', 1)), rows[3]]
+            json.dump({'files': 3, 'sample': None, 'designs': both}, open(report, 'w'))
+            o = record_run.measure_fusion(report)[0]['opened']
+            self.assertEqual((o['files'], o['exact'], o['incomplete'], o['bodies'], o['occurrences']),
+                             (2, 1, 1, {'read': 4, 'placed': 3}, {'read': 6, 'placed': 6}))
+            text = ''.join(record_run.fusion_section([dict(run, run=1, date='2026-12-02', commit='abc', change='x', opened=o)]))
+            self.assertIn('### Opened as designs', text)
+            self.assertIn('| 1 | 2026-12-02 | 2 | **50.0 %** | 50.0 % |', text)
             self.assertIn('No run yet', ''.join(record_run.fusion_section([])))
             self.assertEqual(record_run.not_open(), record_run.NOT_MEASURED)
             recorded = dict(run, run=1, date='2026-12-02', commit='abc', change='the first run')
