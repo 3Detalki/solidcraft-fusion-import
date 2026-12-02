@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Autodesk Import</title>
-  <path d="M21.9 46.81L26.63 43.76L24.31 50.59L19.58 53.63Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M34.17 9.7L38.91 6.65L53.82 55.96L49.09 59Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M25.09 8.04L29.83 5L38.91 6.65L34.17 9.7Z" fill="#b9ddf8" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M29.63 24.06L34.37 21.02L28.95 36.94L24.22 39.98Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M24.22 39.98L28.95 36.94L39.78 38.91L35.05 41.95Z" fill="#b9ddf8" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M10.18 51.92L19.58 53.63L21.9 46.81L37.37 49.62L39.69 57.29L49.09 59L34.17 9.7L25.09 8.04ZM24.22 39.98L29.63 24.06L35.05 41.95Z" fill="#328bd3" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22.54 40.71L29.45 36.71L27.65 41.78L20.74 45.77Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M25.02 8.99L31.93 5L38.98 9.07L32.07 13.06Z" fill="#b9ddf8" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28.54 23.83L35.46 19.83L31.25 31.65L24.34 35.64Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24.34 35.64L31.25 31.65L39.66 36.5L32.75 40.49Z" fill="#b9ddf8" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32.07 13.06L38.98 9.07L50.56 55.01L43.65 59Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M13.44 41.55L20.74 45.77L22.54 40.71L34.55 47.64L36.35 54.78L43.65 59L32.07 13.06L25.02 8.99ZM24.34 35.64L28.54 23.83L32.75 40.49Z" fill="#328bd3" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>

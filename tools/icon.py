@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The project's icon: a blue letter A, extruded, seen by an orthographic camera.
+"""The project's icon: a blue letter A, extruded, seen in isometric view.
 
     python3 tools/icon.py
 
@@ -28,10 +28,9 @@ OUTER = [(0, 0), (LEG, 0), (left(BAR[0]), BAR[0]), (right(BAR[0]), BAR[0]), (WID
 COUNTER = [(left(BAR[1]), BAR[1]), (WIDTH / 2, APEX), (right(BAR[1]), BAR[1])]  # clockwise: the faces point into it
 
 
-# An orthographic camera: turned YAW about the vertical, tilted PITCH from above. The letter's
-# face is seen nearly head-on so both legs keep their width (in isometric view, 45 and 35.26
-# degrees, the right leg looked a third thinner than the left).
-YAW, PITCH = map(math.radians, (28, 20))
+# An orthographic camera, turned YAW about the vertical and tilted PITCH from above: isometric
+# view, the three axes at 120 degrees on screen.
+YAW, PITCH = math.radians(45), math.atan(1 / math.sqrt(2))
 TO_VIEWER = (math.sin(YAW) * math.cos(PITCH), math.sin(PITCH), -math.cos(YAW) * math.cos(PITCH))
 RIGHT = (math.cos(YAW), 0, math.sin(YAW))
 UP = (-math.sin(YAW) * math.sin(PITCH), math.cos(PITCH), math.cos(YAW) * math.sin(PITCH))
