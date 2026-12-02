@@ -37,7 +37,7 @@ stop and report instead).
 ## Fixed constraints
 - Clean room: learn bytes only from the sample files. Never read, web-search or copy from
   programs or write-ups that read the Inventor or ACIS formats.
-- corpus/files/ is third-party and untrusted: never commit or copy from it; ad-hoc Python on it
+- corpus/inventor/files/ is third-party and untrusted: never commit or copy from it; ad-hoc Python on it
   with `python3 -I`. Scratch goes in `<scratch dir>` (on disk: `out/scratch/<task>/`, never the
   session's tmpfs scratch for anything large), nothing synthetic into the reports in out/ or
   the repo. Before reporting, delete the cache copy and per-part folders; keep reports and
@@ -55,7 +55,7 @@ stop and report instead).
 - Stop when the goal is met. Do not widen the scope.
 
 `<Only when another agent works at the same time: name its files. If both change convert.rs, this
-agent works in a git worktree (symlink corpus/files to the main corpus, untracked), rebases onto
+agent works in a git worktree (symlink corpus/inventor/files to the main corpus, untracked), rebases onto
 main at the end, reruns the tests, reports branch and head commit, and does not merge.>`
 
 ## Report back (short)

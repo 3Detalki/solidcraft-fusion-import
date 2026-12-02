@@ -23,8 +23,9 @@ assembly with each part where the file places it.
   of the systems that import (`System::imports`); a file of another is refused by name.
 - What this file says below about parts, assemblies, the stored solid, the check and the
   corpus is Inventor's, in force. Fusion follows the same rules (facts first, the reference,
-  no silent loss) and gets its own sections as it is decoded. `tools/` and `corpus/files/`
-  know only Inventor; Fusion's sample list is `corpus/fusion/curated_seed.md`.
+  no silent loss) and gets its own sections as it is decoded. The corpus has one folder for each
+  system (`corpus/inventor/`, `corpus/fusion/`: its lists, and `files/`, never committed);
+  `tools/` fetches and checks only Inventor's.
 
 ## Rules
 
@@ -35,7 +36,7 @@ assembly with each part where the file places it.
 - Every release-dependent number lives in `crates/inventor-core/src/layouts.rs`; those of the
   stored solid's stream, which Fusion shares, in `crates/autodesk-core/src/layouts.rs`.
 - Nothing is dropped silently: whatever is not carried over exactly is a loss item.
-- Third-party files (`corpus/files/`) are never committed. Run Python on them with `-I`
+- Third-party files (`corpus/inventor/files/`, `corpus/fusion/files/`) are never committed. Run Python on them with `-I`
   when it is not this project's own code.
 - Test only headless with `solidcraft-cli`. Do not open or change designs in the running app.
 - Commit at sensible points without asking: after a finished step with the fast tests passing,
@@ -202,7 +203,7 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
 ## Improving the importer
 
 1. `python3 tools/check.py [DIR...] [--sample N] [--jobs J]` (default `tests/fixtures/`; the corpus
-   is `corpus/files`), then read `out/check-report.md`. Each part is EXACT, WITHIN TOLERANCE,
+   is `corpus/inventor/files`), then read `out/check-report.md`. Each part is EXACT, WITHIN TOLERANCE,
    DIFFERS (which numbers), NO REFERENCE (why the stored solid cannot be carried over), NO SOLID
    (the file holds no solid body and the history builds none; never exact), REBUILD FAILED or
    TIMEOUT. These verdicts are the command script's; beside them the report says what the

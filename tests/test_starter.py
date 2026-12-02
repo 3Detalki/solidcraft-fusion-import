@@ -1,7 +1,7 @@
 """Holds the importer to the best result reached on each starter part (tests/starter.json).
 
 Run: python3 -m unittest discover tests        (needs the built `autodesk2sc`, solidcraft-cli and, for
-the third-party parts, the corpus files; a part whose file is missing is skipped, since corpus/files
+the third-party parts, the corpus files; a part whose file is missing is skipped, since corpus/inventor/files
 is not in the repository).
 
 `reference` is the check against the solid stored in the part: a part that was exact must stay

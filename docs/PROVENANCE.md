@@ -21,8 +21,8 @@ and the fixtures in `tests/fixtures/`; `CC-BY-4.0` (see `docs/LICENSE.md`) for t
 
 ## Test data
 
-- Sample files from Autodesk's support site are Autodesk's property. `corpus/sources.json` lists
-  each set with its page. They are downloaded by `tools/corpus.py fetch` into `corpus/files`, which
+- Sample files from Autodesk's support site are Autodesk's property. `corpus/inventor/sources.json` lists
+  each set with its page. They are downloaded by `tools/corpus.py fetch` into `corpus/inventor/files`, which
   is git-ignored. They are never committed or redistributed. The documentation and the tests
   name files of these sets and say what was found in them (which records, which features, which
   numbers); they hold none of a file's content.
@@ -38,8 +38,8 @@ and the fixtures in `tests/fixtures/`; `CC-BY-4.0` (see `docs/LICENSE.md`) for t
   (CERN-OHL-P-2.0), and RoboFEI SSL 2023, ShapeOko, AX-01 and NICO (no licence stated; NICO
   asks for a citation). Two more are fetched by hand (meSPIM from CDC Stacks, a community
   Inventor conversion of Citrus Circuits' 2026 robot). Each licence is recorded with its
-  source in `corpus/sources.json` or `corpus/github.json`. Whatever the licence allows, they
-  stay in `corpus/files` like the rest and are never committed.
+  source in `corpus/inventor/sources.json` or `corpus/inventor/github.json`. Whatever the licence allows, they
+  stay in `corpus/inventor/files` like the rest and are never committed.
 - `tests/fixtures/` holds parts made by the project's author, published under the project's
   licence.
 - `tests/fixtures/nist/` holds the Inventor parts of NIST's PMI test cases, unchanged. They are
@@ -47,7 +47,7 @@ and the fixtures in `tests/fixtures/`; `CC-BY-4.0` (see `docs/LICENSE.md`) for t
   be redistributed; they are not under the project's licence. Source and the disclaimer are in
   `tests/fixtures/nist/README.md`.
 - Parts given by users (see `CONTRIBUTING.md`) are for testing only, kept in the git-ignored
-  `corpus/files/` and treated like the Autodesk samples, unless the giver allowed them as
+  `corpus/inventor/files/` and treated like the Autodesk samples, unless the giver allowed them as
   fixtures. Only then are they committed to `tests/fixtures/`, under the project's licence,
   with the giver's permission recorded in `tests/fixtures/README.md`.
 

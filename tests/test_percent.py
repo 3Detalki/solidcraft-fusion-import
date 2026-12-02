@@ -7,7 +7,7 @@ import check
 
 
 class Percent(unittest.TestCase):
-    FILES = [os.path.join(ROOT, 'corpus', 'files', 'set%d' % (k % 7), 'part %d.ipt' % k) for k in range(4000)]
+    FILES = [os.path.join(ROOT, 'corpus', 'inventor', 'files', 'set%d' % (k % 7), 'part %d.ipt' % k) for k in range(4000)]
 
     def take(self, percent, seed='1', files=None):
         return [f for f in (files or self.FILES) if check.in_percent(f, percent, seed)]
@@ -23,7 +23,7 @@ class Percent(unittest.TestCase):
         self.assertLessEqual(set(self.take(10)), set(self.take(50)))
 
     def test_new_files_move_no_other(self):
-        more = self.FILES + [os.path.join(ROOT, 'corpus', 'files', 'new', 'n%d.ipt' % k) for k in range(500)]
+        more = self.FILES + [os.path.join(ROOT, 'corpus', 'inventor', 'files', 'new', 'n%d.ipt' % k) for k in range(500)]
         self.assertEqual([f for f in self.take(10, files=more) if f in set(self.FILES)], self.take(10))
 
     def test_a_relative_path_is_judged_as_the_absolute_one(self):
