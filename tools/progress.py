@@ -843,16 +843,21 @@ def when(r):
     return r['date'][5:] + (f' <span class="dim">{r["time"]}</span>' if r.get('time') else '')
 
 
+def took(seconds):
+    """How long a run's check took ('49m', '1h18m'), a dash when the run did not record it."""
+    return clock(seconds) if seconds else '<span class="dim">–</span>'
+
+
 def runs_card(runs):
     """The chart and the table, of the last CHART_RUNS runs or of all; the buttons switch (RUNS_JS)."""
-    rows = ''.join(f'<tr{"" if i < CHART_RUNS else " class=old"}><td>{r["run"]}</td><td>{when(r)}</td><td>{r["parts"]:,}</td>'
+    rows = ''.join(f'<tr{"" if i < CHART_RUNS else " class=old"}><td>{r["run"]}</td><td>{when(r)}</td><td>{r["parts"]:,}</td><td>{took(r.get("seconds"))}</td>'
                    f'<td class="up">{share(count(r, CORRECT), r["parts"])}</td><td>{share(r.get("exact", 0), r["parts"])}</td>'
                    f'<td class="what">{e(r["change"])}</td></tr>' for i, r in enumerate(reversed(runs)))
     switch = (f'<span class="switch"><button data-show="last">Last {CHART_RUNS}</button><button data-show="all">All {len(runs)}</button></span>'
               if len(runs) > CHART_RUNS else '')
     return (f'<section id="runs-card" class="last"><header><h2>{e(KIND["parts"]["title"])} by run</h2>{key(("correct", "correct"), ("exact", "exact"), ("mark", "files added"))}{switch}</header>'
             f'<div class="only-last">{chart(runs[-CHART_RUNS:])}</div><div class="only-all">{chart(runs)}</div>'
-            f'<table><tr><th>Run</th><th>Date</th><th>Parts</th><th>Correct</th><th>Exact</th><th class="what">What changed</th></tr>'
+            f'<table><tr><th>Run</th><th>Date</th><th>Parts</th><th>Duration</th><th>Correct</th><th>Exact</th><th class="what">What changed</th></tr>'
             f'{rows}</table></section>{assemblies_card(runs)}')
 
 
@@ -866,13 +871,13 @@ def assemblies_card(runs):
     b = lambda r: r['assemblies']
     lines = [('correct', 'exact', [pct(b(r)['exact'], b(r)['assemblies']) for r in done]),
              ('exact', 'incomplete', [pct(b(r)['incomplete'], b(r)['assemblies']) for r in done])]
-    rows = ''.join(f'<tr><td>{r["run"]}</td><td>{when(r)}</td><td>{b(r)["assemblies"]:,}</td>'
+    rows = ''.join(f'<tr><td>{r["run"]}</td><td>{when(r)}</td><td>{b(r)["assemblies"]:,}</td><td>{took(b(r).get("seconds"))}</td>'
                    f'<td class="up">{share(b(r)["exact"], b(r)["assemblies"])}</td><td>{share(b(r)["incomplete"], b(r)["assemblies"])}</td>'
                    f'<td>{b(r)["occurrences"]["placed"]:,} of {b(r)["occurrences"]["read"]:,}</td>'
                    f'<td>{share(b(r)["plugin"]["exact"], b(r)["assemblies"]) if "plugin" in b(r) else "–"}</td></tr>' for r in reversed(done))
     return (f'<section>{head}{chart(done[-CHART_RUNS:], lines, "Assemblies exact and incomplete", 180, lambda r: r["assemblies"]["assemblies"])}'
-            f'<table><tr><th>Run</th><th>Date</th><th>Assemblies</th><th>Exact</th><th>Incomplete</th><th>Occurrences placed</th><th>Plugin exact</th></tr>'
-            f'{rows}</table><p class="dim">Runs without a row measured parts only.</p></section>')
+            f'<table><tr><th>Run</th><th>Date</th><th>Assemblies</th><th>Duration</th><th>Exact</th><th>Incomplete</th><th>Occurrences placed</th><th>Plugin exact</th></tr>'
+            f'{rows}</table><p class="dim">Runs without a row measured parts only. Duration: the check of this kind of file in the full run, without the pass over its timeouts; short when the answers of SolidCraft come from the cache.</p></section>')
 
 
 # The last runs or all of them; the choice is kept across the page's reloads (local storage only).
@@ -1043,10 +1048,10 @@ def fusion_runs_card():
     head = f'<header><h2>{e(FUSION["title"])} by run</h2></header>'
     if not runs:
         return f'<section>{head}<p class="dim">No Fusion run recorded yet.</p></section>'
-    rows = ''.join(f'<tr><td>{r["run"]}</td><td>{when(r)}</td><td>{r["designs"]:,}</td><td class="up">{share(r["solids"], r["designs"])}</td>'
+    rows = ''.join(f'<tr><td>{r["run"]}</td><td>{when(r)}</td><td>{r["designs"]:,}</td><td>{took(r.get("seconds"))}</td><td class="up">{share(r["solids"], r["designs"])}</td>'
                    f'<td>{share(r.get("incomplete", 0), r["designs"])}</td><td>{share(r.get("no_reference", 0), r["designs"])}</td>'
                    f'<td class="what">{e(r["change"])}</td></tr>' for r in reversed(runs))
-    return (f'<section>{head}<table><tr><th>Run</th><th>Date</th><th>Designs</th><th>Solids</th><th>Incomplete</th><th>No reference</th>'
+    return (f'<section>{head}<table><tr><th>Run</th><th>Date</th><th>Designs</th><th>Duration</th><th>Solids</th><th>Incomplete</th><th>No reference</th>'
             f'<th class="what">What changed</th></tr>{rows}</table></section>')
 
 

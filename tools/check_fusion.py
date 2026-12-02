@@ -260,6 +260,7 @@ def main(argv):
                 check.progress_page(os.path.join(ROOT, 'out'))
     line = lambda r: '%-13s %s%s' % (r['result'], key(r), '  (%s)' % '; '.join(r['reasons']) if r['reasons'] else '')
     nfiles = kept['files'] if again else len(todo)
+    began = time.time()
     say('# fusion check: %d files, %d jobs, limit %g s, started %s' % (nfiles, opt['jobs'], opt['timeout'], datetime.datetime.now().isoformat(timespec='seconds')))
     rows, tasks = [], []
     with ThreadPoolExecutor(opt['jobs']) as pool:      # the work is in child processes, so threads do
@@ -285,6 +286,9 @@ def main(argv):
     note = 'This run is %s: its numbers are not the corpus\'s.' % part if part else ''
     record = {'files': nfiles, 'sample': part, 'solidcraft': check.solidcraft_build(), 'importer': check.importer_hash(),
               'finished': datetime.datetime.now().isoformat(timespec='seconds'), 'designs': rows}
+    # how long the whole run took: a pass over its timeouts keeps the run's own time
+    took = {'started': datetime.datetime.fromtimestamp(began).isoformat(timespec='seconds'), 'seconds': round(time.time() - began)}
+    record.update({k: kept[k] for k in took if k in kept} if again else took)
     with open(base + '.json', 'w', encoding='utf-8') as f:
         json.dump(record, f, indent=1)
     with open(base + '.md', 'w', encoding='utf-8') as f:

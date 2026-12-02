@@ -156,6 +156,7 @@ def measure_fusion(report):
     run["bodies"] = sum(r.get("solids", 0) for r in rows)
     run["not_solids"] = sum(r.get("others", 0) for r in rows)
     if got.get("solidcraft"): run["solidcraft"] = got["solidcraft"]
+    if got.get("seconds") is not None: run["seconds"] = got["seconds"]      # the run, without the pass over its timeouts
     return run, got.get("sample")
 
 
