@@ -63,12 +63,14 @@ class Progress(unittest.TestCase):
         self.assertIn('70.0 %', text)                          # correct, 14 of 20
         self.assertIn('<h1>Autodesk import</h1>', text)        # one page for every system
         self.assertIn('Fusion designs', text)                  # no run yet: a tile without a share
-        self.assertIn('not measured by a run yet', text)
+        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">–</p>', text)
+        for tab in ('overview', 'inventor', 'fusion', 'roadmap', 'runs'):      # a tab for each system
+            self.assertIn(f'<div class="tab" id="{tab}">', text)
         self.assertIn('14 of 20 parts', text)
         self.assertIn('45.0 %', text)                          # the plugin gives the history
         self.assertIn('holes &amp; &lt;slots&gt;', text)
         self.assertIn('needs &lt;input_folder&gt;', text)
-        self.assertIn('Corpus check running: 3 of 4 parts', text)
+        self.assertIn('Inventor check running: 3 of 4 parts', text)
         self.assertIn('<li class="milestone in-progress">', text)
         self.assertIn('http-equiv="refresh"', text)
         self.assertLess(text.index('<td>2</td>'), text.index('<td>1</td>'))   # newest run first
@@ -172,15 +174,15 @@ class Kinds(unittest.TestCase):
             '# fusion check: 4 files, 6 jobs, limit 300 s, started 2026-11-20T11:50:00\n'
             'SOLIDS        a.f3d\nNO SOLID      b.f3z!1.f3d\nNO REFERENCE  b.f3z!2.f3d  (SolidCraft turns faces of the stored solid over)\n')
         s = progress.fusion_state(self.tmp.name, NOW)
-        self.assertEqual((s['total'], s['done'], s['finished']), (4, 2, False))
+        self.assertEqual((s['files'], s['done'], s['total'], s['finished']), ((4, 2), 3, 6, False))      # 3 designs in 2 of 4 files: 6 to expect
         self.assertEqual(dict(s['counts']), {'SOLIDS': 1, 'NO SOLID': 1, 'NO REFERENCE': 1})
         self.assertIn('Fusion check running: 2 of 4 files', progress.fusion_text(s))
-        self.assertIn('Check running', self.page())
+        self.assertIn('Fusion check running: 3 of 6 designs (.f3d, .f3z)', self.page())
         json.dump([{'run': 1, 'date': '2026-11-20', 'commit': 'abc', 'change': 'first', 'designs': 4, 'files': 3, 'solids': 3, 'no_solid': 1, 'bodies': 7}],
                   open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()
-        self.assertIn('<p class="big">75.0 %</p><p class="what">all solids read, and read by SolidCraft as written: 3 of 4 designs. Nothing opens yet.</p>', text)
-        self.assertNotIn('not measured by a run yet', text)
+        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">75.0 %</p><p class="what">all solids read: 3 of 4 designs, run 1; they do not open yet</p>', text)
+        self.assertIn('<h2>Fusion designs (.f3d, .f3z) by run</h2>', text)
 
     def test_page_without_an_assembly_run(self):
         text = self.page()
@@ -190,7 +192,7 @@ class Kinds(unittest.TestCase):
 
     def test_a_first_check_in_a_folder_of_its_own(self):
         os.remove(os.path.join(self.tmp.name, 'check-report.prev.json'))      # no run before to compare with
-        self.assertIn('Corpus check running: 3 of 4 parts', self.page())
+        self.assertIn('Inventor check running: 3 of 4 parts', self.page())
 
     def test_a_run_with_assemblies(self):
         json.dump(RUNS + [dict(RUNS[1], run=3, date='2026-11-22', change='assemblies too', assemblies=ASSEMBLY_BLOCK)], open(self.data, 'w'))
@@ -228,7 +230,7 @@ class Kinds(unittest.TestCase):
         self.assertIn('Assemblies (.iam) check running: 2 of 4 assemblies (50.0 %)', progress.run_text(a))
         self.assertIn('assembly exact: 2 before, forecast 2 of 4', progress.run_text(a))
         page = self.page()
-        self.assertIn('Corpus check running: 2 of 4 assemblies', page)
+        self.assertIn('Inventor check running: 2 of 4 assemblies', page)
         self.assertIn('Assemblies (.iam) to look at', page)
         self.assertIn('<button class="copy" data-path="/x/a.iam">Copy path</button>', page)
         self.assertIn('assembly incomplete → assembly exact', page)

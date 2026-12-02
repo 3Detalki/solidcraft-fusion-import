@@ -29,7 +29,7 @@ Nothing has to be kept up to date for the page: it is built from files that exis
 tools/check.py rewrites the page while it runs, and tools/record_run.py after recording a run, so
 an open tab (it reloads every 30 s) stays current without anyone calling this script. The page is
 one file with inline CSS and SVG and no network; its scripts copy paths, switch the runs
-chart and reload the page. The tabs are #overview, #parts, #roadmap and #runs; the page reloads itself (RELOAD_JS) and keeps the open tab."""
+chart and reload the page. The tabs are #overview, one for each system (#inventor, #fusion), #roadmap and #runs; the page reloads itself (RELOAD_JS) and keeps the open tab."""
 import argparse, collections, datetime, html, json, os, re, subprocess, sys, time, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -500,6 +500,7 @@ def who_card(out=OUT, kind='parts'):
         rows = json.load(open(os.path.join(out, name), encoding='utf-8'))
     except (OSError, ValueError):
         return ''
+    rows = rows.get('designs') if isinstance(rows, dict) else rows
     if not rows or any('result' not in r for r in rows):
         return ''
     done = sum(1 for r in rows if r['result'] in good)
@@ -551,86 +552,120 @@ def assemblies_headline(runs):
 FUSION_FILES = os.path.join(ROOT, 'corpus', 'fusion', 'files')
 
 
-FUSION_SEGMENTS = [('solids', 'Solids', '--import'), ('incomplete', 'Incomplete', '--differs'), ('no_reference', 'No reference', '--noref'),
+FUSION_SEGMENTS = [('solids', 'Solids', '--exact'), ('incomplete', 'Incomplete', '--differs'), ('no_reference', 'No reference', '--noref'),
                    ('no_solid', 'No solid', '--nosolid'), ('timeout', 'Timeout', '--failed'), ('error', 'Error', '--failed')]
+# Fusion as a kind of file of the page, beside check.KINDS: its check is tools/check_fusion.py,
+# counted in designs, with a log and a report of its own below OUT/fusion.
+FUSION = {'key': 'fusion', 'title': 'Fusion designs (.f3d, .f3z)', 'noun': 'designs', 'ext': '.f3d, .f3z', 'report': 'fusion/check-fusion',
+          'page': 'fusion/check-fusion.md', 'log': 'fusion/check-fusion.log', 'verdicts': [v for _k, v in record_run.FUSION_VERDICTS],
+          'exact': 'SOLIDS', 'failed': ('TIMEOUT', 'ERROR')}
+COLOUR.update({'SOLIDS': '--exact', 'INCOMPLETE': '--differs'})
+RANKS['fusion'] = {'SOLIDS': 0, 'NO SOLID': 1, 'INCOMPLETE': 2, 'NO REFERENCE': 3, 'TIMEOUT': 4, 'ERROR': 4}
 
 
-def fusion_state(out=OUT, now=None):
-    """What the log of the Fusion check says (tools/check_fusion.py, OUT/fusion/check-fusion.log):
-    files to check and checked, the designs' verdicts so far, whether it finished and the seconds
-    left; None when there is no log."""
-    log = os.path.join(out, 'fusion', 'check-fusion.log')
+def fusion_state(out=OUT, now=None, files=FUSION_FILES):
+    """What the log of the Fusion check says (tools/check_fusion.py), in the shape run_state()
+    gives for a kind of Inventor file, counted in designs: None when there is no log. The log
+    announces files, not designs, so the designs to come are reckoned from the files to come
+    (`files`: total and done), and so is the time left."""
+    log = os.path.join(out, FUSION['log'])
     try: lines = open(log, encoding='utf-8', errors='replace').read().splitlines()
     except OSError: return None
     now = now or datetime.datetime.now()
-    s = {'total': None, 'start': None, 'files': set(), 'counts': collections.Counter(), 'finished': False, 'left': None}
-    verdicts = sorted((v for _k, v in record_run.FUSION_VERDICTS), key=len, reverse=True)      # NO SOLID before a shorter one
+    total = start = None; new = {}; finished = False
+    verdicts = sorted(FUSION['verdicts'], key=len, reverse=True)      # NO SOLID is not a SOLIDS
     for line in lines:
         if line.startswith('# fusion check: '):
             words = line.split()
-            s['total'] = int(words[3])
-            s['start'] = datetime.datetime.fromisoformat(words[words.index('started') + 1])
+            total = int(words[3])
+            start = datetime.datetime.fromisoformat(words[words.index('started') + 1])
         elif line.startswith('report: '):
-            s['finished'] = True
+            finished = True
         else:
             v = next((v for v in verdicts if line.startswith(v + ' ')), None)
             if v:
-                s['counts'][v] += 1
-                s['files'].add(line[len(v):].split('  (')[0].strip().split('!')[0])
-    s['done'] = len(s['files'])
-    if s['start'] and s['done'] and s['total'] and not s['finished']:
-        s['left'] = (now - s['start']).total_seconds() / s['done'] * (s['total'] - s['done'])
+                new[line[len(v):].split('  (')[0].strip()] = v
+    old = {}
+    for name in ('.prev.json',) + (() if total or finished else ('.json',)):
+        try: rows = json.load(open(os.path.join(out, FUSION['report'] + name), encoding='utf-8'))['designs']
+        except (OSError, ValueError, KeyError, TypeError): continue
+        old = {r['file'] + ('!' + r['design'] if r['design'] else ''): r['result'] for r in rows}; break
+    done_files = len({k.split('!')[0] for k in new})
+    done = len(new)
+    # designs to come: as many for each file to come as for each file done
+    designs = done if finished or not total or not done_files else max(done, round(done * total / done_files))
+    s = {'total': designs or len(old), 'done': done, 'finished': finished, 'counts': collections.Counter(new.values()),
+         'ended': datetime.datetime.fromtimestamp(os.path.getmtime(log)), 'left': None, 'moves': collections.Counter(), 'gained': 0, 'lost': 0,
+         'before': None, 'forecast': None, 'new': new, 'out': out, 'kind': FUSION, 'start': start, 'waiting': False,
+         'paths': {k: os.path.join(files, k.split('!')[0]) for k in new}, 'files': (total, done_files),
+         'changed': [(k, old[k], new[k]) for k in new if k in old and old[k] != new[k]]}
+    if start and done_files and total and not finished:
+        s['left'] = (now - start).total_seconds() / done_files * (total - done_files)
+    both = [k for k in new if k in old]
+    if both:
+        s['moves'] = collections.Counter((a, b) for _, a, b in s['changed'])
+        s['gained'] = sum(n for (a, b), n in s['moves'].items() if b == 'SOLIDS')
+        s['lost'] = sum(n for (a, b), n in s['moves'].items() if a == 'SOLIDS')
+        s['before'] = sum(v == 'SOLIDS' for v in old.values())
+        s['forecast'] = round(s['before'] + (s['gained'] - s['lost']) * (1 if finished else len(old) / len(both)))
     return s
 
 
 def fusion_text(s):
-    """The Fusion check in a line or two for the terminal ('' when there is no log)."""
+    """The Fusion check in a few lines for the terminal ('' when there is no log)."""
     if not s:
         return ''
-    counts = ', '.join('%s %d' % (v.lower(), s['counts'][v]) for _k, v in record_run.FUSION_VERDICTS if s['counts'][v])
-    head = ('Fusion check finished: %d files' % s['done'] if s['finished'] else
-            'Fusion check running: %d of %s files%s' % (s['done'], s['total'] or '?', ', about %s left' % clock(s['left']) if s['left'] else ''))
-    return '%s\n  designs: %s' % (head, counts or 'none yet')
+    counts = ', '.join('%s %d' % (v.lower(), s['counts'][v]) for v in FUSION['verdicts'] if s['counts'][v])
+    total, done = s['files']
+    head = ('Fusion check finished: %d designs in %d files' % (s['done'], done) if s['finished'] else
+            'Fusion check running: %d of %s files%s' % (done, total or '?', ', about %s left' % clock(s['left']) if s['left'] else ''))
+    lines = [head, '  designs: %s' % (counts or 'none yet')]
+    if s['before'] is not None:
+        lines.append('  against the run before: %d became solids, %d no longer solids' % (s['gained'], s['lost']))
+    return '\n'.join(lines)
 
 
-def fusion_headline(rm, files=FUSION_FILES, out=OUT, now=None):
-    """Fusion's tile. Its designs do not open yet, so the share it shows is of the designs whose
-    solids are all read and confirmed by SolidCraft (the latest recorded run of
-    docs/results-fusion.json); before the first such run a dash. With it: where the roadmap's
-    milestone stands, its next step, the corpus on this machine and a check that is running."""
-    title, sub, where = record_run.NOT_MEASURED[0]
+def who_fusion(r):
+    """Who has to act for a design that is not SOLIDS: (verdict, who, why)."""
+    v, reasons = r['result'], ' '.join(r.get('reasons') or ())
+    if v == 'NO SOLID': return v, NOBODY, 'holds no solid body: sketches, surfaces, or only other designs'
+    if v == 'INCOMPLETE': return v, IMPORTER, 'a solid body is not carried over by the reader yet'
+    if v == 'NO REFERENCE':
+        if 'SolidCraft' in reasons: return v, HOST, 'SolidCraft does not read a solid as it was written'
+        return v, IMPORTER, 'a solid blob is not read yet'
+    if v == 'TIMEOUT': return v, HOST, 'not finished within the time limit'
+    return (v, NOBODY, 'cannot be read: damaged, or no archive') if 'cannot be read' in reasons or 'ZIP' in reasons or 'archive' in reasons else (v, IMPORTER, 'the check ended with an error')
+
+
+WHO['fusion'] = ('fusion/check-fusion.json', ('SOLIDS',), who_fusion, 'Fusion designs', 'with all their solids',
+                 ['NO SOLID', 'INCOMPLETE', 'NO REFERENCE', 'TIMEOUT', 'ERROR'])
+
+
+def fusion_headline(rm, files=FUSION_FILES):
+    """Fusion's tile, as the tiles of Inventor's kinds: the share of the designs whose solids are
+    all read and read by SolidCraft as written (the latest recorded run of
+    docs/results-fusion.json; its designs do not open yet, and the tile says so), the bar of
+    every verdict, and where the roadmap's milestone stands. A dash before the first run."""
     runs = record_run.fusion_runs()
     facts = []
     if runs:
         r = runs[-1]
-        facts.append(('Run', f'{r["run"]} <span class="dim">· {r["date"]}</span>'))
-        facts.append(('Solid bodies', f'{r["bodies"]:,}'))
+        facts += [('Run', f'{r["run"]} <span class="dim">· {r["date"]}</span>'), ('Solid bodies', f'{r["bodies"]:,}')]
     ms = next((m for m in rm['milestones'] if m['title'].startswith('Fusion')), None) if isinstance(rm, dict) else None
     if ms:
         steps = ms['steps']
-        facts.append(('Roadmap', f'{sum(s["state"] == "done" for s in steps)} <span class="dim">of {len(steps)} steps done</span>'))
-        todo = next((s['text'] for s in steps if s['state'] != 'done'), None)
-        if todo:
-            facts.append(('Now', e(todo)))
-    n = sum(f.lower().endswith(('.f3d', '.f3z')) and not f.startswith('._') for _d, _s, fs in os.walk(files) for f in fs)
-    if n:
-        facts.append(('Corpus', f'{n:,} <span class="dim">files</span>'))
-    state = fusion_state(out, now)
-    if state and not state['finished']:
-        facts.append(('Check running', f'{state["done"]:,} <span class="dim">of {state["total"] or "?"} files'
-                      + (f', about {clock(state["left"])} left' if state['left'] else '') + '</span>'))
-    dl = ''.join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in facts)
-    head = f'<h2>{e(title)} <span class="dim">(.f3d, .f3z)</span></h2>'
+        facts.append(('Roadmap', f'{sum(s["state"] == "done" for s in steps)} <span class="dim">of {len(steps)} steps</span>'))
     if not runs:
-        return (f'<section class="kpi empty wide">{head}<p class="big">–</p>'
-                f'<p class="what">not measured by a run yet. {e(where)}.</p><dl class="facts">{dl}</dl></section>')
+        n = sum(f.lower().endswith(('.f3d', '.f3z')) and not f.startswith('._') for _d, _s, fs in os.walk(files) for f in fs)
+        if n:
+            facts.append(('Corpus', f'{n:,} <span class="dim">files</span>'))
+        dl = ''.join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in facts)
+        return (f'<section class="kpi empty"><h2>{e(FUSION["title"])}</h2><p class="big">–</p>'
+                f'<p class="what">not measured by a recorded run yet</p><dl class="facts">{dl}</dl></section>')
     r = runs[-1]; d = r['designs']
     segs = [(label, var, r.get(k, 0)) for k, label, var in FUSION_SEGMENTS if r.get(k, 0)]
-    bar = ''.join(f'<span style="flex:{v};--c:var({var})" title="{label}: {v:,} designs"></span>' for label, var, v in segs)
-    legend = ''.join(f'<li>{dot(var)}<span>{label}</span><b>{v:,}</b><em>{share(v, d)}</em></li>' for label, var, v in segs)
-    return (f'<section class="kpi wide fusion">{head}<p class="big">{share(r["solids"], d)}</p>'
-            f'<p class="what">all solids read, and read by SolidCraft as written: {r["solids"]:,} of {d:,} designs. Nothing opens yet.</p>'
-            f'<div class="bar">{bar}</div><ul class="legend">{legend}</ul><dl class="facts">{dl}</dl></section>')
+    return kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs, run {r["run"]}; they do not open yet',
+               segs, d, 'designs', facts)
 
 
 def status(run, now):
@@ -659,8 +694,9 @@ def run_card(s, now, whole=None):
                 else 'no earlier assemblies\' check to reckon with')
         return (f'<section class="run queued"><header><h2>{e(kind["title"])}: {t:,} to check after the parts</h2>'
                 f'<span class="eta dim">queued</span></header><p class="dim">{when}</p></section>')
-    head = (f'Corpus check running: {n:,} of {t:,} {what}' if not s['finished']
-            else f'Last corpus check finished {s["ended"]:%H:%M}: {n:,} {what}')
+    system = 'Fusion' if kind['key'] == 'fusion' else 'Inventor'      # each system's check is its own
+    head = (f'{system} check running: {n:,} of {t:,} {what}' if not s['finished']
+            else f'Last {system} check finished {s["ended"]:%H:%M}: {n:,} {what}')
     eta = (f'<span class="eta"><b>{clock(s["left"])}</b> left</span>' if s['left'] is not None and not s['finished']
            else f'<span class="eta dim">{pct(n, t):.1f} %</span>')
     meter = ''.join(f'<span style="width:{pct(s["counts"][v], t):.3f}%;--c:var({COLOUR[v]})" title="{e(v.lower())}: {s["counts"][v]:,}"></span>'
@@ -711,8 +747,9 @@ def parts_card(s):
         body = (part_list('Failed (timeout, error)', failed, {}, s['paths'], '--failed')
                 + part_list('Worse than the run before', worse, {}, s['paths'], '--differs')
                 + part_list(f'Became {exact.lower()}', better, {}, s['paths'], '--exact'))
+        page = kind.get('page', kind['report'] + '.html')
         return (f'<section><h2>{e(kind["title"])} to look at</h2><p class="dim">Every one is in '
-                f'<a href="{kind["report"]}.html">{kind["report"]}.html</a>.</p>{body or "<p class=dim>none</p>"}</section>')
+                f'<a href="{page}">{page}</a>.</p>{body or "<p class=dim>none</p>"}</section>')
     files = {}                              # the report belongs to this run only once it is written
     if s['finished']:
         try:
@@ -849,7 +886,7 @@ d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0')}catc
 
 
 RELOAD_JS = """(()=>{const K='progress:view';let v={};try{v=JSON.parse(sessionStorage.getItem(K)||'{}')}catch(_){}
-const tabs=['overview','parts','roadmap','runs'],h=location.hash.slice(1);
+const tabs=['overview','inventor','fusion','roadmap','runs'],h=location.hash.slice(1);
 if(!tabs.includes(h)&&tabs.includes(v.tab))location.replace('#'+v.tab);
 if(v.auto){requestAnimationFrame(()=>scrollTo(0,v.y||0));const t=document.getElementById('toast');t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
 let auto=false;const save=()=>{try{sessionStorage.setItem(K,JSON.stringify({tab:location.hash.slice(1)||'overview',y:scrollY,auto}))}catch(_){}};
@@ -902,14 +939,16 @@ nav{display:flex;gap:4px;margin:20px 0 4px;padding:3px;background:var(--card);bo
 nav a{padding:4px 14px;color:var(--dim);border-radius:6px;font-size:.85rem}nav a:hover{color:var(--ink);text-decoration:none}
 nav a.ext{color:var(--faint)}
 .tab{display:none;scroll-margin-top:100vh}.tab:target,main:not(:has(.tab:target)) #overview{display:block}
-main:has(#overview:target) nav a[href="#overview"],main:has(#parts:target) nav a[href="#parts"],
+main:has(#overview:target) nav a[href="#overview"],main:has(#inventor:target) nav a[href="#inventor"],main:has(#fusion:target) nav a[href="#fusion"],
 main:has(#roadmap:target) nav a[href="#roadmap"],main:has(#runs:target) nav a[href="#runs"],
 main:not(:has(.tab:target)) nav a[href="#overview"]{background:var(--raise);color:var(--ink);font-weight:600}
 /* the two kinds side by side */
-.kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px}.kpis section{margin-top:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.system{margin-top:22px}.system>header{display:flex;align-items:baseline;gap:12px}.system>header h2{font-size:1.05rem;letter-spacing:0;text-transform:none;color:var(--ink)}
+.system>header a{margin-left:auto;font-size:.8rem}.reports{margin-top:14px;font-size:.82rem}.kpis section{margin-top:14px}
 @media (max-width:760px){.kpis{grid-template-columns:1fr}}
 .kpi .big{font-size:3rem;font-weight:700;line-height:1;margin:14px 0 4px;color:var(--exact);letter-spacing:-.03em}
-.kpi.empty .big{color:var(--faint)}.kpi.wide{grid-column:1/-1}.kpi.fusion .big{color:var(--import)}
+.kpi.empty .big{color:var(--faint)}
 .kpi .what{color:var(--dim);font-size:.82rem}
 .bar{display:flex;gap:2px;height:8px;margin:14px 0 12px;border-radius:99px;overflow:hidden}.bar span{background:var(--c)}
 .legend{list-style:none;margin:0;padding:0;font-size:.8rem;display:grid;grid-template-columns:1fr 1fr;gap:3px 18px}
@@ -993,35 +1032,71 @@ footer{color:var(--faint);font-size:.74rem;margin-top:24px;line-height:1.6}
 """
 
 
+def fusion_runs_card():
+    """Fusion's runs, newest first: its own numbering, counted in designs."""
+    runs = record_run.fusion_runs()
+    head = f'<header><h2>{e(FUSION["title"])} by run</h2></header>'
+    if not runs:
+        return f'<section>{head}<p class="dim">No Fusion run recorded yet.</p></section>'
+    rows = ''.join(f'<tr><td>{r["run"]}</td><td>{when(r)}</td><td>{r["designs"]:,}</td><td class="up">{share(r["solids"], r["designs"])}</td>'
+                   f'<td>{share(r.get("incomplete", 0), r["designs"])}</td><td>{share(r.get("no_reference", 0), r["designs"])}</td>'
+                   f'<td class="what">{e(r["change"])}</td></tr>' for r in reversed(runs))
+    return (f'<section>{head}<table><tr><th>Run</th><th>Date</th><th>Designs</th><th>Solids</th><th>Incomplete</th><th>No reference</th>'
+            f'<th class="what">What changed</th></tr>{rows}</table></section>')
+
+
+def system_block(name, state, link, tiles):
+    """One system on the overview: its name, what a user gets from it today, and its tiles."""
+    return (f'<div class="system"><header><h2>{e(name)}</h2><span class="dim">{state}</span><a href="#{link}">details →</a></header>'
+            f'<div class="kpis">{tiles}</div></div>')
+
+
 def page(runs, rm, run, commits, now, out=OUT):
-    """The page; `run`: the state of each kind of the last check ({key: state}, states())."""
+    """The page, one for every system: the overview has a block for each system with a tile for
+    each kind of its files, then the checks that run; each system has a tab of its own (what to
+    improve and where, its check, the files to look at); the roadmap and the runs are shared
+    tabs. `run`: the state of each kind of Inventor's last check ({key: state}, states());
+    Fusion's check is a run of its own (fusion_state)."""
     run = run or {}
     whole = whole_left(run) if len([s for s in run.values() if not s['finished']]) > 1 else None      # more than one kind to come
-    cards = ''.join(run_card(s, now, whole) for s in run.values())
-    lists = ''.join(parts_card(s) for s in run.values())
+    fusion = fusion_state(out, now)
+    # the badge: Inventor's run when one is going, else Fusion's
+    badge = run if any(not s['finished'] for s in run.values()) or not fusion else dict(run, fusion=fusion)
+    who_out = next(iter(run.values()))['out'] if run else out
     log = ''.join(commit_row(c) for c in commits) or '<li class="dim">none yet</li>'
-    kpis = (f'<div class="kpis">{headline(runs)}{assemblies_headline(runs)}{fusion_headline(rm, out=out, now=now)}</div>' if runs
-            else '<section><p class="dim">No corpus run recorded yet.</p></section>')
+    none = '<section><p class="dim">No corpus check yet.</p></section>'
+    inventor_cards = ''.join(run_card(s, now, whole) for s in run.values())
+    inventor_tiles = (headline(runs) + assemblies_headline(runs) if runs
+                      else '<section class="kpi empty"><p class="dim">No corpus run recorded yet.</p></section>')
+    overview = (system_block('Inventor', 'parts and assemblies open in the plugin', 'inventor', inventor_tiles)
+                + system_block('Fusion', 'designs do not open yet; the solids read from them are measured', 'fusion', fusion_headline(rm)))
+    inventor = (''.join(who_card(who_out, k) for k in ('parts', 'assemblies')) + inventor_cards
+                + (''.join(parts_card(s) for s in run.values()) or none)
+                + '<p class="dim reports">Every part: <a href="check-report.html">check-report.html</a> · every assembly: '
+                  '<a href="check-assemblies.html">check-assemblies.html</a></p>')
+    fusion_tab = (who_card(who_out, 'fusion') + run_card(fusion, now) + (parts_card(fusion) or none)
+                  + '<p class="dim reports">Every design that is not solids, and what blocks the most designs: '
+                    '<a href="fusion/check-fusion.md">fusion/check-fusion.md</a></p>')
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><noscript><meta http-equiv="refresh" content="{REFRESH}"></noscript>
 {FAVICON}<title>Autodesk import progress</title><style>{CSS}{COPY_CSS}</style></head>
 <body><div id="tick" style="--t:{REFRESH}s"></div><div id="toast" role="status"><i></i>Updated {now:%H:%M:%S}</div><main>
-<div class="top"><div><h1>Autodesk import</h1><p class="sub">progress · written {now:%H:%M:%S} · reloads every {REFRESH} s</p></div>{status(run, now)}</div>
-<nav><a href="#overview">Overview</a><a href="#parts">Parts</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a>
-<a class="ext" href="check-report.html">All parts ↗</a></nav>
+<div class="top"><div><h1>Autodesk import</h1><p class="sub">progress · written {now:%H:%M:%S} · reloads every {REFRESH} s</p></div>{status(badge, now)}</div>
+<nav><a href="#overview">Overview</a><a href="#inventor">Inventor</a><a href="#fusion">Fusion</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a></nav>
 <div class="tab" id="overview">
-{kpis}
-{''.join(who_card(next(iter(run.values()))['out'], k) for k in WHO) if run else ''}
-{cards}
+{overview}
+{inventor_cards}{run_card(fusion, now)}
 <section><header><h2>Commits today</h2><span class="dim">the last 10</span></header><ul class="commits">{log}</ul></section>
 </div>
-<div class="tab" id="parts">{lists or '<section><p class="dim">No corpus check yet.</p></section>'}</div>
+<div class="tab" id="inventor">{inventor}</div>
+<div class="tab" id="fusion">{fusion_tab}</div>
 <div class="tab" id="roadmap">{roadmap_card(rm)}</div>
-<div class="tab" id="runs">{runs_card(runs) if runs else '<section><p class="dim">No run recorded yet.</p></section>'}</div>
-<footer>Fusion: solids = every solid body of the design read, and read by SolidCraft as written; nothing opens yet.
-Inventor: correct = exact + within tolerance + import only + no solid in the file, measured against the solid stored in
-each file. Assemblies are counted apart: exact = every occurrence placed, each body where its part and placement put it.
+<div class="tab" id="runs">{runs_card(runs) if runs else '<section><p class="dim">No Inventor run recorded yet.</p></section>'}{fusion_runs_card()}</div>
+<footer>Each system has its own files, checks and numbers; none are added together. Inventor: correct = exact + within
+tolerance + import only + no solid in the file, measured against the solid stored in each file; assemblies exact = every
+occurrence placed, each body where its part and placement put it. Fusion: solids = every solid body of the design read, and
+read by SolidCraft as written; its designs do not open yet.
 Written {now:%Y-%m-%d %H:%M:%S} by tools/progress.py; reloads every {REFRESH} s, keeping the open tab.</footer>
 </main><script>{COPY_JS}{RUNS_JS}{FOLD_JS}{RELOAD_JS.replace('REFRESH', str(REFRESH))}</script></body></html>
 """
