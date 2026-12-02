@@ -57,7 +57,20 @@ The repository is public and releases come out of it: the plugin zip, the batch 
 - ✅ Repository public, its workflow on
 - ✅ Release 0.1.0 published
 
-## 4. Parts: history that matches
+## 4. Fusion designs (.f3d, .f3z)
+
+**In progress**, 1 of 6 steps done.
+
+Autodesk Fusion as the second system beside Inventor: a design opens as its exact solids first, then with its timeline as editable history.
+
+- ✅ One project for the Autodesk systems: shared core, one crate per system, one plugin and command line
+- ⬜ Fusion corpus: the seed projects fetched and listed like the Inventor sets
+- 🔄 What a .f3d and a .f3z hold (docs/fusion/FORMAT.md)
+- 🔄 The stored solid as STEP, the reference; the shared readers and the check moved to autodesk-core
+- ⬜ Fusion designs open as exact solids through the plugin and autodesk2sc
+- ⬜ The timeline as feature history, checked against the stored solid
+
+## 5. Parts: history that matches
 
 **In progress**, 2 of 7 steps done.
 
@@ -71,7 +84,7 @@ Parts that open as the exact solid today because their history differs from it g
 - ⬜ Small leftovers: the solid the thin-face guard holds back, the closed-spline trade, the part near the time limit
 - ⬜ Stored solid: a transform on the body, a body outside the stream, the remaining spline surface kinds
 
-## 5. Parts: more feature kinds
+## 6. Parts: more feature kinds
 
 **Not started**, 0 of 3 steps done.
 
@@ -81,7 +94,7 @@ Features deferred from the parts import; until then such parts open as the exact
 - ⬜ Surface features
 - ⬜ Emboss, coil, sweep kinds, face draft, rib, the rest of loft and split
 
-## 6. Assemblies: linked parts and assembly features
+## 7. Assemblies: linked parts and assembly features
 
 **Not started**, 0 of 2 steps done.
 
@@ -92,7 +105,7 @@ Assemblies as in Inventor: each part its own file that the assembly links to, an
 
 > Linked parts in the plugin wait for SolidCraft: an imported design reads a relative link path against the program's folder, not the opened file's.
 
-## 7. Drawings (.idw, .dwg)
+## 8. Drawings (.idw, .dwg)
 
 **Not started**, 0 of 5 steps done.
 
@@ -103,16 +116,3 @@ Sheets, views, dimensions and annotations in SolidCraft's drawing workspace.
 - ⬜ Sheets and views of the imported model
 - ⬜ Dimensions and annotations tied to the model's edges
 - ⬜ A check for drawings (the stored solid checks the model only)
-
-## 8. Fusion designs (.f3d, .f3z)
-
-**In progress**, 1 of 6 steps done.
-
-Autodesk Fusion as the second system beside Inventor: a design opens as its exact solids first, then with its timeline as editable history.
-
-- ✅ One project for the Autodesk systems: shared core, one crate per system, one plugin and command line
-- ⬜ Fusion corpus: the seed projects fetched and listed like the Inventor sets
-- 🔄 What a .f3d and a .f3z hold (docs/fusion/FORMAT.md)
-- 🔄 The stored solid as STEP, the reference; the shared readers and the check moved to autodesk-core
-- ⬜ Fusion designs open as exact solids through the plugin and autodesk2sc
-- ⬜ The timeline as feature history, checked against the stored solid
