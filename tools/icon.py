@@ -33,24 +33,82 @@ def project(u, v, z):
     return (u * C + z * C, u * S - v - z * S)
 
 
-def faces():
-    """(kind, polygon) in drawing order: the outer faces, the counter, the front.
-
-    The counter is a blind pocket, shaded as one recess (its floor and walls drawn apart made
-    too many faces in a small hole, and a through hole showed the background beside them). It goes
-    after the outer faces: the face inside the notch reaches up behind it."""
+def clip(poly, a, b):
+    """The part of the convex polygon `poly` (screen points) left of the line a->b."""
+    side = lambda p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
     out = []
+    for p, q in zip(poly, poly[1:] + poly[:1]):
+        sp, sq = side(p), side(q)
+        if sp >= 0:
+            out.append(p)
+        if (sp >= 0) != (sq >= 0):
+            k = sp / (sp - sq)
+            out.append((p[0] + k * (q[0] - p[0]), p[1] + k * (q[1] - p[1])))
+    return out
 
-    def sides(poly, depth):
+
+def overlap(p, q):
+    """The intersection of two convex screen polygons, both counter-clockwise on screen."""
+    for a, b in zip(q, q[1:] + q[:1]):
+        p = clip(p, a, b)
+        if len(p) < 3:
+            return []
+    return p
+
+
+def area(poly):
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1])) / 2
+
+
+def depth_at(face, x, y):
+    """How far from the viewer the face's plane is at the screen point (x, y)."""
+    a, b, d = face[0], face[1], face[-1]
+    pa, pb, pd = project(*a), project(*b), project(*d)
+    e1, e2 = (pb[0] - pa[0], pb[1] - pa[1]), (pd[0] - pa[0], pd[1] - pa[1])
+    det = e1[0] * e2[1] - e1[1] * e2[0]
+    s = ((x - pa[0]) * e2[1] - (y - pa[1]) * e2[0]) / det
+    t = (e1[0] * (y - pa[1]) - e1[1] * (x - pa[0])) / det
+    u, v, z = (a[i] + s * (b[i] - a[i]) + t * (d[i] - a[i]) for i in range(3))
+    return z - u - v  # the viewer looks along (-1, -1, +1)
+
+
+def faces():
+    """(kind, screen polygon) in drawing order, worked out from the solid.
+
+    The solid is the letter extruded to DEPTH, the counter a through hole. The front face is
+    nearest wherever it is (every other face lies behind it), so it comes last; faces turned
+    away are left out; of two side faces that overlap on screen the farther one comes first,
+    judged by their depths at a point of the overlap."""
+    sides = []
+    for poly in (OUTER, COUNTER):
         for (u0, v0), (u1, v1) in zip(poly, poly[1:] + poly[:1]):
-            n = (v1 - v0, u0 - u1)  # outward normal of a counter-clockwise edge
-            if n[0] + n[1] <= 0:  # facing away from the viewer, who looks along (-1, -1, +1)
+            n = (v1 - v0, u0 - u1)  # outward normal of the solid (outer ring counter-clockwise, counter clockwise)
+            if n[0] + n[1] <= 0:
                 continue
-            quad = [project(u0, v0, 0), project(u0, v0, depth), project(u1, v1, depth), project(u1, v1, 0)]
-            out.append(("top" if n[1] > abs(n[0]) else "side", quad))
-
-    sides(OUTER, DEPTH)
-    out.append(("pocket", [project(u, v, 0) for u, v in COUNTER]))
+            quad = [(u0, v0, 0), (u0, v0, DEPTH), (u1, v1, DEPTH), (u1, v1, 0)]
+            screen = [project(*p) for p in quad]
+            if area(screen) < 0:
+                screen = screen[::-1]
+            sides.append(("top" if n[1] > abs(n[0]) else "side", quad, screen))
+    behind = {i: set() for i in range(len(sides))}  # i: the faces that must be drawn before it
+    for i in range(len(sides)):
+        for j in range(i + 1, len(sides)):
+            o = overlap(sides[i][2], sides[j][2])
+            if len(o) < 3 or abs(area(o)) < 1e-6:
+                continue
+            cx, cy = sum(p[0] for p in o) / len(o), sum(p[1] for p in o) / len(o)
+            if depth_at(sides[i][1], cx, cy) > depth_at(sides[j][1], cx, cy):
+                behind[j].add(i)
+            else:
+                behind[i].add(j)
+    out, done = [], set()
+    while len(done) < len(sides):
+        ready = [i for i in behind if i not in done and behind[i] <= done]
+        if not ready:
+            sys.exit("icon: the side faces overlap in a cycle")
+        for i in ready:
+            out.append((sides[i][0], sides[i][2]))
+            done.add(i)
     out.append(("front", [[project(u, v, 0) for u, v in OUTER], [project(u, v, 0) for u, v in COUNTER]]))
     return out
 
@@ -82,8 +140,7 @@ GRAD = ('<defs><linearGradient id="g4f95ff2f6fe6" x1="0" y1="0" x2="1" y2="1"><s
 def big():
     """The inner part of the 512 px icon (also embedded in the cover images)."""
     at = fit(512, 40)
-    fill = {"top": "url(#g4f95ff2f6fe6)", "side": "url(#g1c4cae143a8a)", "front": "url(#g2a66d81d4fb4)",
-            "pocket": "url(#g1c4cae143a8a)"}
+    fill = {"top": "url(#g4f95ff2f6fe6)", "side": "url(#g1c4cae143a8a)", "front": "url(#g2a66d81d4fb4)"}
     return GRAD + "".join(
         '<path d="%s" fill="%s" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" />'
         % (path(rings(f), at, 1), fill[kind]) for kind, f in faces())
@@ -91,7 +148,7 @@ def big():
 
 def small():
     at = fit(64, 5)
-    fill = {"top": "#b9ddf8", "side": "#236ead", "front": "#328bd3", "pocket": "#236ead"}
+    fill = {"top": "#b9ddf8", "side": "#236ead", "front": "#328bd3"}
     body = "".join(
         '  <path d="%s" fill="%s" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" '
         'stroke-linecap="round"/>\n' % (path(rings(f), at, 2), fill[kind]) for kind, f in faces())
