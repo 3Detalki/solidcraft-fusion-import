@@ -34,8 +34,7 @@ All 723 files of the corpus (611 `.f3d`, 112 `.f3z`) walked on 2026-12-02 with a
   all deflated (109).
 - **Solid blobs:** 32609, of which 32579 end exactly at their end marker with no tag outside
   Inventor's table (seen: `04 06 07 08 0A 0B 0C 0D 0E 0F 10 11 13 14 15 17`). The other 30
-  stop at a tag byte `09`, which Inventor's table does not have (`docs/inventor/FORMAT.md`
-  knows one store of 2019 with it); not examined. First file: `Reciprocating Motion.f3d`.
+  stop at a tag byte `09`, which Inventor's table does not have ("The tag `09`" in section 2).
 - **The width follows the platform that wrote the blob**, not the release: every blob whose
   second text ends in `NT` is narrow (27853), every one ending in `OSX` is wide (4691), and
   35 old ones (version 22100, platform `Unknown`) are wide. Both widths occur in every version
@@ -105,6 +104,13 @@ Each `.smb` and `.smbh` member is the tagged stream Inventor keeps in `PmBRepSeg
 - Nothing follows the end marker.
 - Every `body` record has the identifier -1 (Inventor: the number its body descriptor
   names), so bodies are told apart by their record numbers (`brep::read_bodies`).
+
+**The tag `09`** is a text with a u32 byte count in front, as the tag `12` is: with it the 30
+blobs that hold it end exactly at their end marker. All 143 values stand in a
+`t_spl_subtrans_object` record (the T-spline a `t_spl_sur` surface was made from): 139 start
+with `#TS0200` and go on as lines of text (`degree 3`, `cap-type G1CAPS`, `star-smooth`), 4
+start with numbers (`0 73`, `0 115`). The longest seen are over 100 KB. First file:
+`Reciprocating Motion.f3d`. The reader does not take the tag yet (`unknown tag 09`).
 
 The records have Inventor's names and fields: `autodesk2sc FILE.f3d --emit step -o DIR` reads
 every body of every `.smb` with Inventor's record readers. Of the 16 `.smb` of the two files,
@@ -199,8 +205,8 @@ So the timeline, sketches and parameters need a reader of their own; nothing of 
    measures a sample. Open beside it: a design with a timeline whose `.smb` bodies are not
    the design (how to tell the two kinds of design apart other than by the `.smbh`), what
    the first f64 of a `.smbh` counts, hidden bodies (section 2).
-1a. The tag `09` (30 blobs), and which of the record names the shared reader does not carry
-   over, counted over the corpus (needs a run of the reader, not of the tags alone).
+1a. The reader takes the tag `09` (30 blobs; then whether a `t_spl_sur` face is carried
+   over at all).
 2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
    Inventor's `seitenteil`).
 3. How components, occurrences and joints are stored; a Fusion design holds parts and
