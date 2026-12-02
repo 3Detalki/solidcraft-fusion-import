@@ -2197,6 +2197,35 @@ its centre) measures 0.18 % less volume, the area equal, with every pole tried b
 the face's middle (WORKING-NOTES); the 5 "near" have edges off their faces (tolerance 3e-3 to
 1.2e-2 mm) and differ in the area by 2e-6.
 
+**Border of a spline surface beside its faces.** A stored spline surface is often a hair
+larger than the face on it, and the edge's curve is a fit of its own, not a row of the surface.
+SolidCraft 0.52.0 reads such a face in about 2 s where a millisecond is usual, when the
+surface's border lies 0.00006 to 0.0007 mm beside the edge (WORKING-NOTES "Reading our STEP",
+report draft 34), and takes the face as cut off at the border where the edge runs past it. So
+the writer moves such a border away (`step::spline_borders`, `SplineSurface::longer`):
+
+- For every spline surface, the vertices of all faces on it are looked up on it (their
+  parameters, and the surface's speed there in mm per parameter). In a direction the surface is
+  not closed in, an end whose border lies more than 0.00001 mm and less than 0.002 mm beyond a
+  vertex (parameter distance times speed) is written 0.005 mm further, by the speed at the
+  vertex that asks for most.
+- Written further means the same surface, a longer piece of it: the end knots move, and the
+  degree-many control points at that end become the blossom of the end piece at the new knots
+  (with weights: in homogeneous coordinates). Nothing inside the old range changes.
+- Left as stored: an end whose knots are not clamped (multiplicity degree + 1), a move of more
+  than a twentieth of the knot range (the surface hardly moves across that border), a weight
+  that would not stay positive; and every surface of a solid whose edges lie more than
+  0.005 mm off their faces (`Solid::edge_off`): no border gets past such edges, and SolidCraft
+  carries those patches on itself ("spline patches continued past their knot range").
+  `Handle_MIR.ipt` (edges 0.2 mm off) read with 6 faces turned over when its borders were moved.
+
+`Aluminum 2x1x1 C.ipt` (48 such faces at its bends, the border 0.00008 mm beyond their vertices):
+the body its history starts from reads in 2.8 s where it took 89 s, closed, the volume equal
+to nine digits, the area 0.027 mm² larger (the 48 slivers past the old borders). In a 5 %
+draw of the corpus (869 parts) no verdict moved; of the bodies written differently two read
+much faster (`Aluminum 2x1x24 C.ipt` 70 s to 0.4 s, `SCL04_M-Step.ipt` 43 s to 1.6 s), the
+others within a second of before.
+
 | Stored | STEP |
 |---|---|
 | point of a vertex | `VERTEX_POINT` on a `CARTESIAN_POINT` (× 10) |

@@ -640,6 +640,130 @@ impl SplineSurface {
         }
         best
     }
+
+    /// The same surface, a longer piece of it: `more[d]` is how far the first knot of
+    /// direction `d` moves down and the last one up (docs/inventor/MAPPING.md "Border of a
+    /// spline surface beside its faces"). Nothing inside the old range changes. `None` when an
+    /// end to move is not clamped or a weight would not stay positive.
+    pub fn longer(&self, more: [[f64; 2]; 2]) -> Option<SplineSurface> {
+        let weight = |i: usize| self.weights.as_ref().map_or(1.0, |w| w[i]);
+        // homogeneous: a point times its weight, and the weight
+        let mut net: Vec<[f64; 4]> = (self.points.iter().enumerate())
+            .map(|(i, p)| {
+                [
+                    p[0] * weight(i),
+                    p[1] * weight(i),
+                    p[2] * weight(i),
+                    weight(i),
+                ]
+            })
+            .collect();
+        let mut out = self.clone();
+        for d in 0..2 {
+            if more[d] == [0.0; 2] {
+                continue;
+            }
+            let (p, n) = (self.degree[d], self.count[d]);
+            let old = self.full(d);
+            let ends = [
+                self.multiplicities[d].first(),
+                self.multiplicities[d].last(),
+            ];
+            if n <= p || old.len() != n + p + 1 || ends != [Some(&(p + 1)); 2] {
+                return None;
+            }
+            let mut new = old.clone();
+            for i in 0..=p {
+                new[i] -= more[d][0];
+                new[n + i] += more[d][1];
+            }
+            for line in 0..self.count[1 - d] {
+                let index = |i: usize| match d {
+                    0 => i * self.count[1] + line,
+                    _ => line * self.count[1] + i,
+                };
+                let row: Vec<[f64; 4]> = (0..n).map(|i| net[index(i)]).collect();
+                // the first and the last `p` points: the end pieces at the new knots
+                for (moved, span, points) in [(more[d][0], p, 0..p), (more[d][1], n - 1, n - p..n)]
+                {
+                    if moved != 0.0 {
+                        for j in points {
+                            net[index(j)] = blossom(&row, &old, p, span, &new[j + 1..=j + p]);
+                        }
+                    }
+                }
+            }
+            let last = out.knots[d].len() - 1;
+            out.knots[d][0] -= more[d][0];
+            out.knots[d][last] += more[d][1];
+        }
+        if net.iter().any(|q| !(q[3] > 0.0)) {
+            return None;
+        }
+        out.points = net
+            .iter()
+            .map(|q| [q[0] / q[3], q[1] / q[3], q[2] / q[3]])
+            .collect();
+        if let Some(weights) = &mut out.weights {
+            *weights = net.iter().map(|q| q[3]).collect();
+        }
+        Some(out)
+    }
+}
+
+/// The blossom of the piece of a B-spline (`points`, whole knot vector `full`, degree `p`) on
+/// the knot span `span` at the arguments `at` (`p` of them): the piece's value when all are
+/// equal, and at the `p` knots that follow a control point's index that control point, also
+/// for knots outside the piece.
+fn blossom(points: &[[f64; 4]], full: &[f64], p: usize, span: usize, at: &[f64]) -> [f64; 4] {
+    let mut d: Vec<[f64; 4]> = points[span - p..=span].to_vec();
+    for r in 1..=p {
+        for i in (r..=p).rev() {
+            let (lo, hi) = (full[span - p + i], full[span + 1 + i - r]);
+            let a = (at[r - 1] - lo) / (hi - lo);
+            for k in 0..4 {
+                d[i][k] = (1.0 - a) * d[i - 1][k] + a * d[i][k];
+            }
+        }
+    }
+    d[p]
+}
+
+/// A ruled net for tests: degree 1 by 3 between two arcs of 45 degrees about z (radius 1 in
+/// z = 0, radius 2.4 in z = 1.5), each arc two cubic pieces; u runs from 0 to 1 across, v
+/// from 0 to 1 along.
+#[cfg(test)]
+pub(crate) fn ruled_between_arcs() -> SplineSurface {
+    let arc = |r: f64, z: f64, a: f64, b: f64| {
+        let k = 4.0 / 3.0 * ((b - a) / 4.0).tan() * r;
+        let (p, q) = ([r * a.cos(), r * a.sin(), z], [r * b.cos(), r * b.sin(), z]);
+        [
+            p,
+            [p[0] - k * a.sin(), p[1] + k * a.cos(), z],
+            [q[0] + k * b.sin(), q[1] - k * b.cos(), z],
+            q,
+        ]
+    };
+    let quarter = std::f64::consts::FRAC_PI_4;
+    let row = |r: f64, z: f64| {
+        let (a, b) = (
+            arc(r, z, 0.0, quarter / 2.0),
+            arc(r, z, quarter / 2.0, quarter),
+        );
+        vec![a[0], a[1], a[2], b[1], b[2], b[3]]
+    };
+    SplineSurface {
+        degree: [1, 3],
+        knots: [vec![0.0, 1.0], vec![0.0, 0.5, 1.0]],
+        multiplicities: [vec![2, 2], vec![4, 2, 4]],
+        count: [2, 6],
+        points: [row(1.0, 0.0), row(2.4, 1.5)].concat(),
+        weights: None,
+        closed: [false, false],
+        forward: true,
+        tolerance: 0.0,
+        search: [0, 0],
+    }
 }
 
 /// From how many of the nearest grid points the search for a nearest point starts.
@@ -5766,6 +5890,76 @@ mod tests {
         text(&mut f, 0x0d, "null_curve");
         let (_, coedge, _) = read_one(&["tcoedge", "coedge"], f);
         assert_eq!(coedge, Some((5, 8, true)));
+    }
+
+    /// docs/inventor/MAPPING.md "Border of a spline surface beside its faces": a surface
+    /// written further is the same surface where it was, and the same polynomial beyond.
+    #[test]
+    fn a_longer_surface_is_the_same_surface() {
+        let net = ruled_between_arcs();
+        let longer = net.longer([[0.1, 0.2], [0.05, 0.3]]).unwrap();
+        assert_eq!(longer.knots, [vec![-0.1, 1.2], vec![-0.05, 0.5, 1.3]]);
+        assert_eq!(longer.multiplicities, net.multiplicities);
+        let (old, new) = (net.grid().unwrap(), longer.grid().unwrap());
+        for i in 0..=10 {
+            for j in 0..=20 {
+                let (u, v) = (0.1 * i as f64, 0.05 * j as f64);
+                let (a, b) = (net.point(&old, u, v), longer.point(&new, u, v));
+                for k in 0..3 {
+                    assert!(crate::geom::near(a[k], b[k], 1e-12), "{u} {v}: {a:?} {b:?}");
+                }
+            }
+        }
+        // beyond the old border: the rulings go on straight
+        let [p, _, _] = longer.point(&new, 1.2, 0.25);
+        let (a, b) = (net.point(&old, 0.0, 0.25)[0], net.point(&old, 1.0, 0.25)[0]);
+        assert!(
+            crate::geom::near(p, crate::geom::add(b, mul(sub(b, a), 0.2)), 1e-12),
+            "{p:?}"
+        );
+        // only one end of one direction
+        let one = net.longer([[0.0, 0.0], [0.0, 0.3]]).unwrap();
+        assert_eq!(one.knots, [vec![0.0, 1.0], vec![0.0, 0.5, 1.3]]);
+        assert_eq!(one.points[..3], net.points[..3]);
+
+        // with weights: a quarter of a cylinder of radius 5 stays that cylinder beyond its ends
+        let w = std::f64::consts::FRAC_1_SQRT_2;
+        let quarter = SplineSurface {
+            degree: [2, 1],
+            knots: [vec![0.0, 1.0], vec![0.0, 1.0]],
+            multiplicities: [vec![3, 3], vec![2, 2]],
+            count: [3, 2],
+            points: vec![
+                [5.0, 0.0, 0.0],
+                [5.0, 0.0, 7.0],
+                [5.0, 5.0, 0.0],
+                [5.0, 5.0, 7.0],
+                [0.0, 5.0, 0.0],
+                [0.0, 5.0, 7.0],
+            ],
+            weights: Some(vec![1.0, 1.0, w, w, 1.0, 1.0]),
+            closed: [false, false],
+            forward: true,
+            tolerance: 0.0,
+            search: [0, 0],
+        };
+        let longer = quarter.longer([[0.2, 0.2], [0.0, 0.0]]).unwrap();
+        let (old, new) = (quarter.grid().unwrap(), longer.grid().unwrap());
+        for i in 0..=14 {
+            let u = -0.2 + 0.1 * i as f64;
+            let [p, _, _] = longer.point(&new, u, 0.5);
+            assert!(
+                (p[0].hypot(p[1]) - 5.0).abs() < 1e-12 && (p[2] - 3.5).abs() < 1e-12,
+                "{p:?}"
+            );
+            if (0.0..=1.0).contains(&u) {
+                assert!(crate::geom::near(p, quarter.point(&old, u, 0.5)[0], 1e-12));
+            }
+        }
+        // an end that is not clamped stays as stored
+        let mut open = ruled_between_arcs();
+        open.multiplicities[1] = vec![3, 3, 4];
+        assert_eq!(open.longer([[0.0, 0.0], [0.1, 0.0]]), None);
     }
 
     #[test]

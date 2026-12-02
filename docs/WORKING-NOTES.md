@@ -278,8 +278,9 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   Inventor stores such faces: the surface a hair larger than the face, the edge's curve a fit of
   its own. `Aluminum 2x1x1 C.ipt` (corpus, `62019S__2020-2021_CAD`) has 48 at its bends, in the
   body it starts from (`Fold1`, 1618 faces): 89 s to read, 2.3 s without them; SolidCraft's own
-  export of that body reads as slowly. Report draft 34 (own repro, not sent). A lead for our
-  STEP writer, not tried: write such a surface cut back to its edges, or 0.001 mm larger.
+  export of that body reads as slowly. Report draft 34 (own repro, not sent). Our STEP
+  writer moves such a border 0.005 mm away (`docs/inventor/MAPPING.md` "Border of a spline
+  surface beside its faces"): 2.8 s.
 - A sphere face comes in inside out unless a loop runs around the pole axis, and a face that
   holds its frame's pole is refused at many places ("the frame's axes are not unit and square",
   "a loop round a pole that misses its seam's angle"; in a shell the face is left out and the

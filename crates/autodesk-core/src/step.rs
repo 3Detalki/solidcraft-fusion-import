@@ -664,6 +664,72 @@ fn on_a_face(centre: V3, points: &SpherePoints, p: V3) -> bool {
     })
 }
 
+/// How far beyond a vertex of its faces (mm) a spline surface's border is moved away: more
+/// than the first, less than the second (SolidCraft 0.52.0 reads a face slowly from 0.00006 to
+/// 0.0007 mm; docs/inventor/MAPPING.md "Border of a spline surface beside its faces").
+const BORDER_BESIDE: [f64; 2] = [1e-5, 2e-3];
+/// How much further (mm) such a border is written.
+const BORDER_FURTHER: f64 = 5e-3;
+/// The largest share of a knot range a border is moved by.
+const BORDER_MOST: f64 = 0.05;
+
+/// The spline surfaces whose border lies just beside a vertex of their faces, with how far
+/// each end is written further: `[direction][end]`, in the surface's parameter.
+fn spline_borders(solid: &Solid) -> HashMap<usize, [[f64; 2]; 2]> {
+    let mut vertices: HashMap<usize, Vec<V3>> = HashMap::new();
+    // edges further off their faces than a border is moved: no border gets past them
+    if solid.edge_off > BORDER_FURTHER {
+        return HashMap::new();
+    }
+    for face in &solid.faces {
+        if !matches!(solid.surfaces.get(face.surface), Some(Surface::Spline(_))) {
+            continue;
+        }
+        let points = vertices.entry(face.surface).or_default();
+        for l in &face.loops {
+            match l {
+                Loop::Vertex(v) => points.push(solid.points[*v]),
+                Loop::Edges(uses) => points.extend(
+                    uses.iter()
+                        .map(|&(e, _)| solid.points[solid.edges[e].start]),
+                ),
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    for (index, points) in vertices {
+        let Surface::Spline(net) = &solid.surfaces[index] else {
+            continue;
+        };
+        let Some(grid) = net.grid() else {
+            continue;
+        };
+        let mut more = [[0.0_f64; 2]; 2];
+        for p in points {
+            let (_, uv) = net.nearest(&grid, p);
+            let [_, su, sv] = net.point(&grid, uv[0], uv[1]);
+            for d in 0..2 {
+                let speed = [su, sv][d];
+                let speed = dot(speed, speed).sqrt();
+                let ends = [net.knots[d][0], net.knots[d][net.knots[d].len() - 1]];
+                let further = BORDER_FURTHER / speed;
+                if net.closed[d] || !(further <= BORDER_MOST * (ends[1] - ends[0])) {
+                    continue;
+                }
+                for (end, beyond) in [uv[d] - ends[0], ends[1] - uv[d]].into_iter().enumerate() {
+                    if beyond * speed > BORDER_BESIDE[0] && beyond * speed < BORDER_BESIDE[1] {
+                        more[d][end] = more[d][end].max(further);
+                    }
+                }
+            }
+        }
+        if more != [[0.0; 2]; 2] {
+            out.insert(index, more);
+        }
+    }
+    out
+}
+
 fn sphere_points(solid: &Solid) -> HashMap<usize, SpherePoints> {
     let mut out: HashMap<usize, SpherePoints> = HashMap::new();
     for face in &solid.faces {
@@ -1280,6 +1346,14 @@ pub fn write(solid: &Solid, name: &str) -> String {
             written[index] = Surface::Spline(net);
         }
     }
+    // a border just beside the faces is read slowly: such a surface is written further
+    for (index, more) in spline_borders(solid) {
+        if let Surface::Spline(net) = &written[index] {
+            if let Some(longer) = net.longer(more) {
+                written[index] = Surface::Spline(longer);
+            }
+        }
+    }
     for (index, points) in sphere_points(solid) {
         if let Surface::Sphere {
             centre,
@@ -1814,6 +1888,73 @@ mod tests {
         assert_eq!(lines[5], "#6=DIRECTION('',(0.,0.,1.));");
         assert_eq!(lines[6], "#7=VECTOR('',#6,1.);");
         assert_eq!(lines[7], "#8=SURFACE_OF_LINEAR_EXTRUSION('',#5,#7);");
+    }
+
+    /// docs/inventor/MAPPING.md "Border of a spline surface beside its faces": a border
+    /// 0.0001 mm beyond the faces' vertices is written 0.005 mm further, one on them or well
+    /// beyond them stays.
+    #[test]
+    fn a_border_just_beside_the_faces_is_moved_away() {
+        let face = crate::brep::ruled_between_arcs();
+        // the four corners of the face, and the lengths of its sides (mm per parameter)
+        let corners = [
+            face.points[0],
+            face.points[5],
+            face.points[11],
+            face.points[6],
+        ];
+        let across = (1.4_f64 * 1.4 + 1.5 * 1.5).sqrt();
+        let along = [
+            std::f64::consts::FRAC_PI_4,
+            2.4 * std::f64::consts::FRAC_PI_4,
+        ];
+        let solid = |net: SplineSurface| Solid {
+            points: corners.to_vec(),
+            edges: (0..4)
+                .map(|i| crate::brep::Edge {
+                    start: i,
+                    end: (i + 1) % 4,
+                    curve: 0,
+                    forward: true,
+                })
+                .collect(),
+            surfaces: vec![Surface::Spline(net)],
+            faces: vec![crate::brep::Face {
+                surface: 0,
+                forward: true,
+                loops: vec![Loop::Edges((0..4).map(|e| (e, true)).collect())],
+                blends: Vec::new(),
+                made: Vec::new(),
+                matched: Vec::new(),
+            }],
+            ..Solid::default()
+        };
+        // the surface a given length (mm) larger than the face on every side
+        let larger = |mm: f64| face.longer([[mm / across; 2], [mm / along[1]; 2]]).unwrap();
+        assert!(spline_borders(&solid(face.clone())).is_empty());
+        assert!(spline_borders(&solid(larger(0.01))).is_empty());
+        let more = spline_borders(&solid(larger(0.0001)))[&0];
+        for end in 0..2 {
+            assert!(
+                (more[0][end] * across - BORDER_FURTHER).abs() < 1e-6,
+                "{more:?}"
+            );
+            // along: by the vertices on the small arc, where a parameter is fewest mm (the
+            // arc's two cubic pieces run within half a percent of an even speed)
+            assert!(
+                (more[1][end] * along[0] - BORDER_FURTHER).abs() < 0.005 * BORDER_FURTHER,
+                "{more:?}"
+            );
+        }
+        // a solid whose edges lie further off their faces stays as stored
+        let mut loose = solid(larger(0.0001));
+        loose.edge_off = 0.01;
+        assert!(spline_borders(&loose).is_empty());
+        // a direction the surface is closed in stays
+        let mut closed = larger(0.0001);
+        closed.closed[1] = true;
+        let more = spline_borders(&solid(closed))[&0];
+        assert!(more[0][0] > 0.0 && more[1] == [0.0; 2], "{more:?}");
     }
 
     #[test]
