@@ -4,19 +4,24 @@ Replaced after every full corpus run. The numbers of every run are in `docs/resu
 [RESULTS.md](RESULTS.md)), the plan in `docs/roadmap.json` ([ROADMAP.md](ROADMAP.md)), lessons in
 [WORKING-NOTES.md](WORKING-NOTES.md); a new task starts from [TASK-BRIEF.md](TASK-BRIEF.md).
 
-Last update: 2026-12-01, run 65 on SolidCraft 0.52.0, after its timeout retries.
+Last update: 2026-12-02, run 66 on SolidCraft 0.52.0, after its timeout retries. Run 66 measured
+the move to one Autodesk import and a change of the STEP writer: no part and no assembly changed
+between exact and not exact against run 65.
 
 ## Where it stands
 
 | | Files | Result |
 |---|---|---|
-| Parts (`.ipt`) | 17716 | 7200 exact, 68 within tolerance, 5127 import only, 4006 differ, 495 no reference, 768 no solid, 1 rebuild failed, 13 timeout, 38 error |
-| The plugin would give | | 7263 history, 5115 import only, 4021 exact body, 1231 history unchecked, 32 sketches only, 54 not known |
-| Assemblies (`.iam`) | 8304 | 5844 exact, 1368 incomplete, 5 differ, 1034 no reference, 10 timeout, 43 error |
+| Inventor parts (`.ipt`) | 17716 | 7200 exact, 68 within tolerance, 5129 import only, 4006 differ, 494 no reference, 768 no solid, 1 rebuild failed, 12 timeout, 38 error |
+| The plugin would give | | 7263 history, 5116 import only, 4021 exact body, 1232 history unchecked, 32 sketches only, 52 not known |
+| Inventor assemblies (`.iam`) | 8304 | 5844 exact, 1371 incomplete, 5 differ, 1034 no reference, 7 timeout, 43 error |
 
-Fusion (`.f3d`, `.f3z`) is not imported and has no corpus run. Its solid blobs go through the
-shared reader to STEP on the two files studied (`docs/fusion/FORMAT.md`); open before a design
-can open as its exact solids: which bodies are the design, the corpus, a check.
+Fusion (`.f3d`, `.f3z`) is not imported and has no corpus run yet. Its corpus holds 2382 designs
+(`corpus/fusion/`). A design's bodies are the current model of its solid blobs with a history,
+or its other solid blobs when it has none; the shared reader gives closed bodies for 2283 of the
+designs, measured in SolidCraft on one (`docs/fusion/FORMAT.md` "The solids"). Open before a
+design can open as its exact solids: a check and a run of its own, components and occurrences,
+the design writer shared with Inventor.
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the
@@ -32,7 +37,8 @@ the solids that assembly features changed, the weld beads, the assembly's own wo
 ## Now
 
 The milestone "Fusion designs (.f3d, .f3z)" of `docs/roadmap.json` comes first (owner,
-2026-12-02): the tools take a system, the Fusion corpus, which bodies are the design.
+2026-12-02): the Fusion check and its first run, then components and occurrences, then the
+plugin.
 
 After it the milestone "Inventor parts: history that matches": the histories that differ.
 Of the parts that differ where a hole is the first feature to depart from the stored history
@@ -46,7 +52,7 @@ inside the material, then those groups.
 
 ## What blocks the most
 
-Read the current lists at the top of `out/check-report.md`; the loss codes are run 58's, the rest run 65's:
+Read the current lists at the top of `out/check-report.md`; the loss codes are run 58's, the rest run 65's (run 66 moved no group by more than 3):
 
 - **Parts that are not exact** (loss codes by parts): `sketch-face` 3186, `projection` 3175,
   `constraint-kind` 3055, `param-formula` 2850, `feature-error` 2750, `feature-kind` 2634
@@ -62,7 +68,7 @@ Read the current lists at the top of `out/check-report.md`; the loss codes are r
 - **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1022, `part-not-found`
   529, part not measured by SolidCraft 261 (not compared), `occurrence-no-document` 90,
   `part-solid-refused` 67.
-- **Time**: 10 assemblies and 13 parts get no result in 300 s (run 57: 5 and 25).
+- **Time**: 7 assemblies and 12 parts get no result in 300 s (run 57: 5 and 25).
 - **SolidCraft 0.52.0**: 13 parts exact on 0.50.0 differ now (`docs/WORKING-NOTES.md`
   "SolidCraft 0.52.0 against 0.50.0").
 
