@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "intro": "Each milestone is usable when it is done, and they come in this order.",
   "readme_link": "Every milestone with its steps: [detailed roadmap]{link}.",
   "milestones": [
@@ -171,7 +171,7 @@
         },
         {
           "text": "Where the design has each body: the body's place for bodies stored with a history",
-          "state": "in progress"
+          "state": "done"
         }
       ]
     },

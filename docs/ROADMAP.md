@@ -6,7 +6,7 @@ Each milestone is usable when it is done, and they come in this order.
 
 ✅ done · 🔄 in progress · ⬜ not started
 
-Last changed 2 December 2026.
+Last changed 3 December 2026.
 
 ## 1. Inventor: parts import
 
@@ -59,7 +59,7 @@ The repository is public and releases come out of it: the plugin zip, the batch 
 
 ## 4. Fusion designs (.f3d, .f3z)
 
-**In progress**, 4 of 7 steps done.
+**In progress**, 5 of 7 steps done.
 
 Autodesk Fusion as the second system beside Inventor: a design opens as its exact solids first, then with its timeline as editable history.
 
@@ -69,7 +69,7 @@ Autodesk Fusion as the second system beside Inventor: a design opens as its exac
 - ✅ The stored solid as STEP, the reference; the shared readers and the check moved to autodesk-core
 - 🔄 Fusion designs open as exact solids through the plugin and autodesk2sc
 - ⬜ The timeline as feature history, checked against the stored solid
-- 🔄 Where the design has each body: the body's place for bodies stored with a history
+- ✅ Where the design has each body: the body's place for bodies stored with a history
 
 ## 5. Inventor parts: history that matches
 
