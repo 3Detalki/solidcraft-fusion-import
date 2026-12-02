@@ -130,7 +130,8 @@ def check_design(n, task, out, timeout, cache, keep):
         try:
             d = json.load(open(os.path.join(folder, 'fusion.report.json'), encoding='utf-8'))['designs'][0]
             return row(d['result'], reasons=d['reasons'], solids=d['solids'], others=d['others'], seconds=seconds,
-                       blobs=len(d['blobs']), blobs_in_file=d['blobs_in_file'], tolerance_mm=max([b.get('tolerance_mm', 0) for b in d['blobs']] or [0]))
+                       blobs=len(d['blobs']), blobs_in_file=d['blobs_in_file'], tolerance_mm=max([b.get('tolerance_mm', 0) for b in d['blobs']] or [0]),
+                       losses=d.get('losses', []))            # of the choice of the design's bodies (docs/fusion/MAPPING.md "A design's structure")
         except (OSError, ValueError, KeyError, IndexError):
             words = (run[2] or run[1] or 'no report').strip().splitlines()
             return row('ERROR', reasons=[(words[-1] if words else 'no report')[:300]], seconds=seconds)
@@ -200,6 +201,13 @@ def markdown(rows, nfiles, before, note):
         out += ['## What blocks the most designs', '', '| Reason | Designs | Smallest file that shows it |', '|---|---:|---|']
         out += ['| %s | %d | `%s` (%d KB) |' % (why.replace('|', '/'), n, key(r).replace('|', '/'), r['bytes'] // 1024) for why, n, r in found[:40]]
         out += ['']
+    lost = collections.Counter(); where = collections.Counter()
+    for r in rows:
+        for l in r.get('losses') or []:
+            lost[l['code']] += l['count']; where[l['code']] += 1
+    if lost:
+        out += ['## What the choice of the bodies lost', '', '| Loss | Designs | Cases |', '|---|---:|---:|']
+        out += ['| %s | %d | %d |' % (code, where[code], n) for code, n in lost.most_common()] + ['']
     out += ['## Designs that are not SOLIDS', '']
     for v in VERDICTS[1:]:
         these = sorted((r for r in rows if r['result'] == v), key=key)

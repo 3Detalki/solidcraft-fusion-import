@@ -77,8 +77,8 @@ no face left out, none turned over). The design's verdict is its worst blob's:
   read at all.
 - **NO SOLID**: no blob, or no solid body in any.
 
-The losses of the choice are in the design's row of `fusion.report.json` (`losses`); they do
-not change the verdict.
+The losses of the choice are in the design's row of `fusion.report.json` (`losses`) and counted
+in the run's report ("What the choice of the bodies lost"); they do not change the verdict.
 
 SOLIDS says the exact solids are there to import. It does not say they are the bodies the user
 sees (hidden bodies, components no occurrence places: [FORMAT.md](FORMAT.md) "Open questions"),

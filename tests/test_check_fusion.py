@@ -33,6 +33,15 @@ class Report(unittest.TestCase):
         self.assertEqual(check_fusion.summary(self.rows, 4),
                          'Fusion designs (.f3d, .f3z): 5 designs in 4 files: 2 SOLIDS, 1 INCOMPLETE, 1 NO REFERENCE, 1 NO SOLID')
 
+    def test_the_losses_of_the_choice_of_bodies_are_counted(self):
+        loss = lambda code, count: {'code': code, 'count': count, 'message': ''}
+        rows = [dict(self.rows[0], losses=[loss('bodies-not-chosen', 1)]),
+                dict(self.rows[1], losses=[loss('blob-unnamed', 3), loss('bodies-not-chosen', 1)]), self.rows[2]]
+        text = check_fusion.markdown(rows, 2, None, '')
+        self.assertIn('| blob-unnamed | 1 | 3 |', text)
+        self.assertIn('| bodies-not-chosen | 2 | 2 |', text)
+        self.assertNotIn('choice of the bodies', check_fusion.markdown(self.rows, 4, None, ''))
+
     def test_blockers_name_the_smallest_file(self):
         found = check_fusion.blockers(self.rows)
         self.assertEqual([(why, n, check_fusion.key(r)) for why, n, r in found],
