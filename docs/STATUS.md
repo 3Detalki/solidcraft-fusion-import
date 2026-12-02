@@ -1,12 +1,14 @@
 # Status
 
-Replaced after every full corpus run. The numbers of every run are in `docs/results.json` (table:
-[RESULTS.md](RESULTS.md)), the plan in `docs/roadmap.json` ([ROADMAP.md](ROADMAP.md)), lessons in
+Replaced after every full corpus run. The numbers of every run are in `docs/results.json` and,
+for Fusion, `docs/results-fusion.json` (tables: [RESULTS.md](RESULTS.md)), the plan in `docs/roadmap.json` ([ROADMAP.md](ROADMAP.md)), lessons in
 [WORKING-NOTES.md](WORKING-NOTES.md); a new task starts from [TASK-BRIEF.md](TASK-BRIEF.md).
 
 Last update: 2026-12-02, run 66 on SolidCraft 0.52.0, after its timeout retries. Run 66 measured
 the move to one Autodesk import and a change of the STEP writer: no part and no assembly changed
-between exact and not exact against run 65.
+between exact and not exact against run 65. Fusion: run 1 of its own, 2026-12-02, after its
+timeout retries. An Inventor run after the shared reader's tag `09` and the move of `measure`
+is owed.
 
 ## Where it stands
 
@@ -16,12 +18,13 @@ between exact and not exact against run 65.
 | The plugin would give | | 7263 history, 5116 import only, 4021 exact body, 1232 history unchecked, 32 sketches only, 52 not known |
 | Inventor assemblies (`.iam`) | 8304 | 5844 exact, 1371 incomplete, 5 differ, 1034 no reference, 7 timeout, 43 error |
 
-Fusion (`.f3d`, `.f3z`) is not imported and has no corpus run yet. Its corpus holds 2382 designs
-(`corpus/fusion/`). A design's bodies are the current model of its solid blobs with a history,
-or its other solid blobs when it has none; the shared reader gives closed bodies for 2283 of the
-designs, measured in SolidCraft on one (`docs/fusion/FORMAT.md` "The solids"). Open before a
-design can open as its exact solids: a check and a run of its own, components and occurrences,
-the design writer shared with Inventor.
+| Fusion designs (`.f3d`, `.f3z`) | 2383 in 691 files | 2136 solids, 45 incomplete, 104 no reference, 94 no solid, 3 timeout, 1 error |
+
+Fusion is not imported yet: its run measures the solids the importer reads from each design
+as SolidCraft reads them (`docs/fusion/MAPPING.md` "Checking a design"). 54449 solid bodies are
+carried over and read as written. Open before a design can open as its exact solids:
+components and occurrences (the design streams are not decoded), the design writer shared with
+Inventor.
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the
@@ -37,8 +40,9 @@ the solids that assembly features changed, the weld beads, the assembly's own wo
 ## Now
 
 The milestone "Fusion designs (.f3d, .f3z)" of `docs/roadmap.json` comes first (owner,
-2026-12-02): the Fusion check and its first run, then components and occurrences, then the
-plugin.
+2026-12-02): components and occurrences (the first of `docs/fusion/FORMAT.md` "Open
+questions"), then the design writer in the shared crate and Fusion in the plugin as exact
+solids; beside it the top of "What blocks the most designs".
 
 After it the milestone "Inventor parts: history that matches": the histories that differ.
 Of the parts that differ where a hole is the first feature to depart from the stored history
@@ -68,7 +72,13 @@ Read the current lists at the top of `out/check-report.md`; the loss codes are r
 - **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1022, `part-not-found`
   529, part not measured by SolidCraft 261 (not compared), `occurrence-no-document` 90,
   `part-solid-refused` 67.
-- **Time**: 7 assemblies and 12 parts get no result in 300 s (run 57: 5 and 25).
+- **Fusion designs that are not solids** (run 1, by designs; `out/fusion/check-fusion.md`):
+  SolidCraft reads the stored solid as an open body 91, leaves faces out 66, cannot measure it
+  12 ("pcurves failed" 9), turns faces over 7, reads another number of bodies 6; the reader's
+  refusals: lump with several shells 17, solid body not closed 13, `cyl_spl_sur` 13, edge or
+  vertex off a spline surface 17, edge shared by more than two faces 10, malformed coedge 6,
+  `VBL_SURF` 5. The reasons are Inventor's too: one fix in the shared reader moves both.
+- **Time**: 3 Fusion designs, 7 assemblies and 12 parts get no result in 300 s (run 57: 5 and 25).
 - **SolidCraft 0.52.0**: 13 parts exact on 0.50.0 differ now (`docs/WORKING-NOTES.md`
   "SolidCraft 0.52.0 against 0.50.0").
 

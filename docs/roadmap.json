@@ -159,7 +159,7 @@
         },
         {
           "text": "The stored solid as STEP, the reference; the shared readers and the check moved to autodesk-core",
-          "state": "in progress"
+          "state": "done"
         },
         {
           "text": "Fusion designs open as exact solids through the plugin and autodesk2sc",

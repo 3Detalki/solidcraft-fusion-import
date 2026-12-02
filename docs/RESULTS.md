@@ -1,8 +1,8 @@
 <!-- Written by tools/record_run.py from docs/results.json; do not edit by hand. -->
 # Test results
 
-How the importer does on the test corpus of Inventor files, measured after every full run. Fusion
-designs have no run yet: their solids are read, and nothing opens.
+How the importer does on the test corpus, measured after every full run: Inventor's parts and
+assemblies first, Fusion's designs after them. Each system has its own files, runs and numbers.
 
 ## Latest: run 66, 2 December 2026
 
@@ -266,3 +266,29 @@ composed placement (docs/inventor/MAPPING.md "Checking an assembly").
   opened assembly's folder, within its limits); a dash when it was not measured.
 
 Runs 1 to 41 measured parts only.
+
+## Fusion designs (.f3d, .f3z)
+
+Nothing opens yet: a run measures the solids the importer reads from each design, as SolidCraft reads them. Latest: run 1, 2 December 2026, 2383 designs in 691 files.
+
+| Result | Designs | Share |
+|---|---:|---:|
+| **Solids** | 2136 | 89.6 % |
+| Incomplete | 45 | 1.9 % |
+| No reference | 104 | 4.4 % |
+| No solid | 94 | 3.9 % |
+| Timeout | 3 | 0.1 % |
+| Error | 1 | <0.1 % |
+
+54449 solid bodies carried over and read by SolidCraft as written.
+
+| Run | Date | Designs | Solids | Incomplete | No reference | No solid | Timeout | Error |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 2026-12-02 | 2383 | **89.6 %** | 1.9 % | 4.4 % | 3.9 % | 0.1 % | <0.1 % |
+
+- **Fusion run 1** (`2201daf`): the first run: each design's solids, read by the shared reader, as SolidCraft reads them
+
+- **Solids**: every solid body of the design is carried over, and SolidCraft reads each as it was written (closed, the same number of bodies, no face left out or turned over).
+- **Incomplete**: what is carried over is read as written; solid bodies are left out.
+- **No reference**: SolidCraft does not read a solid as written, or it cannot be read at all.
+- **No solid**: the design holds no solid body (sketches, surfaces, or only other designs).

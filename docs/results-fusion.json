@@ -1,0 +1,20 @@
+[
+ {
+  "run": 1,
+  "date": "2026-12-02",
+  "time": "21:41",
+  "commit": "2201daf",
+  "change": "the first run: each design's solids, read by the shared reader, as SolidCraft reads them",
+  "designs": 2383,
+  "files": 691,
+  "solids": 2136,
+  "incomplete": 45,
+  "no_reference": 104,
+  "no_solid": 94,
+  "timeout": 3,
+  "error": 1,
+  "bodies": 54449,
+  "not_solids": 3659,
+  "solidcraft": "0.52.0-288797552-1795921396"
+ }
+]
