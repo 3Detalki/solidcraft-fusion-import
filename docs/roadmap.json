@@ -168,6 +168,10 @@
         {
           "text": "The timeline as feature history, checked against the stored solid",
           "state": "not started"
+        },
+        {
+          "text": "Where the design has each body: the body's place for bodies stored with a history",
+          "state": "in progress"
         }
       ]
     },
