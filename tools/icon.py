@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The project's icon: a blue letter A, extruded, seen in isometric view.
+"""The project's icon: a blue letter A, extruded, seen by an orthographic camera.
 
     python3 tools/icon.py
 
@@ -14,13 +14,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import svgpng
 
 ROOT = svgpng.ROOT
-C, S = math.cos(math.radians(30)), 0.5
 
 # The letter in its plane (u to the right, v up, px of the 512 icon) and its depth.
 WIDTH, HEIGHT, TOP, LEG = 240, 270, 56, 58  # overall, flat top, a leg's width along u
 BAR = (42, 84)  # the crossbar's bottom and top
-DEPTH = 64
 SLOPE = (WIDTH - TOP) / 2 / HEIGHT  # u per v of a leg
+DEPTH = LEG / math.hypot(1, SLOPE)  # as deep as a leg is thick, square to its sides
 left = lambda v: LEG + SLOPE * v  # the inner sides of the legs
 right = lambda v: WIDTH - LEG - SLOPE * v
 APEX = (WIDTH - 2 * LEG) / 2 / SLOPE  # where the inner sides meet
@@ -29,8 +28,18 @@ OUTER = [(0, 0), (LEG, 0), (left(BAR[0]), BAR[0]), (right(BAR[0]), BAR[0]), (WID
 COUNTER = [(left(BAR[1]), BAR[1]), (WIDTH / 2, APEX), (right(BAR[1]), BAR[1])]  # clockwise: the faces point into it
 
 
+# An orthographic camera: turned YAW about the vertical, tilted PITCH from above. The letter's
+# face is seen nearly head-on so both legs keep their width (in isometric view, 45 and 35.26
+# degrees, the right leg looked a third thinner than the left).
+YAW, PITCH = map(math.radians, (28, 20))
+TO_VIEWER = (math.sin(YAW) * math.cos(PITCH), math.sin(PITCH), -math.cos(YAW) * math.cos(PITCH))
+RIGHT = (math.cos(YAW), 0, math.sin(YAW))
+UP = (-math.sin(YAW) * math.sin(PITCH), math.cos(PITCH), math.cos(YAW) * math.sin(PITCH))
+dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+
+
 def project(u, v, z):
-    return (u * C + z * C, u * S - v - z * S)
+    return (dot((u, v, z), RIGHT), -dot((u, v, z), UP))
 
 
 def clip(poly, a, b):
@@ -69,7 +78,7 @@ def depth_at(face, x, y):
     s = ((x - pa[0]) * e2[1] - (y - pa[1]) * e2[0]) / det
     t = (e1[0] * (y - pa[1]) - e1[1] * (x - pa[0])) / det
     u, v, z = (a[i] + s * (b[i] - a[i]) + t * (d[i] - a[i]) for i in range(3))
-    return z - u - v  # the viewer looks along (-1, -1, +1)
+    return -dot((u, v, z), TO_VIEWER)
 
 
 def faces():
@@ -83,7 +92,7 @@ def faces():
     for poly in (OUTER, COUNTER):
         for (u0, v0), (u1, v1) in zip(poly, poly[1:] + poly[:1]):
             n = (v1 - v0, u0 - u1)  # outward normal of the solid (outer ring counter-clockwise, counter clockwise)
-            if n[0] + n[1] <= 0:
+            if dot((n[0], n[1], 0), TO_VIEWER) <= 0:
                 continue
             quad = [(u0, v0, 0), (u0, v0, DEPTH), (u1, v1, DEPTH), (u1, v1, 0)]
             screen = [project(*p) for p in quad]
