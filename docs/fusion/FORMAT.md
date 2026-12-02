@@ -97,7 +97,8 @@ Each `.smb` and `.smbh` member is the tagged stream Inventor keeps in `PmBRepSeg
 - The three f64 after the texts are 10, 1e-6, 1e-10 in every `.smb`. In a `.smbh` the first
   is a multiple of 10 that all `.smbh` of a design share (40 in `Lego.f3d`, 60 in the 2026
   file), so it is not the millimetres per unit it is in Inventor and in a `.smb`. What it
-  counts is not known; the reader still refuses a `.smbh` for it (`unit scale 40`).
+  counts is not known; the lengths of a `.smbh` are 10 mm per unit all the same ("Open",
+  below). The reader still refuses a `.smbh` for it (`unit scale 40`).
 - A `.smb` holds the current model alone: `End-of-ASM-data` follows its records, with no
   history marker (`brep::Parsed::of_model`). Every `.smbh` holds a `history_stream` record
   (15 of 15 in the two files, no `.smb`).
@@ -118,13 +119,31 @@ The tags alone: `python3 -I tools/fusion_solids.py FILE.f3d` walks every blob (b
 
 Open:
 
-- **Which bodies are the design.** The closed bodies of `Lego.f3d`'s one `.smb` are three
-  small cylinders-with-a-hole (6.3 x 6.3 x 8.1 mm, 4992 mm3 together): the three tubes under a
-  2 x 4 brick, not the brick its preview shows. So a `.smb` is not simply "the bodies of the
-  design"; the brick itself must be in the `.smbh` or among the bodies read as not closed.
-  The design streams name the blobs somewhere; not looked for.
-- What a `.smbh` is beside a `.smb`, and its first f64 (above). Its history section looks
-  like the states of the timeline; which one a feature refers to is not known.
+- **Which bodies are the design: the current model of the `.smbh` blobs** (two files; the
+  rule is not yet tried on the corpus). Read as a model (the records before the history
+  marker) with 10 mm per unit, whatever its first f64 says:
+  - `Lego.f3d`, its one `.smbh`: one closed body of 67 faces, 31.8 x 15.8 x 11.3 mm,
+    2453.19 mm3 in SolidCraft: the 2 x 4 brick of the preview (a real one is 31.8 x 15.8 mm
+    and 9.6 + 1.7 mm high). So the unit is 10 mm there too, and the 40 is no scale.
+  - the 2026 file, its 14 `.smbh`: ten hold closed bodies and nothing else (eight of one body
+    with 138 or 150 faces, the two shapes four times each: the upper and lower legs of a
+    four-legged robot; one of 34 faces; one of five bodies with 2909 faces), four hold no
+    closed body. No body of any of them was refused as not closed.
+  The closed bodies of a `.smb` are something else: in `Lego.f3d` three small cylinders with
+  a hole (6.3 x 6.3 x 8.1 mm, 4992 mm3 together: the three tubes under the brick, bodies a
+  feature of the timeline used), beside 11 bodies that are not closed. What a `.smb` is for
+  (tool bodies, sketch profiles) is not decoded.
+  Tried by setting the f64 to 10 in a copy and reading it with `autodesk2sc --emit step`;
+  the reader itself still refuses a `.smbh`.
+- **Where the design names its blobs.** `BulkStream.dat` holds each blob's member name as
+  UTF-16 text with a u32 character count in front (`BREP.<guid>.smbh`, 46 characters), then a
+  u32 3 and three ASCII digits (`282` after the `.smbh` name, `293` after the `.smb` name:
+  such a number ends every object around it, so it looks like the object's type), then 8 bytes
+  whose first is a small number counting up from object to object. After the `.smb` object
+  follows a u32 30 and 30 values of 8 bytes that look like memory addresses
+  (`c0 42 c4 0a 00 60 00 00`). Which component an object belongs to is not followed yet.
+- One `.smbh` for each component that has bodies is the reading the 2026 file suggests (14
+  blobs, a robot of repeated parts); not checked against the design streams.
 - No volume from Fusion itself was at hand, so the numbers SolidCraft measures on the STEP
   files are not compared with anything yet.
 
@@ -144,8 +163,9 @@ So the timeline, sketches and parameters need a reader of their own; nothing of 
 
 ## Open questions, in the order to answer them
 
-1. Which bodies of which blob are the design as the user sees it, and what the first f64 of
-   a `.smbh` counts (section 2).
+1. Read the current model of every `.smbh` of the corpus (the reader must take it first) and
+   see whether it is the design everywhere: closed bodies only, designs with no `.smbh`
+   (503 have only `.smb`), what the first f64 of a `.smbh` counts (section 2).
 1a. The tag `09` (30 blobs), and which of the record names the shared reader does not carry
    over, counted over the corpus (needs a run of the reader, not of the tags alone).
 2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
