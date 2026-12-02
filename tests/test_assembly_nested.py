@@ -1,5 +1,5 @@
 """The constraints and joints that the files of sub-assemblies hold between their own occurrences
-(docs/MAPPING.md "Constraints and joints in the files of sub-assemblies"), on a plan made by hand
+(docs/inventor/MAPPING.md "Constraints and joints in the files of sub-assemblies"), on a plan made by hand
 with the fixture part `bar.ipt` (no Inventor assembly made for the project exists):
 
 - the sub-assembly `S` (two bars, one 10 mm above the other) holds a mate, an insert, a rigid joint
@@ -12,11 +12,11 @@ SolidCraft holds a joint between two occurrences of a component once, in the com
 its placements: each is written once in `S`'s (or `W`'s) component and once more in the copy,
 named after the sub-assembly; the one that does not hold is named in `assembly-constraints-nested`.
 The design must open with no conflict and every occurrence where the plan puts it.
-Needs the built `inventor2sc` and solidcraft-cli (seconds)."""
+Needs the built `autodesk2sc` and solidcraft-cli (seconds)."""
 import json, os, subprocess, sys, tempfile, unittest, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import inventor2sc
+import autodesk2sc
 
 FIX = os.path.join(ROOT, 'tests', 'fixtures')
 BAR = os.path.join(FIX, 'bar.ipt')
@@ -72,7 +72,7 @@ NAMES = ['S, copy 2/Insert:1', 'S, copy 2/Mate:1', 'S, copy 2/Rigid:1', 'S/Inser
 def run(tmp, out, *more):
     plan = os.path.join(tmp, 'plan.json')
     with open(plan, 'w') as f: json.dump(PLAN, f)
-    ran = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', out, *more], capture_output=True, text=True)
+    ran = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', out, *more], capture_output=True, text=True)
     with open(os.path.join(out, 'plan.report.json')) as f: report = json.load(f)
     with open(os.path.join(out, 'plan.document.json')) as f: doc = json.load(f)
     return ran, report, doc
@@ -190,7 +190,7 @@ class Nested(unittest.TestCase):
 
 
 class ThePluginsRoute(unittest.TestCase):
-    """Through `inventor2sc --as-plugin` the joints of sub-assemblies are written as SolidCraft saves
+    """Through `autodesk2sc --as-plugin` the joints of sub-assemblies are written as SolidCraft saves
     them, proved on the stand-in design; the constraints are named as not written by the plugin."""
     @classmethod
     def setUpClass(cls):

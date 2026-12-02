@@ -1,5 +1,5 @@
-//! `inventor2sc ASSEMBLY.iam --features [--check]`: the features made in an assembly as JSON
-//! (docs/MAPPING.md "Assemblies: features of the assembly"). A reader's output: nothing is
+//! `autodesk2sc ASSEMBLY.iam --features [--check]`: the features made in an assembly as JSON
+//! (docs/inventor/MAPPING.md "Assemblies: features of the assembly"). A reader's output: nothing is
 //! written into a design. With `--check` every body the assembly stores in its solid segment
 //! is written as STEP into the output folder, for measuring.
 

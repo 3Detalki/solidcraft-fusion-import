@@ -1,4 +1,4 @@
-//! The design of an assembly (docs/MAPPING.md "Assemblies: the design"): one component per
+//! The design of an assembly (docs/inventor/MAPPING.md "Assemblies: the design"): one component per
 //! assembly file (the opened one at the top, each sub-assembly once), one component per part
 //! file holding the part's stored solid as an import feature, and one occurrence per
 //! occurrence of the file, placed where the file has it, all held by one rigid group, as
@@ -6,7 +6,7 @@
 //!
 //! [`read`] finds the files and reads what they hold (each file once) into a [`Plan`];
 //! [`write`] makes the document of it, and can make it again when a part has to go
-//! (`assembly_check`). The plan can also be made by hand (tests, `inventor2sc --plan`).
+//! (`assembly_check`). The plan can also be made by hand (tests, `autodesk2sc --plan`).
 
 use crate::assembly_features::{self, Features};
 use crate::budget;
@@ -226,7 +226,7 @@ pub struct Plan {
     pub constraints: Option<crate::assembly_constraints::PlanConstraints>,
     /// The constraints and joints the files of sub-assemblies hold between their own
     /// occurrences: (the assembly of `assemblies`, what its file holds), for the files that
-    /// hold any (docs/MAPPING.md "Constraints and joints in the files of sub-assemblies").
+    /// hold any (docs/inventor/MAPPING.md "Constraints and joints in the files of sub-assemblies").
     pub nested: Vec<(usize, crate::assembly_constraints::PlanConstraints)>,
     /// What the parts were to come in as, and with [`Content::Solids`] why (for the report).
     pub content: Content,
@@ -738,7 +738,7 @@ pub const CHANGED_OVER_BUDGET: &str =
     "the limits SolidCraft sets the plugin did not pay for reading it";
 
 /// Reads the solids the assembly files store for the occurrences their features changed
-/// (`plan.changed`, docs/MAPPING.md "Assemblies: the changed solid placed"), each as STEP
+/// (`plan.changed`, docs/inventor/MAPPING.md "Assemblies: the changed solid placed"), each as STEP
 /// with its occurrence's name as the product's, so that SolidCraft names the body after
 /// the occurrence. Within `costs` (the plugin's limits) after the parts' solids, only those
 /// whose part is placed, each assembly file once, the smallest first: a solid the limits

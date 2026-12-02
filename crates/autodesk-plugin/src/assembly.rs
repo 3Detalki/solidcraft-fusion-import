@@ -1,11 +1,11 @@
-//! The plugin opens an assembly (`.iam`; docs/MAPPING.md "Assemblies: the plugin"): the
+//! The plugin opens an assembly (`.iam`; docs/inventor/MAPPING.md "Assemblies: the plugin"): the
 //! files it refers to are read through the host's `source` interface (below the opened file's
 //! folder only, with the `input_folder` permission), each part comes in as its stored solid,
 //! or with its feature history when the option `content` asks for it and the history holds
 //! (`inventor_core::assembly_history`), and the design is opened once in the host (`evaluate`) before it is handed over, so that a
 //! part whose solid SolidCraft does not import is left out and named instead of standing in
 //! the design as a failed feature. The work is `inventor_core::assembly_import`, shared with
-//! `inventor2sc X.iam --as-plugin`; this file gives it the host.
+//! `autodesk2sc X.iam --as-plugin`; this file gives it the host.
 
 use std::io::Write;
 

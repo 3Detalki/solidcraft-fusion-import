@@ -18,7 +18,7 @@ body:
     id: versions
     attributes:
       label: SolidCraft and plugin version
-      placeholder: "SolidCraft 0.52.0, Inventor Import 0.2.0"
+      placeholder: "SolidCraft 0.52.0, Autodesk Import 0.2.0"
     validations:
       required: true
   - type: textarea
@@ -32,7 +32,7 @@ body:
     id: report
     attributes:
       label: Import report
-      description: Paste the import report shown after File › Open, or the `NAME.report.json` written by `inventor2sc`.
+      description: Paste the import report shown after File › Open, or the `NAME.report.json` written by `autodesk2sc`.
       render: text
   - type: dropdown
     id: terms

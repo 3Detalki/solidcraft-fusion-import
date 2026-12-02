@@ -1,14 +1,14 @@
-"""python3 -m inventor2sc part.ipt [-o OUTDIR] [--no-run] [--emit script|document]
+"""python3 -m autodesk2sc part.ipt [-o OUTDIR] [--no-run] [--emit script|document]
 
-Runs the Rust tool `inventor2sc` with the same arguments."""
+Runs the Rust tool `autodesk2sc` with the same arguments."""
 import subprocess, sys
 
-import inventor2sc
+import autodesk2sc
 
 
 def main(argv=None):
     try:
-        program = inventor2sc.tool()
+        program = autodesk2sc.tool()
     except RuntimeError as e:
         print(e, file=sys.stderr)
         return 1

@@ -1,8 +1,8 @@
 //! Where a rebuilt history departs from the history kept with the stored solid
-//! (docs/MAPPING.md "Where a rebuild departs"): the file keeps its bodies as they were after
+//! (docs/inventor/MAPPING.md "Where a rebuild departs"): the file keeps its bodies as they were after
 //! each feature's own step, SolidCraft gives the rebuilt bodies with the timeline rolled to
 //! each feature, and the two are compared feature by feature with the check's own rule
-//! (`oracle::verdict`). Used by `inventor2sc --depart` (tools/depart.py) and, for a part that
+//! (`oracle::verdict`). Used by `autodesk2sc --depart` (tools/depart.py) and, for a part that
 //! differs although nothing is lost, to name the feature in a loss item.
 
 use std::path::Path;
@@ -696,7 +696,7 @@ impl Walk {
 
 /// What SolidCraft says against the file's body after the feature of `row`, for the loss
 /// item: a body it has to repair, or whose edges lie off their faces, is measured with
-/// numbers that can be off themselves (docs/MAPPING.md "Where a rebuild departs", the
+/// numbers that can be off themselves (docs/inventor/MAPPING.md "Where a rebuild departs", the
 /// causes on the file's side). Empty when it says nothing of the kind.
 fn unsound(row: &Row) -> String {
     let Some(Looked::Compared { stored, .. }) = &row.looked else {

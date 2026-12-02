@@ -11,7 +11,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PLUGIN = os.path.join(ROOT, "inventor-import")
+PLUGIN = os.path.join(ROOT, "autodesk-import")
 
 # The `source` values of SolidCraft's icon palette (crates/look/icons/design/palette.toml).
 PALETTE = {
@@ -91,7 +91,7 @@ class PluginIconTest(unittest.TestCase):
 
     def test_package_script_ships_the_icons(self):
         script = open(os.path.join(ROOT, "tools", "package-plugin.sh")).read()
-        self.assertIn("inventor-import/icons", script)
+        self.assertIn("autodesk-import/icons", script)
 
     def test_package_script_ships_the_licence(self):
         # MIT and Apache-2.0 both ask for their text with every copy of the plugin

@@ -1,4 +1,4 @@
-//! A point that picks a face of a stored body (docs/MAPPING.md "Faces").
+//! A point that picks a face of a stored body (docs/inventor/MAPPING.md "Faces").
 //!
 //! SolidCraft takes a face as a point on it. The point is looked for well inside the face:
 //! from places on its edges straight into the face, as far as the way stays clear of every

@@ -1,9 +1,9 @@
-//! The features made in an assembly (docs/FORMAT.md section 8, "Features of the assembly"):
+//! The features made in an assembly (docs/inventor/FORMAT.md section 8, "Features of the assembly"):
 //! cuts, holes, chamfers and fillets through several parts, weld beads, the sketches and the
 //! work geometry of the assembly itself, and the solids the assembly stores for the
 //! occurrences its features changed (`AmBREPSegment`). Nothing of this is written into a
 //! design yet: the importer names each feature as a loss item, and the check compares a
-//! changed occurrence with the solid stored here (docs/MAPPING.md "Assemblies: features of
+//! changed occurrence with the solid stored here (docs/inventor/MAPPING.md "Assemblies: features of
 //! the assembly").
 
 use std::collections::HashMap;

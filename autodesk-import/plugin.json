@@ -1,11 +1,11 @@
 {
-  "id": "inventor-import",
-  "name": "Inventor Import",
+  "id": "autodesk-import",
+  "name": "Autodesk Import",
   "version": "0.2.4",
   "description": "Opens Inventor parts (.ipt) and assemblies (.iam). A part's feature history is kept when it rebuilds the part exactly; otherwise you get the exact solid, with sketches and parameters. An assembly's parts follow the same rule.",
   "capabilities": ["formats@0.2", "evaluate@0.2"],
   "runtime": {
-    "module": "inventor-import.wasm",
+    "module": "autodesk-import.wasm",
     "permissions": {"input_folder": true},
     "commands": [],
     "entries": [
@@ -15,7 +15,7 @@
         "extensions": ["ipt", "iam"],
         "input_schema": {
           "type": "object",
-          "x-solidcraft-icon": "icons/inventor_import.svg",
+          "x-solidcraft-icon": "icons/autodesk_import.svg",
           "properties": {
             "content": {
               "type": "string",

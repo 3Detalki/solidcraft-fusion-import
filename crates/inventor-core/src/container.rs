@@ -1,5 +1,5 @@
 //! The part file: its compound-file streams, the release that saved it, and the raw nodes of
-//! its segments (docs/FORMAT.md sections 1 and 2).
+//! its segments (docs/inventor/FORMAT.md sections 1 and 2).
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -362,7 +362,7 @@ pub struct PartFile {
     streams: BTreeMap<String, Vec<u8>>,
     meta: BTreeMap<String, Meta>,
     /// The property-set streams of the root storage (names starting with 0x05), which hold
-    /// the iProperties (docs/FORMAT.md section 7).
+    /// the iProperties (docs/inventor/FORMAT.md section 7).
     property_streams: Vec<Vec<u8>>,
 }
 

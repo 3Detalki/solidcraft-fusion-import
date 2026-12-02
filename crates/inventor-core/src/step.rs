@@ -1,4 +1,4 @@
-//! Writes the stored solid as STEP text (ISO 10303-21, AP214), following docs/MAPPING.md
+//! Writes the stored solid as STEP text (ISO 10303-21, AP214), following docs/inventor/MAPPING.md
 //! "The stored solid as STEP". Lengths are mm, angles radians.
 
 use std::collections::{HashMap, HashSet};
@@ -425,7 +425,7 @@ fn net_start(angles: &[f64]) -> f64 {
         })
 }
 
-/// The elliptical cone `surface` as an exact rational B-spline net (docs/MAPPING.md "The
+/// The elliptical cone `surface` as an exact rational B-spline net (docs/inventor/MAPPING.md "The
 /// stored solid as STEP") for the faces that reach `reach`: around, the cross-section ellipse
 /// as four quarter arcs of degree 2 (9 points, weights 1 and √½) from [`net_start`],
 /// counter-clockwise about the axis; along the axis degree 1, from the lowest height to the
@@ -832,7 +832,7 @@ const SEAM_ROOM: f64 = 0.02;
 /// For a face on a ring torus whose loops are all holes (none goes round the axis or round
 /// the tube, and the face lies outside each: it keeps the handle of the torus): the angles
 /// round the axis and round the tube of its two seam circles, each in the middle of the
-/// widest angle the loops leave free (docs/MAPPING.md "Torus faces that keep the handle").
+/// widest angle the loops leave free (docs/inventor/MAPPING.md "Torus faces that keep the handle").
 /// `x` is the reference direction across `axis`, `positive` whether the face's normal is the
 /// surface's own (away from the tube's centre line).
 fn torus_seams(
@@ -910,7 +910,7 @@ fn torus_seams(
 /// The outer circles of the thin flat rings: for every plane face bounded by two whole
 /// circles about one centre whose radii differ by less than a tenth, the edge of the larger
 /// circle. SolidCraft 0.44.1 takes such a face the wrong way round ("faces turned over") and
-/// counts its area negative unless the outer circle comes as two arcs (docs/MAPPING.md).
+/// counts its area negative unless the outer circle comes as two arcs (docs/inventor/MAPPING.md).
 fn thin_ring_outers(solid: &Solid) -> HashSet<usize> {
     let mut out = HashSet::new();
     for face in &solid.faces {
@@ -1095,7 +1095,7 @@ pub(crate) const GAP_PER_DISTANCE: f64 = 3.0;
 /// quarter of that edge), and what it then reads can be an open body.
 const SMALLEST_PER_UNCERTAINTY: f64 = 2.0;
 
-/// The length (mm) written as the file's uncertainty (docs/MAPPING.md "The uncertainty
+/// The length (mm) written as the file's uncertainty (docs/inventor/MAPPING.md "The uncertainty
 /// written"): three times the largest distance found between an edge and a face it bounds
 /// ([`Solid::edge_off`]), rounded up to two digits, so that SolidCraft counts every edge as
 /// lying on its faces. [`UNCERTAINTY`] as before when no edge is that far off, when that
@@ -1143,7 +1143,7 @@ fn wanted_uncertainty(solid: &Solid) -> f64 {
 }
 
 /// The smallest size (mm) of a face on a cone or torus that the uncertainty must stay below
-/// (docs/MAPPING.md "The uncertainty written"): of a face on a cone (not a cylinder), how far
+/// (docs/inventor/MAPPING.md "The uncertainty written"): of a face on a cone (not a cylinder), how far
 /// its vertices and edges reach along the axis (a cone so flat that it hardly rises over its
 /// face); of a face on a torus, the radius of the circle its tube's centre runs on (a torus
 /// whose tube nearly meets the axis). Infinite without such a face. A face on a cylinder that
@@ -1219,7 +1219,7 @@ pub fn write(solid: &Solid, name: &str) -> String {
     let _ = write!(
         w.text,
         "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
-         FILE_NAME('{name}.step','',(''),(''),'inventor2sc','inventor2sc','');\n\
+         FILE_NAME('{name}.step','',(''),(''),'autodesk2sc','autodesk2sc','');\n\
          FILE_SCHEMA(('AUTOMOTIVE_DESIGN {{ 1 0 10303 214 1 1 1 1 }}'));\nENDSEC;\nDATA;\n"
     );
     let app = w.add("APPLICATION_CONTEXT('core data for automotive mechanical design processes')");

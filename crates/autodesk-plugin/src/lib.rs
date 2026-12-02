@@ -8,11 +8,11 @@
 //! feature was lost that changed the solid or may have (a lost feature of which the stored
 //! solid's own history proves that it left the solid as it was is named in the report and
 //! does not stand in the way); otherwise the exact body as an import feature with the
-//! parameters and sketches (docs/MAPPING.md "Checking a rebuild"). The report says which.
+//! parameters and sketches (docs/inventor/MAPPING.md "Checking a rebuild"). The report says which.
 //! A feature SolidCraft cannot build in the staged history is left out and named, a fillet
 //! it refuses is asked another way, a feature that leaves a body it cannot measure is found
 //! and left out: the check and its budget are `inventor_core::selfcheck`, shared with
-//! `inventor2sc --as-plugin`; this file gives it the host and words the report.
+//! `autodesk2sc --as-plugin`; this file gives it the host and words the report.
 //! The option `content` (one choice, `Choice`) changes that rule: `history` gives the user
 //! the history in that case too, and the report says that it does not match; `exact` stages
 //! nothing and does not call `evaluate`: the user gets the exact body at once
@@ -43,7 +43,7 @@ use exports::craft::plugin::importer::{FileInfo, Guest};
 
 /// The most bytes one host call takes or gives.
 const CHUNK: usize = 1 << 20;
-/// The title of the option `content` in `inventor-import/plugin.json`, as the user sees it.
+/// The title of the option `content` in `autodesk-import/plugin.json`, as the user sees it.
 const IMPORT_AS_TITLE: &str = "Feature history";
 
 /// What the user asked the import to give (the option `content`, one choice since
@@ -252,7 +252,7 @@ fn report(checked: &Checked, outcome: &Outcome, plan: &Plan) -> Value {
     })
 }
 
-/// The import option `status_colors` (docs/MAPPING.md "Colours by import result"): off when
+/// The import option `status_colors` (docs/inventor/MAPPING.md "Colours by import result"): off when
 /// it is not given.
 pub(crate) fn status_colors(options: &Value) -> Result<bool, PluginError> {
     match options.get("status_colors") {
@@ -536,7 +536,7 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
         .into_iter()
         .filter(|name| !lost.contains(name))
         .collect();
-    // the rule itself is `oracle::given`, shared with `inventor2sc --as-plugin` (tools/check.py)
+    // the rule itself is `oracle::given`, shared with `autodesk2sc --as-plugin` (tools/check.py)
     let given = |checked| oracle::given(checked, !lost.is_empty(), part.import_only());
     let lost_words = || {
         format!(
@@ -733,12 +733,16 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
 
 impl Guest for Plugin {
     fn import_file(_entry: String, file: FileInfo, options: String) -> Result<String, PluginError> {
+        // the system by the file's name; a name of no system is read as Inventor's
+        if autodesk_core::System::of_file_name(&file.name) == Some(fusion_core::SYSTEM) {
+            return Err(PluginError::Unsupported(fusion_core::NOT_YET.to_string()));
+        }
         let options: Value = if options.trim().is_empty() {
             json!({})
         } else {
             serde_json::from_str(&options).map_err(|e| refuse("options", e.to_string()))?
         };
-        // the layout of the release the file names (`inventor2sc --year` reads it as another)
+        // the layout of the release the file names (`autodesk2sc --year` reads it as another)
         let year = None;
         let choice = match options.get("content").filter(|v| !v.is_null()) {
             None => Choice::default(),
@@ -940,7 +944,7 @@ mod tests {
     #[test]
     fn the_limits_are_the_manifests() {
         let manifest: Value =
-            serde_json::from_str(include_str!("../../../inventor-import/plugin.json")).unwrap();
+            serde_json::from_str(include_str!("../../../autodesk-import/plugin.json")).unwrap();
         let asked = &manifest["runtime"]["limits"];
         let limits = budget::Limits::PLUGIN;
         assert_eq!(asked["fuel"].as_f64(), Some(limits.fuel));
@@ -1022,7 +1026,7 @@ mod tests {
     #[test]
     fn the_options_are_the_manifests() {
         let manifest: Value =
-            serde_json::from_str(include_str!("../../../inventor-import/plugin.json")).unwrap();
+            serde_json::from_str(include_str!("../../../autodesk-import/plugin.json")).unwrap();
         let options = &manifest["runtime"]["entries"][0]["input_schema"]["properties"];
         // what the import gives: one choice, first in the form, the default first
         // the form lists the options sorted by key, not in the manifest's order (WORKING-NOTES)
@@ -1102,7 +1106,7 @@ mod tests {
         // its parts follow by its title
         assert_eq!(
             manifest["runtime"]["entries"][0]["extensions"],
-            json!(["ipt", "iam"])
+            json!(autodesk_core::imported_extensions())
         );
         assert_eq!(
             inventor_core::assembly_import::CONTENT_OPTION_TITLE,
@@ -1113,7 +1117,7 @@ mod tests {
     #[test]
     fn colours_by_status_are_off_unless_asked_and_follow_the_design_given() {
         let manifest: Value =
-            serde_json::from_str(include_str!("../../../inventor-import/plugin.json")).unwrap();
+            serde_json::from_str(include_str!("../../../autodesk-import/plugin.json")).unwrap();
         let option =
             &manifest["runtime"]["entries"][0]["input_schema"]["properties"]["status_colors"];
         assert_eq!(

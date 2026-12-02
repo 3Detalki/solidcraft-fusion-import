@@ -1,10 +1,10 @@
 """Reads Autodesk Inventor part files (.ipt) and writes SolidCraft command scripts that rebuild
 the part's feature history.
 
-    result = inventor2sc.import_part('part.ipt')
-    ok, message, bbox = inventor2sc.rebuild(result['commands'], 'out/part.sc')
+    result = autodesk2sc.import_part('part.ipt')
+    ok, message, bbox = autodesk2sc.rebuild(result['commands'], 'out/part.sc')
 
-The reading and converting is done by the Rust tool `inventor2sc` (crates/inventor-core, crates/inventor2sc-cli);
+The reading and converting is done by the Rust tool `autodesk2sc` (crates/inventor-core, crates/autodesk2sc-cli);
 this package only calls it. Build it first: cargo build --release"""
 import json, os, re, subprocess
 
@@ -17,8 +17,8 @@ class FormatError(Exception):
 
 
 def tool():
-    """Path of the built `inventor2sc` program."""
-    path = os.environ.get('INVENTOR2SC') or os.path.join(ROOT, 'target', 'release', 'inventor2sc.exe' if os.name == 'nt' else 'inventor2sc')
+    """Path of the built `autodesk2sc` program."""
+    path = os.environ.get('AUTODESK2SC') or os.path.join(ROOT, 'target', 'release', 'autodesk2sc.exe' if os.name == 'nt' else 'autodesk2sc')
     if not os.path.isfile(path):
         raise RuntimeError('the importer is not built: %s is missing. Run "cargo build --release" in %s' % (path, ROOT))
     return path
@@ -28,7 +28,7 @@ def import_part(ipt_path, year=None):
     """Decode a part and convert it. `year` overrides the release the layout is chosen for.
     Returns a dict: release, layout, health, features, commands, loss, reference (whether the
     stored solid can be carried over, or why not) and bbox_only (the bounding box of the stored
-    vertices: a weak check). The full check against the stored solid is the `inventor2sc` program's
+    vertices: a weak check). The full check against the stored solid is the `autodesk2sc` program's
     (tools/check.py runs it)."""
     args = [tool(), '--json', os.path.abspath(ipt_path)]
     if year:
@@ -68,7 +68,7 @@ _REFUSED = re.compile(r'step (\d+) \(((?:sketch|solid)\.[a-z_.]+)\): ')
 def rebuild(commands, out_sc):
     """Replay a script headless and save it as `out_sc`. Returns (ok, message, bounding box).
     A script stops at the first command SolidCraft refuses (a sketch constraint the others
-    already determine, a feature it cannot build). As the `inventor2sc` program does, that command is
+    already determine, a feature it cannot build). As the `autodesk2sc` program does, that command is
     left out and the script run again: a constraint or a feature alone, for anything else inside a
     sketch the whole sketch. The message then says how many commands were left out."""
     folder = os.path.dirname(os.path.abspath(out_sc))

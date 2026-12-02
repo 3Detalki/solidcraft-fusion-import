@@ -1,0 +1,10 @@
+[package]
+name = "fusion-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Reads Autodesk Fusion designs for SolidCraft (not importing yet)"
+
+[dependencies]
+autodesk-core = { path = "../autodesk-core" }

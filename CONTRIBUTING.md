@@ -38,4 +38,4 @@ iProperties (author, company, ...). Check them before you share a part.
 ## Reporting a part that does not import well
 
 Use the same **Import problem** template. The import report (or the `NAME.report.json` written by
-`inventor2sc`) is usually enough to start with; the part itself helps most.
+`autodesk2sc`) is usually enough to start with; the part itself helps most.

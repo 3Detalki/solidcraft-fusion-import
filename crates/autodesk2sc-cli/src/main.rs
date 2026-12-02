@@ -1,4 +1,4 @@
-//! `inventor2sc`: reads an Inventor part, writes the SolidCraft script or document, the loss report
+//! `autodesk2sc`: reads an Inventor part, writes the SolidCraft script or document, the loss report
 //! and (unless `--no-run`) the rebuilt design, using the headless `solidcraft-cli`.
 
 use std::path::{Path, PathBuf};
@@ -17,19 +17,19 @@ mod features;
 
 const CLI: &str = "solidcraft-cli";
 const USAGE: &str =
-    "usage: inventor2sc part.ipt [-o OUTDIR] [--no-run] [--emit script|document|step] [--year N] [--cache DIR]
-       inventor2sc part.ipt --depart|--depart-all [-o OUTDIR] [--year N] [--cache DIR]
-       inventor2sc part.ipt --as-plugin [--exact-only] [-o OUTDIR] [--year N] [--cache DIR]
+    "usage: autodesk2sc part.ipt [-o OUTDIR] [--no-run] [--emit script|document|step] [--year N] [--cache DIR]
+       autodesk2sc part.ipt --depart|--depart-all [-o OUTDIR] [--year N] [--cache DIR]
+       autodesk2sc part.ipt --as-plugin [--exact-only] [-o OUTDIR] [--year N] [--cache DIR]
        (each of these also takes --option file_properties=VALUE and --mapping FILE | --no-mapping)
-       inventor2sc --json part.ipt [--emit script|document|step] [--year N]
-       inventor2sc --cache-key WHAT FILE...
-       inventor2sc assembly.iam --references [--reach project|plugin] [--root DIR]
-       inventor2sc assembly.iam --occurrences [--check] [--reach project|plugin] [--root DIR]
-       inventor2sc assembly.iam --constraints [--check] [--root DIR]
-       inventor2sc assembly.iam --features [--check] [-o OUTDIR]
-       inventor2sc assembly.iam [-o OUTDIR] [--no-run | --check-only [--check-also FILE] [--refused FILE]] [--root DIR] [--cache DIR]
-       inventor2sc assembly.iam --as-plugin [--exact-only | --keep-history] [-o OUTDIR] [--cache DIR]
-       inventor2sc plan.json --plan [-o OUTDIR] [--no-run | --check-only | --as-plugin [--exact-only | --keep-history]]
+       autodesk2sc --json part.ipt [--emit script|document|step] [--year N]
+       autodesk2sc --cache-key WHAT FILE...
+       autodesk2sc assembly.iam --references [--reach project|plugin] [--root DIR]
+       autodesk2sc assembly.iam --occurrences [--check] [--reach project|plugin] [--root DIR]
+       autodesk2sc assembly.iam --constraints [--check] [--root DIR]
+       autodesk2sc assembly.iam --features [--check] [-o OUTDIR]
+       autodesk2sc assembly.iam [-o OUTDIR] [--no-run | --check-only [--check-also FILE] [--refused FILE]] [--root DIR] [--cache DIR]
+       autodesk2sc assembly.iam --as-plugin [--exact-only | --keep-history] [-o OUTDIR] [--cache DIR]
+       autodesk2sc plan.json --plan [-o OUTDIR] [--no-run | --check-only | --as-plugin [--exact-only | --keep-history]]
 
   --references for an assembly: print as JSON the files it refers to (sub-assemblies followed
               down) and where they were found. --reach project
@@ -118,7 +118,7 @@ const USAGE: &str =
   --option KEY=VALUE  the plugin's option KEY set to VALUE (file_properties: default, inventor,
               none); content is --as-plugin / --exact-only
   --mapping FILE  the iProperties mapping file to use instead of inventor-import.json beside the
-              part (docs/MAPPING.md \"The user's mapping\"); --no-mapping: none
+              part (docs/inventor/MAPPING.md \"The user's mapping\"); --no-mapping: none
   --json      print the import result (release, layout, health, features, commands or
               document, loss, reference, bbox_only; imports: the STEP text of each file a
               script's file.insert_step reads) to stdout and write nothing
@@ -1194,7 +1194,7 @@ fn probe(
 /// does that on some parts and reports no error): the feature whose step leaves the first
 /// such body, to leave out like a refused one, and the loss item that says so. Found by
 /// running the script up to one feature and up to another, halving the range each time
-/// (docs/MAPPING.md "What SolidCraft refuses").
+/// (docs/inventor/MAPPING.md "What SolidCraft refuses").
 fn unmeasured(
     folder: &Path,
     name: &str,
@@ -1275,7 +1275,7 @@ struct Asking<'a> {
 /// to ask for it whose body SolidCraft builds **and** measures equal to the body the file
 /// had just after the fillet's own step (the stored solid's history), with the part converted
 /// that way. `None` when there is none, or when it cannot be proven: no body of that moment
-/// in the file, more than one, or SolidCraft does not read it whole (docs/MAPPING.md "A fillet
+/// in the file, more than one, or SolidCraft does not read it whole (docs/inventor/MAPPING.md "A fillet
 /// SolidCraft refuses, asked for another way").
 fn another_way(a: &Asking<'_>, part: &Part, fillet: &str) -> Option<(FilletWay, Part)> {
     let (folder, cache) = (a.args.outdir.as_path(), a.args.cache.as_deref());
@@ -1420,7 +1420,7 @@ struct Freed {
 
 /// Puts a `sketch.create` on a face pick on the sketch's own plane instead, which is the plane
 /// a design document keeps beside the pick and SolidCraft opens the sketch on when the pick
-/// finds no face (docs/MAPPING.md "What SolidCraft refuses"). False when the part has no such
+/// finds no face (docs/inventor/MAPPING.md "What SolidCraft refuses"). False when the part has no such
 /// sketch on a face.
 fn free(create: &mut Value, part: &Part) -> bool {
     let plane = part.steps.iter().find_map(|s| match s {
@@ -2286,6 +2286,12 @@ fn properties(args: &Args) -> Result<inventor_core::iprops::Options, String> {
 }
 
 fn run(args: &Args) -> Result<u8, String> {
+    // the system by the file's name; a name of no system is read as Inventor's
+    if autodesk_core::System::of_file_name(&args.part.to_string_lossy())
+        == Some(fusion_core::SYSTEM)
+    {
+        return Err(format!("{}: {}", args.part.display(), fusion_core::NOT_YET));
+    }
     if args.references {
         return references(args);
     }
@@ -2780,7 +2786,7 @@ fn run(args: &Args) -> Result<u8, String> {
         );
         // A script's rebuild that differs although no feature is lost: the feature after
         // which it departs from the history kept with the stored solid is named
-        // (docs/MAPPING.md "Where a rebuild departs"). --depart compares feature by feature.
+        // (docs/inventor/MAPPING.md "Where a rebuild departs"). --depart compares feature by feature.
         let unexplained = checked["kind"] == "stored solid"
             && checked["verdict"] == "differs"
             && !loss.iter().any(depart::explains);
@@ -2849,7 +2855,7 @@ fn main() -> ExitCode {
         if flag == "--cache-key" {
             for file in files {
                 let Ok(input) = std::fs::read(file) else {
-                    eprintln!("inventor2sc: cannot read {file}");
+                    eprintln!("autodesk2sc: cannot read {file}");
                     return ExitCode::FAILURE;
                 };
                 let (key, before) = cache_keys(what, &input);
@@ -2865,7 +2871,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Err(e) => {
-            eprintln!("inventor2sc: {e}\n{USAGE}");
+            eprintln!("autodesk2sc: {e}\n{USAGE}");
             return ExitCode::from(64);
         }
     };
@@ -3064,7 +3070,7 @@ mod tests {
     #[test]
     fn answers_kept_before_are_found_and_refused_metadata_is_not_kept() {
         let dir =
-            std::env::temp_dir().join(format!("inventor2sc-cache-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("autodesk2sc-cache-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (script, _) = written();
@@ -3190,7 +3196,7 @@ mod tests {
         assert!(args(&["p.ipt", "--option", "file_properties"]).is_err());
         assert!(args(&["p.ipt", "--mapping", "m.json", "--no-mapping"]).is_err());
         // a folder of the test's own with a copy of the part
-        let dir = std::env::temp_dir().join(format!("inventor2sc-mapping-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("autodesk2sc-mapping-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let fixture = format!(
             "{}/../../tests/fixtures/verbinder.ipt",

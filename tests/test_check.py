@@ -1,7 +1,7 @@
-"""The verdicts tools/check.py reads from the report `inventor2sc` writes (no SolidCraft needed), its
-time limit, the kept answers of solidcraft-cli (`Cache` needs the built `inventor2sc` and
+"""The verdicts tools/check.py reads from the report `autodesk2sc` writes (no SolidCraft needed), its
+time limit, the kept answers of solidcraft-cli (`Cache` needs the built `autodesk2sc` and
 solidcraft-cli) and what the plugin would give beside each verdict (`Routes`; `Fixtures` needs
-the built `inventor2sc` and solidcraft-cli)."""
+the built `autodesk2sc` and solidcraft-cli)."""
 import contextlib, glob, io, json, os, shutil, stat, subprocess, sys, tempfile, time, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools')); sys.path.insert(0, ROOT)
@@ -77,18 +77,18 @@ class Lock(unittest.TestCase):
 class Timeout(unittest.TestCase):
     def test_slow_part_is_killed_with_its_children(self):
         with tempfile.TemporaryDirectory() as tmp:
-            stub, pids = os.path.join(tmp, 'inventor2sc'), os.path.join(tmp, 'pids')
-            # stands in for inventor2sc: starts a child that would outlive it, as solidcraft-cli would
+            stub, pids = os.path.join(tmp, 'autodesk2sc'), os.path.join(tmp, 'pids')
+            # stands in for autodesk2sc: starts a child that would outlive it, as solidcraft-cli would
             with open(stub, 'w') as f: f.write('#!/bin/sh\nsleep 60 &\necho $$ $! > %s\nwait\n' % pids)
             os.chmod(stub, stat.S_IRWXU)
             part = os.path.join(tmp, 'slow.ipt'); open(part, 'wb').close()
-            old = os.environ.get('INVENTOR2SC'); os.environ['INVENTOR2SC'] = stub
+            old = os.environ.get('AUTODESK2SC'); os.environ['AUTODESK2SC'] = stub
             try:
                 start = time.time()
                 row = check.check_one(0, part, [tmp], os.path.join(tmp, 'out'), False, timeout=1)
             finally:
-                if old is None: del os.environ['INVENTOR2SC']
-                else: os.environ['INVENTOR2SC'] = old
+                if old is None: del os.environ['AUTODESK2SC']
+                else: os.environ['AUTODESK2SC'] = old
             self.assertLess(time.time() - start, 10)
             self.assertEqual(row['result'], 'TIMEOUT')
             self.assertIn('TIMEOUT', check.VERDICTS)
@@ -102,19 +102,19 @@ class Timeout(unittest.TestCase):
 
 
 def stub(tmp, script):
-    """A shell script that stands in for `inventor2sc` ($3 is the part's output folder)."""
-    path = os.path.join(tmp, 'inventor2sc')
+    """A shell script that stands in for `autodesk2sc` ($3 is the part's output folder)."""
+    path = os.path.join(tmp, 'autodesk2sc')
     with open(path, 'w') as f: f.write('#!/bin/sh\n' + script)
     os.chmod(path, stat.S_IRWXU)
     return path
 
 
 def check_with(tool, part, out, **more):
-    old = os.environ.get('INVENTOR2SC'); os.environ['INVENTOR2SC'] = tool
+    old = os.environ.get('AUTODESK2SC'); os.environ['AUTODESK2SC'] = tool
     try: return check.check_one(0, part, [os.path.dirname(part)], out, False, **more)
     finally:
-        if old is None: del os.environ['INVENTOR2SC']
-        else: os.environ['INVENTOR2SC'] = old
+        if old is None: del os.environ['AUTODESK2SC']
+        else: os.environ['AUTODESK2SC'] = old
 
 
 @unittest.skipIf(os.name == 'nt', 'the stub is a shell script')
@@ -258,14 +258,14 @@ class Fixtures(unittest.TestCase):
 @unittest.skipUnless(shutil.which('solidcraft-cli'), 'needs solidcraft-cli')
 class Cache(unittest.TestCase):
     def test_second_run_does_not_ask_solidcraft_and_reports_the_same(self):
-        import inventor2sc
+        import autodesk2sc
         part = os.path.join(ROOT, 'tests', 'fixtures', 'verbinder.ipt')
         with tempfile.TemporaryDirectory() as tmp:
             cache, empty = os.path.join(tmp, 'cache'), os.path.join(tmp, 'empty')
             os.makedirs(empty)
             def run(out, path=None):
                 env = dict(os.environ, PATH=path) if path is not None else None
-                r = subprocess.run([inventor2sc.tool(), part, '-o', os.path.join(tmp, out), '--cache', cache], capture_output=True, text=True, env=env)
+                r = subprocess.run([autodesk2sc.tool(), part, '-o', os.path.join(tmp, out), '--cache', cache], capture_output=True, text=True, env=env)
                 report = os.path.join(tmp, out, 'verbinder.report.json')
                 return r.returncode, json.load(open(report)) if os.path.exists(report) else None
             status, first = run('a')
@@ -296,8 +296,8 @@ class OnlyTimeouts(unittest.TestCase):
                             '  mkdir -p "$d"; echo \'{"gives": "history", "reason": "exact"}\' > "$d/$n.plugin.json"; exit 0; fi\n'
                             '[ "$n" = heavy ] && [ -e %s ] && sleep 60\n'
                             'mkdir -p "$3"; echo \'%s\' > "$3/$n.report.json"\n' % (self.calls, self.slow, self.slow, json.dumps(self.REPORT)))
-        self.env = os.environ.get('INVENTOR2SC'); os.environ['INVENTOR2SC'] = self.tool
-        self.addCleanup(lambda: os.environ.pop('INVENTOR2SC') if self.env is None else os.environ.update(INVENTOR2SC=self.env))
+        self.env = os.environ.get('AUTODESK2SC'); os.environ['AUTODESK2SC'] = self.tool
+        self.addCleanup(lambda: os.environ.pop('AUTODESK2SC') if self.env is None else os.environ.update(AUTODESK2SC=self.env))
 
     def run_check(self, *more, timeout=2):
         check.main([self.parts, '--out', self.out, '--no-cache', '--no-pictures', '--jobs', '4', '--timeout', str(timeout)] + list(more))
@@ -354,8 +354,8 @@ class Kinds(unittest.TestCase):
         os.makedirs(os.path.join(self.files, 'OldVersions'))
         for name in ('a.ipt', 'x.iam', 'y.iam', os.path.join('OldVersions', 'x.iam')): open(os.path.join(self.files, name), 'wb').close()
         tool = stub(t, 'n=$(basename "$1" .ipt); mkdir -p "$3"; echo \'%s\' > "$3/$n.report.json"\n' % json.dumps(OnlyTimeouts.REPORT))
-        env = os.environ.get('INVENTOR2SC'); os.environ['INVENTOR2SC'] = tool
-        self.addCleanup(lambda: os.environ.pop('INVENTOR2SC') if env is None else os.environ.update(INVENTOR2SC=env))
+        env = os.environ.get('AUTODESK2SC'); os.environ['AUTODESK2SC'] = tool
+        self.addCleanup(lambda: os.environ.pop('AUTODESK2SC') if env is None else os.environ.update(AUTODESK2SC=env))
         self.slow, self.calls = {'y.iam'}, []
         real = check.check_assembly.run_all
         check.check_assembly.run_all = self.run_all
@@ -438,19 +438,19 @@ def no_component(c, emit):
 
 @unittest.skipUnless(shutil.which('solidcraft-cli'), 'needs solidcraft-cli')
 class CacheKey(unittest.TestCase):
-    """The key of a kept answer leaves the file properties out (`inventor2sc --cache-key`), the
+    """The key of a kept answer leaves the file properties out (`autodesk2sc --cache-key`), the
     design's and the part component's: proven here that SolidCraft answers the same with other
     properties, apart from the timings. The script keeps its metadata commands (with other
     values or none), so step numbers stay."""
     PARTS = ('bar.ipt', 'seitenteil.ipt', 'verbinder.ipt', os.path.join('nist', 'INV_nist_ftc_11_asme1_2021.ipt'))
 
     def test_other_file_properties_give_the_same_answer_and_key(self):
-        import inventor2sc
+        import autodesk2sc
         with tempfile.TemporaryDirectory() as tmp:
             for part in self.PARTS:
                 name = os.path.splitext(os.path.basename(part))[0]
                 for emit in ('script', 'document'):
-                    subprocess.run([inventor2sc.tool(), os.path.join(ROOT, 'tests', 'fixtures', part), '--no-run', '--emit', emit, '-o', tmp], capture_output=True, check=True)
+                    subprocess.run([autodesk2sc.tool(), os.path.join(ROOT, 'tests', 'fixtures', part), '--no-run', '--emit', emit, '-o', tmp], capture_output=True, check=True)
                     src = os.path.join(tmp, name + ('.json' if emit == 'script' else '.document.json'))
                     with open(src, encoding='utf-8') as f: original = json.load(f)
                     meta = lambda v: v[0]['params'] if emit == 'script' else v
@@ -472,7 +472,7 @@ class CacheKey(unittest.TestCase):
                         path = os.path.join(tmp, '%s.%d.%s.json' % (name, n, emit))
                         with open(path, 'w', encoding='utf-8') as f: json.dump(v, f, indent=1)
                         variants.append(path)
-                    keys = subprocess.run([inventor2sc.tool(), '--cache-key', 'run ' + emit, src] + variants, capture_output=True, text=True, check=True).stdout.split('\n')
+                    keys = subprocess.run([autodesk2sc.tool(), '--cache-key', 'run ' + emit, src] + variants, capture_output=True, text=True, check=True).stdout.split('\n')
                     self.assertEqual(len({k.split(' ')[0] for k in keys if k}), 1, (part, emit, keys))
                     answers = [self.answer(tmp, p, emit) for p in [src] + variants]
                     for got in answers[1:]: self.assertEqual(got, answers[0], (part, emit))
@@ -481,12 +481,12 @@ class CacheKey(unittest.TestCase):
         """What the check reads of solidcraft-cli's answer: the exit status, the error and the
         measuring reply of the design it saved (script), or the reply for the document."""
         if emit == 'document':
-            r = subprocess.run([check.inventor2sc.CLI, 'eval', path], capture_output=True, text=True, cwd=tmp)
+            r = subprocess.run([check.autodesk2sc.CLI, 'eval', path], capture_output=True, text=True, cwd=tmp)
             return r.returncode, untimed(json.loads(r.stdout)) if r.returncode == 0 else r.stderr
         design = path[:-5] + '.sc'
-        r = subprocess.run([check.inventor2sc.CLI, 'run', path, '--save', design, '--quiet'], capture_output=True, text=True, cwd=tmp)
+        r = subprocess.run([check.autodesk2sc.CLI, 'run', path, '--save', design, '--quiet'], capture_output=True, text=True, cwd=tmp)
         if r.returncode: return r.returncode, r.stderr
-        e = subprocess.run([check.inventor2sc.CLI, 'eval', design], capture_output=True, text=True, cwd=tmp)
+        e = subprocess.run([check.autodesk2sc.CLI, 'eval', design], capture_output=True, text=True, cwd=tmp)
         return 0, untimed(json.loads(e.stdout))
 
 

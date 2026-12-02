@@ -1,5 +1,5 @@
 //! Where the axis of a hole meets the bodies the file had just before the hole
-//! (docs/MAPPING.md "Hole", "Where a hole starts").
+//! (docs/inventor/MAPPING.md "Hole", "Where a hole starts").
 //!
 //! Inventor drills from the plane of the hole's centre; SolidCraft's hole starts where its
 //! axis enters the body. The two are the same hole when there is material right behind the

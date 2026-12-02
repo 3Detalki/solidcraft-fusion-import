@@ -870,7 +870,7 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
         };
         feature.insert("id".into(), json!(id));
         feature.insert("name".into(), json!(name));
-        // a part of several bodies (docs/MAPPING.md "Several bodies"): the name of the body
+        // a part of several bodies (docs/inventor/MAPPING.md "Several bodies"): the name of the body
         // the feature makes, and the bodies it works on, as SolidCraft saves the command's
         // `body_name` and `targets`
         if let Some(b) = part.bodies.get(name.as_str()) {
@@ -1073,7 +1073,7 @@ fn next_id(document: &Value) -> u64 {
         + 1
 }
 
-/// The safety net (docs/MAPPING.md "Checking a rebuild"): `document` with the solid stored in
+/// The safety net (docs/inventor/MAPPING.md "Checking a rebuild"): `document` with the solid stored in
 /// the part in place of its solid features. The exact body comes first, as an import feature
 /// with `step` (the STEP text), so sketches on its faces find them; then the sketches, with
 /// their ids; the parameters stay. Extrudes, revolves, fillets and mirrors are left out. The

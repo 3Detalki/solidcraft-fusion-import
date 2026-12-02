@@ -1,4 +1,4 @@
-//! The regions of a sketch that make up a profile (docs/MAPPING.md "Profiles").
+//! The regions of a sketch that make up a profile (docs/inventor/MAPPING.md "Profiles").
 //!
 //! The curves of a sketch cut its plane into regions. A profile is given by closed loops of
 //! curve pieces; this module finds the regions that lie in it and a point inside each.

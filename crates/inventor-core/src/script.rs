@@ -141,7 +141,7 @@ pub fn free_plane(s: &Sketch) -> Value {
 /// of such a sketch. The command joins such a profile to that face's body alone, and a
 /// second body the new piece reaches stays a body of its own (the holes are drilled into
 /// that body alone); the document's feature names no body and takes every body it reaches,
-/// as the part does. `["*"]` says the same in a command (docs/MAPPING.md, *Extrude*).
+/// as the part does. `["*"]` says the same in a command (docs/inventor/MAPPING.md, *Extrude*).
 /// The points of a sketch that SolidCraft makes one: a coincident constraint between two points
 /// of lines, circles and arcs leaves the point of the curve made first, and `solid.hole` knows
 /// no other id of it (a point made by `sketch.point` stays, held by a constraint). From each
@@ -187,7 +187,7 @@ fn every_body() -> Value {
     json!(["*"])
 }
 
-/// The bodies of a step in a part of several bodies (`Part::bodies`; docs/MAPPING.md
+/// The bodies of a step in a part of several bodies (`Part::bodies`; docs/inventor/MAPPING.md
 /// "Several bodies"): `body_name`, the name of the body it makes, and `targets`, the bodies
 /// it works on (instead of the command's default and of every body).
 fn bodies(part: &Part, step: &str, params: &mut Map<String, Value>) {

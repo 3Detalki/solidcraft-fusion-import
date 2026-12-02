@@ -15,7 +15,7 @@ class Release(unittest.TestCase):
         self.assertEqual(w['version'], m['version'])                     # the Workshop lists by tag
         self.assertEqual(w['min_app_version'], release.supported()[0])
         self.assertEqual(w['permissions'], sorted(k for k, v in m['runtime']['permissions'].items() if v))
-        self.assertEqual([f['asset'] for f in w['files'] if f['role'] == 'package'], ['inventor-import.zip'])
+        self.assertEqual([f['asset'] for f in w['files'] if f['role'] == 'package'], ['autodesk-import.zip'])
         for f in w['files']:
             if 'path' in f: self.assertTrue(os.path.exists(os.path.join(release.ROOT, f['path'])), f['path'])
 
@@ -75,9 +75,9 @@ class Release(unittest.TestCase):
 
     def test_notes_name_the_version_first(self):
         text = release.notes('0.2.0', '0.49.1', 'design document `solidcraft/68`', RUN, None, ['feat(import): x'], None)
-        self.assertTrue(text.startswith('# Inventor Import 0.2.0 for SolidCraft 0.49.1\n'))
+        self.assertTrue(text.startswith('# Autodesk Import 0.2.0 for SolidCraft 0.49.1\n'))
         self.assertIn('**Verified for SolidCraft 0.49.1**', text)
-        for asset in ('inventor-import.zip', 'batch-import.sh', 'batch-import.cmd', 'inventor2sc-'):
+        for asset in ('autodesk-import.zip', 'batch-import.sh', 'batch-import.cmd', 'autodesk2sc-'):
             self.assertIn(asset, text)
         self.assertIn('- feat(import): x', text)
 

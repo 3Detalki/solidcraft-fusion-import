@@ -1,4 +1,4 @@
-//! Planar spline curves of a sketch (docs/FORMAT.md "Sketch", docs/MAPPING.md "Ellipses and
+//! Planar spline curves of a sketch (docs/inventor/FORMAT.md "Sketch", docs/inventor/MAPPING.md "Ellipses and
 //! splines"): the curve as stored, an ellipse as such a curve, and the numerical work the
 //! profile regions need on them.
 

@@ -48,7 +48,7 @@ The repository is public and releases come out of it: the plugin zip, the batch 
 - ✅ CI builds the plugin zip and tests the batch scripts on all three systems
 - ✅ Release round: one release per SolidCraft version, each verified on a full run
 - ✅ Stored solid of releases 2008 to 2013 read and checked
-- ✅ Command-line tool and crates renamed from ipt to inventor (inventor2sc)
+- ✅ Command-line tool and crates renamed from ipt to inventor (autodesk2sc)
 - ✅ Moved to SolidCraft 0.50.0, with its remembered import options
 - ✅ Final full run on SolidCraft 0.50.0, then the release check
 - ✅ README and release notes current
@@ -103,3 +103,16 @@ Sheets, views, dimensions and annotations in SolidCraft's drawing workspace.
 - ⬜ Sheets and views of the imported model
 - ⬜ Dimensions and annotations tied to the model's edges
 - ⬜ A check for drawings (the stored solid checks the model only)
+
+## 8. Fusion designs (.f3d, .f3z)
+
+**In progress**, 1 of 6 steps done.
+
+Autodesk Fusion as the second system beside Inventor: a design opens as its exact solids first, then with its timeline as editable history.
+
+- ✅ One project for the Autodesk systems: shared core, one crate per system, one plugin and command line
+- ⬜ Fusion corpus: the seed projects fetched and listed like the Inventor sets
+- ⬜ What a .f3d and a .f3z hold (docs/fusion/FORMAT.md)
+- ⬜ The stored solid as STEP, the reference; the shared readers and the check moved to autodesk-core
+- ⬜ Fusion designs open as exact solids through the plugin and autodesk2sc
+- ⬜ The timeline as feature history, checked against the stored solid

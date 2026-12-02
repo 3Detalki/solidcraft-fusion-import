@@ -1,17 +1,17 @@
-"""Constraints written into an assembly's design (docs/MAPPING.md "Assemblies: constraints"), from a
-plan made by hand with the fixture part `bar.ipt` (`inventor2sc PLAN.json --plan`; no Inventor assembly
+"""Constraints written into an assembly's design (docs/inventor/MAPPING.md "Assemblies: constraints"), from a
+plan made by hand with the fixture part `bar.ipt` (`autodesk2sc PLAN.json --plan`; no Inventor assembly
 made for the project exists): a mate with an offset, a flush with an offset, an insert with an
 offset (its sense found by SolidCraft), a mate of two hole axes (concentric), a mate between two
 placements of a sub-assembly placed twice; one mate that does not hold where the parts stand, one
 suppressed flush, one tangent of two round faces (SolidCraft has none) and one insert on a countersink's rim, which
 SolidCraft refuses (it takes round edges of cylindrical faces only). The design must open, hold
 the five constraints as SolidCraft's joints with no conflict, and every occurrence must stand
-where the plan puts it after SolidCraft opened and saved it. Needs the built `inventor2sc` and
+where the plan puts it after SolidCraft opened and saved it. Needs the built `autodesk2sc` and
 solidcraft-cli (seconds)."""
 import json, os, subprocess, sys, tempfile, unittest, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import inventor2sc
+import autodesk2sc
 
 FIX = os.path.join(ROOT, 'tests', 'fixtures')
 # bar.ipt: a plate between z -15 and 15; a hole of radius 7.5 at (250, 96.98) from z -10 to 10,
@@ -78,7 +78,7 @@ class AssemblyConstraints(unittest.TestCase):
         plan = os.path.join(cls.tmp.name, 'plan.json')
         with open(plan, 'w') as f: json.dump(PLAN, f)
         cls.out = os.path.join(cls.tmp.name, 'out')
-        cls.ran = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', cls.out], capture_output=True, text=True)
+        cls.ran = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', cls.out], capture_output=True, text=True)
         with open(os.path.join(cls.out, 'plan.report.json')) as f: cls.report = json.load(f)
         with open(os.path.join(cls.out, 'plan.document.json')) as f: cls.doc = json.load(f)
 
@@ -146,14 +146,14 @@ class AssemblyConstraints(unittest.TestCase):
 class ThePluginsRoute(unittest.TestCase):
     """The plugin cannot make a constraint (SolidCraft's `evaluate` opens and measures a design and
     runs no other command; only SolidCraft finds the faces a constraint is made on): through
-    `inventor2sc --as-plugin` none is written, each that the command line would ask for is named for
+    `autodesk2sc --as-plugin` none is written, each that the command line would ask for is named for
     that reason, the others for their own, and the design opens as before."""
 
     def test_no_constraint_is_written_and_each_is_named(self):
         with tempfile.TemporaryDirectory() as tmp:
             plan = os.path.join(tmp, 'plan.json')
             with open(plan, 'w') as f: json.dump(PLAN, f)
-            ran = subprocess.run([inventor2sc.tool(), plan, '--plan', '--as-plugin', '-o', os.path.join(tmp, 'out')], capture_output=True, text=True)
+            ran = subprocess.run([autodesk2sc.tool(), plan, '--plan', '--as-plugin', '-o', os.path.join(tmp, 'out')], capture_output=True, text=True)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
             with open(os.path.join(tmp, 'out', 'plan.report.json')) as f: report = json.load(f)
             with open(os.path.join(tmp, 'out', 'plan.document.json')) as f: doc = json.load(f)

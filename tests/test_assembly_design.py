@@ -1,15 +1,15 @@
-"""The design of an assembly (docs/MAPPING.md "Assemblies: the design"), from a plan made by hand
-(`inventor2sc PLAN.json --plan`; no Inventor assembly made for the project exists yet): two fixture
+"""The design of an assembly (docs/inventor/MAPPING.md "Assemblies: the design"), from a plan made by hand
+(`autodesk2sc PLAN.json --plan`; no Inventor assembly made for the project exists yet): two fixture
 parts, one placed three times (once suppressed), a sub-assembly placed twice, one placement
 turned 90 degrees about x and shifted, one turned about z. Opened with solidcraft-cli, every
 placed body must stand where hand calculation puts it. A second plan holds a part whose solid
 SolidCraft does not import (a STEP text without a solid): on both routes (the command line's and
 `--as-plugin`, the plugin's code) it is left out and named, and the rest opens. Needs the built
-`inventor2sc` and solidcraft-cli (seconds)."""
+`autodesk2sc` and solidcraft-cli (seconds)."""
 import json, os, subprocess, sys, tempfile, unittest, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import inventor2sc
+import autodesk2sc
 
 FIX = os.path.join(ROOT, 'tests', 'fixtures')
 PLAN = {
@@ -62,7 +62,7 @@ class AssemblyDesign(unittest.TestCase):
             with open(plan, 'w') as f:
                 json.dump(PLAN, f)
             out = os.path.join(tmp, 'out')
-            run = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', out], capture_output=True, text=True)
+            run = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', out], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             report = json.load(open(os.path.join(out, 'plan.report.json')))
             self.assertTrue(report['rebuild']['ok'], report['rebuild'])
@@ -109,7 +109,7 @@ class AssemblyDesign(unittest.TestCase):
         with open(os.path.join(tmp, 'bad.step'), 'w') as f:
             f.write(NO_SOLID)
         out = os.path.join(tmp, 'out' + ''.join(flags))
-        run = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', out, *flags], capture_output=True, text=True)
+        run = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', out, *flags], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         with open(os.path.join(out, 'plan.report.json')) as f:
             report = json.load(f)
@@ -167,7 +167,7 @@ class AssemblyDesign(unittest.TestCase):
             with open(os.path.join(tmp, 'bad.step'), 'w') as f:
                 f.write(NO_SOLID)
             out = os.path.join(tmp, 'out')
-            run = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', out, '--as-plugin', '--no-run'], capture_output=True, text=True)
+            run = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', out, '--as-plugin', '--no-run'], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             with open(os.path.join(out, 'plan.plugin.json')) as f:
                 plugin = json.load(f)

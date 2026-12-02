@@ -1,5 +1,5 @@
 """Faces that wind round their axis more than a turn are written to STEP in half turns
-(docs/MAPPING.md "Winding faces in half turns"): the two solids of the unit tests in
+(docs/inventor/MAPPING.md "Winding faces in half turns"): the two solids of the unit tests in
 crates/inventor-core/src/winding.rs, a cylinder and a cone frustum whose sides are two faces between
 two helices of 2 turns (each face 2.5 turns), measured by SolidCraft against the frustum's
 volume and area (needs cargo and solidcraft-cli)."""
@@ -7,7 +7,7 @@ import json, math, os, shutil, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import inventor2sc
+import autodesk2sc
 
 
 def frustum(r0, r1, h):
@@ -16,7 +16,7 @@ def frustum(r0, r1, h):
     return volume, area
 
 
-@unittest.skipUnless(shutil.which('cargo') and shutil.which(inventor2sc.CLI), 'needs cargo and solidcraft-cli')
+@unittest.skipUnless(shutil.which('cargo') and shutil.which(autodesk2sc.CLI), 'needs cargo and solidcraft-cli')
 class WindingFaces(unittest.TestCase):
     def test_half_turns_measure_as_the_frustum(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -30,7 +30,7 @@ class WindingFaces(unittest.TestCase):
                 # 2 discs and 2 × 6 pieces, each piece its own surface
                 self.assertEqual(text.count('=ADVANCED_FACE('), 14)
                 self.assertEqual(text.count('=CYLINDRICAL_SURFACE(' if name == 'cylinder' else '=CONICAL_SURFACE('), 12)
-                r = subprocess.run([inventor2sc.CLI, 'eval', path], capture_output=True, text=True, cwd=tmp, timeout=120)
+                r = subprocess.run([autodesk2sc.CLI, 'eval', path], capture_output=True, text=True, cwd=tmp, timeout=120)
                 self.assertEqual(r.returncode, 0, r.stderr[-500:])
                 measured = json.loads(r.stdout)
                 volume, area = frustum(10.0, r1, 12.0)

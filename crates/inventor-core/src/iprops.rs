@@ -1,6 +1,6 @@
 //! The file properties (iProperties): the property-set streams of the compound file
-//! (docs/FORMAT.md section 7) and what the design gets of them, SolidCraft's design
-//! properties and everything under `com.autodesk.inventor` (docs/MAPPING.md "File
+//! (docs/inventor/FORMAT.md section 7) and what the design gets of them, SolidCraft's design
+//! properties and everything under `com.autodesk.inventor` (docs/inventor/MAPPING.md "File
 //! properties").
 
 use serde_json::{json, Map, Value};

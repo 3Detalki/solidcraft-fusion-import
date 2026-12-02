@@ -43,7 +43,7 @@ def main(argv):
     if "slow" in name:
         time.sleep(60)
     if "broken" in name:
-        print(f"error: step 1 (file.import): Inventor Import could not open {source}: "
+        print(f"error: step 1 (file.import): Autodesk Import could not open {source}: "
               "not a readable compound file: sector past the end", file=sys.stderr)
         return 1
     if "exact" in name and keep:
@@ -68,7 +68,7 @@ def main(argv):
             "bodies": 1,
             "errors": 0,
             "features": 2,
-            "format": "inventor-import.open",
+            "format": "autodesk-import.open",
             "loss_report": {
                 "details": {
                     "check": {"differences": [], "status": status},
@@ -80,7 +80,7 @@ def main(argv):
             },
             "name": os.path.splitext(source)[0],
             "path": source,
-            "plugin": "Inventor Import",
+            "plugin": "Autodesk Import",
         },
         {"bytes": 1, "name": os.path.splitext(target)[0], "path": target},
     ]

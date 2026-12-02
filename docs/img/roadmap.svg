@@ -1,48 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="205" viewBox="0 0 760 205" role="img" aria-label="Roadmap: 1 Parts: done; 2 Assemblies: done; 3 Release pipeline: done; 4 Parts: more exact history: 2 of 7 steps; 5 Parts: more features: next; 6 Assemblies: linked parts: later; 7 Drawings: later">
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="223" viewBox="0 0 760 223" role="img" aria-label="Roadmap: 1 Parts: done; 2 Assemblies: done; 3 Release pipeline: done; 4 Parts: more exact history: 2 of 7 steps; 5 Parts: more features: next; 6 Assemblies: linked parts: later; 7 Drawings: later; 8 Fusion: 1 of 6 steps">
 <style>
 svg{--bg:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--line:rgba(11,11,11,.10);--todo:rgba(11,11,11,.28);--good:#0ca30c;--good-t:#fff}
 @media (prefers-color-scheme:dark){svg{--bg:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--line:rgba(255,255,255,.10);--todo:rgba(255,255,255,.30);--good:#0ca30c;--good-t:#fff}}
 text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;fill:var(--ink)}
 .s{fill:var(--ink2);font-size:13px}
 </style>
-<rect x="0.5" y="0.5" width="759" height="204" rx="8" fill="var(--bg)" stroke="var(--line)"/>
+<rect x="0.5" y="0.5" width="759" height="222" rx="8" fill="var(--bg)" stroke="var(--line)"/>
 <text x="24" y="36" font-size="20" font-weight="700" letter-spacing="-.2">Roadmap</text>
 <text x="736" y="36" class="s" text-anchor="end">1 December 2026</text>
 <line x1="24" y1="54" x2="736" y2="54" stroke="var(--line)"/>
-<line x1="91.9" y1="100" x2="159.6" y2="100" stroke="var(--good)" stroke-width="2"/>
-<line x1="193.6" y1="100" x2="261.3" y2="100" stroke="var(--good)" stroke-width="2"/>
-<line x1="295.3" y1="100" x2="363.0" y2="100" stroke="var(--good)" stroke-width="2"/>
-<line x1="397.0" y1="100" x2="464.7" y2="100" stroke="var(--line)" stroke-width="2"/>
-<line x1="498.7" y1="100" x2="566.4" y2="100" stroke="var(--line)" stroke-width="2"/>
-<line x1="600.4" y1="100" x2="668.1" y2="100" stroke="var(--line)" stroke-width="2"/>
-<circle cx="74.9" cy="100" r="13" fill="var(--good)"/><path d="M69.4 100.5 l3.8 3.8 l7.2 -7.6" fill="none" stroke="var(--good-t)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="74.9" y="135" font-size="14" font-weight="600" text-anchor="middle">Parts</text>
-<text x="74.9" y="157" class="s" text-anchor="middle">done</text>
-<circle cx="176.6" cy="100" r="13" fill="var(--good)"/><path d="M171.1 100.5 l3.8 3.8 l7.2 -7.6" fill="none" stroke="var(--good-t)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="176.6" y="135" font-size="14" font-weight="600" text-anchor="middle">Assemblies</text>
-<text x="176.6" y="157" class="s" text-anchor="middle">done</text>
-<circle cx="278.3" cy="100" r="13" fill="var(--good)"/><path d="M272.8 100.5 l3.8 3.8 l7.2 -7.6" fill="none" stroke="var(--good-t)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="278.3" y="135" font-size="14" font-weight="600" text-anchor="middle">Release</text>
-<text x="278.3" y="153" font-size="14" font-weight="600" text-anchor="middle">pipeline</text>
-<text x="278.3" y="175" class="s" text-anchor="middle">done</text>
-<circle cx="380.0" cy="100" r="13" fill="var(--bg)" stroke="var(--todo)" stroke-width="2"/>
-<circle cx="380.0" cy="100" r="13" fill="none" stroke="var(--good)" stroke-width="2.5" stroke-dasharray="23.3 81.7" transform="rotate(-90 380.0 100)"/>
-<text x="380.0" y="104.5" font-size="12.5" font-weight="700" text-anchor="middle">4</text>
-<text x="380.0" y="135" font-size="14" font-weight="600" text-anchor="middle">Parts: more</text>
-<text x="380.0" y="153" font-size="14" font-weight="600" text-anchor="middle">exact history</text>
-<text x="380.0" y="175" class="s" text-anchor="middle" style="fill:var(--good)">2 of 7 steps</text>
-<circle cx="481.7" cy="100" r="13" fill="var(--bg)" stroke="var(--todo)" stroke-width="2"/>
-<text x="481.7" y="104.5" font-size="12.5" font-weight="700" text-anchor="middle" class="s">5</text>
-<text x="481.7" y="135" font-size="14" font-weight="500" text-anchor="middle">Parts: more</text>
-<text x="481.7" y="153" font-size="14" font-weight="500" text-anchor="middle">features</text>
-<text x="481.7" y="175" class="s" text-anchor="middle">next</text>
-<circle cx="583.4" cy="100" r="13" fill="var(--bg)" stroke="var(--todo)" stroke-width="2"/>
-<text x="583.4" y="104.5" font-size="12.5" font-weight="700" text-anchor="middle" class="s">6</text>
-<text x="583.4" y="135" font-size="14" font-weight="500" text-anchor="middle">Assemblies:</text>
-<text x="583.4" y="153" font-size="14" font-weight="500" text-anchor="middle">linked parts</text>
-<text x="583.4" y="175" class="s" text-anchor="middle">later</text>
-<circle cx="685.1" cy="100" r="13" fill="var(--bg)" stroke="var(--todo)" stroke-width="2"/>
-<text x="685.1" y="104.5" font-size="12.5" font-weight="700" text-anchor="middle" class="s">7</text>
-<text x="685.1" y="135" font-size="14" font-weight="500" text-anchor="middle">Drawings</text>
-<text x="685.1" y="157" class="s" text-anchor="middle">later</text>
+<line x1="85.5" y1="100" x2="140.5" y2="100" stroke="var(--good)" stroke-width="2"/>
+<line x1="174.5" y1="100" x2="229.5" y2="100" stroke="var(--good)" stroke-width="2"/>
+<line x1="263.5" y1="100" x2="318.5" y2="100" stroke="var(--good)" stroke-width="2"/>
+<line x1="352.5" y1="100" x2="407.5" y2="100" stroke="var(--line)" stroke-width="2"/>
+<line x1="441.5" y1="100" x2="496.5" y2="100" stroke="var(--line)" stroke-width="2"/>
+<line x1="530.5" y1="100" x2="585.5" y2="100" stroke="var(--line)" stroke-width="2"/>
+<line x1="619.5" y1="100" x2="674.5" y2="100" stroke="var(--line)" stroke-width="2"/>
+<circle cx="68.5" cy="100" r="13" fill="var(--good)"/><path d="M63.0 100.5 l3.8 3.8 l7.2 -7.6" fill="none" stroke="var(--good-t)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68.5" y="135" font-size="14" font-weight="600" text-anchor="middle">Parts</text>
+<text x="68.5" y="157" class="s" text-anchor="middle">done</text>
+<circle cx="157.5" cy="100" r="13" fill="var(--good)"/><path d="M152.0 100.5 l3.8 3.8 l7.2 -7.6" fill="none" stroke="var(--good-t)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="157.5" y="135" font-size="14" font-weight="600" text-anchor="middle">Assemblies</text>
+<text x="157.5" y="157" class="s" text-anchor="middle">done</text>
+<circle cx="246.5" cy="100" r="13" fill="var(--good)"/><path d="M241.0 100.5 l3.8 3.8 l7.2 -7.6" fill="none" stroke="var(--good-t)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="246.5" y="135" font-size="14" font-weight="600" text-anchor="middle">Release</text>
+<text x="246.5" y="153" font-size="14" font-weight="600" text-anchor="middle">pipeline</text>
+<text x="246.5" y="175" class="s" text-anchor="middle">done</text>
+<circle cx="335.5" cy="100" r="13" fill="var(--bg)" stroke="var(--todo)" stroke-width="2"/>
+<circle cx="335.5" cy="100" r="13" fill="none" stroke="var(--good)" stroke-width="2.5" stroke-dasharray="23.3 81.7" transform="rotate(-90 335.5 100)"/>
+<text x="335.5" y="104.5" font-size="12.5" font-weight="700" text-anchor="middle">4</text>
+<text x="335.5" y="135" font-size="14" font-weight="600" text-anchor="middle">Parts: more</text>
+<text x="335.5" y="153" font-size="14" font-weight="600" text-anchor="middle">exact</text>
+<text x="335.5" y="171" font-size="14" font-weight="600" text-anchor="middle">history</text>
+<text x="335.5" y="193" class="s" text-anchor="middle" style="fill:var(--good)">2 of 7 steps</text>
+<circle cx="424.5" cy="100" r="13" fill="var(--bg)" stroke="var(--todo)" stroke-width="2"/>
+<text x="424.5" y="104.5" font-size="12.5" font-weight="700" text-anchor="middle" class="s">5</text>
+<text x="424.5" y="135" font-size="14" font-weight="500" text-anchor="middle">Parts: more</text>
+<text x="424.5" y="153" font-size="14" font-weight="500" text-anchor="middle">features</text>
+<text x="424.5" y="175" class="s" text-anchor="middle">next</text>
+<circle cx="513.5" cy="100" r="13" fill="var(--bg)" stroke="var(--todo)" stroke-width="2"/>
+<text x="513.5" y="104.5" font-size="12.5" font-weight="700" text-anchor="middle" class="s">6</text>
+<text x="513.5" y="135" font-size="14" font-weight="500" text-anchor="middle">Assemblies:</text>
+<text x="513.5" y="153" font-size="14" font-weight="500" text-anchor="middle">linked</text>
+<text x="513.5" y="171" font-size="14" font-weight="500" text-anchor="middle">parts</text>
+<text x="513.5" y="193" class="s" text-anchor="middle">later</text>
+<circle cx="602.5" cy="100" r="13" fill="var(--bg)" stroke="var(--todo)" stroke-width="2"/>
+<text x="602.5" y="104.5" font-size="12.5" font-weight="700" text-anchor="middle" class="s">7</text>
+<text x="602.5" y="135" font-size="14" font-weight="500" text-anchor="middle">Drawings</text>
+<text x="602.5" y="157" class="s" text-anchor="middle">later</text>
+<circle cx="691.5" cy="100" r="13" fill="var(--bg)" stroke="var(--todo)" stroke-width="2"/>
+<circle cx="691.5" cy="100" r="13" fill="none" stroke="var(--good)" stroke-width="2.5" stroke-dasharray="13.6 81.7" transform="rotate(-90 691.5 100)"/>
+<text x="691.5" y="104.5" font-size="12.5" font-weight="700" text-anchor="middle">8</text>
+<text x="691.5" y="135" font-size="14" font-weight="600" text-anchor="middle">Fusion</text>
+<text x="691.5" y="157" class="s" text-anchor="middle" style="fill:var(--good)">1 of 6 steps</text>
 </svg>

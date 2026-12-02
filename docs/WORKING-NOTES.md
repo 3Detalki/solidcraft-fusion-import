@@ -1,7 +1,7 @@
 # Working notes
 
-Lessons that are neither format facts ([FORMAT.md](FORMAT.md)) nor conversion rules
-([MAPPING.md](MAPPING.md)) nor project rules ([../CLAUDE.md](../CLAUDE.md)). One line each, with
+Lessons that are neither format facts ([FORMAT.md](inventor/FORMAT.md)) nor conversion rules
+([MAPPING.md](inventor/MAPPING.md)) nor project rules ([../CLAUDE.md](../CLAUDE.md)). One line each, with
 the reason. Add a line whenever an agent reports a new trap; delete one when it stops being true.
 SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line says otherwise.
 
@@ -468,14 +468,14 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 - An option of `"type": "string"` with `oneOf` (`const` + `title`) and a `default` is taken by
   `plugin check` and install; the host checks `file.import` options against the `oneOf` before
   the plugin runs ("could not open bar.ipt: must be one of ..."); the plugin's own check stays
-  for `inventor2sc` and other callers. The approvals do not change with an option (only the
+  for `autodesk2sc` and other callers. The approvals do not change with an option (only the
   hashes).
 - **An option object is checked against `input_schema` one level down**: an option declared
   `{"type": "object"}` without `properties` refuses any key in it ("is not an input of this
   entry"). An option the schema does not declare is refused too. Our options are flat strings.
-- **Plugin icon**: `"x-solidcraft-icon": "icons/inventor_import.svg"` at the top of the
+- **Plugin icon**: `"x-solidcraft-icon": "icons/autodesk_import.svg"` at the top of the
   importer entry's `input_schema`, the file shipped in the zip (`tools/package-plugin.sh`
-  copies `inventor-import/icons/`); used for the ribbon button, menu rows and dialog header. A
+  copies `autodesk-import/icons/`); used for the ribbon button, menu rows and dialog header. A
   top-level `icon` or an entry's `icon` is refused. The SVG must pass SolidCraft's icon rules
   (`viewBox="0 0 64 64"`, absolute `M L C Q A Z` paths, circles, groups, masks, clip paths;
   colours only the `source` values of its icon palette or `currentColor`; round joins and caps;
@@ -789,7 +789,7 @@ the rest was unchanged then and has not been rerun since.
 - A fillet can leave its own body unmeasurable with no timeline error (#20531): `eval` then has
   `bodies[].error` and no `volume_mm3`, every later feature is refused with an error about the
   body (so the first refusal is not always the feature at fault), and `total` leaves the body out
-  silently. `inventor2sc` finds the fillet and leaves it out with a loss.
+  silently. `autodesk2sc` finds the fillet and leaves it out with a loss.
   `solid.mirror {"features": [...]}` replays a fillet on the reflected body and can leave such a
   copy; `solid.mirror {"bodies": [...]}` gives a measurable one.
 - `sketch.create {"plane":{"face":pt}}` stores the face's plane as held at that moment, rounding
@@ -807,7 +807,7 @@ the rest was unchanged then and has not been rerun since.
   script and built in the document, with the bodies before them equal to 1e-8 mm³ (`bar.ipt`
   `Fillet1` once; `WA01.ipt` `Extrusion30`; `Cycloidal gear 02.ipt` `Fillet2`, where the
   script's own command on the document's body builds: the body, not the command). What differs
-  in the bodies was not found. To make such a pair: `inventor2sc PART -o DIR` leaves the script
+  in the bodies was not found. To make such a pair: `autodesk2sc PART -o DIR` leaves the script
   as the retry loop ran it; put the feature's command back and cut after it; cut the document of
   `--emit document` after the same feature; `solidcraft-cli eval` both, and both once more
   without the feature.
@@ -1273,7 +1273,7 @@ MAPPING.md "Assemblies: the plugin".
   corpus parts, cutting off after the slow kinds and giving up at 15 s saved little).
 - **Joints** are untouched by it: a joint names occurrences and frames in the component's
   coordinates, the same whether the component holds an import feature or a history.
-- Measured on 60 corpus assemblies through `inventor2sc --as-plugin`: SolidCraft's time as the
+- Measured on 60 corpus assemblies through `autodesk2sc --as-plugin`: SolidCraft's time as the
   import counts it is a median of 3.7 s as solids and 30 s with the histories (13 times, most
   349 s of the 400 s); the real plugin's wall time is about two thirds of the counted time. The
   plugin keeps the same parts as the command line's stand-in except where memory decides (its
@@ -1354,11 +1354,11 @@ MAPPING.md "Assemblies: the plugin".
 
 ### Tools, cache and reports
 
-- `tools/check.py` takes the importer from `INVENTOR2SC`: copy `target/release/inventor2sc` to
-  scratch and point `INVENTOR2SC` at the copy for a background run, then the next `cargo build`
+- `tools/check.py` takes the importer from `AUTODESK2SC`: copy `target/release/autodesk2sc` to
+  scratch and point `AUTODESK2SC` at the copy for a background run, then the next `cargo build`
   cannot change the program under a run. Do not rebuild `target/release` while a corpus run or
   another agent's measurement uses it.
-- The Python tests and `tools/check.py` use `target/release/inventor2sc` as it is. After a merge
+- The Python tests and `tools/check.py` use `target/release/autodesk2sc` as it is. After a merge
   or a rebase run `cargo build --release` first: `cargo test` does not rebuild it, and with a
   stale binary the starter tests fail (or a corpus run measures the old code). A worktree has its
   own `target/`.
@@ -1376,12 +1376,12 @@ MAPPING.md "Assemblies: the plugin".
   measure without touching it, run check.py from a small script that sets `check.cache_folder`
   to a copy. A worktree keeps its own answers (`out/cache` below the checkout it runs from).
 - The cache key leaves out the file properties (`KEY_IGNORES_PARAMS_OF`,
-  `KEY_IGNORES_DOCUMENT_KEYS`, `KEY_IGNORES_COMPONENT_KEYS` in `inventor2sc-cli`; the commands,
+  `KEY_IGNORES_DOCUMENT_KEYS`, `KEY_IGNORES_COMPONENT_KEYS` in `autodesk2sc-cli`; the commands,
   the component's name and the structure stay in the key; `tests/test_check.py` `CacheKey`). An
   answer that names `(document.metadata.set)` (a refused value) is not kept. A change to what
   every script and document holds otherwise makes the cache miss on every part, and a part near
   `--timeout` that came from the cache before can now be TIMEOUT.
-- A before/after pair of `tools/check.py` runs (`INVENTOR2SC=` the old build, then the new one)
+- A before/after pair of `tools/check.py` runs (`AUTODESK2SC=` the old build, then the new one)
   in one tree shares its cache: an input both builds write the same that timed out in the first
   run is "not tried again" in the second. Run the second with `--retry-timeouts` or `--no-cache`
   for the parts that time out.
@@ -1393,16 +1393,16 @@ MAPPING.md "Assemblies: the plugin".
   with the same binary.
 - Keep a copy of `out/check-report.json` before a full run: the before/after comparison needs it.
 - With the cache a part's design `NAME.sc` in `out/check/parts/` is missing when its answer was
-  kept. To look at one part run `inventor2sc part.ipt -o DIR` (no `--cache`).
+  kept. To look at one part run `autodesk2sc part.ipt -o DIR` (no `--cache`).
 - `tools/check.py` turns pictures on and the cache off for a small set; `--no-pictures` keeps the
   cache in use. The report's `file` is relative when the set was given as a relative path.
 - `tools/starter.py` has no `--help`: any call runs the starter parts and writes `out/starter`.
   `--record` lowers `max_losses` for every part that improved, not only the agent's own; that is
   intended.
-- A script with `file.insert_step` runs only where its `imported/N.step` files lie: `inventor2sc
+- A script with `file.insert_step` runs only where its `imported/N.step` files lie: `autodesk2sc
   -o` writes them, and the check's cache key holds their text. The Python helper
-  `inventor2sc.rebuild(commands)` does not write them.
-- `inventor2sc --depart-all` fails on a feature whose name ends in a space and takes more than 20
+  `autodesk2sc.rebuild(commands)` does not write them.
+- `autodesk2sc --depart-all` fails on a feature whose name ends in a space and takes more than 20
   minutes on a part of 1500 commands; `solidcraft-cli run SCRIPT --results` (bodies per step) on
   the script cut before the feature in question is the quicker way there.
 - A watcher that reads `solidcraft-cli eval` output from a pipe only at the end stalls it once
@@ -1424,7 +1424,7 @@ MAPPING.md "Assemblies: the plugin".
 - **What a plugin's memory was at its peak** can be read by the plugin itself:
   `core::arch::wasm32::memory_size(0)` pages of 64 KiB; the linear memory never shrinks, so the
   size at the end is the peak, and the size before each part shows which part made it grow. A
-  probe build (cargo feature `probe` of `inventor-plugin`) puts it into the report's `details`.
+  probe build (cargo feature `probe` of `autodesk-plugin`) puts it into the report's `details`.
   A probe build declares its probe options in a copy of the manifest (never the released one).
 - **Neither fuel nor memory follows the size of a part file**: springs of 0.3 to 1.6 MB spend
   hundreds of millions of counted units (`budget::spend`) testing their faces against their
@@ -1447,7 +1447,7 @@ MAPPING.md "Assemblies: the plugin".
 - `pgrep -f PATTERN` and `pkill -f PATTERN` match every shell whose command line holds the
   pattern, the calling one included (also inside a heredoc): a waiter never ends, and a kill
   takes the calling shell with it (exit 144, the rest never runs). Wait on a pid, kill by pid or
-  by the exact program name (`pgrep -x inventor2sc-a`, children with `pgrep -P`), or put the wait
+  by the exact program name (`pgrep -x autodesk2sc-a`, children with `pgrep -P`), or put the wait
   into a script file. Never stop `solidcraft-cli` by name alone: the owner's other session runs
   it too.
 - `tail -3` is refused on this machine: write `tail -n 3`.
@@ -1462,7 +1462,7 @@ MAPPING.md "Assemblies: the plugin".
 - A worktree has no git-ignored data: it needs an untracked symlink `corpus/files` to the main
   corpus, removed again before the worktree is removed. A before/after measurement of
   uncommitted work: `git worktree add` at HEAD in the scratch, build it there, run
-  `INVENTOR2SC=<that>/target/release/inventor2sc python3 tools/check.py SET --out DIR`, then
+  `AUTODESK2SC=<that>/target/release/autodesk2sc python3 tools/check.py SET --out DIR`, then
   `git worktree remove` it. For a "before" of another commit: `git archive COMMIT crates
   Cargo.toml Cargo.lock`, built in scratch.
 - A session can end while its agent's branch is finished but not merged: look at `git worktree
@@ -1510,7 +1510,7 @@ MAPPING.md "Assemblies: the plugin".
 - WITHIN TOLERANCE does not mean no loss: `Engine Sleve Rear.ipt` had five fillet edges dropped
   and was within tolerance.
 - More projections that follow the model can turn a lossy part from DIFFERS into REBUILD FAILED:
-  `inventor2sc` gives up after 50 steps SolidCraft refuses (`MAX_REFUSED`), and a sketch that now
+  `autodesk2sc` gives up after 50 steps SolidCraft refuses (`MAX_REFUSED`), and a sketch that now
   follows a wrongly built body gets more refusals than one drawn in place.
 - A feature that used to be dropped and is now carried over by a rule SolidCraft answers
   differently than the file turns a "dropped" loss into a "degraded" one on a body that is still
@@ -1604,7 +1604,7 @@ MAPPING.md "Assemblies: the plugin".
   (4.8 MB, 18 lost features) went from 0.11 s to 0.61 s of importer time and ran out of
   fuel in the real plugin. Ask the step's own records first (which records it made,
   changed, removed, and whether a solid of the part reaches them) and read bodies only when
-  they do not answer. Importer time of `inventor2sc part.ipt --json --no-run`, before against
+  they do not answer. Importer time of `autodesk2sc part.ipt --json --no-run`, before against
   after, is a usable stand-in for fuel (this part: between 3.5 and 4 billion at 0.109 s,
   more than 5 at 0.61 s, between 4 and 5 at 0.123 s, under 4 again at 0.116 s); a fuel
   limit lowered in a copy of `plugin.json` brackets what a part needs.

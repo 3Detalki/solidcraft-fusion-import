@@ -10,18 +10,18 @@ usage: python3 tools/check.py [DIR_OR_FILE ...] [--sample N | --percent P [--see
         --timeout limits each part, default 300 s; --out DIR writes the reports and the per-part
         files there, leaving out/ as it is)
 
-For every .ipt the `inventor2sc` program imports the part, writes the stored solid as STEP, rebuilds
-the history headless with solidcraft-cli and measures both (docs/MAPPING.md "Checking a
+For every .ipt the `autodesk2sc` program imports the part, writes the stored solid as STEP, rebuilds
+the history headless with solidcraft-cli and measures both (docs/inventor/MAPPING.md "Checking a
 rebuild"). The verdict for each part:
 
   EXACT           the rebuild equals the stored solid: body count, volume, area (relative 1e-5),
                   bounding box and centre of mass (1e-3 mm)
   WITHIN TOLERANCE  not exact, but equal within the limits widened by the stored solid's
-                  tolerance (some faces stored only as approximations; docs/MAPPING.md
+                  tolerance (some faces stored only as approximations; docs/inventor/MAPPING.md
                   "Approximated faces"); never counted as exact
   IMPORT ONLY     the rebuild equals the stored solid, but no feature was rebuilt: the part's
                   body is brought in whole by a feature of the part (an imported file, a body
-                  derived from another part; docs/MAPPING.md "Imported and derived bodies").
+                  derived from another part; docs/inventor/MAPPING.md "Imported and derived bodies").
                   Equal by construction, so never counted as exact
   DIFFERS         it does not; the report says which numbers
   NO REFERENCE    the stored solid cannot be carried over yet (the reasons are listed); only the
@@ -30,14 +30,14 @@ rebuild"). The verdict for each part:
                   rebuild builds none: nothing is compared, never counted as exact. A rebuild
                   that builds a solid where the file has none is DIFFERS
   REBUILD FAILED  SolidCraft could not rebuild the history
-  TIMEOUT         the part took longer than --timeout; `inventor2sc` and every solidcraft-cli it
+  TIMEOUT         the part took longer than --timeout; `autodesk2sc` and every solidcraft-cli it
                   started were killed
   ERROR           the part could not be read
 
 These verdicts are the command script's: SolidCraft runs it, a refused command is left out and
 the script run again, a refused fillet is asked another way. The plugin users install writes a
 design document instead and has none of that, so beside each verdict stands a second, separate
-measurement (`inventor2sc --as-plugin`; --no-document leaves it out): the document as the plugin
+measurement (`autodesk2sc --as-plugin`; --no-document leaves it out): the document as the plugin
 writes it, opened and measured once and decided by the plugin's own rule. The plugin would give
 
   history            the document equals the stored solid (or is within its tolerance) and no
@@ -55,7 +55,7 @@ writes it, opened and measured once and decided by the plugin's own rule. The pl
 A part the real plugin could not finish within the fuel, memory and time SolidCraft allows it
 has `plugin.over_budget`: the `level` the plugin goes down to (no proofs, no helps, exact body
 unchecked, sketches only), what it leaves out (`skipped`) and `why`, decided as the plugin
-decides it, from sizes and counted work (docs/MAPPING.md "When a part is too large for the
+decides it, from sizes and counted work (docs/inventor/MAPPING.md "When a part is too large for the
 plugin"). The second summary line counts these parts.
 
 The reports count it on a second line, cross it with the script verdict and name the parts on
@@ -75,7 +75,7 @@ within the limit is marked there and not tried again: the part is TIMEOUT at onc
 --retry-timeouts tries those again; --no-cache asks SolidCraft for everything and keeps nothing
 (runs with pictures do that too: a kept answer has no design to draw). Deleting out/cache/ is
 always safe. The key of a kept answer leaves out what cannot change it (the file properties;
-`inventor2sc --cache-key`).
+`autodesk2sc --cache-key`).
 
 --only-timeouts runs only the parts of the last report (check-report.json in the --out folder)
 that were TIMEOUT or whose plugin column is "not known" for a timeout, tries their marked inputs
@@ -110,10 +110,10 @@ and an assembly that runs out of time again in --only-timeouts or
 --retry-timeouts is marked whole: the next run lists it as TIMEOUT with that reason at once,
 until the next retry. These marks hold for a rebuilt importer too: a plain run does not try
 them again, --only-timeouts and --retry-timeouts do. An assembly whose constraints the importer makes is opened once for the
-importer's proof of its joints and the check together (`inventor2sc --check-also`: the check takes
+importer's proof of its joints and the check together (`autodesk2sc --check-also`: the check takes
 those replies only for its very document, commands and SolidCraft build); --recheck makes the
 check open every design itself. --plugin
-also imports each assembly as the plugin does (`inventor2sc X.iam --as-plugin`: the plugin's reach,
+also imports each assembly as the plugin does (`autodesk2sc X.iam --as-plugin`: the plugin's reach,
 limits and check) and checks that design the same way: a second summary line and a column "plugin
 would give" (its verdict and the occurrences it leaves out, by reason). The parts are their stored
 solids there, as on the first route (the plugin's option `content` set to `exact`).
@@ -126,7 +126,7 @@ import base64, collections, datetime, fcntl, glob, hashlib, html, urllib.parse, 
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import inventor2sc
+import autodesk2sc
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_assembly
 
@@ -182,7 +182,7 @@ def label(path, tops):
 
 def picture(src, png):
     """A small isometric picture of a design or STEP file; False when it could not be made."""
-    r = subprocess.run([inventor2sc.CLI, 'snapshot', '--in', src, '--out', png, '--width', '520', '--height', '390', '--view', 'iso', '--no-grid'],
+    r = subprocess.run([autodesk2sc.CLI, 'snapshot', '--in', src, '--out', png, '--width', '520', '--height', '390', '--view', 'iso', '--no-grid'],
                        capture_output=True, text=True)
     return r.returncode == 0 and os.path.exists(png)
 
@@ -249,14 +249,14 @@ def importer_hash():
     """The sha256 of the importer binary, to tell which importer wrote a report."""
     import hashlib
     h = hashlib.sha256()
-    with open(inventor2sc.tool(), 'rb') as f:
+    with open(autodesk2sc.tool(), 'rb') as f:
         for chunk in iter(lambda: f.read(1 << 20), b''): h.update(chunk)
     return h.hexdigest()
 
 
 def solidcraft_build():
     """The solidcraft-cli program installed now, as the cache folder names it ('none' when there is none)."""
-    cli = shutil.which(inventor2sc.CLI)
+    cli = shutil.which(autodesk2sc.CLI)
     if not cli: return 'none'
     version = subprocess.run([cli, '--version'], capture_output=True, text=True).stdout.split()[-1:] or ['unknown']
     info = os.stat(cli)
@@ -298,7 +298,7 @@ def last_run(base, paths, run, keys=PARTS_RUN, noun='parts'):
 
 
 def verdict(report):
-    """The part's verdict and its differences or reasons, from the report `inventor2sc` wrote."""
+    """The part's verdict and its differences or reasons, from the report `autodesk2sc` wrote."""
     ref, rebuild = report.get('reference') or {}, report.get('rebuild') or {}
     if not rebuild.get('ok'):
         return 'REBUILD FAILED', [rebuild.get('message') or 'not rebuilt']
@@ -313,20 +313,20 @@ def verdict(report):
 
 
 def plugin_gives(path, folder, row, left, timeout, cache=None):
-    """What the plugin would hand the user for the part (`inventor2sc --as-plugin`, docs/MAPPING.md
+    """What the plugin would hand the user for the part (`autodesk2sc --as-plugin`, docs/inventor/MAPPING.md
     "Checking a rebuild"): `gives` (one of PLUGIN), the `reason`, and what stands behind it.
     `left` seconds remain of the part's `timeout`; `row` holds the script route's result."""
     unknown = lambda reason: {'gives': 'not known', 'reason': reason}
     if row['result'] == 'ERROR': return unknown('the part could not be read')
     if left <= 0: return unknown('timeout: the script route took the whole limit of %g s' % timeout)
-    run = run_limited([inventor2sc.tool(), path, '--as-plugin', '-o', folder] + (['--cache', cache] if cache else []), left)
+    run = run_limited([autodesk2sc.tool(), path, '--as-plugin', '-o', folder] + (['--cache', cache] if cache else []), left)
     if run is None:
         if cache: mark_stuck(folder, cache, timeout)
         return unknown('timeout: no result in the %.0f s the script route left of %g s (killed)' % (left, timeout))
-    if run[0] == 4: return unknown('timeout: ' + inventor2sc._last_line(run[2])[:200])
+    if run[0] == 4: return unknown('timeout: ' + autodesk2sc._last_line(run[2])[:200])
     name = os.path.splitext(os.path.basename(path))[0]
     try: r = json.load(open(os.path.join(folder, name + '.plugin.json'), encoding='utf-8'))
-    except (OSError, ValueError): return unknown(inventor2sc._last_line(run[2], run[1])[:200])
+    except (OSError, ValueError): return unknown(autodesk2sc._last_line(run[2], run[1])[:200])
     keys = ('gives', 'reason', 'verdict', 'differences', 'notes', 'lost_features', 'lost_that_count', 'failed_features', 'unmeasured_bodies', 'left_out', 'fillet_ways', 'stopped', 'blocked', 'not_measured', 'document', 'over_budget')
     return {k: r[k] for k in keys if r.get(k) not in (None, [])}
 
@@ -347,17 +347,17 @@ def check_script(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None):
     shutil.rmtree(folder, ignore_errors=True)
     row = {'part': label(path, tops), 'file': path, 'release': '?', 'result': 'ERROR', 'differences': [], 'blocked': [],
            'features': {}, 'losses': 0, 'loss_items': [], 'loss_codes': {}}
-    run = run_limited([inventor2sc.tool(), path, '-o', folder] + (['--cache', cache] if cache else []), timeout)
+    run = run_limited([autodesk2sc.tool(), path, '-o', folder] + (['--cache', cache] if cache else []), timeout)
     if run is None:
         row.update(result='TIMEOUT', differences=['no result after %g s (killed)' % timeout])
         if cache: mark_stuck(folder, cache, timeout)
         return row
     if run[0] == 4:      # an input marked as not finishing in an earlier run
-        row.update(result='TIMEOUT', differences=[inventor2sc._last_line(run[2])[:200]])
+        row.update(result='TIMEOUT', differences=[autodesk2sc._last_line(run[2])[:200]])
         return row
     report_file = os.path.join(folder, name + '.report.json')
     if not os.path.exists(report_file):
-        row['differences'] = [inventor2sc._last_line(run[2], run[1])[:200]]
+        row['differences'] = [autodesk2sc._last_line(run[2], run[1])[:200]]
         return row
     r = json.load(open(report_file, encoding='utf-8'))
     ref = r.get('reference') or {}

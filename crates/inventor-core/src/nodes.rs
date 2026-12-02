@@ -1,4 +1,4 @@
-//! Decoders for the node types of the design segment (docs/FORMAT.md sections 3 to 5).
+//! Decoders for the node types of the design segment (docs/inventor/FORMAT.md sections 3 to 5).
 //!
 //! Each decoder turns the bytes of one node into a [`Record`]. A decoder that runs past the
 //! node's end or meets an unexpected list marker fails; the node then counts as failed.

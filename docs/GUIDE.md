@@ -1,4 +1,4 @@
-# Inventor Import: user guide
+# Autodesk Import: user guide
 
 The details behind the [README](../README.md): what an import gives you, the options, the
 iProperties mapping, importing many files at once, and what is supported.
@@ -30,7 +30,7 @@ Allow it, since without it every import stops. To remove the plugin, use **Prefe
 
 ## Options
 
-To set them, click **Inventor Import** on the toolbar's **Plugins** panel: its dialog shows the
+To set them, click **Autodesk Import** on the toolbar's **Plugins** panel: its dialog shows the
 options before you choose the file.
 
 | Option | What it does |

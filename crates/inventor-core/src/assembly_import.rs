@@ -1,8 +1,8 @@
-//! An assembly as the plugin imports it (docs/MAPPING.md "Assemblies: the plugin"): the files
+//! An assembly as the plugin imports it (docs/inventor/MAPPING.md "Assemblies: the plugin"): the files
 //! found and read within the plugin's reach and limits, the design written by
 //! `assembly_design`, checked in SolidCraft by `assembly_check`, and the loss report within
 //! the limits SolidCraft sets a report. The plugin gives it its host's files and `evaluate`;
-//! `inventor2sc X.iam --as-plugin` gives it the folder on disk and `solidcraft-cli`, so the check
+//! `autodesk2sc X.iam --as-plugin` gives it the folder on disk and `solidcraft-cli`, so the check
 //! measures what the plugin would hand the user.
 
 use serde_json::{json, Value};
@@ -13,7 +13,7 @@ use crate::finder::Folder;
 use crate::model::Loss;
 use crate::status_colors::{self, Status};
 
-/// The title of the plugin's option `content` (`inventor-import/plugin.json`; a test of the
+/// The title of the plugin's option `content` (`autodesk-import/plugin.json`; a test of the
 /// plugin crate keeps the two equal): an assembly's parts follow it, and the report names it.
 pub const CONTENT_OPTION_TITLE: &str = "Feature history";
 

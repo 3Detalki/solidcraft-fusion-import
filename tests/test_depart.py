@@ -1,10 +1,10 @@
 """tools/depart.py: what it prints for a part and how it groups parts (no SolidCraft needed),
-and the feature it finds on the fixtures (`Fixtures` needs the built `inventor2sc` and
+and the feature it finds on the fixtures (`Fixtures` needs the built `autodesk2sc` and
 solidcraft-cli)."""
 import os, shutil, sys, tempfile, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools')); sys.path.insert(0, ROOT)
-import depart, inventor2sc
+import depart, autodesk2sc
 
 
 def measure(volume, area=600.0, bodies=1):
@@ -70,7 +70,7 @@ class Printed(unittest.TestCase):
         self.assertIn('| no departure (exact) | 1 | 1 |', lines)
 
 
-@unittest.skipUnless(shutil.which(inventor2sc.CLI) and os.path.isfile(os.path.join(ROOT, 'target', 'release', 'inventor2sc')), 'needs solidcraft-cli and the built inventor2sc')
+@unittest.skipUnless(shutil.which(autodesk2sc.CLI) and os.path.isfile(os.path.join(ROOT, 'target', 'release', 'autodesk2sc')), 'needs solidcraft-cli and the built autodesk2sc')
 class Fixtures(unittest.TestCase):
     def look(self, name, mode='--depart'):
         with tempfile.TemporaryDirectory() as out:

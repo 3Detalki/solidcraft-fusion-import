@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Survey: what does the reader get for the occurrences of the assemblies under DIR?
 
-    python3 tools/assembly_occ.py DIR [--jobs N] [--json-out FILE] [--inventor2sc PATH] [--no-check]
+    python3 tools/assembly_occ.py DIR [--jobs N] [--json-out FILE] [--autodesk2sc PATH] [--no-check]
 
-Runs `inventor2sc ASSEMBLY.iam --occurrences --check` for every `.iam` under DIR (folders named
+Runs `autodesk2sc ASSEMBLY.iam --occurrences --check` for every `.iam` under DIR (folders named
 `OldVersions` are skipped), with `--root` set to the assembly's set as `assembly_refs.py`
 does. Counts the occurrences of each assembly itself (those of its sub-assemblies are
 counted with their own file): with a document, with a placement, the stored box against the
@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assembly_refs import DEFAULT_INVENTOR2SC, assemblies, group, pct, set_of  # noqa: E402
+from assembly_refs import DEFAULT_AUTODESK2SC, assemblies, group, pct, set_of  # noqa: E402
 
 GROUPS = ("up to 2014", "2015 to 2021", "2022 and later")
 TIMEOUT = 600
@@ -39,8 +39,8 @@ def release_group(year):
     return "2022 and later"
 
 
-def ask(inventor2sc, path, root, check):
-    cmd = [str(inventor2sc), str(path), "--occurrences", "--root", str(root)] + (["--check"] if check else [])
+def ask(autodesk2sc, path, root, check):
+    cmd = [str(autodesk2sc), str(path), "--occurrences", "--root", str(root)] + (["--check"] if check else [])
     try:
         run = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
@@ -86,9 +86,9 @@ def name_kind(o):
     return out
 
 
-def survey_one(inventor2sc, top, path, check):
+def survey_one(autodesk2sc, top, path, check):
     root = set_of(top, path)
-    got = ask(inventor2sc, path, root, check)
+    got = ask(autodesk2sc, path, root, check)
     row = {"path": str(path.relative_to(top)), "set": group(top, root), "counts": collections.Counter()}
     c = row["counts"]
     if "error" in got:
@@ -212,15 +212,15 @@ def main():
     ap.add_argument("dir", type=Path)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--json-out", type=Path)
-    ap.add_argument("--inventor2sc", type=Path, default=DEFAULT_INVENTOR2SC)
+    ap.add_argument("--autodesk2sc", type=Path, default=DEFAULT_AUTODESK2SC)
     ap.add_argument("--no-check", action="store_true", help="leave out the comparison of the boxes")
     args = ap.parse_args()
-    if not args.inventor2sc.exists():
-        sys.exit(f"{args.inventor2sc} not found: cargo build --release -p inventor2sc-cli")
+    if not args.autodesk2sc.exists():
+        sys.exit(f"{args.autodesk2sc} not found: cargo build --release -p autodesk2sc-cli")
     top = args.dir.resolve()
     paths = list(assemblies(top))
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        rows = list(pool.map(lambda p: survey_one(args.inventor2sc, top, p, not args.no_check), paths))
+        rows = list(pool.map(lambda p: survey_one(args.autodesk2sc, top, p, not args.no_check), paths))
     if args.json_out:
         args.json_out.write_text(json.dumps(rows, indent=1))
     print(report(rows))

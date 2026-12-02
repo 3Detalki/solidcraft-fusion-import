@@ -1,12 +1,12 @@
 //! What an import may cost in the plugin, decided from sizes before the work and from
-//! counted work during it (docs/MAPPING.md "When a part is too large for the plugin").
+//! counted work during it (docs/inventor/MAPPING.md "When a part is too large for the plugin").
 //!
 //! SolidCraft stops the plugin when it has used the fuel, the memory or the time its manifest
 //! asks for, and the user then gets no design at all. The plugin cannot read its fuel or a
 //! clock, so it cannot stop in time by itself: it estimates what each piece of the work will
 //! cost from the size of the file and of the solid stored in it, counts the work that does
 //! not follow the size ([`spend`]) and leaves out what does not fit, the least needed first
-//! ([`Level`]). `inventor2sc --as-plugin` decides with the same
+//! ([`Level`]). `autodesk2sc --as-plugin` decides with the same
 //! function, so that the check reports what the plugin would give.
 
 /// Why what a lost feature did to the solid is not known when the proofs are left out
@@ -132,7 +132,7 @@ pub fn over() -> bool {
 /// The reason a body is not read when the work allowed is used up.
 pub const TOO_MUCH_WORK: &str = "too much work for the plugin's limits";
 
-/// The plugin's limits: `runtime.limits` of `inventor-import/plugin.json` (a test of the
+/// The plugin's limits: `runtime.limits` of `autodesk-import/plugin.json` (a test of the
 /// plugin crate keeps the two equal).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Limits {
@@ -457,7 +457,7 @@ pub fn after_solid(
     plan
 }
 
-// --- assemblies (docs/MAPPING.md "Assemblies: the plugin") ---
+// --- assemblies (docs/inventor/MAPPING.md "Assemblies: the plugin") ---
 //
 // Measured on 86 assemblies through the real plugin (2026-11-23, docs/WORKING-NOTES.md
 // "Assemblies in the plugin: what the limits allow"): fuel by bisection, memory by the
@@ -520,7 +520,7 @@ const ASSEMBLY_MEMORY_SLACK: f64 = 4.0 * MIB;
 /// the report): measured at most 2 MiB more than the texts.
 const ASSEMBLY_MEMORY_END: f64 = 4.0 * MIB;
 
-// A part's feature history inside an assembly (docs/MAPPING.md "Assemblies: parts with their
+// A part's feature history inside an assembly (docs/inventor/MAPPING.md "Assemblies: parts with their
 // history"): its file is read once more, converted and checked alone, as a part opened alone
 // is, beside everything the assembly holds by then.
 
@@ -539,7 +539,7 @@ const HISTORY_WORK_SHARE: f64 = 0.1;
 /// Time in SolidCraft a part's check is taken to need before it is asked (ms): the stored
 /// solid and the history each as long as the solid's text tells
 /// (`selfcheck::Budget::time_of_solid`, twice), and for each KB of the file and whatever the
-/// part besides. From corpus parts through `inventor2sc --as-plugin` (2026-11-24), SolidCraft's own
+/// part besides. From corpus parts through `autodesk2sc --as-plugin` (2026-11-24), SolidCraft's own
 /// times beyond the solid's twice: 500 parts on a machine under load 6.7 ms a KB of the file
 /// at the median, 47 for nine in ten, and all together 3400 s against 3814 s by this rule; 120
 /// of them on the idle machine 3.2 and 18, together 348 s against 960 s. One part in a hundred

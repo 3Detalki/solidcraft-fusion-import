@@ -1,4 +1,4 @@
-//! The plugin's joints (docs/MAPPING.md "Assemblies: joints in the plugin"): SolidCraft's
+//! The plugin's joints (docs/inventor/MAPPING.md "Assemblies: joints in the plugin"): SolidCraft's
 //! `evaluate` lets an importer open and measure a design but not make a joint or list its
 //! conflicts, so the joints of an assembly are written as SolidCraft saves them, from the
 //! frames the file gives (the same `joint.create` the command line asks for, turned into the

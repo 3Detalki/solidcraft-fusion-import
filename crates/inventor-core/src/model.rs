@@ -74,7 +74,7 @@ pub struct FeatureNote {
     /// with the stored solid names the feature. `None` when it could not be read.
     pub index: Option<u32>,
     /// For a feature that is not carried over: what the history kept with the stored solid
-    /// says it did to the solids of the part (docs/MAPPING.md "A lost feature that left the
+    /// says it did to the solids of the part (docs/inventor/MAPPING.md "A lost feature that left the
     /// solid as it was").
     pub solid: Option<SolidEffect>,
 }
@@ -677,7 +677,7 @@ pub struct Fillet {
     pub feature: Option<u32>,
 }
 
-/// Another way to ask SolidCraft for a fillet it refuses as the file has it (docs/MAPPING.md
+/// Another way to ask SolidCraft for a fillet it refuses as the file has it (docs/inventor/MAPPING.md
 /// "A fillet SolidCraft refuses, asked for another way"). It is used only where the body
 /// after it was measured equal to the file's body after the fillet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

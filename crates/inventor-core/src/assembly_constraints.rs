@@ -1,4 +1,4 @@
-//! The constraints of an assembly written into its design (docs/MAPPING.md "Assemblies:
+//! The constraints of an assembly written into its design (docs/inventor/MAPPING.md "Assemblies:
 //! constraints"): mate and flush of two planar faces, mate of two axes (a concentric
 //! constraint), insert of two circles, the angle between two faces or edges, the tangent of a
 //! planar and a cylindrical face; and its joints (rigid, rotational, slider, cylindrical, planar,
@@ -777,16 +777,18 @@ fn one(
         let third = &c.sides[2];
         let at = match third.path.is_empty() {
             true => root.placement,
-            false => follow(plan, Some(written), root, &third.path)
-                .map_err(|why| {
-                    left(
-                        NOT_IMPORTED,
-                        format!(
+            false => {
+                follow(plan, Some(written), root, &third.path)
+                    .map_err(|why| {
+                        left(
+                            NOT_IMPORTED,
+                            format!(
                             "the reference vector's occurrence is not placed in the design ({why})"
                         ),
-                    )
-                })?
-                .placement,
+                        )
+                    })?
+                    .placement
+            }
         };
         placed.push(third.geometry.placed(&at));
     }
@@ -963,7 +965,7 @@ fn is_joint_rule(r: &str) -> bool {
 /// The limits of one freedom of a joint as SolidCraft takes them (`[min, max]`, degrees or
 /// mm), where the file's are both in use and the joint stands between them (`now`); else why
 /// they are not carried, with what is told of this joint alone. An angle's limits are moved
-/// by whole turns to where it stands. One end in use (docs/MAPPING.md "One end in use"):
+/// by whole turns to where it stands. One end in use (docs/inventor/MAPPING.md "One end in use"):
 /// SolidCraft has no limit with one end, so it is named with the end and the way it bounds
 /// (on the side of the other stored end).
 fn joint_limits(
@@ -1088,7 +1090,7 @@ fn joint_notes(plan: &Plan, written: &Written, root: &Root, c: &Constraint) -> V
     notes
 }
 
-/// `joint.create` for the joint `c` (docs/MAPPING.md "Assemblies: writing joints"): its two
+/// `joint.create` for the joint `c` (docs/inventor/MAPPING.md "Assemblies: writing joints"): its two
 /// frames given as points with their z and x, SolidCraft's side `a` the file's side 2 and `b`
 /// its side 1, so that SolidCraft measures the gap, the angle and the slide as the file does.
 /// A slider slides along the frames' x in the file and along z in SolidCraft: its frames are
@@ -1506,7 +1508,7 @@ fn counted([constraints, joints]: [usize; 2]) -> String {
 }
 
 /// The item and the totals for the constraints and joints that the files of sub-assemblies
-/// hold (docs/MAPPING.md "Constraints and joints in the files of sub-assemblies"): the totals
+/// hold (docs/inventor/MAPPING.md "Constraints and joints in the files of sub-assemblies"): the totals
 /// of all of them, the item for those that are not written, with why.
 fn nested(
     plan: &Plan,

@@ -1,6 +1,6 @@
 """How often a design is opened for the constraints of sub-assembly files when SolidCraft refuses
-them (docs/MAPPING.md "Constraints and joints in the files of sub-assemblies", the order and the
-limits): the plan of tests/test_assembly_nested.py, `inventor2sc --check-only` against a stand-in for
+them (docs/inventor/MAPPING.md "Constraints and joints in the files of sub-assemblies", the order and the
+limits): the plan of tests/test_assembly_nested.py, `autodesk2sc --check-only` against a stand-in for
 solidcraft-cli (tests/standin_refuses.py) that refuses the first constraint of every opening.
 
 - every feature fast (1 ms): the estimate from the size holds, each constraint is asked again
@@ -13,11 +13,11 @@ solidcraft-cli (tests/standin_refuses.py) that refuses the first constraint of e
   assembly's and refusing the first of a sub-assembly's: the opening's answer for the opened
   assembly's (before the checkpoint) is taken, no opening for them alone; the one opening and
   the opening that proves the joints (here none made: no proof).
-Needs the built `inventor2sc` (seconds; no SolidCraft)."""
+Needs the built `autodesk2sc` (seconds; no SolidCraft)."""
 import copy, json, os, shutil, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE)); sys.path.insert(0, HERE)
-import inventor2sc
+import autodesk2sc
 from test_assembly_nested import PLAN
 
 
@@ -38,7 +38,7 @@ def run(tmp, ms, plan_json=PLAN, refuse='all'):
     plan, out, log = os.path.join(tmp, 'plan.json'), os.path.join(tmp, 'out'), os.path.join(tmp, 'calls.log')
     with open(plan, 'w') as f: json.dump(plan_json, f)
     env = dict(os.environ, PATH=bin_dir + os.pathsep + os.environ['PATH'], STANDIN_LOG=log, STANDIN_MS=str(ms), STANDIN_REFUSE=refuse)
-    ran = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', out, '--check-only'], capture_output=True, text=True, env=env)
+    ran = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', out, '--check-only'], capture_output=True, text=True, env=env)
     assert ran.returncode == 0, ran.stdout + ran.stderr
     with open(log) as f: calls = [json.loads(l) for l in f]
     with open(os.path.join(out, 'plan.report.json')) as f: report = json.load(f)

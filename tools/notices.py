@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes THIRD-PARTY-NOTICES.md: the crates built into what a release carries (the plugin and
-inventor2sc), each with its version, licence and source, read from `cargo metadata` (Cargo.lock).
+autodesk2sc), each with its version, licence and source, read from `cargo metadata` (Cargo.lock).
 
     python3 tools/notices.py            write the file
     python3 tools/notices.py --check    exit 1 when the file is not what would be written
@@ -37,7 +37,7 @@ def crates():
 def text():
     rows = crates()
     out = ['# Third-party notices', '',
-           'The plugin (`inventor-import.zip`) and the command-line importer (`inventor2sc`) are built',
+           'The plugin (`autodesk-import.zip`) and the command-line importer (`autodesk2sc`) are built',
            f'with the {len(rows)} Rust crates below, each under the licence named, whose text is in the',
            "crate's source. Not every crate ends up in every file: the plugin holds fewer than the",
            'command-line importer. This file is written by `tools/notices.py` from `Cargo.lock`.', '',

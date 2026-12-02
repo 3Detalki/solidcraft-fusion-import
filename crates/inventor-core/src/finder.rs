@@ -1,4 +1,4 @@
-//! Finding the files an assembly refers to (docs/MAPPING.md "Assemblies: finding the files").
+//! Finding the files an assembly refers to (docs/inventor/MAPPING.md "Assemblies: finding the files").
 //!
 //! One search, [`find`], over a [`Folder`]: what a folder can answer. Two folders exist: the
 //! project on disk ([`Disk`], for the command line: it may list) and the plugin's reach
@@ -853,7 +853,7 @@ impl<H: HostFiles> Source for HostSource<H> {
     }
 }
 
-/// The project root for an assembly at `file` on disk (docs/MAPPING.md "Assemblies: finding
+/// The project root for an assembly at `file` on disk (docs/inventor/MAPPING.md "Assemblies: finding
 /// the files"): `top` when given (the folder the user names); else the nearest folder at or
 /// above the assembly's that holds a project file (`.ipj`); else the assembly's own folder.
 /// `top` wins over a project file below it: on the corpus a project file's folder leaves out

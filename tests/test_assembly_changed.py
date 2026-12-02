@@ -1,5 +1,5 @@
 """Occurrences that a feature of the assembly changed, placed with the solid the assembly stores
-for them (docs/MAPPING.md "Assemblies: the changed solid placed"), on a plan made by hand from the
+for them (docs/inventor/MAPPING.md "Assemblies: the changed solid placed"), on a plan made by hand from the
 project's own fixture parts (no Inventor assembly made for the project exists). The changed solids
 are made here from the parts' own stored solids by SolidCraft: `bar.ipt` with a pocket of radius
 6 mm and 5 mm deep in its top face, `seitenteil.ipt` with a hole of radius 5 mm through it.
@@ -17,14 +17,14 @@ are made here from the parts' own stored solids by SolidCraft: `bar.ipt` with a 
   the mate does not hold, and it is left out by the rule for constraints SolidCraft finds not to
   hold (never written to conflict).
 
-Both routes (`inventor2sc --plan` and `--as-plugin`) and the assembly check of both. Needs the built
-`inventor2sc` and solidcraft-cli (about a minute)."""
+Both routes (`autodesk2sc --plan` and `--as-plugin`) and the assembly check of both. Needs the built
+`autodesk2sc` and solidcraft-cli (about a minute)."""
 import json, os, subprocess, sys, tempfile, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 sys.path.insert(0, os.path.join(ROOT, 'tests'))
-import inventor2sc
+import autodesk2sc
 import check_assembly
 from test_assembly_joints import BOTTOM, TOP, asked, placed, side
 
@@ -78,7 +78,7 @@ class ChangedOccurrences(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         t = cls.tmp.name
         for part in ('bar', 'seitenteil'):
-            ran = subprocess.run([inventor2sc.tool(), os.path.join(FIX, part + '.ipt'), '-o', os.path.join(t, 'parts'), '--no-run'], capture_output=True, text=True)
+            ran = subprocess.run([autodesk2sc.tool(), os.path.join(FIX, part + '.ipt'), '-o', os.path.join(t, 'parts'), '--no-run'], capture_output=True, text=True)
             assert ran.returncode == 0, ran.stdout + ran.stderr
         cls.pocket, cls.drilled, cls.skimmed = (os.path.join(t, f) for f in ('bar-pocket.step', 'seitenteil-drilled.step', 'bar-skimmed.step'))
         cut(os.path.join(t, 'parts', 'bar.step'), cls.pocket, {'radius': 6, 'height': 10, 'base': POCKET + [10], 'axis': 'Z', 'operation': 'cut', 'targets': ['bar'], 'name': 'pocket'})
@@ -89,7 +89,7 @@ class ChangedOccurrences(unittest.TestCase):
         cls.out = {}
         for route, more in (('cli', []), ('plugin', ['--as-plugin'])):
             out = os.path.join(t, route)
-            ran = subprocess.run([inventor2sc.tool(), cls.plan, '--plan', '-o', out] + more, capture_output=True, text=True)
+            ran = subprocess.run([autodesk2sc.tool(), cls.plan, '--plan', '-o', out] + more, capture_output=True, text=True)
             assert ran.returncode == 0, ran.stdout + ran.stderr
             with open(os.path.join(out, 'plan.report.json')) as f: report = json.load(f)
             with open(os.path.join(out, 'plan.document.json')) as f: doc = json.load(f)

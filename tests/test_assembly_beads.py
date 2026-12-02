@@ -1,4 +1,4 @@
-"""A weldment's weld beads placed as one solid (docs/MAPPING.md "Assemblies: the weld beads
+"""A weldment's weld beads placed as one solid (docs/inventor/MAPPING.md "Assemblies: the weld beads
 placed"), on a plan made by hand from the project's own fixture part `bar.ipt` (no Inventor
 weldment made for the project exists). The bead solid is made here by SolidCraft: two boxes of
 2 × 2 × 300 mm along the seam where `bar:2` stands on `bar:1` (bar's box is 15 mm either side
@@ -18,12 +18,12 @@ importer writes a stored solid (unnamed solids, the product named `Welds`).
   occurrence stands for nothing, is not placed and not a loss, counted as `bead_standins`;
   the check says ASSEMBLY EXACT and counts it apart.
 
-Both routes (`inventor2sc --plan` and `--as-plugin`). Needs the built `inventor2sc` and solidcraft-cli."""
+Both routes (`autodesk2sc --plan` and `--as-plugin`). Needs the built `autodesk2sc` and solidcraft-cli."""
 import json, os, re, subprocess, sys, tempfile, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import inventor2sc
+import autodesk2sc
 import check_assembly
 
 FIX = os.path.join(ROOT, 'tests', 'fixtures')
@@ -83,7 +83,7 @@ class WeldBeads(unittest.TestCase):
         cls.out = {}
         for route, more in (('cli', []), ('plugin', ['--as-plugin'])):
             out = os.path.join(t, route)
-            ran = subprocess.run([inventor2sc.tool(), cls.plan, '--plan', '-o', out] + more, capture_output=True, text=True)
+            ran = subprocess.run([autodesk2sc.tool(), cls.plan, '--plan', '-o', out] + more, capture_output=True, text=True)
             assert ran.returncode == 0, ran.stdout + ran.stderr
             with open(os.path.join(out, 'plan.report.json')) as f: report = json.load(f)
             with open(os.path.join(out, 'plan.document.json')) as f: doc = json.load(f)
@@ -141,7 +141,7 @@ class WeldBeads(unittest.TestCase):
             for k, path in enumerate(self.empty):
                 for more in ([], ['--as-plugin']):
                     out = os.path.join(tmp, 'w%d%s' % (k, more and 'p' or ''))
-                    ran = subprocess.run([inventor2sc.tool(), path, '--plan', '-o', out] + more, capture_output=True, text=True)
+                    ran = subprocess.run([autodesk2sc.tool(), path, '--plan', '-o', out] + more, capture_output=True, text=True)
                     self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
                     with open(os.path.join(out, 'empty%d.report.json' % k)) as f: report = json.load(f)
                     self.assertEqual(report['totals']['left_out'], {})

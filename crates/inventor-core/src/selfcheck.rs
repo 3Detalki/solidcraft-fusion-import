@@ -1,5 +1,5 @@
 //! The check of a design document against the solid stored in the part, as the plugin runs it
-//! in SolidCraft and `inventor2sc --as-plugin` models it (docs/MAPPING.md "Checking a rebuild",
+//! in SolidCraft and `autodesk2sc --as-plugin` models it (docs/inventor/MAPPING.md "Checking a rebuild",
 //! "The plugin's loop"): the document is opened and measured, a feature SolidCraft cannot
 //! build is left out and named, a fillet it refuses is asked another way and kept only when
 //! the body after it is proven equal to the file's, a feature that leaves a body SolidCraft
@@ -7,7 +7,7 @@
 //! undone is said and never costs the user the design.
 //!
 //! Nothing here runs SolidCraft: the caller gives a [`Host`] (the plugin: the `evaluate`
-//! interface; `inventor2sc`: `solidcraft-cli`).
+//! interface; `autodesk2sc`: `solidcraft-cli`).
 
 use serde_json::{json, Value};
 
@@ -46,7 +46,7 @@ pub trait Host {
 /// The most fillets asked of SolidCraft another way in one part.
 pub const MAX_WAYS: usize = 8;
 
-/// How much the helps may cost (docs/MAPPING.md "The budget"). The plugin cannot read its
+/// How much the helps may cost (docs/inventor/MAPPING.md "The budget"). The plugin cannot read its
 /// clock or its fuel, so both are estimated from what the host says and from sizes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Budget {
@@ -61,7 +61,7 @@ pub struct Budget {
 }
 
 impl Budget {
-    /// The plugin's budget, and so `inventor2sc --as-plugin`'s: 30 s for SolidCraft's part (its
+    /// The plugin's budget, and so `autodesk2sc --as-plugin`'s: 30 s for SolidCraft's part (its
     /// time limit of 600 s is there for the two measures every import needs, which take
     /// what they take), 500 000 000 of its 100 000 000 000 fuel for the helps
     /// (`budget::HELPS_FUEL`, counted in `budget::plan`).
@@ -901,7 +901,7 @@ pub fn check(
     finish(checked, written, compared)
 }
 
-/// As [`check`], done as far as `plan` says (docs/MAPPING.md "When a part is too large for
+/// As [`check`], done as far as `plan` says (docs/inventor/MAPPING.md "When a part is too large for
 /// the plugin"): without the helps, or without opening anything at all. Then the exact body
 /// is what the user gets when there is a reference; without one the history as it is
 /// written (there is nothing else to give), and with the stored solid left unread

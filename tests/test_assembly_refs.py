@@ -1,11 +1,11 @@
 """tools/assembly_refs.py: the survey of where assemblies find their files, run against a
-stand-in for `inventor2sc --references` (no Inventor file needed)."""
+stand-in for `autodesk2sc --references` (no Inventor file needed)."""
 import json, os, stat, sys, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 import assembly_refs
 
-# answers by assembly file name and reach, as `inventor2sc --references` prints them (shortened)
+# answers by assembly file name and reach, as `autodesk2sc --references` prints them (shortened)
 STANDIN = r'''#!/usr/bin/env python3
 import json, sys
 path, reach = sys.argv[1], sys.argv[sys.argv.index("--reach") + 1]
@@ -55,7 +55,7 @@ class Survey(unittest.TestCase):
     def test_survey_against_a_stand_in(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            standin = tmp / 'inventor2sc'
+            standin = tmp / 'autodesk2sc'
             standin.write_text(STANDIN)
             standin.chmod(standin.stat().st_mode | stat.S_IEXEC)
             corpus = tmp / 'files'

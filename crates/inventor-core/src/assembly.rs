@@ -1,4 +1,4 @@
-//! The document stream `UFRxDoc` of an assembly (docs/FORMAT.md section 8, "`UFRxDoc`" and
+//! The document stream `UFRxDoc` of an assembly (docs/inventor/FORMAT.md section 8, "`UFRxDoc`" and
 //! "Reading it", "After the list"): the document's own record, the list of the files it
 //! refers to and the blocks that tie each occurrence to one of them.
 

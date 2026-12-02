@@ -1,0 +1,9 @@
+[package]
+name = "autodesk-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "What the importers for the Autodesk systems share"
+
+[dependencies]

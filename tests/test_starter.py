@@ -1,6 +1,6 @@
 """Holds the importer to the best result reached on each starter part (tests/starter.json).
 
-Run: python3 -m unittest discover tests        (needs the built `inventor2sc`, solidcraft-cli and, for
+Run: python3 -m unittest discover tests        (needs the built `autodesk2sc`, solidcraft-cli and, for
 the third-party parts, the corpus files; a part whose file is missing is skipped, since corpus/files
 is not in the repository).
 

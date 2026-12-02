@@ -7,7 +7,7 @@ Copy this, fill in the parts in `<…>`, and give it to one fresh agent. Everyth
 
 Project: this repository (Rust workspace + Python tools; imports
 Autodesk Inventor .ipt parts into SolidCraft with their feature history). Read CLAUDE.md first and
-follow it strictly, then docs/FORMAT.md, docs/MAPPING.md and docs/WORKING-NOTES.md.
+follow it strictly, then docs/inventor/FORMAT.md, docs/inventor/MAPPING.md and docs/WORKING-NOTES.md.
 
 State: `<one or two lines: what is carried over, last full run's numbers>`. The last full run is
 out/check-report.json (list of parts with `result`, `loss_items`, `features`, `stored`, `built`).
@@ -18,9 +18,9 @@ Read it with a script; never rerun the full corpus.
 What is already known (FORMAT.md section). What is out of scope.>`
 
 1. Pick the smallest parts where this is the only feature-level loss; cover releases ≤2018, 2019,
-   2022 and newer if present. The stored solid is the ground truth (`inventor2sc part.ipt --emit step`,
+   2022 and newer if present. The stored solid is the ground truth (`autodesk2sc part.ipt --emit step`,
    and `stored` in the report).
-2. Write the facts into docs/FORMAT.md, the rule into docs/MAPPING.md, then implement. Both
+2. Write the facts into docs/inventor/FORMAT.md, the rule into docs/inventor/MAPPING.md, then implement. Both
    writers (command script and design document) must emit the same thing
    (tests/test_document.py).
 3. What cannot be mapped exactly becomes a named loss; never a silent skip, never a substitute

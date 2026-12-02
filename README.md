@@ -1,12 +1,13 @@
 <p align="center">
-  <img src="docs/img/icon.svg" alt="Inventor Import icon: a blue 3D letter I" width="128">
+  <img src="docs/img/icon.svg" alt="Autodesk Import icon: a blue 3D letter I" width="128">
 </p>
 
-<h1 align="center">Inventor Import for SolidCraft</h1>
+<h1 align="center">Autodesk Import for SolidCraft</h1>
 
 <p align="center">
   A <a href="https://github.com/tangency-labs/solidcraft">SolidCraft</a> plugin that opens Autodesk Inventor parts and assemblies<br>
-  with their editable feature history, verified against the solid each file stores.
+  with their editable feature history, verified against the solid each file stores.<br>
+  Autodesk Fusion designs are the next system; they do not open yet.
 </p>
 
 ## What it does
@@ -20,7 +21,7 @@
 
 ## Install
 
-1. Download `inventor-import.zip` from the [latest release](https://github.com/patrickiel/solidcraft-inventor-import/releases/latest).
+1. Download `autodesk-import.zip` from the [latest release](https://github.com/patrickiel/solidcraft-inventor-import/releases/latest).
 2. In SolidCraft: **Preferences › Plugins › Install plugin…**, choose the zip, allow the
    permission it asks for (it reads the files in the folder of the file you open).
 3. **File › Open** an `.ipt` or `.iam` file.
@@ -41,14 +42,14 @@ Against other Inventor readers: over 3× more parts open with editable history t
 best, and 99.5 % with the exact shape.
 
 <p align="center">
-  <img src="docs/img/compare.svg" alt="Compared with other Inventor readers on all 17,716 parts of the test corpus, checked 28 November 2026. Editable history: Inventor Import 0.1.0 64 %, Dutchman Convert 0.3.0 19 %, cadmpeg 0.6.12 and inventor-kit 0.11.4 none. Exact shape: 99.5 %, 97.2 %, 97.7 %, 23.2 %." width="760">
+  <img src="docs/img/compare.svg" alt="Compared with other Inventor readers on all 17,716 parts of the test corpus, checked 28 November 2026. Editable history: Autodesk Import 0.1.0 64 %, Dutchman Convert 0.3.0 19 %, cadmpeg 0.6.12 and inventor-kit 0.11.4 none. Exact shape: 99.5 %, 97.2 %, 97.7 %, 23.2 %." width="760">
 </p>
 
 ## Roadmap
 
 <!-- roadmap: written by tools/progress.py from docs/roadmap.json -->
 <p align="center">
-  <a href="docs/ROADMAP.md"><img src="docs/img/roadmap.svg" alt="Roadmap: 1 Parts: done; 2 Assemblies: done; 3 Release pipeline: done; 4 Parts: more exact history: 2 of 7 steps; 5 Parts: more features: next; 6 Assemblies: linked parts: later; 7 Drawings: later" width="760"></a>
+  <a href="docs/ROADMAP.md"><img src="docs/img/roadmap.svg" alt="Roadmap: 1 Parts: done; 2 Assemblies: done; 3 Release pipeline: done; 4 Parts: more exact history: 2 of 7 steps; 5 Parts: more features: next; 6 Assemblies: linked parts: later; 7 Drawings: later; 8 Fusion: 1 of 6 steps" width="760"></a>
 </p>
 
 Every milestone with its steps: [detailed roadmap](docs/ROADMAP.md).
@@ -71,7 +72,7 @@ what to fix next.
 
 Inventor's file format is closed and undocumented. This project decodes it from the bytes of
 sample files, with no Inventor installation and no Autodesk code or SDK. Autonomous AI agents
-study the files, write down what they find in a [format description](docs/FORMAT.md), and build
+study the files, write down what they find in a [format description](docs/inventor/FORMAT.md), and build
 the importer from it.
 
 ## More

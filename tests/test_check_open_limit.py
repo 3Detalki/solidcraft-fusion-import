@@ -6,15 +6,15 @@ and without those parts it can fall below the limit and be opened for minutes (4
 273 MB written, 252 MB without its two refused parts, TIMEOUT instead of DIFFERS in 41 s).
 
 The plan of tests/test_assembly_design.py (`REFUSED`: a part whose STEP text SolidCraft does not
-import), checked with two stand-ins: `inventor2sc` runs the built importer and, for its `--no-run`,
+import), checked with two stand-ins: `autodesk2sc` runs the built importer and, for its `--no-run`,
 names the design over the limit in its report as the importer does for one of more than 256 MB;
 `solidcraft-cli` refuses every design for its size as 0.49.1 does and runs the real program for
-the parts' own measures. Needs the built `inventor2sc` and solidcraft-cli (seconds)."""
+the parts' own measures. Needs the built `autodesk2sc` and solidcraft-cli (seconds)."""
 import json, os, shutil, sys, tempfile, unittest, unittest.mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 sys.path.insert(0, os.path.join(ROOT, 'tests'))
-import check_assembly, inventor2sc
+import check_assembly, autodesk2sc
 from test_assembly_design import NO_SOLID, REFUSED
 
 IMPORTER = '''#!%(python)s
@@ -46,11 +46,11 @@ class OverOpenLimit(unittest.TestCase):
     def check(self, over):
         """(the row, the importer's calls) of the plan checked with the design named over the limit
         (`over`) or not."""
-        real_cli = shutil.which(inventor2sc.CLI)
+        real_cli = shutil.which(autodesk2sc.CLI)
         if not real_cli: self.skipTest('solidcraft-cli is not installed')
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = os.path.join(tmp, 'bin'); os.makedirs(bin_dir)
-            for name, text, real in (('inventor2sc', IMPORTER, inventor2sc.tool()), (inventor2sc.CLI, CLI, real_cli)):
+            for name, text, real in (('autodesk2sc', IMPORTER, autodesk2sc.tool()), (autodesk2sc.CLI, CLI, real_cli)):
                 with open(os.path.join(bin_dir, name), 'w') as f: f.write(text % {'python': sys.executable, 'real': real})
                 os.chmod(os.path.join(bin_dir, name), 0o755)
             d = os.path.join(tmp, 'plan'); os.makedirs(d)
@@ -58,7 +58,7 @@ class OverOpenLimit(unittest.TestCase):
             path = os.path.join(d, 'plan.json')
             with open(path, 'w') as f: json.dump(REFUSED, f)
             log = os.path.join(tmp, 'calls.log')
-            env = {'PATH': bin_dir + os.pathsep + os.environ['PATH'], 'INVENTOR2SC': os.path.join(bin_dir, 'inventor2sc'), 'STANDIN_LOG': log, 'STANDIN_OVER': '1' if over else ''}
+            env = {'PATH': bin_dir + os.pathsep + os.environ['PATH'], 'AUTODESK2SC': os.path.join(bin_dir, 'autodesk2sc'), 'STANDIN_LOG': log, 'STANDIN_OVER': '1' if over else ''}
             with unittest.mock.patch.dict(os.environ, env):
                 checker = check_assembly.Checker(jobs=2, timeout=300, cache=os.path.join(tmp, 'cache'))
                 row = check_assembly.check(1, path, [d], os.path.join(tmp, 'out'), checker, plan=True)

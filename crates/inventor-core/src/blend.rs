@@ -1,5 +1,5 @@
 //! Finds the edge a fillet or chamfer worked on from the face it left in the stored solid
-//! (docs/MAPPING.md "Edges", rule "by the face it left").
+//! (docs/inventor/MAPPING.md "Edges", rule "by the face it left").
 //!
 //! The face names the feature and the edge (FORMAT.md "Names on faces"). The edge itself is
 //! gone, but it ran where the two faces beside that face meet when they are carried on: this

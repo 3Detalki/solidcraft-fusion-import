@@ -1,4 +1,4 @@
-//! Checking a rebuild against the solid stored in the file (docs/MAPPING.md "Checking a
+//! Checking a rebuild against the solid stored in the file (docs/inventor/MAPPING.md "Checking a
 //! rebuild"). The reference is the stored solid, written as STEP and measured by SolidCraft
 //! like the rebuild: [`Measure`] and [`differences`]. Only when the stored solid cannot be
 //! carried over is the bounding box of its vertices used ([`bounding_box`], [`compare`]); that
@@ -196,7 +196,7 @@ pub fn unusable(stored: &Measure, solids: usize, faces: usize) -> Vec<String> {
 }
 
 /// How far the stored solid may be from the true part, from what the stored data say
-/// (docs/MAPPING.md "Approximated faces"). All 0 when the stored solid is exact.
+/// (docs/inventor/MAPPING.md "Approximated faces"). All 0 when the stored solid is exact.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Tolerance {
     /// The largest fit tolerance of a face and gap of a tolerant vertex or edge (mm).
@@ -284,7 +284,7 @@ impl Tolerance {
 /// What SolidCraft says when it reads a STEP body whose edges lie off their faces (the
 /// approximate intersection curves of a stored solid), as a warning of the import feature:
 /// "solid #139: 4 edges lie off their faces' surfaces by more than 0.00001 mm: their
-/// tolerances are the gaps they have (up to 1.417e-3 mm)" (0.45.0; docs/MAPPING.md "The gap
+/// tolerances are the gaps they have (up to 1.417e-3 mm)" (0.45.0; docs/inventor/MAPPING.md "The gap
 /// SolidCraft finds").
 pub const EDGE_GAP: &str = "edges lie off their faces' surfaces";
 
@@ -339,7 +339,7 @@ impl Limits {
     }
 
     /// The limits widened for a stored solid that may be off the true part
-    /// (docs/MAPPING.md "Approximated faces"). The volume between the stored and the true faces
+    /// (docs/inventor/MAPPING.md "Approximated faces"). The volume between the stored and the true faces
     /// is at most S = min(t·A, approximated + gap·A) (t the largest tolerance, A the area of
     /// the body); for a uniform offset of a convex body the relative change of area stays
     /// below that of the volume (ball 2/3, cylinder 1/2, slab 0), so area gets the same
@@ -381,7 +381,7 @@ impl Limits {
     /// stored body's edges and their faces ([`reported_gap`]): its faces are exact surfaces
     /// trimmed by edges up to `gap` off them, so what SolidCraft measures of their area is off,
     /// the material they bound is not (the parts that show it have volume, bounding box and
-    /// centre of mass equal, docs/MAPPING.md "The gap SolidCraft finds"). The area gets the
+    /// centre of mass equal, docs/inventor/MAPPING.md "The gap SolidCraft finds"). The area gets the
     /// relative limit the reader's gaps give it in [`Limits::widened`], gap·A/V; volume, box
     /// and centre of mass stay as they are.
     pub fn with_edge_gap(self, want: &Measure, gap: f64) -> Limits {
@@ -532,8 +532,8 @@ pub enum Checked {
     Failed,
 }
 
-/// The design the importer hands the user, and why (docs/MAPPING.md "What the user gets").
-/// The plugin decides with [`given`]; `inventor2sc --as-plugin` reports the same for the check.
+/// The design the importer hands the user, and why (docs/inventor/MAPPING.md "What the user gets").
+/// The plugin decides with [`given`]; `autodesk2sc --as-plugin` reports the same for the check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Given {
     /// The history: it equals the stored solid and no feature that counts was lost

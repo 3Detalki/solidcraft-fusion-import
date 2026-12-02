@@ -1,6 +1,6 @@
 //! Faces on a cylinder or cone whose boundary reaches round the axis more than one turn
 //! (thread roots and crests, the walls of a coil), cut into pieces of at most half a turn for
-//! the STEP writer, as SolidCraft's own STEP export writes them (docs/MAPPING.md "Winding
+//! the STEP writer, as SolidCraft's own STEP export writes them (docs/inventor/MAPPING.md "Winding
 //! faces in half turns"). The pieces lie on the same surface, the stored edges are cut where
 //! the pieces meet (new vertices on the same curves), and straight seam edges run along the
 //! surface's rulings between the pieces.
@@ -487,7 +487,7 @@ struct FacePlan {
     first: f64,
 }
 
-/// The faces to cut and how (docs/MAPPING.md "Winding faces in half turns"). Edges in `keep`
+/// The faces to cut and how (docs/inventor/MAPPING.md "Winding faces in half turns"). Edges in `keep`
 /// are written otherwise and are not cut; a face that would need it stays whole.
 pub fn plan(solid: &Solid, keep: &HashSet<usize>) -> Plan {
     let mut plans = Vec::new();

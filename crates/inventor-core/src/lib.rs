@@ -45,6 +45,9 @@ use std::cell::OnceCell;
 
 use serde_json::{json, Value};
 
+/// The system this crate reads.
+pub const SYSTEM: autodesk_core::System = autodesk_core::System::Inventor;
+
 pub const DESIGN_SEGMENT: &str = "PmDCSegment";
 pub const SOLID_SEGMENT: &str = "PmBRepSegment";
 /// Why a part has no stored solid when its solid segment is larger than the memory allows
@@ -76,7 +79,7 @@ pub fn import(data: &[u8], year: Option<u32>) -> Result<model::Part, Error> {
 
 /// As [`import`], after SolidCraft refused to project the body edges at `avoid` (sketch name,
 /// the point given for the edge) when an earlier result was rebuilt: those projections are
-/// made another way (docs/MAPPING.md "What SolidCraft refuses").
+/// made another way (docs/inventor/MAPPING.md "What SolidCraft refuses").
 pub fn import_avoiding(
     data: &[u8],
     year: Option<u32>,
@@ -87,7 +90,7 @@ pub fn import_avoiding(
 
 /// As [`import_avoiding`], with the fillets named in `fillets` (by the name of their command)
 /// asked of SolidCraft another way, after it refused them as the file has them
-/// (docs/MAPPING.md "A fillet SolidCraft refuses, asked for another way").
+/// (docs/inventor/MAPPING.md "A fillet SolidCraft refuses, asked for another way").
 pub fn import_with(
     data: &[u8],
     year: Option<u32>,

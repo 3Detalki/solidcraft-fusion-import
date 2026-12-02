@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WINDOWS = os.name == "nt"
 SCRIPT = os.path.join(ROOT, "batch", "batch-import.cmd" if WINDOWS else "batch-import.sh")
 STANDIN = os.path.join(ROOT, "tests", "batch_standin.py")
-ZIP = os.path.join(ROOT, "out", "inventor-import.zip")
+ZIP = os.path.join(ROOT, "out", "autodesk-import.zip")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 
 
@@ -105,7 +105,7 @@ class Standin(unittest.TestCase):
                          "feature history, kept on request of bär & co exact.ipt\n")
         self.assertIn("6 of 6 parts: 2 with history, 2 as exact solid (2 with a history file), "
                       "1 with history not checked, 1 failed, 0 skipped", said)
-        self.assertIn("FAILED: Inventor Import could not open broken.ipt", said)
+        self.assertIn("FAILED: Autodesk Import could not open broken.ipt", said)
         report = json.loads(self.read("import-reports", "exact bracket.json"))
         self.assertEqual(report[0]["loss_report"]["details"]["design"], "exact body")
         page = self.read("import-summary.html")
@@ -157,7 +157,7 @@ class Standin(unittest.TestCase):
         self.part("b.ipt")
         code, said = batch(self.cli, self.parts, STANDIN_NO_PLUGIN="1")
         self.assertEqual(code, 2, said)
-        self.assertIn("The Inventor Import plugin is not installed", said)
+        self.assertIn("The Autodesk Import plugin is not installed", said)
         self.assertIn("0 of 2 parts", said)
         self.assertNotIn("[2/2]", said)
 
@@ -185,7 +185,7 @@ class Standin(unittest.TestCase):
 
 
 @unittest.skipUnless(not WINDOWS and os.path.exists(ZIP) and shutil.which("solidcraft-cli"),
-                     "needs solidcraft-cli and out/inventor-import.zip (tools/package-plugin.sh)")
+                     "needs solidcraft-cli and out/autodesk-import.zip (tools/package-plugin.sh)")
 class RealRun(unittest.TestCase):
     def test_fixture_parts(self):
         tmp = tempfile.mkdtemp(prefix="batch-real-")
@@ -203,7 +203,7 @@ class RealRun(unittest.TestCase):
         os.makedirs(parts)
         for name in ("verbinder.ipt", "bar.ipt"):
             shutil.copy(os.path.join(FIXTURES, name), parts)
-        # the user's mapping, read beside each part (docs/MAPPING.md "The user's mapping")
+        # the user's mapping, read beside each part (docs/inventor/MAPPING.md "The user's mapping")
         with open(os.path.join(parts, "inventor-import.json"), "w", encoding="utf-8") as f:
             json.dump({"format": "inventor-import-mapping/1", "iproperties": {"part_number": "Designer"}}, f)
         code, said = batch(cli, parts)

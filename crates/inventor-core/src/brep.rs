@@ -1,4 +1,4 @@
-//! Reads the solid stored in the file (docs/FORMAT.md section 6) into a neutral model in mm.
+//! Reads the solid stored in the file (docs/inventor/FORMAT.md section 6) into a neutral model in mm.
 //!
 //! The reader approximates nothing: a part with anything it cannot carry over as stored is
 //! [`Blocked`], with every reason named after the record that was in the way. A spline surface
@@ -663,7 +663,7 @@ enum Tag {
 /// How far beyond its apex a face on an elliptical cone may reach, as the scale of the
 /// cross-section there against the one at the surface's centre ([`Surface::scale`]): further
 /// is the other half of the double cone, which the net written for it does not hold
-/// (docs/MAPPING.md, `cone-surface (elliptical cone: a face beyond its apex)`).
+/// (docs/inventor/MAPPING.md, `cone-surface (elliptical cone: a face beyond its apex)`).
 pub const BEYOND_APEX: f64 = -1e-9;
 
 /// The final bodies of a part. Lengths are mm.
@@ -694,7 +694,7 @@ pub struct Solid {
     /// end from its vertex or run from its faces. 0 when the model has none.
     pub gap: f64,
     /// The largest distance (mm) found between an edge and the surface of a face it bounds
-    /// (docs/MAPPING.md "The uncertainty written"): the stored intersection curves are
+    /// (docs/inventor/MAPPING.md "The uncertainty written"): the stored intersection curves are
     /// approximations. Measured at the edge's ends and, on a surface given by numbers, at 31
     /// points evenly between them and three in each knot span of a spline edge; on a spline
     /// surface at the seven points the reader checks anyway. 0 for a model whose edges all
@@ -708,7 +708,7 @@ pub struct Solid {
     /// [`BAND_SAMPLES`] pieces), as between the two circles of a thin ring on a cylinder. A
     /// touch at one point (a circle tangent to a line) is not a band. 0 when no two such edges
     /// come within the uncertainty the STEP writer may give (at most [`BAND_REACH`]; nothing
-    /// is measured for a solid whose edges lie on their faces; docs/MAPPING.md "The
+    /// is measured for a solid whose edges lie on their faces; docs/inventor/MAPPING.md "The
     /// uncertainty written").
     pub band: f64,
 }
@@ -760,7 +760,7 @@ impl Solid {
     /// that hang together through edges they share. A solid whose pieces touch only along an
     /// edge written once per piece or at a vertex, or not at all, is one solid here and in
     /// its STEP, and more than one piece; SolidCraft's rebuild makes a body of each
-    /// (docs/MAPPING.md "One body in several pieces").
+    /// (docs/inventor/MAPPING.md "One body in several pieces").
     pub fn pieces(&self) -> usize {
         let mut count = 0;
         for shell in &self.solids {
@@ -2315,7 +2315,7 @@ impl<'a> Reader<'a> {
 
     /// For coedge `at` (read as `c`) on an edge where the body touches itself, so that four
     /// faces meet there: which of the two edges written for it this use belongs to, named
-    /// by a coedge number (docs/FORMAT.md "Edges where the body touches itself"). The
+    /// by a coedge number (docs/inventor/FORMAT.md "Edges where the body touches itself"). The
     /// partners form a ring of four that goes round the edge with alternating senses; the
     /// material lies between a reversed coedge and its partner, a gap between a forward
     /// one and its partner. The two faces of a piece of material share an edge, unless one
@@ -2465,7 +2465,7 @@ impl<'a> Reader<'a> {
         if let Some(index) = surface {
             let surface = &self.out.surfaces[index];
             let mut off: f64 = 0.0;
-            // an elliptical cone is written as a net on one side of its apex (docs/MAPPING.md):
+            // an elliptical cone is written as a net on one side of its apex (docs/inventor/MAPPING.md):
             // the smallest scale of its cross-section the face reaches
             let apex = match *surface {
                 Surface::Cone {
@@ -2565,7 +2565,7 @@ impl<'a> Reader<'a> {
             }
         }
         // a whole ring or ball is written as a face without bounds; SolidCraft refuses that
-        // on any other surface (docs/MAPPING.md, `face without edge loop`)
+        // on any other surface (docs/inventor/MAPPING.md, `face without edge loop`)
         let edged = loops.iter().any(|l| matches!(l, Loop::Edges(_)));
         let whole = surface.is_some_and(|s| match self.out.surfaces[s] {
             Surface::Sphere { .. } => true,
@@ -3025,7 +3025,7 @@ fn body_id(data: &[u8], record: &Record) -> Option<i32> {
 }
 
 /// The curve with the number `id` of its own in a store of sketch curves: a node of the type
-/// [`SOLID_NODE`] in the segment of the features (docs/FORMAT.md "Ellipses and splines").
+/// [`SOLID_NODE`] in the segment of the features (docs/inventor/FORMAT.md "Ellipses and splines").
 /// Lengths in mm, in the frame the store keeps it in.
 pub fn stored_curve(parsed: &Parsed, node: &[u8], id: i32) -> Result<Curve, Blocked> {
     let stream = parsed.stream(node);
@@ -3084,7 +3084,7 @@ pub fn read_in(parsed: &Parsed, node: &[u8], solid_ids: &[i32]) -> Result<Solid,
 }
 
 /// The body with the identifier `id` as it was when it came into the part, before later
-/// features changed it (docs/FORMAT.md "The history behind the model"): the records are put
+/// features changed it (docs/inventor/FORMAT.md "The history behind the model"): the records are put
 /// back to what they were at the end of the history step that made the body.
 pub fn read_as_made(node: &[u8], id: i32) -> Result<Solid, Blocked> {
     read_as_made_in(&Parsed::of(node)?, node, id)
@@ -3167,7 +3167,7 @@ fn shelled_by(stream: &Stream<'_>, record: &Record) -> Option<u32> {
 
 /// The bodies as they were just before the shell feature with the `index` `feature` hollowed
 /// one of them: before the oldest step of the history in which a face got that shell's name
-/// (docs/FORMAT.md "Shell" and "The history behind the model"). One [`Solid`] for each body
+/// (docs/inventor/FORMAT.md "Shell" and "The history behind the model"). One [`Solid`] for each body
 /// that can be carried over; bodies that cannot (surfaces, faces the reader stops at) are
 /// left out.
 pub fn read_before_shell(
@@ -3245,7 +3245,7 @@ pub fn read_before_shell(
 
 /// The solid bodies as they were just before and just after the step of the feature with
 /// the `index` `feature`: the oldest step of the history in which a face got a name with
-/// that feature as its only maker (docs/FORMAT.md "The history behind the model" and "What
+/// that feature as its only maker (docs/inventor/FORMAT.md "The history behind the model" and "What
 /// an extrude's step shows"). Bodies that cannot be carried over (surfaces, faces the reader
 /// stops at) are left out, with the reasons; `before` is empty for the first feature.
 pub struct Around {
@@ -3331,7 +3331,7 @@ pub fn read_around(parsed: &Parsed, node: &[u8], feature: u32) -> Result<Around,
 /// `index` `feature`, each read on its own, and why bodies of that moment are missing. The
 /// step is the one [`read_around`] takes; a feature that made no face alone (a pattern or a
 /// mirror of features: the faces of its copies name it before the feature they copy) has
-/// the oldest step in which a name lists it among its makers (docs/FORMAT.md "The history
+/// the oldest step in which a name lists it among its makers (docs/inventor/FORMAT.md "The history
 /// behind the model": a feature is named as a maker for the first time in its own step).
 /// A body that is still in the model at the end and is no solid of the part there (its
 /// identifier is not in `solid_ids`: a surface, a construction body) is not one of the
@@ -3417,7 +3417,7 @@ pub fn read_after(
 }
 
 /// An edge that a fillet or chamfer was given, as it was in the model just before the
-/// feature's step (docs/FORMAT.md "Edges that a feature refers to").
+/// feature's step (docs/inventor/FORMAT.md "Edges that a feature refers to").
 #[derive(Debug, Clone, PartialEq)]
 pub struct GivenEdge {
     /// The `index` of the edge id of the design segment that stands for the edge.
@@ -3540,7 +3540,7 @@ fn named_by(stream: &Stream<'_>, record: &Record) -> Option<u32> {
 }
 
 /// An edge that carries an edge id of the design segment, as it was in one state of the
-/// model (docs/FORMAT.md "Edges that a sketch projects").
+/// model (docs/inventor/FORMAT.md "Edges that a sketch projects").
 #[derive(Debug, Clone, PartialEq)]
 pub struct IdEdge {
     /// The `index` of the edge id of the design segment that stands for the edge.
@@ -3559,7 +3559,7 @@ pub struct IdEdge {
 
 /// The edges that carry an edge id of the design segment in the model as it was just before
 /// the fillet or chamfer with the `index` `feature` worked on it: before the oldest step of
-/// the history in which a face got a name of that feature (docs/FORMAT.md "Edges that a
+/// the history in which a face got a name of that feature (docs/inventor/FORMAT.md "Edges that a
 /// feature refers to" and "The history behind the model"). Edges of every feature's ids are
 /// given; the caller knows which ids are the feature's.
 pub fn read_given_edges(node: &[u8], feature: u32) -> Result<Vec<GivenEdge>, Blocked> {
@@ -3587,7 +3587,7 @@ pub fn read_given_edges_in(
 /// The edges that carry an edge id of the design segment in the model as it was just before
 /// the feature with the `index` `feature` changed the body: before the oldest step of the
 /// history in which a face got a name with that feature as its only maker. Without a feature:
-/// in the model as it is at the end (docs/FORMAT.md "Edges that a sketch projects").
+/// in the model as it is at the end (docs/inventor/FORMAT.md "Edges that a sketch projects").
 pub fn read_edges_before(node: &[u8], feature: Option<u32>) -> Result<Vec<IdEdge>, Blocked> {
     read_edges_before_in(&Parsed::of(node)?, node, feature)
 }
@@ -3990,7 +3990,7 @@ const CHANGED_SHAPE: &str =
 
 /// What the features marked as `wanted` did to the solids of the part (the bodies whose
 /// identifier is in `solid_ids`, as they are at the end), as far as the history kept with
-/// the stored solid proves it (docs/FORMAT.md "The history behind the model", docs/MAPPING.md
+/// the stored solid proves it (docs/inventor/FORMAT.md "The history behind the model", docs/inventor/MAPPING.md
 /// "A lost feature that left the solid as it was"). `features` are all features of the part
 /// in the order of its history; the result has an entry for each wanted one.
 ///

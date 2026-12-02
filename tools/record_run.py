@@ -62,7 +62,7 @@ Runs 1 to 6 used 4979 parts; from run 7 on, 2231 parts from public GitHub projec
 
 Assemblies (`.iam`) are counted on their own, never added to the parts. An assembly has no
 stored solid of its own: each placed body is compared with its part's stored solid moved by the
-composed placement (docs/MAPPING.md "Checking an assembly").
+composed placement (docs/inventor/MAPPING.md "Checking an assembly").
 
 - **Exact**: every occurrence of the file is placed and every body is where its part and
   placement put it.

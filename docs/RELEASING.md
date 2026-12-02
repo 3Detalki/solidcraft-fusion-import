@@ -12,7 +12,7 @@ in that session, before other work.
 ## The round
 
 1. **Move to the new version.** Read SolidCraft's release notes and `solidcraft-cli plugin check
-   out/inventor-import.zip`; note what changed for this project in `docs/WORKING-NOTES.md`
+   out/autodesk-import.zip`; note what changed for this project in `docs/WORKING-NOTES.md`
    ("SolidCraft X against Y", as for 0.49.1); move the design document format, the WIT and the
    capabilities when they changed, with no code kept for the old version; update the line
    "Only the newest SolidCraft release is supported (X since DATE: ...)" in `CLAUDE.md`
@@ -29,10 +29,10 @@ in that session, before other work.
    assemblies exact fell against the last verified version (`--accept-drop "why"` puts the reason
    in the notes). Then it sets the next version (the first release keeps 0.1.0; a new SolidCraft
    version takes the next minor, another release on the same one the next patch) in
-   `inventor-import/plugin.json` and `Cargo.toml`, runs the fast tests, builds the zip and `inventor2sc`,
+   `autodesk-import/plugin.json` and `Cargo.toml`, runs the fast tests, builds the zip and `autodesk2sc`,
    runs `plugin check`, installs the zip headless in a plugins folder of its own and imports
    `verbinder.ipt` and `seitenteil.ipt` through the plugin, through `batch/batch-import.sh` and
-   through `inventor2sc`, each to its hand-calculated volume. It writes `docs/releases/vX.md` (the
+   through `autodesk2sc`, each to its hand-calculated volume. It writes `docs/releases/vX.md` (the
    notes) and the entry in `docs/releases.json`, and commits them (`release(plugin): X, verified
    for SolidCraft Y`).
 5. **Publish**: `python3 tools/release.py publish`. The agent decides itself that the round is
@@ -40,7 +40,7 @@ in that session, before other work.
    repository is public); `verify` passing is the bar. Held while the repository is private or the
    workflow is off (it says so and changes nothing). Otherwise it tags `vX` on the commit of step 4,
    pushes main and the tag, and the workflow's job `release` builds the zip, the batch scripts, the
-   mapping page and `inventor2sc` for Linux, Windows and macOS, checks that the tag matches the
+   mapping page and `autodesk2sc` for Linux, Windows and macOS, checks that the tag matches the
    manifest, and makes the GitHub release with the notes. Watch it with `gh run watch`.
 6. **SolidCraft Workshop**: the plugin is listed on https://workshop.solidcraft.io from
    `solidcraft-workshop.json` at the repository's root (rules:

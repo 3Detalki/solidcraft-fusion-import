@@ -27,7 +27,7 @@ is built so that a new release costs a few lines and can never silently produce 
    meets a list marker of the wrong kind, fails that node only; the report counts failed nodes and
    names their types. Layout drift shows up as a count, not as garbage coordinates.
 5. **The file carries its own answer.** Inventor stores the last computed solid in the
-   `PmBRepSegment`. After rebuilding in SolidCraft the result is compared with it (`oracle.rs`, docs/MAPPING.md "Checking a rebuild").
+   `PmBRepSegment`. After rebuilding in SolidCraft the result is compared with it (`oracle.rs`, docs/inventor/MAPPING.md "Checking a rebuild").
    A rebuild that does not match is reported as such, whatever the cause.
 6. **Verified is a claim with evidence.** `layouts::CONFIRMED` lists only releases for which corpus
    files rebuild and match. Other releases are decoded with the nearest known layout and the report

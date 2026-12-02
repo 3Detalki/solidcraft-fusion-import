@@ -1,4 +1,4 @@
-//! The occurrences of one assembly (docs/FORMAT.md section 8, "Occurrences"; docs/MAPPING.md
+//! The occurrences of one assembly (docs/inventor/FORMAT.md section 8, "Occurrences"; docs/inventor/MAPPING.md
 //! "Assemblies: occurrences and placement"): for each placed instance its name, the document
 //! it places, where it stands and its flags, as a flat list. Sub-assemblies are files with
 //! lists of their own; [`Placement::then`] composes through them.
@@ -240,7 +240,7 @@ fn after_list(b: &[u8], at: usize) -> Option<usize> {
 }
 
 /// The first three rows of a 4 × 4 matrix written as two masks and the cells they leave open
-/// (docs/FORMAT.md "`232792bc` placement"): u16 `ones`, u16 `zeros` at `at`, then one f64 per
+/// (docs/inventor/FORMAT.md "`232792bc` placement"): u16 `ones`, u16 `zeros` at `at`, then one f64 per
 /// cell in neither. Also where the bytes after it start.
 pub fn masked_matrix(b: &[u8], at: usize) -> Option<([f64; 12], usize)> {
     let (ones, zeros) = (u16_at(b, at)?, u16_at(b, at + 2)?);

@@ -1,4 +1,4 @@
-"""Angle and tangent constraints written into an assembly's design (docs/MAPPING.md "Assemblies:
+"""Angle and tangent constraints written into an assembly's design (docs/inventor/MAPPING.md "Assemblies:
 writing constraints"), from a plan made by hand with the fixture part `bar.ipt` (no Inventor
 assembly made for the project exists): a directed angle on two faces and on two hole axes, an
 undirected one with a turned side (the other sense), a directed one with a negative value; a
@@ -6,11 +6,11 @@ tangent of a planar face and a hole's wall outside, inside and with a gap; one a
 hold where the parts stand (left out) and one tangent whose round side is picked on a countersink's
 cone, which SolidCraft refuses (it takes cylindrical faces only). The design must hold the seven
 as SolidCraft's joints with no conflict, and every occurrence must stand where the plan puts it.
-Needs the built `inventor2sc` and solidcraft-cli (seconds)."""
+Needs the built `autodesk2sc` and solidcraft-cli (seconds)."""
 import json, math, os, subprocess, sys, tempfile, unittest, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import inventor2sc
+import autodesk2sc
 
 FIX = os.path.join(ROOT, 'tests', 'fixtures')
 # bar.ipt: a plate between z -15 and 15; a hole of radius 7.5 at (250, 96.98) from z -10 to 10,
@@ -82,7 +82,7 @@ class AngleAndTangent(unittest.TestCase):
         plan = os.path.join(cls.tmp.name, 'plan.json')
         with open(plan, 'w') as f: json.dump(PLAN, f)
         cls.out = os.path.join(cls.tmp.name, 'out')
-        cls.ran = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', cls.out], capture_output=True, text=True)
+        cls.ran = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', cls.out], capture_output=True, text=True)
         with open(os.path.join(cls.out, 'plan.report.json')) as f: cls.report = json.load(f)
         with open(os.path.join(cls.out, 'plan.document.json')) as f: cls.doc = json.load(f)
 

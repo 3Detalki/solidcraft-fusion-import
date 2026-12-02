@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "id": "inventor-import",
-  "name": "Inventor Import",
+  "id": "autodesk-import",
+  "name": "Autodesk Import",
   "kind": "plugin",
   "version": "0.2.4",
   "licence": "Apache-2.0",
@@ -12,7 +12,7 @@
   "tags": ["inventor", "import", "ipt", "iam", "assemblies", "feature-history"],
   "permissions": ["input_folder"],
   "files": [
-    { "asset": "inventor-import.zip", "role": "package" },
+    { "asset": "autodesk-import.zip", "role": "package" },
     { "path": "docs/img/social-preview.png", "role": "image" }
   ]
 }

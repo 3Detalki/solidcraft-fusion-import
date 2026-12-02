@@ -1,6 +1,6 @@
 # Third-party notices
 
-The plugin (`inventor-import.zip`) and the command-line importer (`inventor2sc`) are built
+The plugin (`autodesk-import.zip`) and the command-line importer (`autodesk2sc`) are built
 with the 87 Rust crates below, each under the licence named, whose text is in the
 crate's source. Not every crate ends up in every file: the plugin holds fewer than the
 command-line importer. This file is written by `tools/notices.py` from `Cargo.lock`.

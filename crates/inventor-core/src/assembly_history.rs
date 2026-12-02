@@ -1,4 +1,4 @@
-//! The feature histories of an assembly's parts (docs/MAPPING.md "Assemblies: parts with their
+//! The feature histories of an assembly's parts (docs/inventor/MAPPING.md "Assemblies: parts with their
 //! history"). Once every part's stored solid is read (`assembly_design::read`), each placed
 //! part is read once more, the smallest file first: its history is converted and checked
 //! alone against its stored solid by `selfcheck`, as for a part opened alone, and kept when

@@ -28,7 +28,7 @@ FILES = os.path.join(ROOT, 'corpus', 'files')
 def download(url, path):
     """Stream `url` into `path`; its sha256."""
     h = hashlib.sha256()
-    req = urllib.request.Request(url, headers={'User-Agent': 'inventor2sc-corpus'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'autodesk2sc-corpus'})
     with urllib.request.urlopen(req) as r, open(path, 'wb') as f:
         while chunk := r.read(1 << 20): f.write(chunk); h.update(chunk)
     return h.hexdigest()
@@ -108,7 +108,7 @@ def fetch(names=()):
 
 
 def get_url(url, headers={}):
-    req = urllib.request.Request(url, headers={'User-Agent': 'inventor2sc-corpus', **headers})
+    req = urllib.request.Request(url, headers={'User-Agent': 'autodesk2sc-corpus', **headers})
     with urllib.request.urlopen(req, timeout=120) as resp: return resp.read()
 
 

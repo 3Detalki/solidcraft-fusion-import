@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The check of an assembly's design (docs/MAPPING.md "Assemblies: the design", "Checking an
+"""The check of an assembly's design (docs/inventor/MAPPING.md "Assemblies: the design", "Checking an
 assembly"), used by tools/check.py for every .iam it is given.
 
-For each assembly `inventor2sc X.iam -o DIR --root SET --no-run` writes the design, a STEP file per
+For each assembly `autodesk2sc X.iam -o DIR --root SET --no-run` writes the design, a STEP file per
 part placed and the report, whose `instances` name every body placement with its composed
 placement. When SolidCraft does not open that design, it is written once more with
 `--check-only`: the importer opens it, leaves out the parts whose solids SolidCraft does not
@@ -33,7 +33,7 @@ What is not imported yet (constraints, assembly features, the parts' history) is
 the report, not a verdict.
 
 With `plugin` (tools/check.py --plugin) each assembly is also imported as the plugin does it
-(`inventor2sc X.iam --as-plugin`: only the files below the assembly's folder, within the plugin's
+(`autodesk2sc X.iam --as-plugin`: only the files below the assembly's folder, within the plugin's
 limits, checked by the plugin's own code) and that design is checked the same way: the row's
 `plugin` holds what the plugin would give (the same verdicts, the occurrences left out by
 reason). It changes no verdict of the first route. The parts are their stored solids there
@@ -48,7 +48,7 @@ import collections, hashlib, json, math, os, shutil, signal, subprocess, sys, th
 from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE)); sys.path.insert(0, HERE)
-import inventor2sc
+import autodesk2sc
 import assembly_refs
 
 VERDICTS = ['ASSEMBLY EXACT', 'ASSEMBLY INCOMPLETE', 'ASSEMBLY DIFFERS', 'NO REFERENCE', 'TIMEOUT', 'ERROR']
@@ -218,7 +218,7 @@ class Checker:
 
     def mark_running(self, folder):
         """After the importer was killed in `folder`: when solidcraft-cli had run on one input for
-        most of the limit, mark that input (named in the `running` file `inventor2sc` leaves), as
+        most of the limit, mark that input (named in the `running` file `autodesk2sc` leaves), as
         tools/check.py's mark_stuck does for a part; the importer ends with exit status 4 on it."""
         try:
             running = os.path.join(folder, 'running')
@@ -263,13 +263,13 @@ class Checker:
             return event[1]
         try:
             out = step + '.measure.json'
-            ran, seconds = self.run([inventor2sc.CLI, 'eval', step, '--json-out', out], clock, self.timeout, 'measure')
+            ran, seconds = self.run([autodesk2sc.CLI, 'eval', step, '--json-out', out], clock, self.timeout, 'measure')
             if ran is None:
                 self._mark(key, seconds)
                 raise OutOfTime('the part %s was not measured within the time left (killed after %.0f s)' % (os.path.basename(step), seconds))
             try: bodies = load(out)['bodies']
             except (OSError, ValueError, KeyError):      # the answer is kept: without the folder it was asked in
-                got = {'error': inventor2sc._last_line(ran[2], ran[1]).replace(step, os.path.basename(step)).replace('error: ', '', 1)[:200] or 'not measured'}
+                got = {'error': autodesk2sc._last_line(ran[2], ran[1]).replace(step, os.path.basename(step)).replace('error: ', '', 1)[:200] or 'not measured'}
             else:
                 got = {'bodies': [slim(b) for b in bodies], 'seconds': round(seconds, 2)}
                 bad = [b for b in got['bodies'] if b.get('volume') is None]
@@ -289,7 +289,7 @@ class Checker:
     def design(self, script, document, clock, folder, shared=None):
         """The replies of `script` run on the design (one per command), or {'error'}; raises OutOfTime.
         `shared`: the file of the importer's replies to the same commands in its own opening of the
-        design (`inventor2sc --check-also`), taken when it holds them for exactly this document, these
+        design (`autodesk2sc --check-also`), taken when it holds them for exactly this document, these
         commands and this SolidCraft build (`shared_replies`)."""
         sfile, out = os.path.join(folder, 'check.script.json'), os.path.join(folder, 'check.measure.json')
         with open(sfile, 'w', encoding='utf-8') as f: json.dump(script, f)
@@ -312,7 +312,7 @@ class Checker:
                 if 'error' not in got: self._put(key, got)
                 return got
         if self._stuck(key): raise OutOfTime('the design did not finish measuring in an earlier run (not tried again)')
-        ran, seconds = self.run([inventor2sc.CLI, 'run', sfile, '--in', document, '--results', '--json-out', out, '--quiet'], clock, kind='open')
+        ran, seconds = self.run([autodesk2sc.CLI, 'run', sfile, '--in', document, '--results', '--json-out', out, '--quiet'], clock, kind='open')
         if ran is None:
             self._mark(key, seconds)
             raise OutOfTime('the design was not opened and measured within the time left (killed)')
@@ -320,7 +320,7 @@ class Checker:
         except (OSError, ValueError): replies = None
         # a step that fails leaves {results: the replies before it, error} in the file: no replies
         if isinstance(replies, list): got = {'replies': replies, 'seconds': round(seconds, 2)}
-        else: got = {'error': inventor2sc._last_line(ran[2], ran[1])[:300] or 'no reply'}
+        else: got = {'error': autodesk2sc._last_line(ran[2], ran[1])[:300] or 'no reply'}
         if 'replies' in got or ran[0] != 0: self._put(key, got)
         return got
 
@@ -330,7 +330,7 @@ def shared_replies(file, document_sha256, script, build):
     They are the same evidence as the check's own opening only when they are SolidCraft's replies
     to the same commands (`script`, in its order) on the same bytes (the document's SHA-256) by
     the same SolidCraft build, run as the check runs them (`solidcraft-cli run --results` without
-    `--allow-errors`: inventor2sc --check-also); anything else, and the check opens the design itself.
+    `--allow-errors`: autodesk2sc --check-also); anything else, and the check opens the design itself.
     When those commands failed in the importer for a body name the check did not foresee, the
     importer ran the check's next ones (no body measured): then {'error'} for the first."""
     try: got = load(file)
@@ -438,7 +438,7 @@ def history_limits(exp, gap=0.0):
 def widened_limits(exp, body, tol):
     """The limits for a part whose stored solid may be off the true part (`tol`: the report's
     `tolerance_mm`, `approximated_mm3`, `gap_mm`), by the rule of the parts' check
-    (`oracle::Limits::widened`, docs/MAPPING.md "Approximated faces"): S = min(t·A, approximated
+    (`oracle::Limits::widened`, docs/inventor/MAPPING.md "Approximated faces"): S = min(t·A, approximated
     + gap·A), volume S, area S/V·A, centre of mass S/V·D (D the box diagonal), box t; never
     tighter than exact. SolidCraft measures such a solid differently where it stands (its faces
     do not close exactly, so the integral depends on the origin: WORKING-NOTES). None when the
@@ -547,7 +547,7 @@ def retried(checker, path, route, work):
 
 
 def check(n, path, tops, out, checker, plan=False, after_write=None):
-    """The assembly's row. `plan`: the path is a plan for `inventor2sc --plan` (tests); `after_write`
+    """The assembly's row. `plan`: the path is a plan for `autodesk2sc --plan` (tests); `after_write`
     is called with the output folder once the design is written (tests change it there)."""
     clock = Clock(checker.timeout)
     root, group = set_root(path, tops)
@@ -740,7 +740,7 @@ OVER_OPEN_LIMIT = 'design-over-open-limit'
 
 
 def write_refused(folder, memo, rep):
-    """The file for `inventor2sc --refused` in `folder` with the parts of `memo` SolidCraft refused
+    """The file for `autodesk2sc --refused` in `folder` with the parts of `memo` SolidCraft refused
     alone, or None when there is none, and None when the design as written (`rep`, the report of
     the importer's `--no-run`) is over SolidCraft's open limit: its first opening refuses the file
     for its size before any part, so leaving the parts out first is not "one opening less" but
@@ -763,7 +763,7 @@ def _check(row, path, root, folder, checker, clock, plan, after_write, as_plugin
     first opening (`--refused`; `refused_alone`)."""
     name = os.path.splitext(os.path.basename(path))[0]
     plugin_flags = ['--as-plugin'] + ([] if checker.plugin == 'history' else ['--exact-only'])
-    cmd = [inventor2sc.tool(), path] + (['--plan'] if plan else []) + ['-o', folder] + (plugin_flags if as_plugin else ['--check-only' if looked else '--no-run'] + ([] if plan else ['--root', root]))
+    cmd = [autodesk2sc.tool(), path] + (['--plan'] if plan else []) + ['-o', folder] + (plugin_flags if as_plugin else ['--check-only' if looked else '--no-run'] + ([] if plan else ['--root', root]))
     if checker.cache and (as_plugin or looked): cmd += ['--cache', checker.cache]
     if also: cmd += ['--check-also', also]
     if refused: cmd += ['--refused', refused]
@@ -779,10 +779,10 @@ def _check(row, path, root, folder, checker, clock, plan, after_write, as_plugin
         checker.mark_running(folder)
         raise OutOfTime('the design was not written')
     if ran[0] == 4:      # an input of the importer's own opening marked as not finishing in an earlier run
-        raise OutOfTime('the design was not written: ' + inventor2sc._last_line(ran[2])[:200])
+        raise OutOfTime('the design was not written: ' + autodesk2sc._last_line(ran[2])[:200])
     try: rep = load(os.path.join(folder, name + '.report.json'))
     except (OSError, ValueError):
-        row['differences'] = [inventor2sc._last_line(ran[2], ran[1])[:200] or 'no report']; return
+        row['differences'] = [autodesk2sc._last_line(ran[2], ran[1])[:200] or 'no report']; return
     totals = rep['totals']
     if not (as_plugin or looked) and (totals.get('constraints') or {}).get('to_make'):
         # constraints to write: only the importer's own opening makes them (SolidCraft does). That
@@ -1002,7 +1002,7 @@ def plugin_markdown(rows):
     subs = [(r, r['plugin']) for r in rows if r.get('plugin')]
     if not subs: return []
     lines = ['', '### What the plugin would give', '', plugin_summary(rows) + '.', '',
-             'The same check on the design of `inventor2sc X.iam --as-plugin`: only the files below the opened assembly\'s folder (at the stored path or '
+             'The same check on the design of `autodesk2sc X.iam --as-plugin`: only the files below the opened assembly\'s folder (at the stored path or '
              'beside the assembly), within the plugin\'s limits, opened once by the plugin\'s own check. Rows: the command line\'s verdict; columns: the plugin\'s.', '',
              '| Command line | ' + ' | '.join(VERDICTS) + ' |', '|---' * (len(VERDICTS) + 1) + '|']
     cross = collections.Counter((r['result'], s['result']) for r, s in subs)

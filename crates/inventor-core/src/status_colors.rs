@@ -1,5 +1,5 @@
 //! Each imported part coloured by how it came in: the import option `status_colors`
-//! (docs/MAPPING.md "Colours by import result"). Off by default. The colour is an appearance
+//! (docs/inventor/MAPPING.md "Colours by import result"). Off by default. The colour is an appearance
 //! of the part's component (`appearances.components`, keyed by the component's id: SolidCraft
 //! saves a component's appearance so, WORKING-NOTES), shared by every placement of it.
 

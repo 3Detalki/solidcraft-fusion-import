@@ -1,15 +1,33 @@
-# solidcraft-inventor-import
+# solidcraft-autodesk-import
 
-Reads Autodesk Inventor parts (`.ipt`) and rebuilds their feature history as SolidCraft commands,
-and assemblies (`.iam`) as placed components with their constraints.
+Imports the files of Autodesk's CAD systems into SolidCraft, one system at a time: Inventor
+(imports) and Fusion (`.f3d`, `.f3z`: nothing decoded yet). Inventor parts (`.ipt`) are read and
+their feature history rebuilt as SolidCraft commands, assemblies (`.iam`) as placed components
+with their constraints.
 Goal: every part imports with exact geometry and as much editable history as possible; every
 assembly with each part where the file places it.
 
+## Systems
+
+- One crate per system reads its files: `crates/inventor-core`, `crates/fusion-core`. A system
+  has its own docs folder (`docs/inventor/`, `docs/fusion/`: `FORMAT.md`, `MAPPING.md`).
+- `crates/autodesk-core` holds what the systems share, starting with the list of systems
+  (`System`: name, extensions, whether it imports). Code moves there from the system that has
+  it when a second system needs it, not before; a system crate never depends on another.
+- One command line (`autodesk2sc`) and one plugin (`autodesk-import.zip`) for all systems;
+  they choose the system by the file's extension. The plugin's manifest lists the extensions
+  of the systems that import (`System::imports`); a file of another is refused by name.
+- What this file says below about parts, assemblies, the stored solid, the check and the
+  corpus is Inventor's, in force. Fusion follows the same rules (facts first, the reference,
+  no silent loss) and gets its own sections as it is decoded. `tools/` and `corpus/files/`
+  know only Inventor; Fusion's sample list is `corpus/fusion/curated_seed.md`.
+
 ## Rules
 
-- Format knowledge goes into `docs/FORMAT.md` first, as facts about the bytes found by studying
-  sample files. Code in `crates/` is written from `docs/FORMAT.md` and `docs/MAPPING.md` only.
-  Never read, copy from or search for other programs that read this format.
+- Format knowledge goes into the system's `FORMAT.md` first (`docs/inventor/FORMAT.md`,
+  `docs/fusion/FORMAT.md`), as facts about the bytes found by studying sample files. A system's
+  crate is written from its `FORMAT.md` and `MAPPING.md` only. Never read, copy from or search
+  for other programs that read these formats.
 - Every release-dependent number lives in `crates/inventor-core/src/layouts.rs`.
 - Nothing is dropped silently: whatever is not carried over exactly is a loss item.
 - Third-party files (`corpus/files/`) are never committed. Run Python on them with `-I`
@@ -33,14 +51,14 @@ assembly with each part where the file places it.
   needs, once, in the one doc it belongs to. No story of how it got there (task labels,
   branches, run-by-run gains, superseded states: git keeps them); delete what stopped being
   true or relevant when you touch a section. The exception is the reverse engineering of the
-  Inventor format: nothing goes that someone writing another importer for it, or going on with
-  the decoding, would want. `docs/FORMAT.md` keeps everything found about the bytes with its
+  file formats: nothing goes that someone writing another importer for one, or going on with
+  the decoding, would want. A system's `FORMAT.md` keeps everything found about the bytes with its
   evidence, and the open questions, the leads, what was looked at and ruled out, and the sample
   files that show a case.
 
 ## Installing must stay easy
 
-Users install one file: `inventor-import.zip` through Preferences > Plugins > Install plugin…, then
+Users install one file: `autodesk-import.zip` through Preferences > Plugins > Install plugin…, then
 File > Open. One zip, no build tools, no folder grants, no network, memory within SolidCraft's
 default ceiling (128 MiB). Anything that would add an approval step for the user is decided with
 the owner first. Decided so far:
@@ -79,8 +97,8 @@ the owner first. Decided so far:
 - `evaluate` works inside an importer: `stage` a design, then `document.inspect`,
   `inspect.measure`, `model.edges`, `model.faces` and `timeline.roll_to`, nothing else
   (feature request 25, #21712). The limits are in `docs/WORKING-NOTES.md`.
-- Assemblies (`inventor_core::assembly_import`, the same code in `inventor2sc X.iam
-  --as-plugin`; the rules are the sections "Assemblies: ..." of `docs/MAPPING.md`). In force:
+- Assemblies (`inventor_core::assembly_import`, the same code in `autodesk2sc X.iam
+  --as-plugin`; the rules are the sections "Assemblies: ..." of `docs/inventor/MAPPING.md`). In force:
   - Each part file once, in one component; one occurrence per Inventor occurrence, nested
     through sub-assemblies. Every occurrence is held by one rigid group (owner: all parts stay
     fixed); constraints and joints sit beside it and act once the user releases a part.
@@ -109,7 +127,7 @@ writes it as STEP (`inventor_core::reference_step`). That one piece does three j
   import report says which of the two happened. The option `content` = `history` gives the
   history all the same (not the default; report item `history-kept`).
 - **Self-check in the plugin** through `evaluate` (`inventor_core::selfcheck`, the same code in
-  `inventor2sc --as-plugin`; `docs/MAPPING.md` "The plugin's loop"): the user gets the history
+  `autodesk2sc --as-plugin`; `docs/inventor/MAPPING.md` "The plugin's loop"): the user gets the history
   only when it equals the stored solid (or matches it within its tolerance) and no lost feature
   counts; otherwise the exact body. A lost feature counts unless the stored solid's own history
   proves that it left every solid of the part as it was; such a feature is named
@@ -187,8 +205,8 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
    parts one by one before reading it.
 2. Take the top entry of "What blocks the most parts", or of "What blocks the reference" when
    the task is the stored-solid reader. Pick the smallest part that shows it.
-3. Work out the bytes on that part, write the finding into `docs/FORMAT.md` (and the conversion
-   rule into `docs/MAPPING.md`), then implement it.
+3. Work out the bytes on that part, write the finding into `docs/inventor/FORMAT.md` (and the conversion
+   rule into `docs/inventor/MAPPING.md`), then implement it.
 4. `python3 -m unittest discover tests` must pass. Record a part in `tests/starter.json` with
    `python3 tools/starter.py --record` only if its result improved; never raise `max_losses`.
 5. Run `tools/check.py` again. Stop and report after one blocker: parts EXACT before and after,
@@ -199,8 +217,8 @@ placed body against its part's stored solid moved by its placement, or against t
 the assembly stores for that occurrence. Verdicts ASSEMBLY EXACT / INCOMPLETE (occurrences left
 out, by reason) / DIFFERS / NO REFERENCE / TIMEOUT / ERROR, in `out/check-assemblies.md`. Take
 the top entry of "What blocks the most assemblies"; compare runs by the CPU seconds in `work`
-of `check-assemblies.run.json`. `inventor2sc X.iam --references | --occurrences | --constraints |
---features [--check]` print what the readers give. The check's rules are in `docs/MAPPING.md`
+of `check-assemblies.run.json`. `autodesk2sc X.iam --references | --occurrences | --constraints |
+--features [--check]` print what the readers give. The check's rules are in `docs/inventor/MAPPING.md`
 "Checking an assembly".
 
 ## Stages
@@ -219,3 +237,6 @@ The plan in force is `docs/roadmap.json`. The docs and the code name work by the
 6. Parts, more history: sheet metal, surface features, emboss, coil, sweep kinds, face draft,
    rib, the rest of loft and Split, the features made in an assembly as editable features, the
    smaller gaps of the stored-solid reader. Until then such parts import as the exact solid.
+7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. The project's structure
+   is ready for it; the next step is its corpus, then what the files hold
+   (`docs/fusion/FORMAT.md` "Open questions").

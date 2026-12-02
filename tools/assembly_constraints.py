@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Survey of assembly constraints: what `inventor2sc X.iam --constraints --check` reads and proves.
+"""Survey of assembly constraints: what `autodesk2sc X.iam --constraints --check` reads and proves.
 
     python3 tools/assembly_constraints.py DIR [--jobs N] [--sample N] [--details] [--json FILE]
 
 Every `.iam` below DIR (folders named `OldVersions` are skipped) is read once. Per kind and
 release group the table counts the constraints read and, for those whose sides are all faces
 or edges of parts that were found and whose stored solid reads, how many hold on the entities
-found by name in those solids (docs/MAPPING.md "Assemblies: constraints"). Only counts are
+found by name in those solids (docs/inventor/MAPPING.md "Assemblies: constraints"). Only counts are
 printed: no file names and nothing from inside the files.
 """
 import argparse
@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INVENTOR2SC = ROOT / "target" / "release" / "inventor2sc"
+AUTODESK2SC = ROOT / "target" / "release" / "autodesk2sc"
 GROUPS = ("up to 2014", "2015 to 2021", "from 2022")
 MAIN = ("mate", "flush", "insert", "angle")
 
@@ -49,7 +49,7 @@ def group(release):
 def run(path, timeout):
     """The JSON of one assembly, or the reason there is none."""
     proc = subprocess.Popen(
-        [str(INVENTOR2SC), str(path), "--constraints", "--check"],
+        [str(AUTODESK2SC), str(path), "--constraints", "--check"],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
@@ -109,8 +109,8 @@ def main():
     ap.add_argument("--details", action="store_true", help="also the reasons, counted")
     ap.add_argument("--json", type=Path, help="write the counts to this file")
     args = ap.parse_args()
-    if not INVENTOR2SC.exists():
-        sys.exit(f"{INVENTOR2SC} is missing: cargo build --release")
+    if not AUTODESK2SC.exists():
+        sys.exit(f"{AUTODESK2SC} is missing: cargo build --release")
     jobs = max(1, min(args.jobs, 8))
     files = sorted(
         p for p in args.dir.rglob("*") if p.suffix.lower() == ".iam" and p.is_file() and "OldVersions" not in p.parts

@@ -1,11 +1,11 @@
-//! The check of an assembly's design in SolidCraft before it is handed over (docs/MAPPING.md
+//! The check of an assembly's design in SolidCraft before it is handed over (docs/inventor/MAPPING.md
 //! "Assemblies: the plugin"): the design is opened once and nothing is measured; a part whose
 //! stored solid SolidCraft does not import (the part's import feature fails) is left out and
 //! named, with its occurrences, and the rest of the assembly stays. A part whose solid comes
 //! in as surfaces stays in and is named.
 //!
 //! Nothing here runs SolidCraft: the caller gives a [`Host`] (the plugin: the `evaluate`
-//! interface; `inventor2sc`: `solidcraft-cli`), as `selfcheck` does for a part.
+//! interface; `autodesk2sc`: `solidcraft-cli`), as `selfcheck` does for a part.
 
 use std::collections::HashMap;
 
@@ -73,7 +73,7 @@ pub struct Budget {
 }
 
 impl Budget {
-    /// The plugin's, and so `inventor2sc --as-plugin`'s: SolidCraft stops the plugin after 600 s,
+    /// The plugin's, and so `autodesk2sc --as-plugin`'s: SolidCraft stops the plugin after 600 s,
     /// its time inside `evaluate` counted, and the plugin's own work takes up to a minute.
     pub const PLUGIN: Budget = Budget {
         ms: 400_000.0,

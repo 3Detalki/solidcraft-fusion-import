@@ -7,6 +7,7 @@ license.workspace = true
 description = "Reads Autodesk Inventor part files and writes SolidCraft scripts and documents"
 
 [dependencies]
+autodesk-core = { path = "../autodesk-core" }
 miniz_oxide = "0.8"
 ruzstd = "0.8"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

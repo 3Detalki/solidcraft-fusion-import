@@ -32,7 +32,7 @@ Of the parts that differ where a hole is the first feature to depart from the st
 (62 in run 64), 49 still differ: a centre inside the material (SolidCraft's through hole then
 drills the whole body, both ways), counterbores, countersinks and drill points over the air
 (loss `hole-start`), axes through a sphere, torus or spline face, and holes behind an earlier
-loss (`docs/MAPPING.md` "Where a hole starts", open items). Among the 72 parts that differ
+loss (`docs/inventor/MAPPING.md` "Where a hole starts", open items). Among the 72 parts that differ
 with only `sketch-face`, `projection` and losses that cannot change the solid, the other first
 departures are an extrude 12, a fillet 10, a chamfer 7, a mirror 3. Next: holes with a centre
 inside the material, then those groups.

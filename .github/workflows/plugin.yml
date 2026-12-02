@@ -1,6 +1,6 @@
 name: Plugin
 
-# Builds inventor-import.zip, the file users install in SolidCraft, and checks the batch import
+# Builds autodesk-import.zip, the file users install in SolidCraft, and checks the batch import
 # scripts that go with it; the mapping editor goes with them.
 
 on:
@@ -46,8 +46,8 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: inventor-import.zip
-          path: out/inventor-import.zip
+          name: autodesk-import.zip
+          path: out/autodesk-import.zip
           archive: false
           if-no-files-found: error
 
@@ -59,7 +59,7 @@ jobs:
             batch/batch-import.sh
           if-no-files-found: error
 
-      # the offline editor of the iProperties mapping file (docs/MAPPING.md "The user's mapping")
+      # the offline editor of the iProperties mapping file (docs/inventor/MAPPING.md "The user's mapping")
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: inventor-import-mapping.html
@@ -87,9 +87,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-latest, name: inventor2sc-linux-x86_64, exe: inventor2sc}
-          - {os: windows-latest, name: inventor2sc-windows-x86_64, exe: inventor2sc.exe}
-          - {os: macos-latest, name: inventor2sc-macos-arm64, exe: inventor2sc}
+          - {os: ubuntu-latest, name: autodesk2sc-linux-x86_64, exe: autodesk2sc}
+          - {os: windows-latest, name: autodesk2sc-windows-x86_64, exe: autodesk2sc.exe}
+          - {os: macos-latest, name: autodesk2sc-macos-arm64, exe: autodesk2sc}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,8 +101,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - name: Build inventor2sc
-        run: cargo build --release --locked -p inventor2sc-cli
+      - name: Build autodesk2sc
+        run: cargo build --release --locked -p autodesk2sc-cli
 
       - name: Pack
         shell: bash
@@ -134,13 +134,13 @@ jobs:
       - name: The seven files
         run: |
           cd files
-          if [ -d inventor-import ]; then zip -q -r -X inventor-import.zip inventor-import && rm -r inventor-import; fi
-          for f in inventor-import.zip inventor-import-mapping.html batch-import.cmd batch-import.sh \
-                   inventor2sc-linux-x86_64.tar.gz inventor2sc-macos-arm64.tar.gz inventor2sc-windows-x86_64.zip; do
+          if [ -d autodesk-import ]; then zip -q -r -X autodesk-import.zip autodesk-import && rm -r autodesk-import; fi
+          for f in autodesk-import.zip inventor-import-mapping.html batch-import.cmd batch-import.sh \
+                   autodesk2sc-linux-x86_64.tar.gz autodesk2sc-macos-arm64.tar.gz autodesk2sc-windows-x86_64.zip; do
             [ -f "$f" ] || { echo "missing: $f"; ls -l; exit 1; }
           done
           [ "$(ls | wc -l)" -eq 7 ] || { echo "more than the seven files"; ls -l; exit 1; }
-          unzip -tq inventor-import.zip
+          unzip -tq autodesk-import.zip
           ls -l
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -165,7 +165,7 @@ jobs:
         id: notes
         run: |
           tag="${GITHUB_REF_NAME}"
-          version=$(python3 -c "import json; print(json.load(open('inventor-import/plugin.json'))['version'])")
+          version=$(python3 -c "import json; print(json.load(open('autodesk-import/plugin.json'))['version'])")
           [ "$tag" = "v$version" ] || { echo "tag $tag, manifest $version"; exit 1; }
           file="docs/releases/$tag.md"
           [ -f "$file" ] || { echo "no $file"; exit 1; }

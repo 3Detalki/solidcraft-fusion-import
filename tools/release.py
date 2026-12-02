@@ -7,8 +7,8 @@ the round is docs/RELEASING.md).
     python3 tools/release.py verify [--accept-drop WHY]
                                                checks the round's evidence on the installed SolidCraft,
                                                sets the next version, runs the fast tests, builds the zip
-                                               and inventor2sc, installs the zip headless and imports parts
-                                               through it, the batch script and inventor2sc, writes the notes
+                                               and autodesk2sc, installs the zip headless and imports parts
+                                               through it, the batch script and autodesk2sc, writes the notes
                                                docs/releases/vX.md and the entry in docs/releases.json,
                                                and commits them
     python3 tools/release.py publish           tags the newest verified version on its commit and pushes
@@ -27,14 +27,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(ROOT, "docs", "releases.json")
 NOTES = os.path.join(ROOT, "docs", "releases")
 RESULTS = os.path.join(ROOT, "docs", "results.json")
-MANIFEST = os.path.join(ROOT, "inventor-import", "plugin.json")
+MANIFEST = os.path.join(ROOT, "autodesk-import", "plugin.json")
 # the SolidCraft Workshop listing (https://workshop.solidcraft.io/docs/publishing.md): its version
 # must name the release's tag before it is pushed, so that the Workshop lists the release itself
 WORKSHOP = os.path.join(ROOT, "solidcraft-workshop.json")
 CARGO = os.path.join(ROOT, "Cargo.toml")
 WORKFLOW = "plugin.yml"
 # what decides what the importer gives: a change here after the run means the run measured other code
-CODE = ["crates", "wit", "Cargo.toml", "Cargo.lock", "batch", "mapping", "inventor-import"]
+CODE = ["crates", "wit", "Cargo.toml", "Cargo.lock", "batch", "mapping", "autodesk-import"]
 # parts with a hand-calculated volume (CLAUDE.md), imported through every route by `verify`
 SMOKE = {"verbinder.ipt": 312000.0, "seitenteil.ipt": 257026.85}
 # the counts that must not fall against the last verified version: (label, path in a run row)
@@ -155,18 +155,18 @@ def notes(version, sc, about, run, entry_before, changes, accept_drop):
     """The release notes (Markdown); the first line is the release's title."""
     p, a = run, run.get("assemblies", {})
     pct = lambda n, of: f"{100 * n / of:.1f} %" if of else "–"
-    lines = [f"# Inventor Import {version} for SolidCraft {sc}", "",
+    lines = [f"# Autodesk Import {version} for SolidCraft {sc}", "",
              f"**Verified for SolidCraft {sc}** ({about}). Install it in that version only: when "
              "SolidCraft updates, install the release made for the new version.", "",
              "## Files", "",
-             "- `inventor-import.zip`: the plugin. SolidCraft > Preferences > Plugins > Install plugin…, "
+             "- `autodesk-import.zip`: the plugin. SolidCraft > Preferences > Plugins > Install plugin…, "
              "then File > Open an `.ipt` or `.iam`.",
              "- `batch-import.sh` (Linux, macOS) and `batch-import.cmd` (Windows): import every part of a "
              "folder with the installed plugin, `NAME.sc` beside each `NAME.ipt`.",
              "- `inventor-import-mapping.html`: the offline editor of `inventor-import.json`, the "
              "iProperties mapping read beside the parts.",
-             "- `inventor2sc-*`: the command-line importer for Linux, Windows and macOS (a part or an "
-             "assembly to a SolidCraft design and an import report; `inventor2sc --help`).", "",
+             "- `autodesk2sc-*`: the command-line importer for Linux, Windows and macOS (a part or an "
+             "assembly to a SolidCraft design and an import report; `autodesk2sc --help`).", "",
              f"## Measured on SolidCraft {sc}", "",
              f"Run {p['run']} (`{p['commit']}`, {p['date']}), every file of the test corpus:", "",
              f"- Parts: {p['parts']}; exact {p['exact']} ({pct(p['exact'], p['parts'])}), within tolerance "
@@ -219,9 +219,9 @@ def busy():
     return found
 
 
-def smoke(zip_path, inventor2sc, work):
+def smoke(zip_path, autodesk2sc, work):
     """Install the zip headless in a plugins folder of its own and import the SMOKE parts through
-    the plugin, the batch script and inventor2sc; returns what failed."""
+    the plugin, the batch script and autodesk2sc; returns what failed."""
     failed = []
     plugins = os.path.join(work, "plugins"); os.makedirs(plugins)
     base = ["solidcraft-cli", "--plugins-dir", plugins, "--keep-plugin-approvals"]
@@ -238,7 +238,7 @@ def smoke(zip_path, inventor2sc, work):
         except (ValueError, KeyError): return None
 
     fixtures = os.path.join(ROOT, "tests", "fixtures")
-    for route in ("plugin", "batch", "inventor2sc"):
+    for route in ("plugin", "batch", "autodesk2sc"):
         folder = os.path.join(work, route); os.makedirs(folder)
         for name in SMOKE: shutil.copy(os.path.join(fixtures, name), folder)
         if route == "plugin":
@@ -258,11 +258,11 @@ def smoke(zip_path, inventor2sc, work):
             if r.returncode: failed.append(f"batch: exit {r.returncode}: {(r.stderr or r.stdout).strip()[-300:]}")
         else:
             for name in SMOKE:
-                r = sh(inventor2sc, os.path.join(folder, name), "-o", folder, check=False)
+                r = sh(autodesk2sc, os.path.join(folder, name), "-o", folder, check=False)
                 rep = os.path.join(folder, name[:-4] + ".report.json")
                 verdict = (json.load(open(rep)).get("reference") or {}).get("verdict") if os.path.exists(rep) else None
                 if r.returncode or verdict != "exact":
-                    failed.append(f"inventor2sc {name}: exit {r.returncode}, reference {verdict}")
+                    failed.append(f"autodesk2sc {name}: exit {r.returncode}, reference {verdict}")
         for name, want in SMOKE.items():
             sc_file = os.path.join(folder, name[:-4] + ".sc")
             got = volume(sc_file) if os.path.exists(sc_file) else None
@@ -337,15 +337,15 @@ def cmd_verify(a):
         steps = [("cargo test", ["cargo", "test", "--quiet"]),
                  ("python tests", [sys.executable, "-m", "unittest", "discover", "-q", "tests"]),
                  ("plugin build", ["sh", "tools/package-plugin.sh"]),
-                 ("inventor2sc build", ["cargo", "build", "--release", "--quiet", "-p", "inventor2sc-cli"])]
+                 ("autodesk2sc build", ["cargo", "build", "--release", "--quiet", "-p", "autodesk2sc-cli"])]
         for label, cmd in steps:
             print(f"{label} ...", flush=True)
             r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
             if r.returncode: raise SystemExit(f"{label} failed:\n{(r.stdout + r.stderr)[-3000:]}")
         print("install and import ...", flush=True)
         with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "out")) as work:
-            failed = smoke(os.path.join(ROOT, "out", "inventor-import.zip"),
-                           os.path.join(ROOT, "target", "release", "inventor2sc"), work)
+            failed = smoke(os.path.join(ROOT, "out", "autodesk-import.zip"),
+                           os.path.join(ROOT, "target", "release", "autodesk2sc"), work)
         if failed: raise SystemExit("the release does not import as it must:\n- " + "\n- ".join(failed))
     except BaseException:
         sh("git", "checkout", "--", os.path.relpath(MANIFEST, ROOT), "Cargo.toml", "Cargo.lock",
@@ -385,7 +385,7 @@ def cmd_publish(a):
     if sh("git", "merge-base", "--is-ancestor", commit, "main", check=False).returncode:
         sys.exit(f"{commit[:7]} is not on main")
     sh("git", "push", "origin", "main")
-    sh("git", "tag", "-a", f"v{v}", commit, "-m", f"Inventor Import {v} for SolidCraft {newest['solidcraft']}")
+    sh("git", "tag", "-a", f"v{v}", commit, "-m", f"Autodesk Import {v} for SolidCraft {newest['solidcraft']}")
     sh("git", "push", "origin", f"v{v}")
     if skipped: print("not released (an older SolidCraft, superseded): " + ", ".join(skipped))
     print(f"v{v} pushed: CI builds the files and makes the release (`gh run watch`, then `gh release view v{v}`)")

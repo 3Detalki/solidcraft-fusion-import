@@ -1,7 +1,7 @@
-# Format notes
+# Inventor format notes
 
 What this project knows about the Inventor part format (`.ipt`), stated as facts about the bytes.
-The implementation in `inventor2sc/` is written from this document and from sample files, and from
+The implementation in `crates/inventor-core` is written from this document and from sample files, and from
 nothing else. Everything is little-endian. Lengths are stored in **cm**, angles in **radians**.
 
 Basic encodings used below:
@@ -2483,7 +2483,7 @@ in cm.
 - **Presumed:** that nothing but this matrix moves an occurrence (positional
   representations, flexible sub-assemblies).
 
-**The stored box against the document** (`inventor2sc X.iam --occurrences --check`; all `.iam` of
+**The stored box against the document** (`autodesk2sc X.iam --occurrences --check`; all `.iam` of
 the corpus, the occurrences of each file itself). For an occurrence of a part whose file is
 found and whose stored solid reads, the box `cb072b3b` is compared with the solid's vertices
 and three points inside every edge:
@@ -2886,7 +2886,7 @@ after the lists is 0 on 2892 and 3 on 1539 (1444 of those not placed).
 
 Worked out 2026-11-24 on every assembly under `corpus/files` that holds a joint (227 files of
 releases 2015 to 2027; folders named `OldVersions` are not looked at: 1164 joints, 378 rotational, 664 rigid,
-84 cylindrical, 35 slider, 2 planar, 1 ball), with `inventor2sc X.iam --constraints --check`.
+84 cylindrical, 35 slider, 2 planar, 1 ball), with `autodesk2sc X.iam --constraints --check`.
 
 A joint is a constraint node (kinds 14 to 19, node type `4e86f047`) with two sides
 `b91fce52`; each side's geometry copy is a **frame**.
@@ -3159,7 +3159,7 @@ tagged stream, the body descriptors `cc0f7521`, the steps `09780457`, `f78b08d5`
 - 196 assemblies have descriptors, 516 in all. **One per changed occurrence**: every one of
   the 449 participant bodies has a descriptor of kind 0 with a body id. The body is the
   occurrence's solid after all the features of this assembly, **in the coordinates of the
-  occurrence's part**, not of the assembly (docs/MAPPING.md "Assemblies: features of the
+  occurrence's part**, not of the assembly (docs/inventor/MAPPING.md "Assemblies: features of the
   assembly" has the proof on geometry).
 - In a weldment the body node with index 1 is the **weld beads as one body** (48 descriptors
   of kind 0: all fillet and groove welds of the weldment together; every weldment with such
@@ -3381,7 +3381,7 @@ a second source in the file agrees with it in 63018 and differs in 3146 (MAPPING
 
 ### Survey: the constraints as the reader gives them
 
-`inventor_core::constraints`, `inventor2sc X.iam --constraints [--check]`, `tools/assembly_constraints.py`
+`inventor_core::constraints`, `autodesk2sc X.iam --constraints [--check]`, `tools/assembly_constraints.py`
 (FORMAT.md "Constraints and joints", MAPPING.md "Assemblies: constraints"). A reader:
 nothing is written into the design yet.
 
@@ -3498,7 +3498,7 @@ kept). No verdict changes; the item `assembly-work-geometry` in about 500 rows,
 
 ### Survey: features of the assembly, what the files hold
 
-All 8304 assemblies of the corpus (`inventor2sc X.iam --features` on each; 8246 read, 39 containers
+All 8304 assemblies of the corpus (`autodesk2sc X.iam --features` on each; 8246 read, 39 containers
 do not open, 19 are of releases before 2011). The bytes are in FORMAT.md "Features of the
 assembly", the rule and the proof in MAPPING.md "Assemblies: features of the assembly".
 

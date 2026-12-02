@@ -5,12 +5,12 @@ usage: python3 tools/depart.py PART_OR_DIR ... [--all] [--jobs J] [--timeout SEC
                                [--cache DIR | --no-cache] [--out DIR] [--json FILE] [--brief]
 
 An Inventor part keeps, with its stored solid, the bodies as they were after each feature's
-own step (docs/FORMAT.md "The history behind the model"). For every PART the `inventor2sc` program
+own step (docs/inventor/FORMAT.md "The history behind the model"). For every PART the `autodesk2sc` program
 rebuilds the command script headless (with its retries, as tools/check.py does), rolls the
 rebuilt design to each feature in turn (`timeline.roll_to`, `inspect.measure`) and compares
 the bodies there with the file's bodies after that feature's step, written as STEP and
 measured the same way: body count, volume, area, bounding box and centre of mass, by the
-check's own rule (docs/MAPPING.md "Where a rebuild departs"). Printed for each part:
+check's own rule (docs/inventor/MAPPING.md "Where a rebuild departs"). Printed for each part:
 
   - the first feature after which the two differ, its kind, what was asked of SolidCraft
     for it (extent, radius, edge count, pattern counts, ...), its loss items and the numbers
@@ -36,27 +36,27 @@ import collections, json, os, shutil, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import inventor2sc, check
+import autodesk2sc, check
 
 TIMEOUT = 600
 
 
 def look(n, path, out, mode='--depart', timeout=TIMEOUT, cache=None, keep=False):
-    """What `inventor2sc --depart` finds for the part: its NAME.depart.json with `file` and `loss`
+    """What `autodesk2sc --depart` finds for the part: its NAME.depart.json with `file` and `loss`
     (the report's loss items), or `error`."""
     name = os.path.splitext(os.path.basename(path))[0]
     folder = os.path.join(out, '%05d' % n)
     shutil.rmtree(folder, ignore_errors=True)
     found = {'part': name, 'file': path}
     try:
-        run = check.run_limited([inventor2sc.tool(), path, mode, '-o', folder] + (['--cache', cache] if cache else []), timeout)
+        run = check.run_limited([autodesk2sc.tool(), path, mode, '-o', folder] + (['--cache', cache] if cache else []), timeout)
         if run is None: return dict(found, error='no result after %g s (killed)' % timeout)
         try:
             found.update(json.load(open(os.path.join(folder, name + '.depart.json'), encoding='utf-8')))
         except (OSError, ValueError):
             try: rebuild = json.load(open(os.path.join(folder, name + '.report.json'), encoding='utf-8')).get('rebuild') or {}
             except (OSError, ValueError): rebuild = {}
-            return dict(found, error=rebuild.get('message') or inventor2sc._last_line(run[2], run[1])[:300])
+            return dict(found, error=rebuild.get('message') or autodesk2sc._last_line(run[2], run[1])[:300])
         try: found['loss'] = json.load(open(os.path.join(folder, name + '.report.json'), encoding='utf-8')).get('loss', [])
         except (OSError, ValueError): found['loss'] = []
         return found

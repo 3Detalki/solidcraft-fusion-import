@@ -1,5 +1,5 @@
-"""An assembly's parts with their feature history, as the plugin gives them (docs/MAPPING.md
-"Assemblies: parts with their history"; `inventor2sc PLAN.json --plan --as-plugin`, the plugin's own
+"""An assembly's parts with their feature history, as the plugin gives them (docs/inventor/MAPPING.md
+"Assemblies: parts with their history"; `autodesk2sc PLAN.json --plan --as-plugin`, the plugin's own
 code with solidcraft-cli in the place of SolidCraft). The plan holds three fixture parts:
 `seitenteil` (three times, one of them in a sub-assembly that is placed twice) and `verbinder`,
 whose histories give their stored solids, and `bar`, whose history does not. With the plugin's
@@ -8,11 +8,11 @@ as its stored solid; every placed body is then checked against its part's stored
 by its placement, as the corpus run's assembly check does. `--exact-only` gives every part as
 its solid and asks nothing about a history, `--keep-history` keeps bar's as well and says so,
 and a plan with no time for the histories gives the solids and names each part. Needs the built
-`inventor2sc` and solidcraft-cli (about a minute: bar's history takes SolidCraft seconds)."""
+`autodesk2sc` and solidcraft-cli (about a minute: bar's history takes SolidCraft seconds)."""
 import json, os, subprocess, sys, tempfile, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, 'tools'))
-import inventor2sc
+import autodesk2sc
 import check_assembly
 
 FIX = os.path.join(ROOT, 'tests', 'fixtures')
@@ -38,7 +38,7 @@ def run(tmp, *flags, plan=PLAN):
     with open(path, 'w') as f:
         json.dump(plan, f)
     out = os.path.join(tmp, 'out' + ''.join(flags))
-    ran = subprocess.run([inventor2sc.tool(), path, '--plan', '--as-plugin', '-o', out, *flags], capture_output=True, text=True)
+    ran = subprocess.run([autodesk2sc.tool(), path, '--plan', '--as-plugin', '-o', out, *flags], capture_output=True, text=True)
     assert ran.returncode == 0, ran.stdout + ran.stderr
     loaded = []
     for name in ('plan.report.json', 'plan.plugin.json', 'plan.document.json'):

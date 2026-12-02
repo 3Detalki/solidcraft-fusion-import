@@ -2,13 +2,13 @@
 
 For every starter part both are rebuilt headless and measured: body count, volume, area and
 bounding box must agree, and both designs must carry the same metadata (the file properties,
-docs/MAPPING.md "File properties") and the same structure: the part as one component that holds
-every feature, with its properties, placed once and grounded (docs/MAPPING.md "Output"). Needs the built `inventor2sc`, solidcraft-cli and the corpus files (a part
+docs/inventor/MAPPING.md "File properties") and the same structure: the part as one component that holds
+every feature, with its properties, placed once and grounded (docs/inventor/MAPPING.md "Output"). Needs the built `autodesk2sc`, solidcraft-cli and the corpus files (a part
 whose file is missing is skipped)."""
 import json, os, subprocess, sys, tempfile, unittest, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import inventor2sc
+import autodesk2sc
 
 
 def measure(path, emit, out):
@@ -16,12 +16,12 @@ def measure(path, emit, out):
     (a part of several bodies has bodies of one size in several places), and the design's
     metadata; or None and why there is no design."""
     folder = os.path.join(out, emit)
-    run = subprocess.run([inventor2sc.tool(), path, '-o', folder, '--emit', emit], capture_output=True, text=True)
+    run = subprocess.run([autodesk2sc.tool(), path, '-o', folder, '--emit', emit], capture_output=True, text=True)
     name = os.path.splitext(os.path.basename(path))[0]
     design = os.path.join(folder, name + '.sc')
     if not os.path.exists(design):
         return None, (run.stdout + run.stderr).strip()
-    bodies = json.loads(subprocess.run([inventor2sc.CLI, 'eval', design], capture_output=True, text=True).stdout).get('bodies') or []
+    bodies = json.loads(subprocess.run([autodesk2sc.CLI, 'eval', design], capture_output=True, text=True).stdout).get('bodies') or []
     key = lambda b: (round(b[0], 3), round(b[1], 3), [round(c, 3) for c in b[2]])
     measured = sorted(((b['volume_mm3'], b['area_mm2'], b['bbox']['min'] + b['bbox']['max']) for b in bodies), key=key)
     return measured, metadata(design)

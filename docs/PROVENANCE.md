@@ -5,10 +5,10 @@ from and what may be distributed, so that users and contributors can judge it fo
 
 ## Format knowledge
 
-- `docs/FORMAT.md` is this project's description of the file format, compiled from analysis of sample
+- `docs/inventor/FORMAT.md` is this project's description of the file format, compiled from analysis of sample
   files: unpacking the container, hex dumps,
   and checking decoded values against known dimensions and against the solid stored in each file.
-- The code in `crates/` is written from `docs/FORMAT.md`, `docs/MAPPING.md` and sample files only.
+- The code in `crates/` is written from `docs/inventor/FORMAT.md`, `docs/inventor/MAPPING.md` and sample files only.
   It contains no code from any other project.
 - No Autodesk source code, SDK, header, or leaked material was used. No Inventor binary was
   disassembled.
@@ -60,6 +60,6 @@ reads. This project is not affiliated with or endorsed by Autodesk.
 
 The project takes no code contributions; all code is written with AI coding agents under the
 maintainer's direction and the rules
-above. New format knowledge goes into `docs/FORMAT.md` first, as facts about the bytes, and code
+above. New format knowledge goes into `docs/inventor/FORMAT.md` first, as facts about the bytes, and code
 is written from that. Nothing is copied from other importers, and nothing is derived from
 Autodesk source code, SDK headers under licence terms that forbid it, or decompiled binaries.

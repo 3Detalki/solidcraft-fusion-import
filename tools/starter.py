@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Import and rebuild the starter parts (tests/starter.json) with the `inventor2sc` program and print
+"""Import and rebuild the starter parts (tests/starter.json) with the `autodesk2sc` program and print
 one line each. `--record` writes the result into tests/starter.json as the expectation the tests
 hold the importer to. Paths in starter.json are relative to the project folder."""
 import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import inventor2sc
+import autodesk2sc
 
 BBOX_ONLY = 'bbox only: '
 
 
 def run_part(rel, out):
     """Release, rebuild, reference verdict (`exact`, `within tolerance`, `differs`, `none`), bounding-box check
-    (`shape`, weak), feature and loss counts of one part, from the report `inventor2sc` writes."""
+    (`shape`, weak), feature and loss counts of one part, from the report `autodesk2sc` writes."""
     path = os.path.join(ROOT, rel)
     name = os.path.splitext(os.path.basename(rel))[0]
-    run = subprocess.run([inventor2sc.tool(), path, '-o', out], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    run = subprocess.run([autodesk2sc.tool(), path, '-o', out], capture_output=True, text=True, encoding='utf-8', errors='replace')
     report = os.path.join(out, name + '.report.json')
     if not os.path.exists(report):
-        raise inventor2sc.FormatError(inventor2sc._last_line(run.stderr, run.stdout))
+        raise autodesk2sc.FormatError(autodesk2sc._last_line(run.stderr, run.stdout))
     r = json.load(open(report, encoding='utf-8'))
     ref, rebuild, feats, loss = r.get('reference') or {}, r.get('rebuild') or {}, r['features'], r['loss']
     reference = ref.get('verdict') if ref.get('kind') == 'stored solid' and ref.get('verdict') in ('exact', 'within tolerance', 'differs') else 'none'

@@ -1,4 +1,4 @@
-//! From the decoded design segment to the neutral model (docs/MAPPING.md).
+//! From the decoded design segment to the neutral model (docs/inventor/MAPPING.md).
 //!
 //! Lengths arrive in cm and leave in mm; angles arrive in radians.
 

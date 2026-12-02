@@ -1,5 +1,5 @@
-//! The constraints of an assembly and what they refer to (docs/FORMAT.md section 8,
-//! "Constraints and joints"; docs/MAPPING.md "Assemblies: constraints"). A reader: for each
+//! The constraints of an assembly and what they refer to (docs/inventor/FORMAT.md section 8,
+//! "Constraints and joints"; docs/inventor/MAPPING.md "Assemblies: constraints"). A reader: for each
 //! constraint its kind, value, flags and sides; for each side the occurrence path, the copy
 //! of the geometry the assembly keeps (in the coordinates of the document that owns it) and
 //! the name of the entity it copies; the entity found by that name in a part's stored solid
@@ -2031,7 +2031,7 @@ fn wall_pick(
 /// cylindrical wall, a quarter of the way between its rims where it has two), a circle or the
 /// axis of a circle edge (a point on the circle; the edge must be a rim of a cylindrical face),
 /// the direction of a planar or round face, of a circle edge or of a straight edge. Or why
-/// there is none (docs/MAPPING.md "Assemblies: writing constraints").
+/// there is none (docs/inventor/MAPPING.md "Assemblies: writing constraints").
 pub fn pick_in_solid(named: &Named, side: &Side) -> Result<Pick, String> {
     let parallel = |a: V3, d: V3| angle(a, d).min(angle(mul(a, -1.0), d)) <= ANGLE;
     match (&side.entity, &side.geometry) {
@@ -2495,7 +2495,7 @@ pub fn residual(c: &Constraint, placed: &[Geometry]) -> Result<Residual, String>
 }
 
 /// How the two frames of a joint stand to each other where its sides are placed: side 1's
-/// frame seen from side 2's (docs/FORMAT.md "Joints").
+/// frame seen from side 2's (docs/inventor/FORMAT.md "Joints").
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JointMeasure {
     /// Side 1's origin in side 2's frame, mm.

@@ -1,10 +1,10 @@
 """The check of an assembly (tools/check_assembly.py), on a plan made by hand from the project's
-own fixture parts (`inventor2sc PLAN.json --plan`; no Inventor assembly made for the project exists):
+own fixture parts (`autodesk2sc PLAN.json --plan`; no Inventor assembly made for the project exists):
 three parts (one of them twice, from two files of one name), one placed three times, a nested sub-assembly placed twice, one occurrence
 suppressed (not placed, not incomplete), one of a part whose file is not there (left out:
 INCOMPLETE). A transform changed in the document after it was written must be found (DIFFERS),
 by measuring and by the placements alone. With `plugin` the design of the plugin's code
-(`--as-plugin`) is checked the same way beside it. Needs the built `inventor2sc` and solidcraft-cli
+(`--as-plugin`) is checked the same way beside it. Needs the built `autodesk2sc` and solidcraft-cli
 (about a minute)."""
 import hashlib, json, os, sys, tempfile, threading, time, unittest, unittest.mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -194,7 +194,7 @@ class AssemblyCheck(unittest.TestCase):
             check_assembly.retried(plain, path, 'command line', lambda: None)
         check_assembly.retried(plain, path, 'plugin True', lambda: None)
         # a rebuilt importer: the mark holds until the next retry
-        with unittest.mock.patch.object(check_assembly.inventor2sc, 'tool', return_value=os.path.join(FIX, 'bar.ipt')):
+        with unittest.mock.patch.object(check_assembly.autodesk2sc, 'tool', return_value=os.path.join(FIX, 'bar.ipt')):
             with self.assertRaisesRegex(check_assembly.OutOfTime, 'not tried again until the next retry'):
                 check_assembly.retried(check_assembly.Checker(jobs=1, timeout=300, cache=cache), path, 'command line', lambda: None)
         # a plain run that runs out of time marks nothing whole

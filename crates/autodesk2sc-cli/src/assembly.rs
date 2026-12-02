@@ -1,5 +1,5 @@
-//! `inventor2sc ASSEMBLY.iam -o DIR`: the design of an assembly (docs/MAPPING.md "Assemblies: the
-//! design"), with the files found in the project (`--root`), and `inventor2sc PLAN.json --plan`, the
+//! `autodesk2sc ASSEMBLY.iam -o DIR`: the design of an assembly (docs/inventor/MAPPING.md "Assemblies: the
+//! design"), with the files found in the project (`--root`), and `autodesk2sc PLAN.json --plan`, the
 //! same design from a plan written by hand (tests).
 
 use std::path::Path;

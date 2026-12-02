@@ -4,12 +4,12 @@ Requirements: Rust with the `wasm32-unknown-unknown` target, [`wasm-tools`](http
 Python 3.10+, and `solidcraft-cli` on the `PATH`.
 
 ```sh
-tools/package-plugin.sh              # build the plugin: out/inventor-import.zip
+tools/package-plugin.sh              # build the plugin: out/autodesk-import.zip
 cargo build --release                # build the command-line converter
-python3 -m inventor2sc part.ipt -o out    # convert and check one part
+python3 -m autodesk2sc part.ipt -o out    # convert and check one part
 ```
 
-`inventor2sc` writes the SolidCraft design, the stored solid as STEP, and a report with the check
+`autodesk2sc` writes the SolidCraft design, the stored solid as STEP, and a report with the check
 result and every loss.
 
 ## Tests
@@ -27,13 +27,23 @@ python3 tools/progress.py --open          # how far a run is; the page out/progr
 
 | Path | Contents |
 |---|---|
-| `crates/inventor-core` | file reader, converter, stored-solid reader and STEP writer, the check |
-| `crates/inventor-plugin` | the SolidCraft plugin (WebAssembly component) |
-| `crates/inventor2sc-cli` | the `inventor2sc` command-line tool |
+| `crates/autodesk-core` | what the systems share: the list of systems, and code a second system needs |
+| `crates/inventor-core` | Inventor: file reader, converter, stored-solid reader and STEP writer, the check |
+| `crates/fusion-core` | Fusion: nothing decoded yet |
+| `crates/autodesk-plugin` | the SolidCraft plugin (WebAssembly component), all systems |
+| `crates/autodesk2sc-cli` | the `autodesk2sc` command-line tool, all systems |
 | `batch/` | the batch import scripts for users |
 | `mapping/` | the iProperties mapping editor for users (one offline HTML file) |
 | `tools/` | corpus download, checks, packaging, results |
-| `docs/` | [file format](FORMAT.md), [mapping to SolidCraft](MAPPING.md), [releases](VERSIONS.md), [provenance](PROVENANCE.md) |
+| `docs/` | per system the file format and the mapping to SolidCraft ([Inventor](inventor/FORMAT.md), [its mapping](inventor/MAPPING.md); [Fusion](fusion/FORMAT.md), [its mapping](fusion/MAPPING.md)), [releases](VERSIONS.md), [provenance](PROVENANCE.md) |
+
+## Systems
+
+A system is one Autodesk program whose files are imported. To add one: a case of
+`autodesk_core::System` (name, extensions), a crate `crates/NAME-core`, a folder `docs/NAME/`
+with `FORMAT.md` and `MAPPING.md`, and the choice by extension in `autodesk2sc` and the plugin.
+A system's extensions go into `autodesk-import/plugin.json` when `System::imports` turns true
+(a test of the plugin holds the two together).
 
 All code is written by AI coding agents under the maintainer's direction; see
 [CONTRIBUTING.md](../CONTRIBUTING.md) for what help is taken.

@@ -1,5 +1,5 @@
-//! `inventor2sc ASSEMBLY.iam --constraints [--check]`: the constraints of an assembly as JSON
-//! (docs/MAPPING.md "Assemblies: constraints"). A reader's output: nothing is written into
+//! `autodesk2sc ASSEMBLY.iam --constraints [--check]`: the constraints of an assembly as JSON
+//! (docs/inventor/MAPPING.md "Assemblies: constraints"). A reader's output: nothing is written into
 //! a design. With `--check` each side is looked up by its name in the stored solid of its
 //! part and the constraint is measured on the sides as the occurrences place them.
 

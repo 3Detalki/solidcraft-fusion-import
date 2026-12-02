@@ -1,4 +1,4 @@
-"""Joints written into an assembly's design (docs/MAPPING.md "Assemblies: writing joints"), from a
+"""Joints written into an assembly's design (docs/inventor/MAPPING.md "Assemblies: writing joints"), from a
 plan made by hand with the fixture part `bar.ipt` (no Inventor assembly made for the project
 exists): one joint of each kind (rigid, rotational, slider, cylindrical, planar, ball), each with
 the second bar placed where its frame stands as the joint asks of it; limits that are carried
@@ -7,11 +7,11 @@ outside them) and a stored slide that is not where the parts stand, each named; 
 frames do not coincide (left out) and one whose two sides are the same occurrence, which
 SolidCraft refuses. The design must hold the eight as SolidCraft's joints with no conflict, and
 every occurrence must stand where the plan puts it.
-Needs the built `inventor2sc` and solidcraft-cli (seconds)."""
+Needs the built `autodesk2sc` and solidcraft-cli (seconds)."""
 import json, math, os, subprocess, sys, tempfile, unittest, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import inventor2sc
+import autodesk2sc
 
 FIX = os.path.join(ROOT, 'tests', 'fixtures')
 # bar.ipt: a plate between z -15 and 15 with a hole at (250, 96.98)
@@ -118,7 +118,7 @@ class Joints(unittest.TestCase):
         plan = os.path.join(cls.tmp.name, 'plan.json')
         with open(plan, 'w') as f: json.dump(PLAN, f)
         cls.out = os.path.join(cls.tmp.name, 'out')
-        cls.ran = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', cls.out], capture_output=True, text=True)
+        cls.ran = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', cls.out], capture_output=True, text=True)
         with open(os.path.join(cls.out, 'plan.report.json')) as f: cls.report = json.load(f)
         with open(os.path.join(cls.out, 'plan.document.json')) as f: cls.doc = json.load(f)
 
@@ -228,7 +228,7 @@ class EveryKindBothWays(unittest.TestCase):
                 'constraints': list(asked.values())}
         with tempfile.TemporaryDirectory() as tmp:
             with open(os.path.join(tmp, 'plan.json'), 'w') as f: json.dump(plan, f)
-            ran = subprocess.run([inventor2sc.tool(), os.path.join(tmp, 'plan.json'), '--plan', '-o', os.path.join(tmp, 'out')], capture_output=True, text=True)
+            ran = subprocess.run([autodesk2sc.tool(), os.path.join(tmp, 'plan.json'), '--plan', '-o', os.path.join(tmp, 'out')], capture_output=True, text=True)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
             with open(os.path.join(tmp, 'out', 'plan.report.json')) as f: report = json.load(f)
             with open(os.path.join(tmp, 'out', 'plan.document.json')) as f: doc = json.load(f)
@@ -264,8 +264,8 @@ def same(a, b, path=''):
 
 class ThePluginsRoute(unittest.TestCase):
     """The plugin cannot make a joint through SolidCraft (`evaluate` opens and measures only), so
-    `inventor2sc --as-plugin` writes each joint as SolidCraft saves it and proves it on a stand-in
-    design (docs/MAPPING.md "Assemblies: joints in the plugin"): the joints must be the very ones
+    `autodesk2sc --as-plugin` writes each joint as SolidCraft saves it and proves it on a stand-in
+    design (docs/inventor/MAPPING.md "Assemblies: joints in the plugin"): the joints must be the very ones
     SolidCraft saves on the command line, for every kind both ways, and the design must open
     without a conflict."""
 
@@ -282,7 +282,7 @@ class ThePluginsRoute(unittest.TestCase):
         with open(os.path.join(cls.tmp.name, 'plan.json'), 'w') as f: json.dump(both, f)
         for route, more in (('cli', []), ('plugin', ['--as-plugin'])):
             out = os.path.join(cls.tmp.name, route)
-            ran = subprocess.run([inventor2sc.tool(), os.path.join(cls.tmp.name, 'plan.json'), '--plan', '-o', out] + more, capture_output=True, text=True)
+            ran = subprocess.run([autodesk2sc.tool(), os.path.join(cls.tmp.name, 'plan.json'), '--plan', '-o', out] + more, capture_output=True, text=True)
             assert ran.returncode == 0, ran.stdout + ran.stderr
             with open(os.path.join(out, 'plan.report.json')) as f: report = json.load(f)
             with open(os.path.join(out, 'plan.document.json')) as f: doc = json.load(f)

@@ -1,16 +1,18 @@
 [package]
-name = "inventor2sc-cli"
+name = "autodesk2sc-cli"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "Command-line Inventor part importer for SolidCraft"
+description = "Command-line importer of Autodesk files (Inventor, Fusion) for SolidCraft"
 
 [[bin]]
-name = "inventor2sc"
+name = "autodesk2sc"
 path = "src/main.rs"
 
 [dependencies]
+autodesk-core = { path = "../autodesk-core" }
+fusion-core = { path = "../fusion-core" }
 inventor-core = { path = "../inventor-core" }
 serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

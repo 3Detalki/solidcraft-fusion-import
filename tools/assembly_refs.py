@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Survey: do the assemblies under DIR find the files they refer to?
 
-    python3 tools/assembly_refs.py DIR [--jobs N] [--json-out FILE] [--inventor2sc PATH]
+    python3 tools/assembly_refs.py DIR [--jobs N] [--json-out FILE] [--autodesk2sc PATH]
 
-Runs `inventor2sc ASSEMBLY.iam --references` once with `--reach project` and once with
+Runs `autodesk2sc ASSEMBLY.iam --references` once with `--reach project` and once with
 `--reach plugin` for every `.iam` under DIR (folders named `OldVersions` are skipped), with
 `--root` set to the assembly's set: the first folder below DIR (two below a folder named
 `github`, as the corpus is laid out). Prints counts only, never a path: what the reader
@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-DEFAULT_INVENTOR2SC = HERE / "target" / "release" / "inventor2sc"
+DEFAULT_AUTODESK2SC = HERE / "target" / "release" / "autodesk2sc"
 
 
 def assemblies(top):
@@ -69,18 +69,18 @@ def release_group(year):
     return "2022 and later"
 
 
-def ask(inventor2sc, path, root, reach):
-    run = subprocess.run([str(inventor2sc), str(path), "--references", "--reach", reach, "--root", str(root)],
+def ask(autodesk2sc, path, root, reach):
+    run = subprocess.run([str(autodesk2sc), str(path), "--references", "--reach", reach, "--root", str(root)],
                          capture_output=True, text=True)
     if run.returncode != 0:
         return {"error": run.stderr.strip()[-300:]}
     return json.loads(run.stdout)
 
 
-def survey_one(inventor2sc, top, path):
+def survey_one(autodesk2sc, top, path):
     root = set_of(top, path)
-    project = ask(inventor2sc, path, root, "project")
-    plugin = ask(inventor2sc, path, root, "plugin")
+    project = ask(autodesk2sc, path, root, "project")
+    plugin = ask(autodesk2sc, path, root, "plugin")
     row = {"path": str(path.relative_to(top)), "set": group(top, root)}
     if "error" in project:
         row["error"] = project["error"]
@@ -208,13 +208,13 @@ def main():
     ap.add_argument("dir")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--json-out")
-    ap.add_argument("--inventor2sc", default=str(DEFAULT_INVENTOR2SC))
+    ap.add_argument("--autodesk2sc", default=str(DEFAULT_AUTODESK2SC))
     a = ap.parse_args()
     jobs = max(1, min(8, a.jobs))
     top = Path(a.dir).resolve()
     paths = list(assemblies(top))
     with ThreadPoolExecutor(jobs) as pool:
-        rows = list(pool.map(lambda p: survey_one(a.inventor2sc, top, p), paths))
+        rows = list(pool.map(lambda p: survey_one(a.autodesk2sc, top, p), paths))
     if a.json_out:
         Path(a.json_out).write_text(json.dumps(rows))
     print(report(rows))

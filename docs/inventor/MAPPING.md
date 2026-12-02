@@ -1,6 +1,6 @@
 # From Inventor nodes to SolidCraft commands
 
-How the importer turns what `docs/FORMAT.md` describes into a SolidCraft command script.
+How the importer turns what `docs/inventor/FORMAT.md` describes into a SolidCraft command script.
 Inventor stores cm and radians; SolidCraft takes mm and degrees. Multiply lengths by 10.
 Round emitted numbers to 9 decimals.
 
@@ -104,7 +104,7 @@ rule that out: the point can lie where a later hole or cut of another feature ki
 the face away (`RS - 01.00.10.ipt`: the second and third sketch on the cap an earlier hole
 went through; holes, revolved cuts and sweeps are not among "the box swept by every later
 extrude"), where two faces meet ("face point is ambiguous") or on a round face. The
-`inventor2sc` program therefore puts such a sketch on its frame when SolidCraft refuses the pick
+`autodesk2sc` program therefore puts such a sketch on its frame when SolidCraft refuses the pick
 (*What SolidCraft refuses*), which is what the document gives. Open: a point that a later
 hole cannot take away, so that the sketch keeps its face in both.
 
@@ -441,7 +441,7 @@ it was when it came into the part**, at the feature's place in the history:
   "step": STEP text}` (N counts the imports from 1). The body lands in the design itself.
 - Script: a script cannot carry the text, `file.insert_step` takes a path. So
   `file.insert_step {"path": "imported/N.step", "name": feature name}`, and whoever runs the
-  script writes the files first: `inventor2sc` writes them beside the script (`-o DIR` →
+  script writes the files first: `autodesk2sc` writes them beside the script (`-o DIR` →
   `DIR/imported/N.step`; the script is run with `DIR` as the working folder) and gives them
   with `--json` as `imports: [{name, file, step}]`. `file.insert_step` puts the body into a
   new component named after the feature, where a later join makes a second body instead of
@@ -1364,8 +1364,8 @@ a degraded extent (*Extrude*, the through-all stand-in of extent 4) applies here
 
 ## What SolidCraft refuses
 
-A script stops at the first command SolidCraft refuses. The `inventor2sc` program (and
-`inventor2sc.rebuild`) then leaves that command out, adds a loss and runs the script again, at most
+A script stops at the first command SolidCraft refuses. The `autodesk2sc` program (and
+`autodesk2sc.rebuild`) then leaves that command out, adds a loss and runs the script again, at most
 50 times:
 
 - a `sketch.constraint.*` or `sketch.dimension` (it repeats or conflicts with what the other
@@ -1392,8 +1392,8 @@ A script stops at the first command SolidCraft refuses. The `inventor2sc` progra
   placed on a face; it is now a free plane at the same position: SolidCraft does not take
   the point given for the face (...)"). That is where a design document's sketch lies in
   the same case (*Sketches*), so the two routes build the same body. It is done again in a
-  script written anew (after a projection or a fillet asked another way). Only the `inventor2sc`
-  program does this; `inventor2sc.rebuild` leaves the sketch out
+  script written anew (after a projection or a fillet asked another way). Only the `autodesk2sc`
+  program does this; `autodesk2sc.rebuild` leaves the sketch out
 - any other command inside a sketch: the whole sketch from `sketch.create` to `sketch.finish`
   (the ids of what follows count on every command), loss `sketch-refused`; features that need
   the sketch are then refused in turn
@@ -1411,7 +1411,7 @@ A script stops at the first command SolidCraft refuses. The `inventor2sc` progra
   refused at, the script up to it is measured too, and when a body is already unmeasurable
   there, the feature that left it so is the one left out. That is done once per part (one
   more run); a body that turns unmeasurable after another refusal is found at the end, with
-  the refusals between blamed on the features that met it. Only the `inventor2sc` program does
+  the refusals between blamed on the features that met it. Only the `autodesk2sc` program does
   this, and only for a script.
 
 The refusal is the line `error: step N (command): reason` of SolidCraft's output; a kernel check
@@ -1420,7 +1420,7 @@ adds further lines after it, which belong to the reason.
 ### A fillet SolidCraft refuses, asked for another way
 
 SolidCraft 0.45.0 refuses some fillets as one command that it builds when asked differently.
-The `inventor2sc` program tries that for a refused `solid.fillet` (also one that leaves a body it
+The `autodesk2sc` program tries that for a refused `solid.fillet` (also one that leaves a body it
 cannot measure) when no feature or sketch was left out before it, for at most 8 fillets of a
 part:
 
@@ -1444,7 +1444,7 @@ than the file's where the rounds meet (`Bed Slider.ipt`, `Servo_Attachment.ipt`,
 A way that is used is a loss `fillet-way` (degraded): "NAME is built as N fillets, one for each
 edge in the file's order: ..." or "NAME rounds exactly the edges the file names ...". Else
 the fillet is left out (`feature-refused`). A document gets the same treatment in
-`inventor2sc --emit document`: SolidCraft names the feature a document fails on ("NAME: reason"),
+`autodesk2sc --emit document`: SolidCraft names the feature a document fails on ("NAME: reason"),
 and when that is a fillet the same ways are tried with the document cut after it. The plugin
 does the same on the design it stages (*The plugin's loop*, below).
 
@@ -1455,7 +1455,7 @@ opens it and marks the features it cannot build.
 
 The plugin gets the same helps for its design document, through the host's `evaluate`
 interface. The code is `inventor_core::selfcheck::check`; the plugin gives it `evaluate` as the
-host and `inventor2sc --as-plugin` gives it `solidcraft-cli` (`selfcheck::Host`: `open` a design,
+host and `autodesk2sc --as-plugin` gives it `solidcraft-cli` (`selfcheck::Host`: `open` a design,
 `look` at it with the timeline rolled to a feature or to the end, measure a `solid` given as
 STEP), so the check's plugin column runs the plugin's own code.
 
@@ -1552,7 +1552,7 @@ No body (`sketches-only`, `no-solid` without a body), no colour. The legend is t
 second item (`status-colors`, info): the colours in use first (in an assembly with how many
 components have each), then the others. An assembly's own components (sub-assemblies) get
 none: their parts carry it. Off, nothing of it is written. The command
-line route does not colour (`inventor2sc` has no such flag yet).
+line route does not colour (`autodesk2sc` has no such flag yet).
 
 ### When a part is too large for the plugin (decided 2026-11-21)
 
@@ -1571,7 +1571,7 @@ level leaves out what the one before does):
 | `sketches only` | and the stored solid: it is not unpacked, or not read to its end | the parameters and sketches, no body and no features (first report item `sketches-only`, dropped) |
 
 The plugin cannot read its fuel or a clock, so it decides from what it can count
-(`budget::plan`, `budget::after_solid`; the same functions in `inventor2sc --as-plugin`):
+(`budget::plan`, `budget::after_solid`; the same functions in `autodesk2sc --as-plugin`):
 
 1. **Memory, before the solid is unpacked.** The solid segment may unpack to (128 MiB − 8 MiB
    − 2 × file bytes) / 4.3 bytes; a larger one is left packed: `sketches only`. (Measured
@@ -1606,7 +1606,7 @@ The report says it: item `too-large` (degraded, subject `import`: "The part is t
 everything an import does: WHY. Left out: ..."), `details.over_budget` (`level`, `skipped`,
 `why`, `estimated_fuel`, `estimated_ms`, `work_allowed`; null when nothing is left out),
 `details.design` "parameters and sketches only" at the last level. `NAME.plugin.json` of
-`inventor2sc --as-plugin` has the same `over_budget`, `gives` "sketches only" at the last level,
+`autodesk2sc --as-plugin` has the same `over_budget`, `gives` "sketches only" at the last level,
 and `tools/check.py` counts the parts on its second summary line ("N too large for the
 plugin's limits"). The script route knows none of this: its verdicts have no limit.
 
@@ -1830,12 +1830,12 @@ refused fillet is read, nothing is staged and no function of `evaluate` is calle
 `details.check` is
 `{"status": "not checked", "reason": "the import option for the exact solid only is on"}`,
 `details.design` "exact body", `details.over_budget` null unless the part is also too large.
-`inventor2sc part.ipt --as-plugin --exact-only` decides the same with the same functions
+`autodesk2sc part.ipt --as-plugin --exact-only` decides the same with the same functions
 (`NAME.plugin.json` then has `"exact_only": true`); docs/WORKING-NOTES.md "The option
 exact_only".
 
 **One rule, two callers.** The table above is `oracle::given` (with `oracle::lost_that_count`
-for "a feature lost"); the plugin decides with it, and `inventor2sc part.ipt --as-plugin` reports the
+for "a feature lost"); the plugin decides with it, and `autodesk2sc part.ipt --as-plugin` reports the
 same for the check without a plugin installed: it writes the document as the plugin does
 (`document::write` on the part as first converted) and runs the plugin's own check on it
 (`selfcheck::check` with the plugin's budget, *The plugin's loop*) with `solidcraft-cli` as
@@ -1924,7 +1924,7 @@ faces), and the same `params`. The first report item says which design it is: `h
 A rebuild that differs from the stored solid says nothing about which feature is wrong. The
 file does: with the stored solid it keeps the bodies as they were after every feature's own
 step (FORMAT.md section 6, "The history behind the model"). So the rebuilt design is rolled
-to each feature in turn and compared there (`inventor2sc --depart`, `crates/inventor2sc-cli/src/depart.rs`;
+to each feature in turn and compared there (`autodesk2sc --depart`, `crates/autodesk2sc-cli/src/depart.rs`;
 `tools/depart.py PART_OR_DIR...` prints it and groups several parts).
 
 - **The rebuilt side.** The command script as the check runs it (with its retries), then
@@ -1955,7 +1955,7 @@ to each feature in turn and compared there (`inventor2sc --depart`, `crates/inve
 
 **The loss item `feature-departs`** (degraded; script route). When the script's rebuild
 DIFFERS and no loss item explains it (no feature, sketch, mirror source or edge is lost:
-`depart::explains`), `inventor2sc` looks for the departing feature by halving (each look costs
+`depart::explains`), `autodesk2sc` looks for the departing feature by halving (each look costs
 one STEP measurement; the rolled measures are one run) and adds the item to that feature:
 "feature X is carried over, but the body SolidCraft builds is not the file's from it on",
 with the differences there, the last equal feature and the features between that cannot be
@@ -2717,7 +2717,7 @@ free properties, the later ones in set order) is not made a property of the comp
 `property-not-mapped` (degraded); it stays under `com.autodesk.inventor`. In the document the
 fields go to the component's `metadata`, the free properties to its `properties`; the script
 sets both with one `component.metadata.set`. The check's cache key leaves both out, as the
-design's metadata (`KEY_IGNORES_PARAMS_OF`, `KEY_IGNORES_COMPONENT_KEYS` in `inventor2sc-cli`).
+design's metadata (`KEY_IGNORES_PARAMS_OF`, `KEY_IGNORES_COMPONENT_KEYS` in `autodesk2sc-cli`).
 
 **Everything under `com.autodesk.inventor`**, mapped or not:
 `{"iproperties": {SET: {KEY: value}}}`. SET is the name Inventor stores in the set (fixed by
@@ -2752,7 +2752,7 @@ empty), `none` "Don't import" (no metadata and no component properties; one `inf
 component whatever the option. Another value is refused (`options.file_properties`). The form opens with the default
 each time unless the user ticked "Remember these options" (SolidCraft 0.50.0), and "Restore
 defaults" there is the reset.
-`inventor2sc` takes the same option with `--option file_properties=VALUE` (`content` is
+`autodesk2sc` takes the same option with `--option file_properties=VALUE` (`content` is
 `--as-plugin` / `--exact-only`), read by the same code (`iprops::Options::of`).
 
 **The user's mapping** (owner's decision, 2026-11-22; not dropdowns in the form): a file
@@ -2833,7 +2833,7 @@ nothing disappears from the component).
 **Reading the file.** Only with `file_properties` = `default`; with `inventor` or `none` it is
 not looked for (those map nothing). The plugin asks `source.size("inventor-import.json")`
 first (it answers none for a missing file; a `source.read` of a missing file would end the
-import, WORKING-NOTES), the exact name, and reads it only when it is there. `inventor2sc part.ipt`
+import, WORKING-NOTES), the exact name, and reads it only when it is there. `autodesk2sc part.ipt`
 reads `inventor-import.json` beside the part the same way, `--mapping FILE` reads that file
 instead (one that is not there is an error of the command), `--no-mapping` reads none. So the
 batch scripts, which run the installed plugin once per part, use the file of each part's
@@ -2882,7 +2882,7 @@ above it is marked as a cycle and not followed.
 
 The two folders:
 
-- **Project** (`finder::Disk`, `inventor2sc --references --reach project`): the project root is
+- **Project** (`finder::Disk`, `autodesk2sc --references --reach project`): the project root is
   `--root` when given; else the nearest folder at or above the assembly that holds an `.ipj`;
   else the assembly's folder. Names are matched ignoring case in folders and files (the files
   come from Windows). `--root` wins over an `.ipj` below it because on the corpus taking the
@@ -2912,7 +2912,7 @@ folder that contains its parts, or import it with the command line or the batch 
 ## Assemblies: occurrences and placement
 
 `inventor_core::occurrences::read` gives the occurrences of one assembly as a flat list (FORMAT.md
-section 8, "After the list" and "Occurrences"); `inventor2sc X.iam --occurrences [--check] [--root
+section 8, "After the list" and "Occurrences"); `autodesk2sc X.iam --occurrences [--check] [--root
 DIR]` prints them as JSON with the sub-assemblies followed down (the finder's tree: each file
 once, a cycle marked).
 
@@ -2975,7 +2975,7 @@ the faces can reach: neither confirmed nor contradicted), `differs` (how), `not 
 
 ## Assemblies: the design
 
-`inventor2sc X.iam -o DIR [--root DIR] [--no-run | --check-only]` (`inventor_core::assembly_design`:
+`autodesk2sc X.iam -o DIR [--root DIR] [--no-run | --check-only]` (`inventor_core::assembly_design`:
 `read` reads the files, `write` makes the document; `inventor_core::assembly_check` opens it in
 SolidCraft once before it is given, "Assemblies: the plugin") writes `NAME.document.json`,
 one `PART.step` per part placed (` (2)` and on when two parts share a name),
@@ -2983,7 +2983,7 @@ one `PART.step` per part placed (` (2)` and on when two parts share a name),
 `NAME.measure.json`. The files are found as
 "Assemblies: finding the files" says, project reach. **The document is the only route**: no
 command script is written for an assembly (the plugin returns a document; a script would only
-repeat it). `inventor2sc PLAN.json --plan` makes the same design from a plan written by hand (tests).
+repeat it). `autodesk2sc PLAN.json --plan` makes the same design from a plan written by hand (tests).
 
 **Structure**, copied from what SolidCraft's own STEP import makes of an assembly
 (WORKING-NOTES "Assemblies"):
@@ -3074,7 +3074,7 @@ check ASSEMBLY DIFFERS "SolidCraft did not open the design"). The plugin never c
 kinds, each counted and reported apart). An assembly has no stored solid of its
 own, so the reference is put together per placed body:
 
-1. `inventor2sc X.iam -o DIR --root SET --no-run` writes the design and the report; `SET` is the
+1. `autodesk2sc X.iam -o DIR --root SET --no-run` writes the design and the report; `SET` is the
    assembly's set (the first folder below the given folder, two below `github`). When
    SolidCraft does not open that design in step 4 (a part's import feature fails), the design
    is written once more with `--check-only`: the importer's own check leaves out the parts
@@ -3082,7 +3082,7 @@ own, so the reference is put together per placed body:
    design is checked. **A part SolidCraft refused when measured alone** (step 2: its STEP
    text "STEP import: no bodies ...", not a body without a volume) fails as an import feature
    in the design too: the check gives such parts to the importer
-   (`inventor2sc --check-only --refused FILE`, `{"parts": {STEP SHA-256: SolidCraft's words}}`,
+   (`autodesk2sc --check-only --refused FILE`, `{"parts": {STEP SHA-256: SolidCraft's words}}`,
    `check_assembly.refused_alone`), which leaves them out before its first opening
    (`part-solid-refused`, "... (measured alone: ...)"), and the check does not open the
    `--no-run` design first. That saves the opening that would find them (two for an
@@ -3200,7 +3200,7 @@ mixes rows only of the same) and `check-assemblies.log` (each kind has its own l
 to the parts' counts); `tools/check.py` `KINDS` lists the kinds, so drawings will be one more.
 
 **What the plugin would give** (`tools/check.py --plugin`): each assembly is imported a second
-time with `inventor2sc X.iam --as-plugin` (the plugin's code: its reach, its limits, its check; next
+time with `autodesk2sc X.iam --as-plugin` (the plugin's code: its reach, its limits, its check; next
 section) and that design is checked by steps 2 to 6 with a time limit of its own. The row gets
 `plugin` (the same verdict words, `left_out` by reason, `gives`: the plugin's own word); the
 report a second summary line, the cross table of the two routes, the occurrences the plugin
@@ -3231,9 +3231,9 @@ blocks the most assemblies" lists both reasons, and a line counts the bodies and
 
 ## Assemblies: the plugin
 
-The plugin's entry opens `.iam` as well as `.ipt` (`inventor-import/plugin.json`,
-`crates/inventor-plugin/src/assembly.rs`). The work is `inventor_core::assembly_import::import`, the
-same code that `inventor2sc X.iam --as-plugin` runs with the disk in place of the host's files and
+The plugin's entry opens `.iam` as well as `.ipt` (`autodesk-import/plugin.json`,
+`crates/autodesk-plugin/src/assembly.rs`). The work is `inventor_core::assembly_import::import`, the
+same code that `autodesk2sc X.iam --as-plugin` runs with the disk in place of the host's files and
 `solidcraft-cli` in place of `evaluate`; the design is written by `assembly_design::write` as
 on the command line. Each part follows the option `content` ("Feature history") as a part
 opened alone does ("Assemblies: parts with their history", decided 2026-11-24); with `exact`
@@ -3333,7 +3333,7 @@ the sizes beforehand:
   growth was never more than 2.6 MiB beyond them, and 4 MiB are kept for that. So before
   each part the room is the smaller of (124 MiB less the memory now) / 0.6 and (124 MiB less
   what is in use less 5 MiB) / 1.4. **The memory now is read** by the plugin
-  (`memory_size(0)`, `Reading::memory`); `inventor2sc --as-plugin` cannot read it and takes the
+  (`memory_size(0)`, `Reading::memory`); `autodesk2sc --as-plugin` cannot read it and takes the
   estimate (what was in use and 1.4 of each part read and 5 MiB), so near the memory limit
   the check's plugin column may place a part the plugin leaves out. The texts held and 4 MiB
   for the end (the design in pieces of 1 MiB, the report: measured at most 2 MiB) must fit
@@ -3369,14 +3369,14 @@ in 8 assemblies are still left out that the limits would have held (the budget s
 the same assemblies import whole under the limits): 3 for the fuel estimate, 5 for the
 memory one (WORKING-NOTES "Assemblies in the plugin").
 
-`inventor2sc X.iam --as-plugin [-o DIR]` writes the same design and `NAME.plugin.json` (`gives`:
+`autodesk2sc X.iam --as-plugin [-o DIR]` writes the same design and `NAME.plugin.json` (`gives`:
 assembly / assembly unchecked / nothing placed; the report as the user gets it);
 `--as-plugin --no-run` is the plugin when SolidCraft cannot be asked. It reads only below the
 assembly's folder, as the plugin does (`--root` is not used).
 
 ## Assemblies: constraints
 
-A reader only: `inventor_core::constraints` and `inventor2sc X.iam --constraints [--check] [--root DIR]`
+A reader only: `inventor_core::constraints` and `autodesk2sc X.iam --constraints [--check] [--root DIR]`
 give what the file holds; the writing is the next section. The bytes are in FORMAT.md
 section 8, "Constraints and joints".
 
@@ -3466,7 +3466,7 @@ a loss item with its name.
 
 ## Assemblies: writing constraints
 
-`inventor_core::assembly_constraints`; the command line only (`inventor2sc X.iam -o DIR`, `--check-only`,
+`inventor_core::assembly_constraints`; the command line only (`autodesk2sc X.iam -o DIR`, `--check-only`,
 `--plan`; `assembly_check::Constraints::Made`): the plugin cannot make a constraint (its joints:
 "Assemblies: joints in the plugin"; each constraint it would ask for is
 `assembly-constraint-not-imported` "not written by the plugin: ..."). Under `--no-run`
@@ -3750,7 +3750,7 @@ another way (next section).
 its part); `Constraint::joint_flipped`, `joint_gap`, `role(ROLE_ANGLE | ROLE_SLIDE)`,
 `joint_limits(angular)`; the side's entity is what the frame's origin is taken from (an edge of
 the part, work geometry, or not decoded: it is named in `--constraints` and not needed to write
-the joint). `inventor2sc X.iam --constraints --check` prints for each joint `joint` (flipped, status,
+the joint). `autodesk2sc X.iam --constraints --check` prints for each joint `joint` (flipped, status,
 gap, angle, slide, limits) and under `check.copies` the placed frames, `frames` (`at_mm`,
 `turn_deg`, `z_deg`: side 1's frame seen from side 2's) and `holds`.
 
@@ -3826,7 +3826,7 @@ is left out by the proof; one that holds is written).
 
 ## Assemblies: joints in the plugin
 
-`inventor_core::assembly_joints`, `assembly_check::Constraints::ByHand`; the plugin and `inventor2sc X.iam
+`inventor_core::assembly_joints`, `assembly_check::Constraints::ByHand`; the plugin and `autodesk2sc X.iam
 --as-plugin` (also `--plan --as-plugin`) share it. SolidCraft's `evaluate` runs five commands on
 a staged design (`document.inspect`, `inspect.measure`, `model.edges`, `model.faces`,
 `timeline.roll_to`; WORKING-NOTES "Assemblies: what `evaluate` allows for joints"), so the
@@ -3921,7 +3921,7 @@ check keeps the parts as their stored solids. `assembly_design::Content`:
 | `history` | Always keep | its history also when it does not give the stored solid, named per part (`part-history-kept`); its stored solid only when the history cannot be read or the limits do not pay |
 | `exact` | Leave out (faster) | its stored solid; no history is read |
 
-`inventor2sc X.iam --as-plugin` is the plugin's default; `--exact-only` is `exact`, `--keep-history`
+`autodesk2sc X.iam --as-plugin` is the plugin's default; `--exact-only` is `exact`, `--keep-history`
 is `history`. Without `--as-plugin` (the command line route, which writes the constraints)
 every part stays its stored solid.
 
@@ -3934,7 +3934,7 @@ converted with the part's parameter prefix, its document written, its beginnings
 (below), and `selfcheck::check` asked with the part alone, exactly as for a part opened alone (the
 same helps, the same `oracle::given`). The stored solid's STEP text read before is lent to the check as the
 reference and stays held, so a part can go back to its solid at any time. Host: the plugin
-stages the part's design through `evaluate` (`Evaluate` of a part); `inventor2sc` runs
+stages the part's design through `evaluate` (`Evaluate` of a part); `autodesk2sc` runs
 `solidcraft-cli eval`.
 
 **Not asked at all**: a part with a lost feature that counts (`oracle::lost_that_count`, known
@@ -4069,11 +4069,11 @@ of the parts with a history are written beside the design for that (`Imported::s
 
 ## Assemblies: features of the assembly
 
-What the files hold is in docs/FORMAT.md "Features of the assembly"; the reader is
+What the files hold is in docs/inventor/FORMAT.md "Features of the assembly"; the reader is
 `inventor_core::assembly_features` (`read`: the features in the browser's order with kind,
 group, number, name, the occurrences each is applied to, the assembly's own work geometry
 and sketches, the occurrences that have a changed solid; `stored`: the bodies of
-`AmBREPSegment`, read as a part's stored solid). `inventor2sc X.iam --features [--check]` prints
+`AmBREPSegment`, read as a part's stored solid). `autodesk2sc X.iam --features [--check]` prints
 what it gives (`--check` writes each stored body as `NAME.stored-INDEX.step`).
 
 **The features themselves are not written into a design.** Their result is: an occurrence
@@ -4291,7 +4291,7 @@ beads: N in M assemblies"); they make no row ASSEMBLY INCOMPLETE.
 
 ## Assemblies: the assembly's own work planes, axes and points
 
-What the files hold is in docs/FORMAT.md "Features of the assembly" ("The assembly's own work
+What the files hold is in docs/inventor/FORMAT.md "Features of the assembly" ("The assembly's own work
 planes, axes and points"); `assembly_features::read` gives each with its geometry
 (`Reference::work`: plane origin and u, v; axis point and direction; point; mm, in the
 coordinates of the assembly file) and whether it is shown (flag `0x4000`, presumed).

@@ -1,8 +1,19 @@
 [workspace]
 resolver = "2"
-members = ["crates/inventor-core", "crates/inventor2sc-cli", "crates/inventor-plugin"]
+members = [
+    "crates/autodesk-core",
+    "crates/inventor-core",
+    "crates/fusion-core",
+    "crates/autodesk2sc-cli",
+    "crates/autodesk-plugin",
+]
 # the plugin is built for WebAssembly by tools/package-plugin.sh
-default-members = ["crates/inventor-core", "crates/inventor2sc-cli"]
+default-members = [
+    "crates/autodesk-core",
+    "crates/inventor-core",
+    "crates/fusion-core",
+    "crates/autodesk2sc-cli",
+]
 
 [workspace.package]
 version = "0.2.4"

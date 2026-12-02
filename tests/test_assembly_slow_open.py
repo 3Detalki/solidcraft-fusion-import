@@ -1,7 +1,7 @@
 """The constraints of a design whose opening that made them was too slow, and the parts known to be
-refused before the first opening (docs/MAPPING.md "Constraints and joints in the files of
+refused before the first opening (docs/inventor/MAPPING.md "Constraints and joints in the files of
 sub-assemblies", "Checking an assembly"): the plans of tests/test_assembly_nested_time.py,
-`inventor2sc --check-only` against the stand-in tests/standin_refuses.py.
+`autodesk2sc --check-only` against the stand-in tests/standin_refuses.py.
 
 - an opening that made the constraints in more than budget::CONSTRAINTS_OPEN_MS: none is
   written, each one named with the seconds, and the design is not opened again for them;
@@ -9,11 +9,11 @@ sub-assemblies", "Checking an assembly"): the plans of tests/test_assembly_neste
 - a fast one: the constraints are asked as before (no such reason);
 - `--refused FILE`: a part whose STEP text SolidCraft refused alone is left out before the first
   opening (part-solid-refused, "measured alone").
-Needs the built `inventor2sc` (seconds; no SolidCraft)."""
+Needs the built `autodesk2sc` (seconds; no SolidCraft)."""
 import hashlib, json, os, shutil, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE)); sys.path.insert(0, HERE)
-import inventor2sc
+import autodesk2sc
 from test_assembly_nested import PLAN
 from test_assembly_nested_time import TOP, run, reasons
 
@@ -54,7 +54,7 @@ class KnownRefused(unittest.TestCase):
             plan = os.path.join(tmp, 'plan.json')
             with open(plan, 'w') as f: json.dump(PLAN, f)
             first = os.path.join(tmp, 'first')
-            ran = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', first, '--no-run'], capture_output=True, text=True)
+            ran = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', first, '--no-run'], capture_output=True, text=True)
             self.assertEqual(ran.returncode, 0, ran.stderr)
             rep = json.load(open(os.path.join(first, 'plan.report.json')))
             step = open(os.path.join(first, rep['parts'][0]['step']), 'rb').read()
@@ -65,7 +65,7 @@ class KnownRefused(unittest.TestCase):
             os.chmod(os.path.join(bin_dir, 'solidcraft-cli'), 0o755)
             log, out = os.path.join(tmp, 'calls.log'), os.path.join(tmp, 'out')
             env = dict(os.environ, PATH=bin_dir + os.pathsep + os.environ['PATH'], STANDIN_LOG=log, STANDIN_MS='1', STANDIN_REFUSE='none')
-            ran = subprocess.run([inventor2sc.tool(), plan, '--plan', '-o', out, '--check-only', '--refused', known], capture_output=True, text=True, env=env)
+            ran = subprocess.run([autodesk2sc.tool(), plan, '--plan', '-o', out, '--check-only', '--refused', known], capture_output=True, text=True, env=env)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
             report = json.load(open(os.path.join(out, 'plan.report.json')))
             # the plan's only part: nothing placed, SolidCraft not asked at all
