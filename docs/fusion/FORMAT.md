@@ -4,7 +4,8 @@ What this project knows about Autodesk Fusion design files (`.f3d`, and `.f3z`, 
 publish for designs made of several), stated as facts about the bytes found by studying sample
 files. `crates/fusion-core` is written from this document and `MAPPING.md`, and from nothing else.
 
-Studied so far: two files, by their bytes only. Nothing is read by `crates/fusion-core` yet.
+Studied so far: two files, by their bytes only. `crates/fusion-core` reads the archive and the
+solid blobs; nothing is imported yet.
 
 ## Sample files
 
@@ -36,44 +37,51 @@ A `.f3d` is a ZIP archive. Its members are stored, deflated (method 8, `Lego.f3d
 ## 2. The solids
 
 Each `.smb` and `.smbh` member is the tagged stream Inventor keeps in `PmBRepSegment`
-(`docs/inventor/FORMAT.md` section 6, "The tagged stream"), with these differences:
+(`docs/inventor/FORMAT.md` section 6, "The tagged stream"), read by the same code
+(`autodesk_core::brep`). What differs:
 
-- No bytes in front: the member starts with the text, and the text is `ASM BinaryFile8`
-  (Inventor: `ASM BinaryFile4`).
-- The four numbers after the text are 8 bytes each (Inventor: u32): the version (23000 in the
-  2024 file, 23100 in the 2026 one, the numbers Inventor uses), 0, a count, and 2 in every
-  `.smb`, 3 in every `.smbh`.
-- Tags `04` (integer), `0C` (reference) and `15` (enumeration) carry 8 bytes (Inventor: 4).
-  Every other tag is as in Inventor.
-- The first text is `Autodesk Neutron` (Inventor: `Inventor`). The three f64 after the texts
-  are 10, 1e-6, 1e-10 in every `.smb`; in the `.smbh` the first is 40 or 60 (not understood).
-- Nothing follows the end marker `End-of-ASM-data`.
+- No bytes in front: the member starts with the text.
+- **Two widths.** The blobs of `Lego.f3d` (2024, written on macOS) start with
+  `ASM BinaryFile8`: the four numbers after the text and the tags `04` (integer), `0C`
+  (reference) and `15` (enumeration) carry 8 bytes. The blobs of the 2026 file (written on
+  Windows) start with `ASM BinaryFile4` and are as wide as Inventor's (4 bytes). Whether the
+  width follows the release or the platform is not known (one file each). The reader rewrites
+  a wide stream into the narrow form first (`brep::narrowed`).
+- The four numbers: the version (23000 in the 2024 file, 23100 in the 2026 one, the numbers
+  Inventor uses), 0, a count, and 2 in every `.smb`, 3 in every `.smbh`.
+- The first text is `Autodesk Neutron` (Inventor: `Inventor`).
+- The three f64 after the texts are 10, 1e-6, 1e-10 in every `.smb`. In a `.smbh` the first
+  is 40 (`Lego.f3d`) or 60 (the 2026 file), not 10. In Inventor it is the millimetres per
+  unit; what 40 and 60 mean is not known, so the reader refuses a `.smbh` (`unit scale 40`).
+- A `.smb` holds the current model alone: `End-of-ASM-data` follows its records, with no
+  history marker (`brep::Parsed::of_model`). Every `.smbh` holds a `history_stream` record
+  (15 of 15 in the two files, no `.smb`).
+- Nothing follows the end marker.
+- Every `body` record has the identifier -1 (Inventor: the number its body descriptor
+  names), so bodies are told apart by their record numbers (`brep::read_bodies`).
 
-Evidence: `python3 -I tools/fusion_solids.py FILE.f3d` walks every blob with that table; all 31
-blobs of the two files end exactly at their end marker, and no tag byte outside Inventor's
-table occurs (seen: `04 06 07 0A 0B 0C 0D 0E 0F 10 11 13 14 15`).
+The records have Inventor's names and fields: `autodesk2sc FILE.f3d --emit step -o DIR` reads
+every body of every `.smb` with Inventor's record readers. Of the 16 `.smb` of the two files,
+12 hold closed bodies (1 to 17 each; one of 17 solids with 2918 faces), written as one STEP
+for each blob; SolidCraft opens all 12 with the body counts the reader gave. 113 bodies are
+not closed (faces without a partner edge: sketch profiles or surfaces, most of one face), and
+4 blobs hold only such bodies. No record was refused as malformed; the one kind not carried
+over is `spline-surface (VBL_SURF)`, as in Inventor.
 
-The record names are Inventor's: `asmheader`, `body`, `lump`, `shell`, `face`, `loop`, `coedge`,
-`edge`, `vertex`, `point`, `transform`, `plane-surface`, `cone-surface`, `torus-surface`,
-`sphere-surface`, `spline-surface`, `straight-curve`, `ellipse-curve`, `intcurve-curve`,
-`pcurve`, the spline kinds (`exact_int_cur`, `blend_int_cur`, `int_int_cur`, `off_int_cur`,
-`par_int_cur`, `cyl_spl_sur`, `rb_blend_spl_sur`, `exact_spl_sur`, `VBL_SURF`, `nubs`, `nurbs`,
-`nullbs`), `tcoedge-coedge`, `tedge-edge`, `tvertex-vertex`, `ATTRIB_CUSTOM-attrib`, and the
-history markers `Begin-of-ASM-History-Data`, `history_stream`, `delta_state`,
-`End-of-ASM-History-Section`.
-
-Not checked: that each record's fields are in Inventor's order (only the tags were walked).
-A blob holds many `body` records (14 and 25 in `Lego.f3d`, a design that shows one brick; up to
-47 in one blob of the other file).
+The tags alone: `python3 -I tools/fusion_solids.py FILE.f3d` walks every blob (both widths, the
+`.smbh` too); all 31 end exactly at their end marker with no tag outside Inventor's table.
 
 Open:
 
-- Which blob and which `body` records are the design's current bodies, and which component
-  each belongs to. The design streams name the blobs somewhere; not looked for.
-- What a `.smbh` is beside a `.smb`. Every `.smbh` of the two files holds a `history_stream`
-  record and no `.smb` does (15 of 15 against 0 of 16), so a `.smbh` looks like the states of
-  the timeline; which one a feature refers to is not known.
-- The first f64 of a `.smbh` (40, 60).
+- **Which bodies are the design.** The closed bodies of `Lego.f3d`'s one `.smb` are three
+  small cylinders-with-a-hole (6.3 x 6.3 x 8.1 mm, 4992 mm3 together): the three tubes under a
+  2 x 4 brick, not the brick its preview shows. So a `.smb` is not simply "the bodies of the
+  design"; the brick itself must be in the `.smbh` or among the bodies read as not closed.
+  The design streams name the blobs somewhere; not looked for.
+- What a `.smbh` is beside a `.smb`, and its first f64 (above). Its history section looks
+  like the states of the timeline; which one a feature refers to is not known.
+- No volume from Fusion itself was at hand, so the numbers SolidCraft measures on the STEP
+  files are not compared with anything yet.
 
 ## 3. The design streams
 
@@ -91,9 +99,10 @@ So the timeline, sketches and parameters need a reader of their own; nothing of 
 
 ## Open questions, in the order to answer them
 
-1. Which bodies of which blob are the design as the user sees it (above).
-2. Whether each record's fields match Inventor's: feed a blob to the stored-solid reader once
-   it reads 8-byte integers, and measure the STEP in SolidCraft.
+1. Which bodies of which blob are the design as the user sees it, and what the first f64 of
+   a `.smbh` means (section 2).
+2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
+   Inventor's `seitenteil`).
 3. How components, occurrences and joints are stored; a Fusion design holds parts and
    assembly in one file. What a `.f3z` adds to a `.f3d` (no sample yet).
 4. Where the timeline, the sketches and the parameters are in the design streams.

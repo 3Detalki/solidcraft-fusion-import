@@ -1,7 +1,7 @@
 # solidcraft-autodesk-import
 
 Imports the files of Autodesk's CAD systems into SolidCraft, one system at a time: Inventor
-(imports) and Fusion (`.f3d`, `.f3z`: nothing decoded yet). Inventor parts (`.ipt`) are read and
+(imports) and Fusion (`.f3d`, `.f3z`: its solids are read, nothing is imported yet). Inventor parts (`.ipt`) are read and
 their feature history rebuilt as SolidCraft commands, assemblies (`.iam`) as placed components
 with their constraints.
 Goal: every part imports with exact geometry and as much editable history as possible; every
@@ -11,9 +11,13 @@ assembly with each part where the file places it.
 
 - One crate per system reads its files: `crates/inventor-core`, `crates/fusion-core`. A system
   has its own docs folder (`docs/inventor/`, `docs/fusion/`: `FORMAT.md`, `MAPPING.md`).
-- `crates/autodesk-core` holds what the systems share, starting with the list of systems
-  (`System`: name, extensions, whether it imports). Code moves there from the system that has
-  it when a second system needs it, not before; a system crate never depends on another.
+- `crates/autodesk-core` holds what the systems share: the list of systems (`System`: name,
+  extensions, whether it imports), the reader of the stored solid's stream (`brep`), the STEP
+  writer (`step`, `winding`), their geometry (`geom`, `curve`, `helix`) and the work counters
+  (`budget`). `inventor-core` re-exports them under their old paths. Code moves there from the
+  system that has it when a second system needs it, not before; a system crate never depends
+  on another. The shared reader's tests use Inventor fixtures (a dev-dependency on
+  `inventor-core`): only bytes cross, the types of the two builds differ.
 - One command line (`autodesk2sc`) and one plugin (`autodesk-import.zip`) for all systems;
   they choose the system by the file's extension. The plugin's manifest lists the extensions
   of the systems that import (`System::imports`); a file of another is refused by name.
@@ -28,7 +32,8 @@ assembly with each part where the file places it.
   `docs/fusion/FORMAT.md`), as facts about the bytes found by studying sample files. A system's
   crate is written from its `FORMAT.md` and `MAPPING.md` only. Never read, copy from or search
   for other programs that read these formats.
-- Every release-dependent number lives in `crates/inventor-core/src/layouts.rs`.
+- Every release-dependent number lives in `crates/inventor-core/src/layouts.rs`; those of the
+  stored solid's stream, which Fusion shares, in `crates/autodesk-core/src/layouts.rs`.
 - Nothing is dropped silently: whatever is not carried over exactly is a loss item.
 - Third-party files (`corpus/files/`) are never committed. Run Python on them with `-I`
   when it is not this project's own code.
@@ -237,6 +242,6 @@ The plan in force is `docs/roadmap.json`. The docs and the code name work by the
 6. Parts, more history: sheet metal, surface features, emboss, coil, sweep kinds, face draft,
    rib, the rest of loft and Split, the features made in an assembly as editable features, the
    smaller gaps of the stored-solid reader. Until then such parts import as the exact solid.
-7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. The project's structure
-   is ready for it; the next step is its corpus, then what the files hold
-   (`docs/fusion/FORMAT.md` "Open questions").
+7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. Its solid blobs go
+   through the shared reader to STEP (`autodesk2sc FILE.f3d --emit step`); next are its corpus
+   and which bodies are the design (`docs/fusion/FORMAT.md` "Open questions").

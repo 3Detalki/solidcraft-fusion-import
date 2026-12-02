@@ -2285,12 +2285,53 @@ fn properties(args: &Args) -> Result<inventor_core::iprops::Options, String> {
     Ok(options.with_file(&name, read))
 }
 
+/// A Fusion design: with `--emit step` every body of each of its solid blobs as STEP, one
+/// file for each blob (for measuring the shared solid reader on them; which bodies are the
+/// design is not known yet). Nothing else is imported.
+fn fusion(args: &Args) -> Result<u8, String> {
+    let shown = args.part.display();
+    if args.emit != Emit::Step {
+        return Err(format!("{shown}: {}", fusion_core::NOT_YET));
+    }
+    let data = std::fs::read(&args.part).map_err(|e| format!("{shown}: cannot be read ({e})"))?;
+    let blobs = fusion_core::solid_blobs(&data).map_err(|e| format!("{shown}: {e}"))?;
+    std::fs::create_dir_all(&args.outdir).map_err(|e| format!("{}: {e}", args.outdir.display()))?;
+    let mut status = 0;
+    for blob in &blobs {
+        let name = blob.name.as_str();
+        match fusion_core::solid_of(&blob.data) {
+            Ok((solid, others)) => {
+                let file = format!("{name}.step");
+                for (id, why) in &others {
+                    println!("{name}: body {id} is no solid ({why})");
+                }
+                let text = inventor_core::step::write(&solid, name);
+                std::fs::write(args.outdir.join(&file), text)
+                    .map_err(|e| format!("{file}: {e}"))?;
+                println!(
+                    "{name}: written to {file}: {} solids, {} faces, {} edges, {} other bodies left out, tolerance {} mm",
+                    solid.solids.len(),
+                    solid.faces.len(),
+                    solid.edges.len(),
+                    solid.other_bodies,
+                    oracle::Tolerance::of(&solid).mm
+                );
+            }
+            Err(blocked) => {
+                println!("{name}: no reference ({blocked})");
+                status = NO_REFERENCE;
+            }
+        }
+    }
+    Ok(status)
+}
+
 fn run(args: &Args) -> Result<u8, String> {
     // the system by the file's name; a name of no system is read as Inventor's
     if autodesk_core::System::of_file_name(&args.part.to_string_lossy())
         == Some(fusion_core::SYSTEM)
     {
-        return Err(format!("{}: {}", args.part.display(), fusion_core::NOT_YET));
+        return fusion(args);
     }
     if args.references {
         return references(args);

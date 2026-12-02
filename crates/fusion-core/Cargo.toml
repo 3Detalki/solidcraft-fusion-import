@@ -8,3 +8,5 @@ description = "Reads Autodesk Fusion designs for SolidCraft (not importing yet)"
 
 [dependencies]
 autodesk-core = { path = "../autodesk-core" }
+miniz_oxide = "0.8"
+ruzstd = "0.8"

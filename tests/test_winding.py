@@ -1,6 +1,6 @@
 """Faces that wind round their axis more than a turn are written to STEP in half turns
 (docs/inventor/MAPPING.md "Winding faces in half turns"): the two solids of the unit tests in
-crates/inventor-core/src/winding.rs, a cylinder and a cone frustum whose sides are two faces between
+crates/autodesk-core/src/winding.rs, a cylinder and a cone frustum whose sides are two faces between
 two helices of 2 turns (each face 2.5 turns), measured by SolidCraft against the frustum's
 volume and area (needs cargo and solidcraft-cli)."""
 import json, math, os, shutil, subprocess, sys, tempfile, unittest
@@ -21,7 +21,7 @@ class WindingFaces(unittest.TestCase):
     def test_half_turns_measure_as_the_frustum(self):
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, WINDING_STEP_DIR=tmp)
-            subprocess.run(['cargo', 'test', '-q', '-p', 'inventor-core', '--lib', 'write_winding_bands', '--', '--ignored'],
+            subprocess.run(['cargo', 'test', '-q', '-p', 'autodesk-core', '--lib', 'write_winding_bands', '--', '--ignored'],
                            cwd=ROOT, env=env, check=True, capture_output=True)
             for name, r1 in [('cylinder', 10.0), ('cone', 6.0)]:
                 path = os.path.join(tmp, name + '.step')

@@ -169,6 +169,8 @@ name = "fusion-core"
 version = "0.2.4"
 dependencies = [
  "autodesk-core",
+ "miniz_oxide 0.8.9",
+ "ruzstd",
 ]
 
 [[package]]

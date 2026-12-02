@@ -2,8 +2,8 @@
 """python3 -I tools/fusion_solids.py FILE.f3d
 
 Walks every solid blob (.smb, .smbh) of a Fusion file with the tag table of
-docs/inventor/FORMAT.md section 6, integers and references 8 bytes wide, and says whether each
-ends exactly at its end marker (docs/fusion/FORMAT.md "The solids")."""
+docs/inventor/FORMAT.md section 6, integers and references 8 bytes wide when its text says
+`ASM BinaryFile8` and 4 otherwise, and says whether each ends exactly at its end marker (docs/fusion/FORMAT.md "The solids")."""
 import sys, zipfile, struct, collections
 def walk(b, wide):
     assert b[:14]==b'ASM BinaryFile', b[:16]

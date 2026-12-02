@@ -1022,6 +1022,16 @@ pub struct Parsed {
 impl Parsed {
     /// Splits `node` into the records of the current model (everything before the history).
     pub fn of(node: &[u8]) -> Result<Parsed, Blocked> {
+        Parsed::of_stream(node, false)
+    }
+
+    /// As [`Parsed::of`] for a stream that may hold the current model alone, with no history
+    /// behind it: what asks for the history is then refused.
+    pub fn of_model(stream: &[u8]) -> Result<Parsed, Blocked> {
+        Parsed::of_stream(stream, true)
+    }
+
+    fn of_stream(node: &[u8], may_end: bool) -> Result<Parsed, Blocked> {
         let malformed = |what: &str| Blocked::one(format!("malformed stream ({what})"));
         let at = node
             .windows(MAGIC.len())
@@ -1045,7 +1055,7 @@ impl Parsed {
             }
         }
         let mut names = HashMap::new();
-        let (records, definitions, _) = scan(node, &mut p, false, &mut names)?;
+        let (records, definitions, _) = scan_to(node, &mut p, false, may_end, &mut names)?;
         Ok(Parsed {
             version,
             records,
@@ -1195,6 +1205,19 @@ fn scan(
     behind: bool,
     names: &mut HashMap<String, Name>,
 ) -> Result<(Vec<Record>, Vec<usize>, Vec<State>), Blocked> {
+    scan_to(node, p, behind, false, names)
+}
+
+/// As [`scan`]; with `may_end` the records of the current model may run to the end of the
+/// data with no history behind them (a Fusion `.smb`, docs/fusion/FORMAT.md "The solids").
+#[allow(clippy::type_complexity)]
+fn scan_to(
+    node: &[u8],
+    p: &mut usize,
+    behind: bool,
+    may_end: bool,
+    names: &mut HashMap<String, Name>,
+) -> Result<(Vec<Record>, Vec<usize>, Vec<State>), Blocked> {
     let malformed = |what: &str| Blocked::one(format!("malformed stream ({what})"));
     let mut out = Vec::new();
     let mut definitions = Vec::new();
@@ -1229,7 +1252,7 @@ fn scan(
             continue;
         }
         if name == DATA_END || name == DATA_END_OLD {
-            if behind {
+            if behind || may_end {
                 break;
             }
             return Err(malformed("no history marker"));
@@ -3043,6 +3066,95 @@ fn strictly_inside(a: Option<[V3; 2]>, b: Option<[V3; 2]>) -> bool {
     }
 }
 
+/// The text a stream starts with when its integers and references are 8 bytes wide: the
+/// solid blobs of a Fusion design (docs/fusion/FORMAT.md "The solids").
+const MAGIC_WIDE: &[u8] = b"ASM BinaryFile8";
+
+/// Whether `stream` starts with [`MAGIC_WIDE`].
+pub fn is_wide(stream: &[u8]) -> bool {
+    stream.starts_with(MAGIC_WIDE)
+}
+
+/// A stream that starts with [`MAGIC_WIDE`] written as the stream this reader takes: the
+/// four numbers of its header, its integers, references and enumerations in 4 bytes, all
+/// else as it is. Refused when a number does not fit.
+pub fn narrowed(wide: &[u8]) -> Result<Vec<u8>, Blocked> {
+    let malformed = |what: &str| Blocked::one(format!("malformed stream ({what})"));
+    if !wide.starts_with(MAGIC_WIDE) {
+        return Err(malformed("no ASM BinaryFile8 text"));
+    }
+    let eight = |at: usize| -> Result<i64, Blocked> {
+        let bytes = wide.get(at..at + 8).ok_or_else(|| malformed("short"))?;
+        Ok(i64::from_le_bytes(bytes.try_into().unwrap_or_default()))
+    };
+    let four = |v: i64| -> Result<[u8; 4], Blocked> {
+        i32::try_from(v)
+            .map(i32::to_le_bytes)
+            .map_err(|_| Blocked::one(format!("a number of the stream is too large ({v})")))
+    };
+    let mut out = Vec::with_capacity(wide.len());
+    out.extend_from_slice(MAGIC);
+    let mut p = MAGIC_WIDE.len();
+    for _ in 0..4 {
+        out.extend_from_slice(&four(eight(p)?)?);
+        p += 8;
+    }
+    while p < wide.len() {
+        let tag = wide[p];
+        let plain = |n: usize| -> Result<usize, Blocked> {
+            (p + 1 + n <= wide.len())
+                .then_some(1 + n)
+                .ok_or_else(|| malformed("short"))
+        };
+        let length = |n: usize| -> Result<usize, Blocked> {
+            let bytes = wide
+                .get(p + 1..p + 1 + n)
+                .ok_or_else(|| malformed("short"))?;
+            let mut le = [0u8; 8];
+            le[..n].copy_from_slice(bytes);
+            plain(n + u64::from_le_bytes(le) as usize)
+        };
+        let n = match tag {
+            0x04 | 0x0c | 0x15 => {
+                out.push(tag);
+                out.extend_from_slice(&four(eight(p + 1)?)?);
+                p += 9;
+                continue;
+            }
+            0x06 | 0x17 => plain(8)?,
+            0x07 | 0x0d | 0x0e => length(1)?,
+            0x08 => length(2)?,
+            0x12 => length(4)?,
+            0x0a | 0x0b | 0x0f | 0x10 | 0x11 => 1,
+            0x13 | 0x14 => plain(24)?,
+            0x16 => plain(16)?,
+            other => return Err(Blocked::one(format!("unknown tag {other:02X}"))),
+        };
+        out.extend_from_slice(&wide[p..p + n]);
+        p += n;
+    }
+    Ok(out)
+}
+
+/// The record numbers of the `body` records of the current model, in stream order.
+pub fn body_records(parsed: &Parsed) -> Vec<usize> {
+    let bodies = parsed.records.iter().enumerate();
+    bodies
+        .filter(|(_, r)| r.name == "body")
+        .map(|(i, _)| i)
+        .collect()
+}
+
+/// As [`read_in`] for the bodies at the record numbers `bodies` ([`body_records`]), for a
+/// stream whose bodies carry no identifier (a Fusion blob: every one is -1).
+pub fn read_bodies(parsed: &Parsed, node: &[u8], bodies: &[usize]) -> Result<Solid, Blocked> {
+    let all = body_records(parsed);
+    if bodies.iter().any(|b| !all.contains(b)) {
+        return Err(Blocked::one("malformed body"));
+    }
+    model(parsed.stream(node), bodies, all.len() - bodies.len())
+}
+
 /// The identifier of a `body` record: the second of its common fields.
 fn body_id(data: &[u8], record: &Record) -> Option<i32> {
     if record.name != "body" {
@@ -4831,6 +4943,42 @@ mod named_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wide_stream_is_narrowed_value_by_value() {
+        let mut wide = MAGIC_WIDE.to_vec();
+        for n in [23000i64, 0, 31, 2] {
+            wide.extend_from_slice(&n.to_le_bytes());
+        }
+        wide.extend_from_slice(&[0x07, 2, b'h', b'i', 0x06]);
+        wide.extend_from_slice(&10f64.to_le_bytes());
+        wide.extend_from_slice(&[0x0d, 4, b'b', b'o', b'd', b'y', 0x0c]);
+        wide.extend_from_slice(&(-1i64).to_le_bytes());
+        wide.push(0x04);
+        wide.extend_from_slice(&7i64.to_le_bytes());
+        wide.push(0x11);
+        let mut narrow = MAGIC.to_vec();
+        for n in [23000i32, 0, 31, 2] {
+            narrow.extend_from_slice(&n.to_le_bytes());
+        }
+        narrow.extend_from_slice(&[0x07, 2, b'h', b'i', 0x06]);
+        narrow.extend_from_slice(&10f64.to_le_bytes());
+        narrow.extend_from_slice(&[0x0d, 4, b'b', b'o', b'd', b'y', 0x0c]);
+        narrow.extend_from_slice(&(-1i32).to_le_bytes());
+        narrow.push(0x04);
+        narrow.extend_from_slice(&7i32.to_le_bytes());
+        narrow.push(0x11);
+        assert_eq!(narrowed(&wide).unwrap(), narrow);
+        // a number that does not fit, a tag outside the table, a narrow stream
+        let mut large = wide.clone();
+        let at = large.len() - 9;
+        large[at + 7] = 1;
+        assert!(narrowed(&large).is_err());
+        let mut unknown = wide.clone();
+        unknown.push(0x55);
+        assert!(narrowed(&unknown).is_err());
+        assert!(narrowed(&narrow).is_err());
+    }
 
     #[test]
     fn outer_shell_contains_the_others_with_room() {
