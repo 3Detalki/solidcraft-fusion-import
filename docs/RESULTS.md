@@ -269,23 +269,25 @@ Runs 1 to 41 measured parts only.
 
 ## Fusion designs (.f3d, .f3z)
 
-Nothing opens yet: a run measures the solids the importer reads from each design, as SolidCraft reads them. Latest: run 1, 2 December 2026, 2383 designs in 691 files.
+Nothing opens yet: a run measures the solids the importer reads from each design, as SolidCraft reads them. Latest: run 2, 2 December 2026, 2383 designs in 691 files.
 
 | Result | Designs | Share |
 |---|---:|---:|
-| **Solids** | 2136 | 89.6 % |
-| Incomplete | 45 | 1.9 % |
+| **Solids** | 2140 | 89.8 % |
+| Incomplete | 38 | 1.6 % |
 | No reference | 104 | 4.4 % |
-| No solid | 94 | 3.9 % |
+| No solid | 97 | 4.1 % |
 | Timeout | 3 | 0.1 % |
 | Error | 1 | <0.1 % |
 
-54449 solid bodies carried over and read by SolidCraft as written.
+53919 solid bodies carried over and read by SolidCraft as written.
 
 | Run | Date | Designs | Solids | Incomplete | No reference | No solid | Timeout | Error |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 2026-12-02 | 2383 | **89.8 %** | 1.6 % | 4.4 % | 4.1 % | 0.1 % | <0.1 % |
 | 1 | 2026-12-02 | 2383 | **89.6 %** | 1.9 % | 4.4 % | 3.9 % | 0.1 % | <0.1 % |
 
+- **Fusion run 2** (`cbd073d`): a design's bodies are chosen for each component, and only those the design lists
 - **Fusion run 1** (`2201daf`): the first run: each design's solids, read by the shared reader, as SolidCraft reads them
 
 - **Solids**: every solid body of the design is carried over, and SolidCraft reads each as it was written (closed, the same number of bodies, no face left out or turned over).

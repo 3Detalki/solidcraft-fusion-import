@@ -17,5 +17,24 @@
   "not_solids": 3659,
   "solidcraft": "0.52.0-288797552-1795921396",
   "seconds": 3025
+ },
+ {
+  "run": 2,
+  "date": "2026-12-02",
+  "time": "23:35",
+  "commit": "cbd073d",
+  "change": "a design's bodies are chosen for each component, and only those the design lists",
+  "designs": 2383,
+  "files": 691,
+  "solids": 2140,
+  "incomplete": 38,
+  "no_reference": 104,
+  "no_solid": 97,
+  "timeout": 3,
+  "error": 1,
+  "bodies": 53919,
+  "not_solids": 2972,
+  "solidcraft": "0.52.0-288797552-1795921396",
+  "seconds": 433
  }
 ]
