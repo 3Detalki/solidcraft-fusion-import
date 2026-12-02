@@ -78,6 +78,11 @@ class Kinds(unittest.TestCase):
         record_run.render(runs)
         return open(record_run.TABLE).read(), open(record_run.CHART).read()
 
+    def test_the_parts_phase_is_timed_when_its_record_says(self):
+        self.assertNotIn('seconds', record_run.measure(self.report))      # a record written before the time was kept
+        json.dump({'importer': 'h1', 'solidcraft': 'b1', 'sample': False, 'seconds': 120}, open(os.path.join(self.tmp.name, 'check-report.run.json'), 'w'))
+        self.assertEqual(record_run.measure(self.report)['seconds'], 120)
+
     def test_the_assemblies_block(self):
         b = record_run.beside(self.report)['assemblies']
         self.assertEqual((b['assemblies'], b['exact'], b['incomplete'], b['no_reference'], b['timeout'], b['differs']), (4, 1, 1, 1, 1, 0))

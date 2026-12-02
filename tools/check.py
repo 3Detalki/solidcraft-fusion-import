@@ -344,9 +344,24 @@ def check_one(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None, documen
     give (`plugin`), both within `timeout` seconds."""
     start = time.time()
     row = check_script(n, path, tops, out, pictures, timeout, cache)
+    row['seconds'] = round(time.time() - start, 2)
     if document:
-        row['plugin'] = plugin_gives(path, os.path.join(out, 'parts', '%05d' % n), row, timeout - (time.time() - start), timeout, cache)
+        began = time.time()
+        row['plugin'] = plugin_gives(path, os.path.join(out, 'parts', '%05d' % n), row, timeout - (began - start), timeout, cache)
+        row['plugin']['seconds'] = round(time.time() - began, 2)
     return row
+
+
+def times(rows, timeout):
+    """Where the parts' time went, in one line: each part's seconds on both routes, and what the
+    parts that took the whole limit of `timeout` seconds cost ('' when no row carries a time)."""
+    s = sorted((r['seconds'] + (r.get('plugin') or {}).get('seconds', 0) for r in rows if 'seconds' in r), reverse=True)
+    if not s or not sum(s): return ''
+    top = max(1, len(s) // 100)
+    limit = [t for t in s if t >= STUCK * timeout]
+    return ('time per part: median %.2f s, 90 %% %.1f s, max %.0f s; %.0f s in all, %.0f %% of it in the slowest %d'
+            % (s[len(s) // 2], s[len(s) // 10], s[0], sum(s), 100 * sum(s[:top]) / sum(s), top)
+            + ('; the %d at the limit took %.0f s' % (len(limit), sum(limit)) if limit else ''))
 
 
 def check_script(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None):
@@ -605,10 +620,11 @@ def page(rows, codes, reasons, others=()):
     return '\n'.join(out)
 
 
-def markdown(rows, codes, reasons, others=()):
+def markdown(rows, codes, reasons, others=(), timeout=TIMEOUT):
     """The report's lines: the parts' summary at the top, beside it the summary lines of the other
     kinds of this run (`others`; never added to the parts'), then the section of the parts."""
     tally = collections.Counter(r['result'] for r in rows)
+    took = times(rows, timeout)
     lines = ['# Import check', '', '%s: %d parts: ' % (KIND['parts']['title'], len(rows)) + ', '.join('%d %s' % (tally[v], v) for v in VERDICTS if tally[v]), '',
              ] + ([plugin_line(rows) + ' (the design document as the plugin writes it; a second measurement, no verdict)', ''] if plugin_line(rows) else []) + [
              line for o in others for line in (o, '')] + ['## ' + KIND['parts']['title'], '',
@@ -616,7 +632,7 @@ def markdown(rows, codes, reasons, others=()):
              '(faces stored as approximations), never exact. IMPORT ONLY: equals it, but no feature was rebuilt: the body is '
              'brought in whole by a feature of the part (imported or derived), never exact. NO REFERENCE: the stored solid cannot be carried over yet; '
              'only the bounding box of its vertices is compared (bbox only, weak). NO SOLID: the file holds no solid body and the history builds none; '
-             'nothing is compared, never exact.', '',
+             'nothing is compared, never exact.', ''] + ([took[0].upper() + took[1:] + ' (both routes, limit %g s).' % timeout, ''] if took else []) + [
              '| Release | Parts | ' + ' | '.join(VERDICTS) + ' |', '|---' * (len(VERDICTS) + 2) + '|']
     by = collections.defaultdict(list)
     for r in rows: by[r['release']].append(r)
@@ -750,7 +766,7 @@ def main(argv):
                                                                    'only the timeouts of the last report (%d parts), ' % len(paths) if old else '',
                                                                    opt['jobs'], opt['timeout'], datetime.datetime.now().isoformat(timespec='seconds')))
     answers = lambda: len(glob.glob(os.path.join(cache, '*.json')))
-    before = answers() if cache else 0
+    before, started = answers() if cache else 0, time.time()
 
     def one(item):
         try: row = check_one(item[0], item[1], tops, out, pictures, opt['timeout'], cache, document)
@@ -763,6 +779,8 @@ def main(argv):
 
     with ThreadPoolExecutor(opt['jobs']) as pool:      # the work is in child processes, so threads do
         rows = list(pool.map(one, todo))
+    # the parts' phase, as the assemblies' record has theirs
+    run.update(started=datetime.datetime.fromtimestamp(started).isoformat(timespec='seconds'), seconds=round(time.time() - started))
     retried = ''
     if old:      # the rows of the parts run now replace theirs; the others stay as they were
         again = dict(zip((n for n, _ in todo), rows))
@@ -770,20 +788,21 @@ def main(argv):
         still = sum(timed_out(r) for r in again.values())
         retried = '\nretried %d parts that ran out of time: %d no longer do, %d still do' % (len(again), len(again) - still, still)
         run = dict(old[1], retries=old[1].get('retries', []) + [{'parts': len(again), 'timeout': opt['timeout'], 'still': still,
-                                                                  'started': datetime.datetime.now().isoformat(timespec='seconds')}])
+                                                                  'started': run['started'], 'seconds': run['seconds']}])
     codes, reasons = blockers(rows)
     json.dump(rows, open(base + '.json', 'w', encoding='utf-8'), indent=1)
     json.dump(dict(run, parts=len(rows), pictures=bool(pictures), sample=sampled, assemblies=len(asm)), open(base + '.run.json', 'w', encoding='utf-8'), indent=1)
     # the parts' reports now, so that they can be read while the assemblies run; written again with them after
     waiting = not_checked or '%s: %d being checked after the parts (%s)' % (title, asm_todo, KIND['assemblies']['log'])
-    write_report(base, rows, codes, reasons, [waiting], [(title, waiting.split(': ', 1)[1], 'assemblies')], None)
+    write_report(base, rows, codes, reasons, [waiting], [(title, waiting.split(': ', 1)[1], 'assemblies')], None, run['timeout'])
     where = os.path.relpath(base, ROOT) if top.startswith(ROOT + os.sep) else base
     kept = '\nSolidCraft was asked for %d new inputs; the other answers came from out/cache' % (answers() - before) if cache else ''
     lines = markdown(rows, codes, reasons)
-    say('\n' + lines[2] + ('\n' + plugin_line(rows) if plugin_line(rows) else '') + retried + kept + '\nreport: %s.html, %s.md' % (where, where), last=True)
+    took = times(again.values() if old else rows, opt['timeout'])
+    say('\n' + lines[2] + ('\n' + plugin_line(rows) if plugin_line(rows) else '') + ('\n' + took if took else '') + retried + kept + '\nreport: %s.html, %s.md' % (where, where), last=True)
     if not asm: return
     section, arows = check_assemblies(asm, tops, top, opt, cache_folder(opt['timeout'], retry or only, only and not retry) if not no_cache else None, keep_asm, asm_old)
-    write_report(base, rows, codes, reasons, kind_lines(arows), [(title, check_assembly.summary(arows), 'assemblies')], section)
+    write_report(base, rows, codes, reasons, kind_lines(arows), [(title, check_assembly.summary(arows), 'assemblies')], section, run['timeout'])
     print('\n' + lines[2] + '\n%s: %s' % (title, check_assembly.summary(arows)) + '\nreport: %s.html, %s.md (a section per kind)' % (where, where))
 
 
@@ -793,10 +812,11 @@ def kind_lines(arows):
     return ['%s: %s' % (title, check_assembly.summary(arows))] + (['%s, %s' % (title, check_assembly.plugin_summary(arows))] if check_assembly.plugin_summary(arows) else [])
 
 
-def write_report(base, rows, codes, reasons, others_md, others_html, section):
+def write_report(base, rows, codes, reasons, others_md, others_html, section, timeout=TIMEOUT):
     """check-report.md and .html: the summary of each kind at the top, the parts' section, then the
-    assemblies' (`section`: their Markdown lines and HTML, or None)."""
-    open(base + '.md', 'w', encoding='utf-8').write('\n'.join(markdown(rows, codes, reasons, others_md) + (section[0] if section else [])) + '\n')
+    assemblies' (`section`: their Markdown lines and HTML, or None). `timeout`: the limit the
+    parts were given."""
+    open(base + '.md', 'w', encoding='utf-8').write('\n'.join(markdown(rows, codes, reasons, others_md, timeout) + (section[0] if section else [])) + '\n')
     open(base + '.html', 'w', encoding='utf-8').write(page(rows, codes, reasons, others_html).replace('</main>', (section[1] if section else '') + '</main>', 1))
 
 

@@ -326,6 +326,30 @@ class OnlyTimeouts(unittest.TestCase):
         self.assertEqual(self.run_check('--only-timeouts'), again)
         self.assertFalse(os.path.exists(self.calls))
 
+    def test_each_part_and_the_run_carry_their_time(self):
+        """Where a run's time went is read from its rows: each route's seconds, and the phase's in the record."""
+        first = self.run_check()
+        self.assertGreaterEqual(first['heavy.ipt']['seconds'], 2)       # killed at the limit
+        self.assertLess(first['a.ipt']['seconds'], 2)
+        self.assertGreaterEqual(first['plug.ipt']['plugin']['seconds'], 1)      # the plugin's route, apart from the script's
+        self.assertLess(first['plug.ipt']['seconds'], 2)
+        with open(os.path.join(self.out, 'check-report.run.json')) as f: run = json.load(f)
+        self.assertGreaterEqual(run['seconds'], 2); self.assertIn('started', run)
+        with open(os.path.join(self.out, 'check-report.md')) as f: md = f.read()
+        self.assertIn('Time per part: median ', md)
+        self.assertIn('the 2 at the limit took ', md)
+        with open(os.path.join(self.out, 'check-run.log')) as f: self.assertIn('time per part: median ', f.read())
+        os.remove(self.slow)
+        self.run_check('--only-timeouts', timeout=30)
+        with open(os.path.join(self.out, 'check-report.run.json')) as f: again = json.load(f)
+        self.assertEqual((again['seconds'], again['started']), (run['seconds'], run['started']))      # the full run's
+        self.assertIn('seconds', again['retries'][0])
+
+    def test_rows_without_a_time_are_left_out_of_the_times(self):
+        self.assertEqual(check.times([{'result': 'EXACT'}], 300), '')       # a report written before the time was kept
+        rows = [{'result': 'EXACT', 'seconds': 0.1}] * 99 + [{'result': 'TIMEOUT', 'seconds': 300.0, 'plugin': {'seconds': 0.0}}]
+        self.assertEqual(check.times(rows, 300), 'time per part: median 0.10 s, 90 % 0.1 s, max 300 s; 310 s in all, 97 % of it in the slowest 1; the 1 at the limit took 300 s')
+
     def test_rows_of_another_importer_or_set_are_not_mixed(self):
         self.run_check()
         with open(self.tool, 'a') as f: f.write('# another build\n')

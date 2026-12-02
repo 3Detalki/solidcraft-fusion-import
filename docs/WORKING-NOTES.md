@@ -639,6 +639,10 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   The owner's limit is 6 jobs.
 - What is left when nothing is asked: a part 0.074 CPU s, an assembly 0.3 CPU s, the check's own
   Python about 1 % of that.
+- Each parts' run says where its time went: `seconds` in every row of `check-report.json` (the
+  script route; `plugin.seconds` the plugin's), the phase's `started` and `seconds` in
+  `check-report.run.json` (a retry's in its `retries` entry), and one line in the report and the
+  log: median, the share of the slowest 1 %, what the parts at the limit took.
 - Each assemblies' run says where its time went (`work` in `check-assemblies.run.json`, last line
   of `check-assemblies.log`): the importer's calls apart (`write` = `--no-run`, `prove` =
   `--check-only`, `plugin` = `--as-plugin`) with each kind's CPU seconds (`os.wait4`: not those

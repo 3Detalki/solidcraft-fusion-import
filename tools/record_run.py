@@ -106,6 +106,9 @@ def measure(report):
         run["plugin"] = {key: gives.count(name) for key, name in PLUGIN}
         run["plugin"]["exact_but_exact_body"] = sum(1 for p in parts if p["result"] == "EXACT" and p.get("plugin", {}).get("gives") == "exact body")
         run["percent"]["plugin_history"] = pct(run["plugin"]["history"], n)
+    try: took = json.load(open(report[:-len(".json")] + ".run.json")).get("seconds")
+    except (OSError, ValueError): took = None
+    if took is not None: run["seconds"] = took      # the parts' phase of the full run, without its retries
     return run
 
 
