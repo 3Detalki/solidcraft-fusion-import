@@ -1,6 +1,8 @@
 # Fusion to SolidCraft
 
-The conversion rules for Fusion designs. None yet: a rule is written here once
+The conversion rules for Fusion designs. The goal is Inventor's: the timeline as editable
+history when it gives exactly the solids the file stores, otherwise those solids; first the
+solids alone. None yet: a rule is written here once
 [FORMAT.md](FORMAT.md) holds the bytes it needs. Until then `autodesk2sc` and the plugin refuse
 a `.f3d` or `.f3z` by name (`fusion_core::NOT_YET`), and the plugin's manifest does not list the
 two extensions (`autodesk_core::System::imports`).

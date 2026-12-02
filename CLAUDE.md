@@ -1,11 +1,14 @@
 # solidcraft-autodesk-import
 
-Imports the files of Autodesk's CAD systems into SolidCraft, one system at a time: Inventor
-(imports) and Fusion (`.f3d`, `.f3z`: its solids are read, nothing is imported yet). Inventor parts (`.ipt`) are read and
-their feature history rebuilt as SolidCraft commands, assemblies (`.iam`) as placed components
-with their constraints.
-Goal: every part imports with exact geometry and as much editable history as possible; every
-assembly with each part where the file places it.
+Imports the files of Autodesk's CAD systems into SolidCraft: Inventor (parts `.ipt`, assemblies
+`.iam`: imports) and Fusion (designs `.f3d`, `.f3z`: its solids are read, nothing is imported
+yet).
+
+Goal, the same for every system: a design opens in SolidCraft with its feature history, editable,
+when that history gives exactly the solid the file stores; when it does not, or is not decoded
+yet, with that exact solid. Never a wrong model, nothing lost in silence; every assembly with
+each part where the file places it. A system is delivered in that order from the other end:
+first the exact solids, then the history checked against them.
 
 ## Systems
 
@@ -123,7 +126,10 @@ the owner first. Decided so far:
 ## The reference is the solid stored in the file
 
 Every Inventor file contains the exact final body (`PmBRepSegment`). The importer decodes it and
-writes it as STEP (`inventor_core::reference_step`). That one piece does three jobs:
+writes it as STEP (`inventor_core::reference`). That one piece does three jobs, and the same
+three in every system (a Fusion design stores its solids as blobs in the same encoding;
+which of their bodies are the design is the first thing to decode,
+`docs/fusion/FORMAT.md`):
 
 - **Reference for testing.** SolidCraft measures the STEP (volume, area, centre of mass, bodies);
   the rebuilt history is compared with those numbers (`oracle::verdict`, the one comparison for
@@ -182,6 +188,9 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
 
 ### The full corpus run is a measurement, not a test
 
+- Each system has its own corpus, run and numbers, never one total. A change in a system's
+  crate is followed by that system's run only; a change in `crates/autodesk-core` by the run
+  of every system that has one. Today only Inventor has a run (below).
 - `python3 tools/corpus.py run --jobs 6` (6 of the 8 cores, never more), in the background, after
   a task is finished, not after each edit. Never wait for it inside an agent turn; `python3
   tools/progress.py` says how far it is. Read only the summary at the top of
@@ -227,6 +236,14 @@ the top entry of "What blocks the most assemblies"; compare runs by the CPU seco
 of `check-assemblies.run.json`. `autodesk2sc X.iam --references | --occurrences | --constraints |
 --features [--check]` print what the readers give. The check's rules are in `docs/inventor/MAPPING.md`
 "Checking an assembly".
+
+Fusion has no check yet (`tools/` knows only Inventor). Until it has: take the first open step
+of the roadmap's Fusion milestone, or the first of `docs/fusion/FORMAT.md` "Open questions";
+study the bytes on the files in `corpus/fusion/files/` (`tools/fusion_solids.py`,
+`autodesk2sc FILE.f3d --emit step` and SolidCraft's measure of that STEP are the instruments);
+write the finding into `docs/fusion/FORMAT.md` and the rule into `docs/fusion/MAPPING.md`, then
+the code. Fusion's extensions go into the plugin's manifest only when a design opens as its
+exact solids, checked.
 
 ## Stages
 

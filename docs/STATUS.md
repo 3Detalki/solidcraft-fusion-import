@@ -14,6 +14,10 @@ Last update: 2026-12-01, run 65 on SolidCraft 0.52.0, after its timeout retries.
 | The plugin would give | | 7263 history, 5115 import only, 4021 exact body, 1231 history unchecked, 32 sketches only, 54 not known |
 | Assemblies (`.iam`) | 8304 | 5844 exact, 1368 incomplete, 5 differ, 1034 no reference, 10 timeout, 43 error |
 
+Fusion (`.f3d`, `.f3z`) is not imported and has no corpus run. Its solid blobs go through the
+shared reader to STEP on the two files studied (`docs/fusion/FORMAT.md`); open before a design
+can open as its exact solids: which bodies are the design, the corpus, a check.
+
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the
 body; extrude, revolve, hole, fillet, chamfer, shell, sweep, plain loft, the Split that trims at

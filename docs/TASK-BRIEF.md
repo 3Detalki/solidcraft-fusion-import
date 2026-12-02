@@ -5,9 +5,13 @@ Copy this, fill in the parts in `<…>`, and give it to one fresh agent. Everyth
 
 ---
 
-Project: this repository (Rust workspace + Python tools; imports
-Autodesk Inventor .ipt parts into SolidCraft with their feature history). Read CLAUDE.md first and
-follow it strictly, then docs/inventor/FORMAT.md, docs/inventor/MAPPING.md and docs/WORKING-NOTES.md.
+Project: this repository (Rust workspace + Python tools; imports Autodesk Inventor and Fusion
+files into SolidCraft with their feature history, or as the exact solid). System of this task:
+`<Inventor | Fusion>`. Read CLAUDE.md first and follow it strictly, then the system's
+docs/`<inventor | fusion>`/FORMAT.md and MAPPING.md, and docs/WORKING-NOTES.md. The brief below is
+worded for Inventor, which has a check and a corpus run; for a Fusion task replace its steps and
+its goal by what CLAUDE.md "Improving the importer" says for Fusion, and name the files to
+measure on.
 
 State: `<one or two lines: what is carried over, last full run's numbers>`. The last full run is
 out/check-report.json (list of parts with `result`, `loss_items`, `features`, `stored`, `built`).
@@ -36,7 +40,7 @@ stop and report instead).
 
 ## Fixed constraints
 - Clean room: learn bytes only from the sample files. Never read, web-search or copy from
-  programs or write-ups that read the Inventor or ACIS formats.
+  programs or write-ups that read the Inventor, Fusion or ACIS formats.
 - corpus/inventor/files/ is third-party and untrusted: never commit or copy from it; ad-hoc Python on it
   with `python3 -I`. Scratch goes in `<scratch dir>` (on disk: `out/scratch/<task>/`, never the
   session's tmpfs scratch for anything large), nothing synthetic into the reports in out/ or
