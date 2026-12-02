@@ -271,12 +271,15 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 
 ### Reading our STEP
 
-- **One body is read very slowly** (0.52.0): the body `Aluminum 2x1x1 C.ipt` (corpus,
-  `62019S__2020-2021_CAD`) starts from (`Fold1`: 1618 faces, 2.7 MB of STEP) takes
-  `file.insert_step` 89 s, all of it in `import step.read_solid` (`solidcraft-cli run --timings
-  --profile`; `--validation off` changes nothing). The face count alone is not the cause: a
-  plate of our own with 400 holes reads in 2.7 s, in step with its size. Six of its plane faces
-  have 36 or 105 loops. Not reported yet.
+- **A spline face is read in about 2 s, not in a millisecond, when its surface's border lies
+  0.00006 to 0.0007 mm beside an edge that is not one of the surface's own lines** (0.52.0; all
+  of it in `import step.read_solid`, `solidcraft-cli run FILE.step --profile`). Closer, further,
+  or with the edge on a row of the surface it is quick, and the time adds up face by face.
+  Inventor stores such faces: the surface a hair larger than the face, the edge's curve a fit of
+  its own. `Aluminum 2x1x1 C.ipt` (corpus, `62019S__2020-2021_CAD`) has 48 at its bends, in the
+  body it starts from (`Fold1`, 1618 faces): 89 s to read, 2.3 s without them; SolidCraft's own
+  export of that body reads as slowly. Report draft 34 (own repro, not sent). A lead for our
+  STEP writer, not tried: write such a surface cut back to its edges, or 0.001 mm larger.
 - A sphere face comes in inside out unless a loop runs around the pole axis, and a face that
   holds its frame's pole is refused at many places ("the frame's axes are not unit and square",
   "a loop round a pole that misses its seam's angle"; in a shell the face is left out and the
