@@ -4,14 +4,14 @@
     {
       "label": "$(github) Repo",
       "type": "shell",
-      "command": "xdg-open 'https://github.com/patrickiel/solidcraft-inventor-import'",
+      "command": "xdg-open 'https://github.com/patrickiel/solidcraft-autodesk-import'",
       "problemMatcher": [],
       "icon": { "id": "github", "color": "terminal.ansiWhite" }
     },
     {
       "label": "$(play-circle) Actions",
       "type": "shell",
-      "command": "xdg-open 'https://github.com/patrickiel/solidcraft-inventor-import/actions'",
+      "command": "xdg-open 'https://github.com/patrickiel/solidcraft-autodesk-import/actions'",
       "problemMatcher": [],
       "icon": { "id": "play-circle", "color": "terminal.ansiWhite" }
     },

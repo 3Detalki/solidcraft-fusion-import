@@ -24,7 +24,7 @@
 
 ## Install
 
-1. Download `autodesk-import.zip` from the [latest release](https://github.com/patrickiel/solidcraft-inventor-import/releases/latest).
+1. Download `autodesk-import.zip` from the [latest release](https://github.com/patrickiel/solidcraft-autodesk-import/releases/latest).
 2. In SolidCraft: **Preferences › Plugins › Install plugin…**, choose the zip, allow the
    permission it asks for (it reads the files in the folder of the file you open).
 3. **File › Open** an `.ipt` or `.iam` file.
