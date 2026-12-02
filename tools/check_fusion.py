@@ -230,12 +230,17 @@ def main(argv):
         log.write(text + '\n'); log.flush()
     say('# fusion check: %d files, %d jobs, limit %g s, started %s' % (len(todo), opt['jobs'], opt['timeout'], datetime.datetime.now().isoformat(timespec='seconds')))
     rows = []
+    page = out == os.path.join(ROOT, 'out', 'fusion')      # the progress page (out/progress.html) follows the corpus's check only
+    shown = [time.time()]
     def one(item):
         try: found = check_file(item[0], item[1], tops, out, opt['timeout'], cache, keep)
         except Exception as x:                # a file that breaks the tool is a row, not the end of the run
             found = [{'file': label(item[1], tops), 'design': '', 'result': 'ERROR', 'reasons': ['%s: %s' % (type(x).__name__, x)], 'solids': 0, 'others': 0, 'seconds': 0, 'bytes': 0}]
         for r in found:
             say('%-13s %s%s' % (r['result'], key(r), '  (%s)' % '; '.join(r['reasons']) if r['reasons'] else ''))
+        if page and time.time() - shown[0] > 20:
+            shown[0] = time.time()
+            check.progress_page(os.path.join(ROOT, 'out'))
         return found
     with ThreadPoolExecutor(opt['jobs']) as pool:      # the work is in child processes, so threads do
         for found in pool.map(one, enumerate(todo, 1)):
@@ -254,6 +259,7 @@ def main(argv):
         gained, lost, _ = changes(rows, before)
         say('against the run before: %d became SOLIDS, %d no longer SOLIDS' % (len(gained), len(lost)))
     say('report: %s.md, %s.json' % (base, base))
+    if page: check.progress_page(os.path.join(ROOT, 'out'))
     return rows
 
 
