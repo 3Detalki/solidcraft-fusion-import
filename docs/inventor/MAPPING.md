@@ -2201,7 +2201,7 @@ the face's middle (WORKING-NOTES); the 5 "near" have edges off their faces (tole
 larger than the face on it, and the edge's curve is a fit of its own, not a row of the surface.
 SolidCraft 0.52.0 reads such a face in about 2 s where a millisecond is usual, when the
 surface's border lies 0.00006 to 0.0007 mm beside the edge (WORKING-NOTES "Reading our STEP",
-report draft 34), and takes the face as cut off at the border where the edge runs past it. So
+#25553), and takes the face as cut off at the border where the edge runs past it. So
 the writer moves such a border away (`step::spline_borders`, `SplineSurface::longer`):
 
 - For every spline surface, the vertices of all faces on it are looked up on it (their
