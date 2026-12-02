@@ -210,7 +210,10 @@ count and that many bytes (ASCII, "s8" below) or that many UTF-16 units ("s16").
 
 `python3 -I tools/fusion_design.py FILE [--objects]` prints what this section describes (the
 study tool; `--objects` lists every object with its class); `autodesk2sc FILE --structure` is
-the reader's own print. The two agree on every design compared ("Occurrences", at the end).
+the reader's own print. On every third design (786, stream versions 2 to 8) the two give
+the same components, blob lists and occurrences (16768) with their transforms; the reader
+finds 88 component names the printer does not (stream version 3, where the root component
+ends with a reference that names its class).
 
 Counted on 2026-12-02 over the 2382 designs of the corpus (the `.f3d` files and the designs
 unpacked from every `.f3z`). 2346 have a design segment in a folder `FusionAssetName...[Active]`
