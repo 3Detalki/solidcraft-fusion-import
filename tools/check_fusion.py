@@ -2,7 +2,7 @@
 """Check the solids the importer reads from each Fusion design against SolidCraft's reading of them.
 
 usage: python3 tools/check_fusion.py [DIR_OR_FILE ...] [--sample N | --percent P [--seed S]] [--jobs J]
-                                     [--timeout SECONDS] [--out DIR] [--no-cache] [--keep]
+                                     [--timeout SECONDS] [--out DIR] [--no-cache] [--keep] [--no-design]
        python3 tools/check_fusion.py --only-timeouts [--jobs J] [--timeout SECONDS]
        (--only-timeouts measures the designs again that the report holds as TIMEOUT, on a machine
         that does nothing else, and writes the report with their new rows)
@@ -27,8 +27,27 @@ design"). The unit counted is the design. The verdict for each:
                 own)
   ERROR         the file, or the design in it, is no archive the importer can read
 
-Nothing is imported yet and no history is compared: SOLIDS says the exact solids are there to
-import, not that the design opens. Fusion's numbers are its own, never added to Inventor's.
+SOLIDS says the exact solids are there to import, not that the design opens. That is the second
+stage, for every file (a .f3d, or a .f3z with its member designs; --no-design leaves it out):
+`autodesk2sc FILE -o DIR --check-only` writes the design, each component with its bodies and each
+occurrence where the file places it, after SolidCraft measured each body's STEP alone and the
+importer left out what it does not read as written. The design is opened once, headless, and
+every placed body is compared with its solid measured alone, moved by its chain of occurrences:
+volume, area, centre of mass at R·c + t, the number of bodies, and the box as "bbox only"
+(tools/check_assembly.py's rules and code: docs/fusion/MAPPING.md "Checking the opened design").
+
+  DESIGN EXACT       every body and occurrence of the file is in the design, every body where
+                     it is expected
+  DESIGN INCOMPLETE  what is placed is right; bodies or occurrences are left out (by reason)
+  DESIGN DIFFERS     a body is missing, extra, elsewhere or of another volume or area, or
+                     SolidCraft did not open the design
+  NO REFERENCE       nothing is placed though the file holds bodies or occurrences, or no body
+                     could be compared
+  NO SOLID           the file holds no solid body and nothing was left out
+  TIMEOUT, ERROR     as above, for the file
+
+The two stages are counted apart; the row of a file's root design carries the second as `opened`.
+No history is compared. Fusion's numbers are its own, never added to Inventor's.
 
 The report is DIR/check-fusion.md (summary, what blocks the most designs, every design that is
 not SOLIDS) and DIR/check-fusion.json (every design); the report of the run before is kept as
@@ -38,7 +57,7 @@ then says how many the run holds). SolidCraft's answers are kept in out/cache/
 as for Inventor (--no-cache asks everything again). A .f3z is unpacked once into
 out/fusion-extracted/ (`autodesk2sc FILE.f3z --designs`) and its designs are read from there by
 every later run; the files of the corpus stay as they were fetched."""
-import collections, datetime, hashlib, json, os, re, shutil, sys, time
+import collections, datetime, hashlib, json, math, os, re, shutil, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,9 +66,11 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import threading
 import autodesk2sc
 import check
+import check_assembly
 
 FILES = os.path.join(ROOT, 'corpus', 'fusion', 'files')
 VERDICTS = ['SOLIDS', 'INCOMPLETE', 'NO REFERENCE', 'NO SOLID', 'TIMEOUT', 'ERROR']
+OPENED = ['DESIGN EXACT', 'DESIGN INCOMPLETE', 'DESIGN DIFFERS', 'NO REFERENCE', 'NO SOLID', 'TIMEOUT', 'ERROR']
 EXTENSIONS = ('.f3d', '.f3z')
 TIMEOUT = 300
 UNPACK = 900                              # seconds a .f3z may take to be unpacked
@@ -140,6 +161,251 @@ def check_design(n, task, out, timeout, cache, keep):
             shutil.rmtree(folder, ignore_errors=True)
 
 
+# --- the second stage: the file written as a design, opened and compared body by body ---
+
+def open_design(n, path, out, checker):
+    """What the file `path` gives as a design (the `opened` of its root design's row): `result`
+    (OPENED), `differences`, `left_out` (what is missing, by loss code), `refused` and
+    `not_confirmed` (the bodies left out by the reader's and by SolidCraft's reasons), `totals`,
+    `bodies`, `seconds`, `root` (the root design's name in the file)."""
+    clock = check_assembly.Clock(checker.timeout)
+    folder = os.path.join(out, 'opened', '%05d' % n)
+    shutil.rmtree(folder, ignore_errors=True); os.makedirs(folder)
+    row = {'result': 'ERROR', 'differences': [], 'left_out': {}, 'bodies': {}, 'seconds': 0, 'root': ''}
+    try:
+        try: _open_design(row, path, folder, checker, clock)
+        except check_assembly.OutOfTime as e: row.update(result='TIMEOUT', differences=[check_assembly.timed_out(checker.timeout, e)])
+        except Exception as x: row.update(result='ERROR', differences=['%s: %s' % (type(x).__name__, x)])
+    finally:
+        row['seconds'] = round(clock.used(), 1)
+        if not checker.keep: shutil.rmtree(folder, ignore_errors=True)
+    return row
+
+
+def left_lines(left_out, refused=None, not_confirmed=None):
+    """What is left out, a line for each loss code and each reason of the bodies."""
+    unconfirmed = collections.Counter()
+    for why, n in (not_confirmed or {}).items(): unconfirmed['; '.join(confirm_kinds(why))] += n
+    return (['%d left out: %s' % (v, k) for k, v in sorted(left_out.items())] +
+            ['%d bodies not read: %s' % (v, k) for k, v in sorted((refused or {}).items())] +
+            ['%d bodies not confirmed: %s' % (v, k) for k, v in sorted(unconfirmed.items())])
+
+
+def nothing_placed(left_out):
+    """The verdict of a design without a placed body: NO SOLID when nothing of it is known to be
+    missing either, else NO REFERENCE."""
+    return 'NO REFERENCE' if left_out else 'NO SOLID'
+
+
+def judged(diffs, known, left_out, no_ref, unmeasurable):
+    """(verdict, why) of a design with placed bodies: `diffs` what differs, `known` the bodies
+    with an expectation, `left_out` what is missing by loss code, `no_ref` the placements whose
+    solid is not measured alone and `unmeasurable` the placed bodies SolidCraft gives no volume
+    for, by reason."""
+    if diffs: return 'DESIGN DIFFERS', diffs[:20] + (['and %d more' % (len(diffs) - 20)] if len(diffs) > 20 else [])
+    if not known: return 'NO REFERENCE', ['no body measured alone: ' + '; '.join('%s (%d placements)' % kv for kv in no_ref.items())]
+    if left_out or no_ref or unmeasurable:
+        return 'DESIGN INCOMPLETE', (left_lines(left_out) +
+                                     ['%d placements not compared: no measure of the body alone (%s)' % (v, k) for k, v in no_ref.items()] +
+                                     ['%d placed bodies not compared: SolidCraft could not measure them where they stand (%s)' % (v, k) for k, v in unmeasurable.items()])
+    return 'DESIGN EXACT', []
+
+
+def _open_design(row, path, folder, checker, clock):
+    ca = check_assembly
+    cmd = [autodesk2sc.tool(), path, '-o', folder, '--check-only'] + (['--cache', checker.answers] if checker.answers else [])
+    ran, seconds = checker.run(cmd, clock, kind='prove')
+    if ran is None:
+        # the importer's call is not marked: each body's measure is kept, so the next run gets further.
+        # One body that ran most of the limit alone is (as tools/check.py marks a part's input)
+        if checker.answers: check.mark_stuck(folder, checker.answers, checker.timeout)
+        raise ca.OutOfTime('the design was not written: its bodies were not all measured alone')
+    if ran[0] == 4: raise ca.OutOfTime('the design was not written: ' + autodesk2sc._last_line(ran[2])[:200])
+    reports = [f for f in os.listdir(folder) if f.endswith('.report.json')]
+    try: rep = ca.load(os.path.join(folder, reports[0]))
+    except (OSError, ValueError, IndexError):
+        row['differences'] = [autodesk2sc._last_line(ran[2], ran[1]).replace(path + ': ', '')[:300] or 'no report']; return
+    totals = rep['totals']
+    row.update(root=rep.get('root') or '', write_s=round(seconds, 1), document_bytes=rep['document']['bytes'],
+               totals={k: totals.get(k) for k in ('designs', 'components', 'occurrences', 'placed', 'bodies', 'bodies_placed', 'not_solids', 'step_bytes')},
+               left_out=dict(totals.get('left_out') or {}), refused=dict(totals.get('bodies_refused') or {}),
+               not_confirmed=dict(totals.get('bodies_not_confirmed') or {}),
+               loss_codes={l['code']: l['count'] for l in rep.get('loss', [])})
+    left_out = row['left_out']
+    if not rep['instances']:
+        row.update(result=nothing_placed(left_out), differences=['nothing placed'] * bool(left_out) + left_lines(left_out, row['refused'], row['not_confirmed'])); return
+    document = os.path.join(folder, rep['document']['file'])
+    doc = ca.load(document)
+    # each body's measure alone is the importer's (it left out what SolidCraft does not read as written)
+    memo = {}
+    for q in rep['parts']:
+        memo['part-' + hashlib.sha256(ca.read(os.path.join(folder, q['step']))).hexdigest()] = q.get('alone') or {'error': 'the importer gave no measure of the body alone'}
+    placed, by_ids, parts, defs, known, no_ref, _ = ca.expect(rep, folder, doc, checker, clock, memo)
+    diffs = []
+    # placement only, for every placement: the document's transforms composed against the report
+    for ins in rep['instances']:
+        left = placed.get(ins['path'])
+        if not left: diffs.append('%s: not in the document' % ins['path']); continue
+        far = lambda got: (max(abs(a - b) for ra, rb in zip(got[0], ins['rotation']) for a, b in zip(ra, rb)), math.dist(got[1], ins['translation_mm']))
+        dr, dt = far(min(left, key=lambda g: sum(far(g))))      # of several of one path, the nearest (a component's bodies share theirs)
+        if dr > 1e-6 or dt > ca.COM_MM: diffs.append('%s: the document places it %.4g mm, %.2g off the expected placement' % (ins['path'], dt, dr))
+    chosen = ca.choose(known, checker.timeout, rep['document']['bytes'])
+    got = checker.design(ca.measuring(chosen, []), document, clock, folder)
+    if 'error' in got and 'unknown body name' in got['error']:
+        got = checker.design(ca.measuring([], []), document, clock, folder)
+    if 'error' in got:
+        row.update(result='DESIGN DIFFERS', differences=['SolidCraft did not open or measure the design: ' + got['error']]); return
+    world = got['replies'][0]['bodies']
+    # the names as SolidCraft gave them (check_assembly._check): one with a path is that placement's,
+    # the plain one the placement of its definition that no other name has
+    paths = {(e['definition'], e['path']) for e in known}
+    named = {}
+    for b in world:
+        d, n = b.get('definition'), b['name']
+        if not d: continue
+        if n.startswith(d + ' (') and n.endswith(')'): k = (d, n[len(d) + 2:-1])
+        elif n.startswith('"%s"@occ[' % d) and n.endswith(']'): k = (d, by_ids.get(n[len(d) + 7:-1]))
+        else: continue
+        if k in paths: named.setdefault(k, []).append(n)
+    plain = collections.Counter(b['name'] for b in world if b['name'] == b.get('definition'))
+    for e in known:
+        e['actual'] = (named.get((e['definition'], e['path'])) or [None]).pop(0)
+    for e in known:
+        if e['actual'] is None and plain[e['definition']]:
+            e['actual'] = e['definition']; plain[e['definition']] -= 1
+    if any(e['actual'] != e['world'] for e in chosen) or (chosen and len(got['replies']) < 2):
+        chosen = [e for e in chosen if e['actual']]
+        for e in chosen: e['world'] = e['actual']
+        if chosen:
+            got = checker.design(ca.measuring(chosen, []), document, clock, folder)
+            if 'error' in got:
+                row.update(result='DESIGN DIFFERS', differences=['SolidCraft did not open or measure the design: ' + got['error']]); return
+    row['open_s'] = got.get('seconds')
+    measured = {b['name']: ca.slim(b) for b in got['replies'][1]['bodies']} if chosen else {}
+    count_expected = len(known) + sum(parts[ins['part']].get('listed', rep['parts'][ins['part']].get('solids', 1)) for ins in rep['instances'] if 'error' in parts[ins['part']])
+    if len(world) != count_expected: diffs.append('%d bodies in the design, %d expected' % (len(world), count_expected))
+    missing = [e for e in known if e['actual'] is None]
+    if missing: diffs.append('%d expected bodies not in the design, e.g. %s of %s' % (len(missing), missing[0]['definition'], missing[0]['path']))
+    bad, within, unmeasurable = [], [], collections.Counter()
+    for e in chosen:
+        if e['world'] not in measured: bad.append((e, ['not measured'])); continue
+        how, d = ca.judge(e, measured[e['world']])
+        if how == 'within tolerance': within.append(e)
+        elif how == 'not measurable': unmeasurable[d[0][:160]] += 1
+        elif how == 'differs': bad.append((e, d))
+    if bad:
+        # a body that does not agree may be another placement of its definition: matched by place among them
+        pool = collections.defaultdict(list)
+        for e in chosen: pool[e['definition']].append(measured.get(e['world']))
+        for e, d in bad:
+            fits = [ca.judge(e, g)[0] for g in pool[e['definition']] if g]
+            if 'exact' in fits: continue
+            if 'within tolerance' in fits: within.append(e); continue
+            diffs.append('%s (%s): %s' % (e['path'], e['definition'], '; '.join(d)))
+    row['bodies'] = {'expected': count_expected, 'measured': len(chosen), 'placement_only': len(known) - len(chosen),
+                     'not_compared': count_expected - len(known) + sum(unmeasurable.values())}
+    if within: row['bodies']['within_tolerance'] = len(within)
+    if no_ref: row['no_reference'] = dict(no_ref)
+    if unmeasurable: row['not_measurable'] = dict(unmeasurable)
+    result, why = judged(diffs, known, left_out, no_ref, unmeasurable)
+    row.update(result=result, differences=why + (left_lines({}, row['refused'], row['not_confirmed']) if result != 'DESIGN DIFFERS' else []))
+    if result != 'DESIGN DIFFERS' and within:
+        row.setdefault('notes', []).append('%d bodies equal to their solid alone only within its tolerance (approximated faces)' % len(within))
+    if result != 'DESIGN DIFFERS' and row['bodies']['placement_only']:
+        row.setdefault('notes', []).append('%d of %d bodies measured, %d placement only (slow to measure)' % (len(chosen), len(known), len(known) - len(chosen)))
+
+
+def confirm_kinds(why):
+    """The kinds of the reasons SolidCraft's reading of a body was not taken (`why`: the rule's
+    reasons joined by '; ', or SolidCraft's own words for a STEP it does not measure, one kind)."""
+    return [kind(why)] if why.startswith('SolidCraft cannot measure') else why.split('; ')
+
+
+def opened_reasons(o):
+    """Why a file's design is not DESIGN EXACT, each kind once: what is left out by loss code,
+    the bodies left out by the reader's and SolidCraft's reasons, what was not compared, and
+    for a design that differs, failed or ran out of time its first difference."""
+    out = set(o.get('left_out') or {})
+    # the bodies' own reasons say more than their codes
+    if o.get('refused'): out.discard('body-not-read'); out.discard('blob-unread'); out.discard('body-not-in-blob')
+    if o.get('not_confirmed'): out.discard('body-not-confirmed')
+    out |= {'body not read: ' + part for why in o.get('refused') or {} for part in why.split(', ')}
+    out |= {'body not confirmed: ' + part for why in o.get('not_confirmed') or {} for part in confirm_kinds(why)}
+    out |= {'(not compared) ' + why for why in list(o.get('no_reference') or {}) + list(o.get('not_measurable') or {})}
+    if o['result'] in ('DESIGN DIFFERS', 'ERROR', 'TIMEOUT', 'NO REFERENCE') and not out:
+        first = (o.get('differences') or ['no reason given'])[0]
+        out.add(re.sub(r'^.*?\): ', '', re.sub(r'[-+]?\d[\d.e+-]*', 'N', first))[:120] if o['result'] == 'DESIGN DIFFERS' else first[:160])
+    return sorted(out)
+
+
+def opened_blockers(rows):
+    """Why files do not open as DESIGN EXACT: for each reason (opened_reasons) the files that
+    have it and the smallest among them."""
+    by = collections.defaultdict(list)
+    for r in rows:
+        o = r.get('opened')
+        if o and o['result'] not in ('DESIGN EXACT', 'NO SOLID'):
+            for why in opened_reasons(o) or ['no reason given']: by[why].append(r)
+    size = lambda r: r['opened'].get('file_bytes') or r['bytes']
+    return sorted(((why, len(rs), min(rs, key=size)) for why, rs in by.items()), key=lambda x: (-x[1], x[0]))
+
+
+def opened_summary(rows):
+    these = [r['opened'] for r in rows if r.get('opened')]
+    counts = collections.Counter(o['result'] for o in these)
+    return 'Fusion files opened as designs: %d files: %s' % (len(these), ', '.join('%d %s' % (counts[v], v) for v in OPENED if counts[v]) or 'none')
+
+
+def opened_markdown(rows):
+    """The report's part on the second stage; empty when no file was opened."""
+    these = [r for r in rows if r.get('opened')]
+    if not these: return []
+    out = ['## Opened as designs', '', opened_summary(rows), '']
+    total = lambda k: sum((r['opened'].get('totals') or {}).get(k) or 0 for r in these)
+    bodies = lambda k: sum((r['opened'].get('bodies') or {}).get(k) or 0 for r in these)
+    out += ['%d bodies in %d places and %d of %d occurrences placed, in %d components; %d placed bodies measured in the design, %d checked by their placement only, '
+            '%d not compared; %d bodies that are no solid bodies left out.'
+            % (total('bodies'), total('bodies_placed'), total('placed'), total('occurrences'), total('components'), bodies('measured'), bodies('placement_only'),
+               bodies('not_compared'), total('not_solids')), '']
+    out += ['DESIGN EXACT: every body and occurrence of the file is in the design, every body where its chain of occurrences has it (volume, area and centre '
+            'of mass of its solid measured alone; the box "bbox only"). DESIGN INCOMPLETE: what is placed is right, bodies or occurrences are left out. '
+            'DESIGN DIFFERS: a body missing, extra, elsewhere or changed, or the design did not open.', '']
+    left, where = collections.Counter(), collections.Counter()
+    for r in these:
+        o = r['opened']
+        for code, n in (o.get('left_out') or {}).items(): left[code] += n; where[code] += 1
+    if left:
+        out += ['### What is left out', '', '| Loss | Files | Cases |', '|---|---:|---:|']
+        out += ['| %s | %d | %d |' % (code, where[code], n) for code, n in left.most_common()] + ['']
+    found = opened_blockers(rows)
+    if found:
+        out += ['### What blocks the most designs (opened)', '', '| Reason | Files | Smallest file that shows it |', '|---|---:|---|']
+        out += ['| %s | %d | `%s` (%d KB) |' % (why.replace('|', '/'), n, r['file'].replace('|', '/'), (r['opened'].get('file_bytes') or r['bytes']) // 1024) for why, n, r in found[:40]]
+        out += ['']
+    out += ['### Files that are not DESIGN EXACT', '']
+    for v in OPENED[1:]:
+        if v == 'NO SOLID': continue
+        of = sorted((r for r in these if r['opened']['result'] == v), key=key)
+        if of:
+            out += ['#### %s (%d)' % (v, len(of)), '']
+            out += ['- `%s`%s' % (r['file'], ': ' + '; '.join(r['opened']['differences'][:6]) if r['opened']['differences'] else '') for r in of]
+            out += ['']
+    return out
+
+
+def attach(rows, file, opened, size):
+    """Puts the second stage's result of `file` into the row of its root design (the file's own
+    row for a .f3d, or when the root is not among the rows: the file's first)."""
+    opened['file_bytes'] = size
+    mine = [r for r in rows if r['file'] == file]
+    if not mine:
+        mine = [{'file': file, 'design': '', 'result': 'ERROR', 'reasons': ['no row of the first stage'], 'solids': 0, 'others': 0, 'seconds': 0, 'bytes': size}]
+        rows += mine
+    for r in mine: r.pop('opened', None)
+    root = next((r for r in mine if r['design'] == opened.get('root')), mine[0])
+    root['opened'] = opened
+
+
 def key(row):
     return row['file'] + ('!' + row['design'] if row['design'] else '')
 
@@ -195,7 +461,7 @@ def markdown(rows, nfiles, before, note):
         out += [note, '']
     out += ['SOLIDS: every solid body of the design carried over and read by SolidCraft as written. INCOMPLETE: solid bodies left out. '
             'NO REFERENCE: SolidCraft does not read a blob as written, or a blob cannot be read. NO SOLID: the design holds no solid body. '
-            'Nothing is imported yet; no history is compared.', '']
+            'Whether the file opens as a design is the second stage ("Opened as designs"); no history is compared.', '']
     found = blockers(rows)
     if found:
         out += ['## What blocks the most designs', '', '| Reason | Designs | Smallest file that shows it |', '|---|---:|---|']
@@ -215,6 +481,7 @@ def markdown(rows, nfiles, before, note):
             out += ['### %s (%d)' % (v, len(these)), '']
             out += ['- `%s`%s' % (key(r), ': ' + '; '.join(r['reasons']) if r['reasons'] else '') for r in these]
             out += ['']
+    out += opened_markdown(rows)
     return '\n'.join(out)
 
 
@@ -226,8 +493,8 @@ def main(argv):
             if i + 1 >= len(args): sys.exit(__doc__)
             opt[flag[2:]] = kind(args[i + 1])
             del args[i:i + 2]
-    no_cache, keep, again = '--no-cache' in args, '--keep' in args, '--only-timeouts' in args
-    args = [a for a in args if a not in ('--no-cache', '--keep', '--only-timeouts')]
+    no_cache, keep, again, opening = '--no-cache' in args, '--keep' in args, '--only-timeouts' in args, '--no-design' not in args
+    args = [a for a in args if a not in ('--no-cache', '--keep', '--only-timeouts', '--no-design')]
     if any(a.startswith('--') for a in args): sys.exit(__doc__)
     tops = [os.path.abspath(a) for a in args] or [FILES]
     out = os.path.abspath(opt['out'])
@@ -241,7 +508,8 @@ def main(argv):
         except (OSError, ValueError): sys.exit('--only-timeouts needs the report of a run: %s.json' % base)
         late = {key(r) for r in kept['designs'] if r['result'] == 'TIMEOUT'}
         names = {r['file'] for r in kept['designs'] if r['result'] == 'TIMEOUT'}
-        todo = [p for p in todo if label(p, tops) in names]
+        late_opened = {r['file'] for r in kept['designs'] if (r.get('opened') or {}).get('result') == 'TIMEOUT'} if opening else set()
+        todo = [p for p in todo if label(p, tops) in names | late_opened]
     elif opt['percent']:
         todo = [p for p in todo if check.in_percent(os.path.relpath(p, ROOT), opt['percent'], opt['seed'])]
         part = '%g percent of the files' % opt['percent']
@@ -290,6 +558,24 @@ def main(argv):
             say(line(r))
             return r
         rows += pool.map(one, enumerate(tasks, 1))
+        if again:                             # a design measured again keeps what the second stage found
+            old = {key(r): r['opened'] for r in kept['designs'] if r.get('opened')}
+            for r in rows:
+                if key(r) in old: r.setdefault('opened', old[key(r)])
+        if opening:
+            # the second stage: each file written as a design, opened and compared body by body
+            files_now = [p for p in todo if not again or label(p, tops) in late_opened]
+            checker = check_assembly.Checker(opt['jobs'], opt['timeout'], os.path.join(cache, 'fusion-designs') if cache else None, keep, retry=again, confirm=again)
+            checker.answers = cache
+            say('# opened as designs: %d files' % len(files_now))
+            def two(item):
+                n, path = item
+                o = open_design(n, path, out, checker)
+                # no line of this stage starts with a verdict word: tools/progress.py counts those as designs of the first
+                say('opened: %-17s %s%s' % (o['result'], label(path, tops), '  (%s)' % '; '.join(o['differences'][:3]) if o['differences'] else ''))
+                return path, o
+            for path, o in list(pool.map(two, enumerate(files_now, 1))):
+                attach(rows, label(path, tops), o, os.path.getsize(path))
     rows.sort(key=key)
     note = 'This run is %s: its numbers are not the corpus\'s.' % part if part else ''
     record = {'files': nfiles, 'sample': part, 'solidcraft': check.solidcraft_build(), 'importer': check.importer_hash(),
@@ -303,6 +589,7 @@ def main(argv):
         f.write(markdown(rows, nfiles, before, note) + '\n')
     say('')
     say(summary(rows, nfiles))
+    if any(r.get('opened') for r in rows): say(opened_summary(rows))
     if before is not None:
         gained, lost, _ = changes(rows, before)
         say('against the run before: %d became SOLIDS, %d no longer SOLIDS' % (len(gained), len(lost)))
