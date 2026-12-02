@@ -2125,7 +2125,7 @@ have at least one custom value.
 
 ## 8. Assemblies (`.iam`)
 
-Found 2026-11-22 on the 5385 `.iam` files under `corpus/files` (releases 2001 to 2027: 1079
+Found 2026-11-22 on the 5385 `.iam` files under `corpus/inventor/files` (releases 2001 to 2027: 1079
 up to 2014, 1863 of 2015 to 2018, 1083 of 2019 to 2021, 1348 of 2022 and later; 4 are not
 OLE2 files, 4 have no `UFRxDoc`). Nothing of this section is implemented. What is verified
 and what is only seen is said with each item. The scratch programs that read it are in
@@ -2277,7 +2277,7 @@ The layout of an entry is the same from release 2007 to 2027.
   candidate's own `UFRxDoc`) says which one; it does not tell copies of one file apart
   (332 of 420 such cases: the candidates are the same document).
 
-**After the list** (decoded 2026-11-22 on every `.iam` under `corpus/files` outside
+**After the list** (decoded 2026-11-22 on every `.iam` under `corpus/inventor/files` outside
 `OldVersions` with a `UFRxDoc`: all 4712 lists with entries of releases 2009 to 2027 read to
 the end of the blocks field by field, nothing searched; the 2 files of release 2007 do not,
 below):
@@ -2783,7 +2783,7 @@ value other than 0 or 180°):
 
 #### Kind 11: a projected reference
 
-Worked out 2026-11-25 on every assembly under `corpus/files` that holds one (273 files of 16
+Worked out 2026-11-25 on every assembly under `corpus/inventor/files` that holds one (273 files of 16
 sets, releases 2012 to 2026, 3101 nodes; node types `4e86f047` 2508 and `1e9612ba` 593).
 
 A part edited inside its assembly can project geometry of **another part** into one of its
@@ -2884,7 +2884,7 @@ after the lists is 0 on 2892 and 3 on 1539 (1444 of those not placed).
 
 #### Joints
 
-Worked out 2026-11-24 on every assembly under `corpus/files` that holds a joint (227 files of
+Worked out 2026-11-24 on every assembly under `corpus/inventor/files` that holds a joint (227 files of
 releases 2015 to 2027; folders named `OldVersions` are not looked at: 1164 joints, 378 rotational, 664 rigid,
 84 cylindrical, 35 slider, 2 planar, 1 ball), with `autodesk2sc X.iam --constraints --check`.
 
@@ -3251,8 +3251,8 @@ written (November 2026; the corpus has grown since, so the totals are those of t
 ### Survey: do the assemblies find their files?
 
 Measured with the importer's own reader and finder (tasks a1, a2; `python3
-tools/assembly_refs.py corpus/files --jobs 8`, 3 s), which reproduce the investigation's
-pattern-based survey. Every `.iam` under `corpus/files` outside `OldVersions` folders: 5219
+tools/assembly_refs.py corpus/inventor/files --jobs 8`, 3 s), which reproduce the investigation's
+pattern-based survey. Every `.iam` under `corpus/inventor/files` outside `OldVersions` folders: 5219
 (8 cannot be read: 4 are not OLE2 files, 4 have no `UFRxDoc`; the investigation left them
 out, so its 5211). A reference is an entry of the assembly's list of referenced files (`.ipt`
 or `.iam`; the template and old names are not in that list). "By stored path" means: the
@@ -3331,7 +3331,7 @@ The 27 lists the investigation "did not parse" are empty lists (FORMAT.md "Readi
 
 ### Survey: the occurrences as the reader gives them
 
-`python3 tools/assembly_occ.py corpus/files --jobs 4` (about ten minutes with the check): every
+`python3 tools/assembly_occ.py corpus/inventor/files --jobs 4` (about ten minutes with the check): every
 `.iam` outside `OldVersions`, the occurrences of each file itself.
 
 | Releases | Assemblies | occurrences not read | Occurrences | no document (the file says so) | with a document | of those with a placement | document on disk | suppressed | pattern elements | mirrored |

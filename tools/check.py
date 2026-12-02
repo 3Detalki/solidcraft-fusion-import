@@ -153,11 +153,11 @@ TIMEOUT = 300      # seconds per part
 STUCK = 0.8        # an input solidcraft-cli ran on alone for this share of the limit is not tried again
 
 
-def project_only(manifest=os.path.join(ROOT, 'corpus', 'github.json')):
+def project_only(manifest=os.path.join(ROOT, 'corpus', 'inventor', 'github.json')):
     """The GitHub parts fetched only so that their projects' assemblies and drawings are complete
-    (corpus/github.json `project`): the check does not measure them, the thinned `files` it does."""
+    (corpus/inventor/github.json `project`): the check does not measure them, the thinned `files` it does."""
     if not os.path.exists(manifest): return set()
-    top = os.path.join(ROOT, 'corpus', 'files', 'github')
+    top = os.path.join(ROOT, 'corpus', 'inventor', 'files', 'github')
     return {os.path.join(top, r['repo'].replace('/', '__'), f['path']) for r in json.load(open(manifest))['repos']
             for f in r.get('project', []) if f['path'].lower().endswith('.ipt')}
 

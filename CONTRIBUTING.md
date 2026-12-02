@@ -16,7 +16,7 @@ work, that is usually your employer's decision).
 ### Terms
 
 - **Testing only (the default).** The part is used to test the importer and to measure progress.
-  It is kept outside the repository (in the git-ignored `corpus/files/`), never published or
+  It is kept outside the repository (in the git-ignored `corpus/inventor/files/`), never published or
   passed on, and appears in reports and in the project's documentation at most by its file name, with
   counts, loss codes and what was found in it, never with its content. Say so in the issue if
   the file name must not appear either.

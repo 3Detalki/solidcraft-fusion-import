@@ -1,5 +1,5 @@
 {
- "note": "Third-party test data. Fetched by tools/corpus.py into corpus/files (git-ignored). Add a source only with its page and terms.",
+ "note": "Third-party test data. Fetched by tools/corpus.py into corpus/inventor/files (git-ignored). Add a source only with its page and terms.",
  "sources": [
   {
    "name": "autodesk-punchtool-2026",
@@ -47,7 +47,7 @@
    "name": "autodesk-brewmain-2024",
    "release": "2021-2022",
    "url": null,
-   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/BrewMain-Drawing-ModelState_0.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-brewmain-2024/)",
+   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/BrewMain-Drawing-ModelState_0.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-brewmain-2024/)",
    "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
    "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
   },
@@ -55,7 +55,7 @@
    "name": "autodesk-brewmain-drawing",
    "release": 2021,
    "url": null,
-   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/Brewmain_Drawing.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-brewmain-drawing/)",
+   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/Brewmain_Drawing.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-brewmain-drawing/)",
    "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
    "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
   },
@@ -63,7 +63,7 @@
    "name": "autodesk-rubikcube",
    "release": 2023,
    "url": null,
-   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/RubikCube0.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-rubikcube/)",
+   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/RubikCube0.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-rubikcube/)",
    "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
    "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
   },
@@ -71,7 +71,7 @@
    "name": "autodesk-jet-engine",
    "release": 2019,
    "url": null,
-   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/Jet_Engine_Model.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-jet-engine/)",
+   "manual": "https://www.autodesk.com/sites/default/files/file_downloads/Jet_Engine_Model.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-jet-engine/)",
    "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
    "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
   },
@@ -79,7 +79,7 @@
    "name": "autodesk-punchtool-2021",
    "release": 2022,
    "url": null,
-   "manual": "https://damassets.autodesk.net/content/dam/autodesk/external-assets/support-articles/inventor-sample-files/inventor-sheet-metal-punchtool-ide-files.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-punchtool-2021/)",
+   "manual": "https://damassets.autodesk.net/content/dam/autodesk/external-assets/support-articles/inventor-sample-files/inventor-sheet-metal-punchtool-ide-files.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-punchtool-2021/)",
    "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
    "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
   },
@@ -150,7 +150,7 @@
    "name": "autodesk-ilogic-wheel",
    "release": null,
    "url": null,
-   "manual": "https://www.autodesk.com/content/dam/autodesk/www/campaigns/inventor-resource/ilogic/inventor-project-ilogic-workflow-dataset.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-ilogic-wheel/)",
+   "manual": "https://www.autodesk.com/content/dam/autodesk/www/campaigns/inventor-resource/ilogic/inventor-project-ilogic-workflow-dataset.zip (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-ilogic-wheel/)",
    "page": "https://app.learn-one.autodesk.com/autodesk-university/article/iLogic-and-Vault-Vault-and-iLogic-2021",
    "terms": "Autodesk, all rights reserved; offered for download with the Autodesk University article. No redistribution licence stated: downloaded for local testing only, never committed.",
    "sha256": "7110ae8d285b06c21be69b90b0076ac1f8f8b57ef7ee261d265e82e0dbbcf89c"
@@ -166,15 +166,15 @@
    "name": "github",
    "release": "2009-2027",
    "url": null,
-   "manifest": "corpus/github.json (repository, commit, licence and path of each file; tools/corpus.py fetch downloads them)",
-   "page": "https://github.com (one page per repository in corpus/github.json)",
-   "terms": "Each repository's own licence, recorded per repository in corpus/github.json; most have none (all rights reserved by their owners). Downloaded for local testing only, never committed or redistributed, whatever the licence."
+   "manifest": "corpus/inventor/github.json (repository, commit, licence and path of each file; tools/corpus.py fetch downloads them)",
+   "page": "https://github.com (one page per repository in corpus/inventor/github.json)",
+   "terms": "Each repository's own licence, recorded per repository in corpus/inventor/github.json; most have none (all rights reserved by their owners). Downloaded for local testing only, never committed or redistributed, whatever the licence."
   },
   {
    "name": "autodesk-car-seat",
    "release": 2019,
    "url": null,
-   "manual": "Car_Seat.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-car-seat/)",
+   "manual": "Car_Seat.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-car-seat/)",
    "sha256": "cce0e0c9ed85f7a21725050297a45eb9cb48ebf7cc765143227ee7273109f5c1",
    "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
    "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
@@ -183,7 +183,7 @@
    "name": "autodesk-fishing-rod",
    "release": 2019,
    "url": null,
-   "manual": "Fishing_Rod.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-fishing-rod/)",
+   "manual": "Fishing_Rod.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-fishing-rod/)",
    "sha256": "22b20cd82743ba7b13c6e3e66bac4316e9327c1d6b9de34f738d0dab59c4d5e1",
    "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
    "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
@@ -192,7 +192,7 @@
    "name": "autodesk-inkjet-printer",
    "release": 2019,
    "url": null,
-   "manual": "Inkjet_Printer_Prototype.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-inkjet-printer/)",
+   "manual": "Inkjet_Printer_Prototype.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-inkjet-printer/)",
    "sha256": "ff109dcec922a00594c8842549369e14c06c68f41a6cc93d1b946438d2b4d927",
    "page": "https://www.autodesk.com/support/technical/article/caas/tsarticles/ts/3gnm93P9sPAWE6vndk7fjq.html",
    "terms": "Autodesk, all rights reserved; offered for download on the support page to explore Inventor. No redistribution licence stated: downloaded for local testing only, never committed."
@@ -201,7 +201,7 @@
    "name": "autodesk-cert-prep-2025",
    "release": "2016-2023",
    "url": null,
-   "manual": "Inventor_CP24_saved_INV23.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-cert-prep-2025/)",
+   "manual": "Inventor_CP24_saved_INV23.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-cert-prep-2025/)",
    "sha256": "95e31c85549e299f8cbc2628e81eba8f2b6ba879b3fbe8d20b9d7d936865f037",
    "page": "https://www.autodesk.com/learn/ondemand/course/inventor-for-mechanical-design-professional-certification-prep-2025/unit/4rAp2EPBv0l1wExC3Gn8Ja",
    "terms": "Autodesk, all rights reserved; course dataset offered for download with the Autodesk Learn course. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
@@ -210,7 +210,7 @@
    "name": "autodesk-informed-design-balustrade",
    "release": 2024,
    "url": null,
-   "manual": "Informed-Design-2024-demo-dataset-balustrade-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-balustrade/)",
+   "manual": "Informed-Design-2024-demo-dataset-balustrade-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-informed-design-balustrade/)",
    "sha256": "845a847f03106d3e51a849bbaa8ebb8528a73e7ee8f959febaee73bf895eea27",
    "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
    "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
@@ -219,7 +219,7 @@
    "name": "autodesk-informed-design-door",
    "release": 2024,
    "url": null,
-   "manual": "Informed-Design-2024-demo-dataset-door-opening-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-door/)",
+   "manual": "Informed-Design-2024-demo-dataset-door-opening-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-informed-design-door/)",
    "sha256": "f3d67aac777d4fdc64da744bfc30ca559b85e95bfb7d86267d22389069a6b732",
    "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
    "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
@@ -228,7 +228,7 @@
    "name": "autodesk-informed-design-solar-panel",
    "release": 2024,
    "url": null,
-   "manual": "Informed-Design-2024-demo-dataset-Solar-Panel-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-solar-panel/)",
+   "manual": "Informed-Design-2024-demo-dataset-Solar-Panel-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-informed-design-solar-panel/)",
    "sha256": "3ec8eca6f939c6e2fa1d98004c875effe01115f0b1aaf29353369df6c0b31f7e",
    "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
    "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
@@ -237,7 +237,7 @@
    "name": "autodesk-informed-design-staircase",
    "release": 2024,
    "url": null,
-   "manual": "Informed-Design-2024-demo-dataset-Staircase-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-staircase/)",
+   "manual": "Informed-Design-2024-demo-dataset-Staircase-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-informed-design-staircase/)",
    "sha256": "07d3d2ebc684ef74edce2014342f43b4314dbcaa908620ab3e5d9dcabbaae42e",
    "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
    "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
@@ -246,7 +246,7 @@
    "name": "autodesk-informed-design-window",
    "release": 2024,
    "url": null,
-   "manual": "Informed-Design-2024-demo-dataset-window-opening-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-window/)",
+   "manual": "Informed-Design-2024-demo-dataset-window-opening-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-informed-design-window/)",
    "sha256": "f982827c964cb9ceae3685827f90dced92e41cb9b073ef80035f38717e174e83",
    "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
    "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
@@ -255,7 +255,7 @@
    "name": "autodesk-informed-design-wind-turbine",
    "release": 2024,
    "url": null,
-   "manual": "Informed-Design-2024-demo-dataset-Wind-Turbine-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-wind-turbine/)",
+   "manual": "Informed-Design-2024-demo-dataset-Wind-Turbine-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-informed-design-wind-turbine/)",
    "sha256": "f18e423b7ceb111d9e6e7dc574d67dee52970302c7c6ad35f44a172907b90fab",
    "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
    "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
@@ -264,7 +264,7 @@
    "name": "autodesk-informed-design-smoke-detector",
    "release": 2024,
    "url": null,
-   "manual": "Informed-design-2024-demos-dataset-Smoke-Detector-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/autodesk-informed-design-smoke-detector/)",
+   "manual": "Informed-design-2024-demos-dataset-Smoke-Detector-en.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/autodesk-informed-design-smoke-detector/)",
    "sha256": "84059ae6a28dd8787a9dccdb6bff62d4bd744df9c2592fb0214a63b5b7fbad01",
    "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed_design_sample_content",
    "terms": "Autodesk, all rights reserved; offered as sample content on the Autodesk Informed Design forum. No redistribution licence stated: downloaded for local testing only, never committed or redistributed."
@@ -273,7 +273,7 @@
    "name": "nist-pmi-models",
    "release": "2021-2022",
    "url": null,
-   "manual": "NIST-FTC-CTC-PMI-CAD-models.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/nist-pmi-models/)",
+   "manual": "NIST-FTC-CTC-PMI-CAD-models.zip from the page (this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/nist-pmi-models/)",
    "sha256": "17e14dbf207f447f16e0182a7eda5254ee19afff591dd409b8b510103dd05d10",
    "page": "https://pages.nist.gov/CAD-PMI-Testing/models.html",
    "terms": "Public domain: developed at NIST by employees of the US Federal Government, not subject to copyright (17 U.S.C. 105), as its README states. Only the Inventor parts (and READMEs) are unpacked; redistribution is allowed, so these parts may become fixtures."
@@ -448,7 +448,7 @@
    "name": "cdc-mespim",
    "release": null,
    "url": null,
-   "manual": "cdc_40032_DS20.zip, the page's download of its supporting files (holds supplement 4; this host refuses scripted downloads: fetch it in a browser and unpack into corpus/files/cdc-mespim/)",
+   "manual": "cdc_40032_DS20.zip, the page's download of its supporting files (holds supplement 4; this host refuses scripted downloads: fetch it in a browser and unpack into corpus/inventor/files/cdc-mespim/)",
    "sha256": "c9dbc1083eca259b65b28a8db5242d9e58ba96629f58ddf2a7c2f4d564ed3bc7",
    "page": "https://stacks.cdc.gov/view/cdc/40032",
    "terms": "meSPIM microscope CAD, supplement 4 of the author manuscript 'Quantitative Multiscale Cell Imaging in Controlled 3D Microenvironments' (Dev Cell 2016, PMC4784259) in CDC Stacks. The page refuses scripted access, so its terms were not read: treat as all rights reserved. Downloaded for local testing only, never committed."
@@ -457,7 +457,7 @@
    "name": "citrus-circuits-2026-inventor",
    "release": null,
    "url": null,
-   "manual": "`Limestone Inventor.zip` in the Google Drive folder https://drive.google.com/drive/folders/1LHSx_RKxhc5yy9Nfpx77ihCB5kFTfcIu linked in post 20 of the page (Google Drive is not scripted: fetch it in a browser and unpack into corpus/files/citrus-circuits-2026-inventor/)",
+   "manual": "`Limestone Inventor.zip` in the Google Drive folder https://drive.google.com/drive/folders/1LHSx_RKxhc5yy9Nfpx77ihCB5kFTfcIu linked in post 20 of the page (Google Drive is not scripted: fetch it in a browser and unpack into corpus/inventor/files/citrus-circuits-2026-inventor/)",
    "sha256": "42106eb6232d588cbd929d65aad6b1d46a6f4a6f9cbce14d413f5ea0ef696482",
    "page": "https://www.chiefdelphi.com/t/1678-citrus-circuits-2026-cad-and-robot-code-release/521535",
    "terms": "A community member's Inventor conversion of FRC team 1678's 2026 robot (designed in Onshape), with motion constraints; the parts are probably imported solids without history. No licence stated in the post or the release thread: all rights reserved by their owners. Downloaded for local testing only, never committed."

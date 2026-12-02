@@ -6,7 +6,7 @@ dimensions, datums) after ASME Y14.5 and Y14.41. Saved in Inventor 2021 (`ftc_07
 
 - Source: <https://pages.nist.gov/CAD-PMI-Testing/models.html> (zip
   `NIST-FTC-CTC-PMI-CAD-models.zip`, folder `2021/`; the corpus set `nist-pmi-models` in
-  `corpus/sources.json` records its sha256).
+  `corpus/inventor/sources.json` records its sha256).
 - Licence: public domain. The README in the zip says: "This test system (test cases, CAD models,
   model verification and validation results) was developed at the National Institute of Standards
   and Technology by employees of the Federal Government in the course of their official duties.

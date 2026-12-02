@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Fetch the test corpus, and check the importer on all of it.
 
-usage: tools/corpus.py fetch [NAME...]  download and unpack the archives listed in corpus/sources.json
+usage: tools/corpus.py fetch [NAME...]  download and unpack the archives listed in corpus/inventor/sources.json
                                         (checked by sha256 when given; an archive with a member outside
                                         its folder or a link is refused), and the GitHub projects listed
-                                        in corpus/github.json; with NAMEs only those sources (github: the
+                                        in corpus/inventor/github.json; with NAMEs only those sources (github: the
                                         GitHub projects)
        tools/corpus.py fetch-github MANIFEST
-                                        only the GitHub projects of MANIFEST (a draft of corpus/github.json)
+                                        only the GitHub projects of MANIFEST (a draft of corpus/inventor/github.json)
        tools/corpus.py run [DIR...] [--sample N | --percent P [--seed S]] [--jobs J] [--pictures] [--no-cache] [--retry-timeouts | --only-timeouts]
-                                        tools/check.py on every .ipt under corpus/files (and DIR...):
+                                        tools/check.py on every .ipt under corpus/inventor/files (and DIR...):
                                         the same verdicts and report (out/check-report.md and .html)
                                         (--only-timeouts: only the parts that ran out of time in the last
                                         report, with few jobs, e.g. --jobs 2; see tools/check.py)
@@ -17,12 +17,12 @@ usage: tools/corpus.py fetch [NAME...]  download and unpack the archives listed 
                                         (--no-assemblies: parts only, --only-assemblies: only them,
                                         --assembly-sample N, --plugin, --plugin-history: see tools/check.py)
 
-Corpus files are third-party data. They stay in corpus/files (git-ignored) and are never
-committed or redistributed; corpus/sources.json records where each set comes from."""
+Corpus files are third-party data. They stay in corpus/inventor/files (git-ignored) and are never
+committed or redistributed; corpus/inventor/sources.json records where each set comes from."""
 import hashlib, json, os, subprocess, sys, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-FILES = os.path.join(ROOT, 'corpus', 'files')
+FILES = os.path.join(ROOT, 'corpus', 'inventor', 'files')
 
 
 def download(url, path):
@@ -60,7 +60,7 @@ def check_archive(arc):
 
 
 def fetch_source(s, top=FILES):
-    """One entry of corpus/sources.json into top/NAME: an archive (`url`, checked against `sha256`
+    """One entry of corpus/inventor/sources.json into top/NAME: an archive (`url`, checked against `sha256`
     when given, refused when a member would land outside the folder or is a link, unpacked by 7z
     and kept beside its contents) or single files (`files`: path, url, sha256 each).
     False when it was refused (the folder is removed again)."""
@@ -100,9 +100,9 @@ def fetch_source(s, top=FILES):
 
 
 def fetch(names=()):
-    """Every source of corpus/sources.json not yet in corpus/files, then the GitHub projects;
+    """Every source of corpus/inventor/sources.json not yet in corpus/inventor/files, then the GitHub projects;
     with `names`, only those sources (`github` for the GitHub projects)."""
-    for s in json.load(open(os.path.join(ROOT, 'corpus', 'sources.json')))['sources']:
+    for s in json.load(open(os.path.join(ROOT, 'corpus', 'inventor', 'sources.json')))['sources']:
         if not names or s['name'] in names: fetch_source(s)
     if not names or 'github' in names: fetch_github()
 
@@ -112,8 +112,8 @@ def get_url(url, headers={}):
     with urllib.request.urlopen(req, timeout=120) as resp: return resp.read()
 
 
-def fetch_github(manifest=os.path.join(ROOT, 'corpus', 'github.json')):
-    """The files in corpus/github.json, each at the commit recorded there and checked by its git blob hash:
+def fetch_github(manifest=os.path.join(ROOT, 'corpus', 'inventor', 'github.json')):
+    """The files in corpus/inventor/github.json, each at the commit recorded there and checked by its git blob hash:
     the parts the check measures (`files`) and the rest of each project (`project`: assemblies, drawings
     and the parts they use), so that assemblies and drawings find their parts."""
     import urllib.parse

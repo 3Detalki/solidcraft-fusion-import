@@ -1470,7 +1470,7 @@ MAPPING.md "Assemblies: the plugin".
   agent's uncommitted work is usually in the tree.
 - Two agents on `convert.rs` at once: one works in a git worktree and rebases onto main at the
   end. Rebases so far conflicted only in `tests/starter.json`.
-- A worktree has no git-ignored data: it needs an untracked symlink `corpus/files` to the main
+- A worktree has no git-ignored data: it needs an untracked symlink `corpus/inventor/files` to the main
   corpus, removed again before the worktree is removed. A before/after measurement of
   uncommitted work: `git worktree add` at HEAD in the scratch, build it there, run
   `AUTODESK2SC=<that>/target/release/autodesk2sc python3 tools/check.py SET --out DIR`, then
@@ -1478,7 +1478,7 @@ MAPPING.md "Assemblies: the plugin".
   Cargo.toml Cargo.lock`, built in scratch.
 - A session can end while its agent's branch is finished but not merged: look at `git worktree
   list` before starting a task or a full run.
-- Another session can add parts to `corpus/files` while a task runs: a `--sample` then holds
+- Another session can add parts to `corpus/inventor/files` while a task runs: a `--sample` then holds
   parts the last full run has no row for.
 - The session scratch is a 15 GB tmpfs, so every file in it is memory: check runs with per-part
   folders and copies of `out/cache` fill it ("Disk quota exceeded" shows up as REBUILD FAILED),
@@ -1500,7 +1500,7 @@ MAPPING.md "Assemblies: the plugin".
   feature mix, not only by hash.
 - GitHub repositories copy each other whole (VEX and FRC libraries): before downloading, drop a
   repository whose files are more than half blobs of another one. A whole project is fetched for
-  its assemblies and drawings (`project` in `corpus/github.json`); the check measures only
+  its assemblies and drawings (`project` in `corpus/inventor/github.json`); the check measures only
   `files`, which is `check.parts()` of the manifest with the `project` lists in it.
 - autodesk.com and forums.autodesk.com refuse scripted reads of their pages too (403), not only
   downloads: the sample-file list and the datasets are read in a browser. Do not fetch them with
