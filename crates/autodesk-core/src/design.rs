@@ -229,6 +229,8 @@ pub struct Loss {
     pub subject: String,
     pub message: String,
     pub code: &'static str,
+    /// How many occurrences or components the item is about.
+    pub count: usize,
 }
 
 /// An exact solid of a component: its STEP text, an import feature named `name`.
@@ -559,6 +561,7 @@ pub fn write(tree: Tree) -> Written {
             subject: top.clone(),
             message: format!("{message}; {what} left out: {}", named(names)),
             code,
+            count: names.len(),
         });
     }
     let below: Vec<&str> = occurrences
@@ -573,6 +576,7 @@ pub fn write(tree: Tree) -> Written {
             subject: top.clone(),
             message: format!("{} occurrences inside components that are not placed are left out with them: {}", below.len(), named(&below)),
             code: "occurrence-not-reached",
+            count: below.len(),
         });
     }
     for (holds, severity) in [(true, "dropped"), (false, "info")] {
@@ -593,6 +597,7 @@ pub fn write(tree: Tree) -> Written {
                     named(&unplaced)
                 ),
                 code: "component-not-placed",
+                count: unplaced.len(),
             });
         }
     }

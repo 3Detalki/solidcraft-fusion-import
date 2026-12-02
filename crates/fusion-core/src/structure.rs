@@ -791,7 +791,11 @@ pub struct File {
 /// ([`OtherDesign::member`]); one that is not found is a loss of the design that places it,
 /// as every such occurrence of a lone `.f3d` is.
 pub fn of_file(data: &[u8]) -> Result<File, Error> {
-    let designs = crate::designs(data)?;
+    Ok(of_designs(data, &crate::designs(data)?))
+}
+
+/// As [`of_file`], for the designs of the file already taken out of it ([`crate::designs`]).
+pub fn of_designs(data: &[u8], designs: &[(String, Vec<u8>)]) -> File {
     let root = zip::members(data).ok().and_then(|members| {
         let manifest = members.iter().find(|m| m.name == "Manifest.json")?;
         let json: serde_json::Value =
@@ -808,7 +812,7 @@ pub fn of_file(data: &[u8]) -> Result<File, Error> {
         }
         out.push((name.clone(), structure));
     }
-    Ok(File { root, designs: out })
+    File { root, designs: out }
 }
 
 /// What a design of a `.f3z` says about the other designs beside its streams.

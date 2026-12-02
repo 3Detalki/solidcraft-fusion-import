@@ -14,6 +14,7 @@ mod assembly;
 mod constraints;
 mod depart;
 mod features;
+mod fusion_design;
 
 const CLI: &str = "solidcraft-cli";
 const USAGE: &str =
@@ -30,11 +31,20 @@ const USAGE: &str =
        autodesk2sc assembly.iam [-o OUTDIR] [--no-run | --check-only [--check-also FILE] [--refused FILE]] [--root DIR] [--cache DIR]
        autodesk2sc assembly.iam --as-plugin [--exact-only | --keep-history] [-o OUTDIR] [--cache DIR]
        autodesk2sc plan.json --plan [-o OUTDIR] [--no-run | --check-only | --as-plugin [--exact-only | --keep-history]]
+       autodesk2sc design.f3d|.f3z [-o OUTDIR] [--no-run | --check-only] [--cache DIR]
        autodesk2sc design.f3d|.f3z --emit step | --check [-o OUTDIR] [--cache DIR]
        autodesk2sc designs.f3z --designs [-o OUTDIR]
        autodesk2sc design.f3d|.f3z --structure [-o OUTDIR]
 
-  design.f3d, design.f3z  a Fusion file is not imported yet. --emit step writes, for each
+  design.f3d, design.f3z  a Fusion file is written as a design of its exact solids: each
+              component with its bodies, each occurrence where the file places it (a .f3z:
+              its root design with the member designs its occurrences place), as
+              NAME.document.json, one STEP file for each body, NAME.report.json (what was
+              written, what was left out and why, where each body stands) and NAME.sc.
+              SolidCraft measures each body's STEP alone first, and a body it does not read
+              as written is left out and named; --check-only stops before NAME.sc, --no-run
+              asks SolidCraft nothing (docs/fusion/MAPPING.md \"Writing a design\"). The
+              plugin does not open Fusion files yet. --emit step writes, for each
               design in it, the closed bodies of each solid blob that holds the design's
               bodies as NAME.step (N.NAME.step for design N of a file of several) and says
               what was left out. --check has SolidCraft measure each of them too and writes
@@ -361,8 +371,12 @@ fn parse(args: &[String]) -> Result<Args, String> {
         return Err("--constraints goes with an assembly alone".into());
     }
     let assembly = is_assembly(&out.part) || out.plan;
-    if out.check_only && (!assembly || out.no_run || out.references || out.occurrences) {
-        return Err("--check-only goes with an assembly's design, without --no-run".into());
+    if out.check_only && (!(assembly || fusion) || out.no_run || out.references || out.occurrences)
+    {
+        return Err(
+            "--check-only goes with an assembly's or a Fusion file's design, without --no-run"
+                .into(),
+        );
     }
     if out.check_also.is_some() && (!out.check_only || out.as_plugin) {
         return Err("--check-also goes with --check-only, without --as-plugin".into());
@@ -2330,12 +2344,13 @@ fn properties(args: &Args) -> Result<inventor_core::iprops::Options, String> {
 /// the design's bodies (`fusion_core::design_blobs`), one STEP file for each blob. With
 /// `--emit step` they are written and counted; with `--check` SolidCraft measures each STEP
 /// too, each design gets its verdict (`fusion_core::check::verdict`) and `fusion.report.json`
-/// holds them all. Nothing is imported.
+/// holds them all. With none of these the file is written as a design
+/// ([`fusion_design::design`]).
 fn fusion(args: &Args) -> Result<u8, String> {
     use fusion_core::check::{self, BlobCheck, Carried};
     let shown = args.part.display();
     if args.emit != Emit::Step && !args.check && !args.designs && !args.structure {
-        return Err(format!("{shown}: {}", fusion_core::NOT_YET));
+        return fusion_design::design(args);
     }
     let data = std::fs::read(&args.part).map_err(|e| format!("{shown}: cannot be read ({e})"))?;
     if args.structure {

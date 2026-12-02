@@ -2,10 +2,12 @@
 //! docs/fusion/MAPPING.md. Read so far: the archive ([`zip`]), the designs in it
 //! ([`designs`]), a design's components and occurrences ([`structure`]), its solid blobs
 //! ([`solid_blobs`]), which of them hold its bodies ([`design_blobs`]) and their closed
-//! bodies ([`solid_of`]) with the reader Inventor's stored solid shares
-//! (`autodesk_core::brep`). Nothing is imported yet ([`NOT_YET`]).
+//! bodies ([`solid_of`], [`bodies_of`]) with the reader Inventor's stored solid shares
+//! (`autodesk_core::brep`). [`import`] writes a file as a SolidCraft design of its exact
+//! solids; the plugin does not offer it yet ([`NOT_YET`]).
 
 pub mod check;
+pub mod import;
 pub mod structure;
 pub mod zip;
 
@@ -14,7 +16,7 @@ use autodesk_core::System;
 
 pub const SYSTEM: System = System::Fusion;
 
-/// What the user is told when a Fusion file is given.
+/// What the plugin tells the user when a Fusion file is given.
 pub const NOT_YET: &str = "Fusion files (.f3d, .f3z) are not imported yet";
 
 /// Why a file was not imported.
@@ -194,14 +196,18 @@ pub struct Solids {
     pub missing: Vec<u64>,
 }
 
-/// The record numbers of the bodies with the keys `keys` in a blob whose bodies are
-/// `bodies` (record number and identifier), and the keys it has no body for
+/// The bodies with the keys `keys` in a blob whose bodies are `bodies` (record number and
+/// identifier), each key once with its record number, and the keys it has no body for
 /// (docs/fusion/FORMAT.md "Bodies"): in a blob with a history (`history`) the key is the
 /// body's identifier; in one without, the keys count the blob's last bodies (the bodies it
 /// holds beyond the listed ones come first).
-fn listed(bodies: &[(usize, Option<i32>)], keys: &[u64], history: bool) -> (Vec<usize>, Vec<u64>) {
+fn listed_keys(
+    bodies: &[(usize, Option<i32>)],
+    keys: &[u64],
+    history: bool,
+) -> (Vec<(u64, usize)>, Vec<u64>) {
     let first = bodies.len().saturating_sub(keys.len());
-    let (mut records, mut missing) = (Vec::new(), Vec::new());
+    let (mut records, mut missing): (Vec<(u64, usize)>, Vec<u64>) = (Vec::new(), Vec::new());
     for &key in keys {
         let found = match history {
             false => usize::try_from(key)
@@ -212,12 +218,20 @@ fn listed(bodies: &[(usize, Option<i32>)], keys: &[u64], history: bool) -> (Vec<
                 .find(|&&(_, id)| id.is_some_and(|id| i64::from(id) == key as i64)),
         };
         match found {
-            Some(&(record, _)) if !records.contains(&record) => records.push(record),
+            Some(&(record, _)) if !records.iter().any(|&(_, r)| r == record) => {
+                records.push((key, record))
+            }
             Some(_) => {}
             None => missing.push(key),
         }
     }
     (records, missing)
+}
+
+/// The record numbers of [`listed_keys`] alone.
+fn listed(bodies: &[(usize, Option<i32>)], keys: &[u64], history: bool) -> (Vec<usize>, Vec<u64>) {
+    let (records, missing) = listed_keys(bodies, keys, history);
+    (records.into_iter().map(|(_, record)| record).collect(), missing)
 }
 
 /// The identifiers of the bodies of the current model of `blob`, in the blob's order.
@@ -271,13 +285,40 @@ pub fn solid_of(blob: &Blob, bodies: Option<&[u64]>) -> Result<Solids, Blocked> 
     })
 }
 
-/// A Fusion design as read from its file. Empty until the format is decoded.
-#[derive(Debug)]
-pub enum Design {}
+/// One body of a blob, read on its own.
+pub struct BodyRead {
+    /// The key the design lists it by; `None` when every body of the blob was asked for.
+    pub key: Option<u64>,
+    /// Its record number in the blob.
+    pub record: usize,
+    /// The body as a model of its own (lengths in mm), or why it is no solid that is
+    /// carried over.
+    pub solid: Result<Solid, Blocked>,
+}
 
-/// Reads the design in `data`.
-pub fn import(_data: &[u8]) -> Result<Design, Error> {
-    Err(Error::Unsupported(NOT_YET.to_string()))
+/// The bodies of the current model of `blob` with the keys `keys` ([`Chosen::bodies`]), or
+/// all of them, each read on its own, and the keys the blob has no body for. `Err` when the
+/// blob cannot be read at all.
+pub fn bodies_of(blob: &Blob, keys: Option<&[u64]>) -> Result<(Vec<BodyRead>, Vec<u64>), Blocked> {
+    let (parsed, stream) = parsed(blob)?;
+    let (asked, missing): (Vec<(Option<u64>, usize)>, Vec<u64>) = match keys {
+        None => {
+            let all = brep::body_records(&parsed);
+            (all.into_iter().map(|r| (None, r)).collect(), Vec::new())
+        }
+        Some(keys) => {
+            let (found, missing) =
+                listed_keys(&brep::body_identifiers(&parsed, &stream), keys, blob.history);
+            let found = found.into_iter().map(|(key, r)| (Some(key), r));
+            (found.collect(), missing)
+        }
+    };
+    let bodies = asked.into_iter().map(|(key, record)| BodyRead {
+        key,
+        record,
+        solid: brep::read_bodies(&parsed, &stream, &[record]),
+    });
+    Ok((bodies.collect(), missing))
 }
 
 #[cfg(test)]
@@ -377,8 +418,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fusion_file_is_refused_by_name() {
-        assert_eq!(import(b"").unwrap_err().to_string(), NOT_YET);
+    fn the_plugin_does_not_offer_fusion_files_yet() {
         assert!(!SYSTEM.imports());
     }
 }
