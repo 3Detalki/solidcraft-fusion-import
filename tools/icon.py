@@ -34,19 +34,23 @@ def project(u, v, z):
 
 
 def faces():
-    """(kind, polygon) in drawing order: the counter's faces, the outer faces, the front."""
+    """(kind, polygon) in drawing order: the outer faces, the counter, the front.
+
+    The counter is a blind pocket, shaded as one recess (its floor and walls drawn apart made
+    too many faces in a small hole, and a through hole showed the background beside them). It goes
+    after the outer faces: the face inside the notch reaches up behind it."""
     out = []
 
-    def sides(poly, kind):
+    def sides(poly, depth):
         for (u0, v0), (u1, v1) in zip(poly, poly[1:] + poly[:1]):
             n = (v1 - v0, u0 - u1)  # outward normal of a counter-clockwise edge
             if n[0] + n[1] <= 0:  # facing away from the viewer, who looks along (-1, -1, +1)
                 continue
-            quad = [project(u0, v0, 0), project(u0, v0, DEPTH), project(u1, v1, DEPTH), project(u1, v1, 0)]
+            quad = [project(u0, v0, 0), project(u0, v0, depth), project(u1, v1, depth), project(u1, v1, 0)]
             out.append(("top" if n[1] > abs(n[0]) else "side", quad))
 
-    sides(COUNTER, "counter")
-    sides(OUTER, "outer")
+    sides(OUTER, DEPTH)
+    out.append(("pocket", [project(u, v, 0) for u, v in COUNTER]))
     out.append(("front", [[project(u, v, 0) for u, v in OUTER], [project(u, v, 0) for u, v in COUNTER]]))
     return out
 
@@ -78,7 +82,8 @@ GRAD = ('<defs><linearGradient id="g4f95ff2f6fe6" x1="0" y1="0" x2="1" y2="1"><s
 def big():
     """The inner part of the 512 px icon (also embedded in the cover images)."""
     at = fit(512, 40)
-    fill = {"top": "url(#g4f95ff2f6fe6)", "side": "url(#g1c4cae143a8a)", "front": "url(#g2a66d81d4fb4)"}
+    fill = {"top": "url(#g4f95ff2f6fe6)", "side": "url(#g1c4cae143a8a)", "front": "url(#g2a66d81d4fb4)",
+            "pocket": "url(#g1c4cae143a8a)"}
     return GRAD + "".join(
         '<path d="%s" fill="%s" fill-rule="evenodd" stroke="#0b1f4a" stroke-width="5.7" stroke-linejoin="round" />'
         % (path(rings(f), at, 1), fill[kind]) for kind, f in faces())
@@ -86,7 +91,7 @@ def big():
 
 def small():
     at = fit(64, 5)
-    fill = {"top": "#b9ddf8", "side": "#236ead", "front": "#328bd3"}
+    fill = {"top": "#b9ddf8", "side": "#236ead", "front": "#328bd3", "pocket": "#236ead"}
     body = "".join(
         '  <path d="%s" fill="%s" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" '
         'stroke-linecap="round"/>\n' % (path(rings(f), at, 2), fill[kind]) for kind, f in faces())

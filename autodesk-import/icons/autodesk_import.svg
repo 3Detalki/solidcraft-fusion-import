@@ -1,9 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Autodesk Import</title>
-  <path d="M23.87 35.92L31.83 31.33L35.98 19.66L28.02 24.25Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M32.17 40.72L40.13 36.12L31.83 31.33L23.87 35.92Z" fill="#b9ddf8" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
   <path d="M20.31 45.93L28.27 41.34L30.05 36.33L22.09 40.93Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
   <path d="M42.95 59L50.91 54.4L39.46 9.02L31.5 13.62Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
   <path d="M31.5 13.62L39.46 9.02L32.5 5L24.54 9.6Z" fill="#b9ddf8" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M23.87 35.92L28.02 24.25L32.17 40.72Z" fill="#236ead" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
   <path d="M13.09 41.77L20.31 45.93L22.09 40.93L33.95 47.78L35.73 54.84L42.95 59L31.5 13.62L24.54 9.6ZM23.87 35.92L28.02 24.25L32.17 40.72Z" fill="#328bd3" fill-rule="evenodd" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>
