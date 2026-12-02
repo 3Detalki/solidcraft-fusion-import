@@ -8,7 +8,8 @@ Last update: 2026-12-02, run 66 on SolidCraft 0.52.0, after its timeout retries.
 the move to one Autodesk import and a change of the STEP writer: no part and no assembly changed
 between exact and not exact against run 65. Fusion: run 1 of its own, 2026-12-02, after its
 timeout retries. An Inventor run after the shared reader's tag `09` and the move of `measure`
-is owed.
+gave the same numbers but for the four parts with that tag (no reference 494 to 490) and is
+not recorded as a run (owner, 2026-12-02).
 
 ## Where it stands
 
