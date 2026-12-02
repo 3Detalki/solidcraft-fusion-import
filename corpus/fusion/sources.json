@@ -1,5 +1,5 @@
 {
- "note": "Third-party test data for Fusion, from corpus/fusion/curated_seed.md. Fetched by `tools/corpus.py fetch --system fusion` into corpus/fusion/files (git-ignored), never committed. The GitHub repositories are in github.json; here are the sets from other hosts and GitHub release assets (each file checked by its sha256), and the sets that only a browser can fetch (`manual`). Add a source only with its page and terms.",
+ "note": "Third-party test data for Fusion, from corpus/fusion/curated_seed.md. Fetched by `tools/corpus.py fetch --system fusion` into corpus/fusion/files (git-ignored), never committed. The GitHub repositories are in github.json; here are the sets from other hosts and GitHub release assets (each file checked by its sha256), and the sets that only a browser can fetch (`manual`: `got` holds the sha256 of the files fetched by hand, `status` why a set is missing). Add a source only with its page and terms.",
  "sources": [
   {
    "name": "ftc-cad-archive",
@@ -203,203 +203,699 @@
    "url": null,
    "page": "https://www.printables.com/model/819999-fully-jointed-original-ender-3-assembly-f3d-file/files",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/ender3-jointed/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "Ender 3 Fully Jointed.f3d",
+     "sha256": "f1a10a20ade53f15e17fa1873d412028d1e1df0d791f858f2621cf002fa4d7f3"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "prusa-enclosure",
    "url": null,
    "page": "https://www.printables.com/model/556421-original-prusa-enclosure-3d-model-assembly",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/prusa-enclosure/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "Original Prusa Enclosure Assembly.f3z",
+     "sha256": "105c4832c93115aad258a2067ccdd274cfdada18988158df98cb2c5085cf95cc"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "prusa-mk3s-assembly",
    "url": null,
    "page": "https://www.printables.com/model/1051957-prusa-i3-mk3s-assembly-connectionjoint-f3z-fusion",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/prusa-mk3s-assembly/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "prusa_i3_mk3_fusion_v22 v12.f3z",
+     "sha256": "4979b61150f003c586af2a608b7d4e9dd390b6f311bad0f0e46d0310b6512ec9"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "cnc-router-pace",
    "url": null,
    "page": "https://www.printables.com/model/432141-aluminum-cnc-router-pace",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/cnc-router-pace/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "CNC-Router v34.f3z",
+     "sha256": "51c66fa434eed575a49fc21fdd5a8b83a3a7f86025d27d3915aad7d730a34562"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "printables-drone-models",
    "url": null,
    "page": "https://www.printables.com/model/615315-fusion-360-models",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/printables-drone-models/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "GPS_Bottom_Thingy.f3d",
+     "sha256": "a173e54d30acc1f347a78403e5f00105a6e0e1cc939578a9d7b35dd98434ecfc"
+    },
+    {
+     "path": "GPS_Top_v1.f3d",
+     "sha256": "7b6a2009b2953aa1f44342f9f7789aa967e778cb29122b779b10cdabac4f0067"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "finger-prosthesis",
    "url": null,
    "page": "https://www.printables.com/model/632578-left-finger-biomech-prosthesis-v2-beta",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/finger-prosthesis/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "Left Finger BioMech Prosthesis V2 beta.f3d",
+     "sha256": "1c4c0b6d7f15e0be4ff7198cbf9964b36bddda20e684fb350952243d243e3871"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "radial-engine",
    "url": null,
    "page": "https://www.printables.com/model/1890454-radial-engine/files",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/radial-engine/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "3d-printable-radial-engine-final-f3d.f3d",
+     "sha256": "2ebc27067b8c0f889de893706a6f24a06aa462d3b4fd452ed489e79d22cbfc96"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "corvus-atx-case",
    "url": null,
    "page": "https://www.printables.com/model/1428809-corvus-atx-3d-printed-pc-case-voron-inspired",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/corvus-atx-case/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "voron_pc_case_v8.f3z",
+     "sha256": "2908b5294554897e00439608c6c17a20192cb2d8f54b7c8fcd821649f63b63a7"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "makerworld-robotic-arm",
    "url": null,
    "page": "https://makerworld.com/en/models/2793040-robotic-arm",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/makerworld-robotic-arm/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "not fetched: the page asks for a human check (Cloudflare)"
   },
   {
    "name": "n20-robot-chassis",
    "url": null,
    "page": "https://makerworld.com/en/models/2800477",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/n20-robot-chassis/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "not fetched: the page asks for a human check (Cloudflare)"
   },
   {
    "name": "parametric-keyboard",
    "url": null,
    "page": "https://makerworld.com/en/models/483794-parametric-keyboard",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/parametric-keyboard/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "not fetched: the page asks for a human check (Cloudflare)"
   },
   {
    "name": "helicopter-gearbox",
    "url": null,
    "page": "https://www.thingiverse.com/thing:7345415",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/helicopter-gearbox/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "MGB_3.f3z",
+     "sha256": "a863bffb83acc876bc06db6e73e80e19ed368cba68ea60681967171f78b685d4"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "planetary-gear",
    "url": null,
    "page": "https://www.grabcad.com/library/planetary-gear-mechanism-fusion-360-model-1",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/planetary-gear/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "not fetched: GrabCAD refuses the browser (403) and downloads need an account"
   },
   {
    "name": "scifi-kitbash",
    "url": null,
    "page": "https://cgtrader.com/free-3d-models/various/various-models/free-sci-fi-kitbash-set-for-fusion-360-zbrush-fbx-and-obj",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/scifi-kitbash/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "gone: the page answers 404 (2026-12-02)"
   },
   {
    "name": "myminifactory-keyboard",
    "url": null,
    "page": "https://www.myminifactory.com/object/3d-print-142980",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/myminifactory-keyboard/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
-  },
-  {
-   "name": "jumbo-laser-etcher",
-   "url": null,
-   "page": "https://www.instructables.com/Jumbo-CNC-Laser-Etcher-Designed-With-Autodesk-Fusi",
-   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/jumbo-laser-etcher/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "kbd67-case-minimalist-v7.f3d",
+     "sha256": "dbbe933bab54844426a33554b8cd8a8864e5088202ca04f7e5852cf05ee3d90b"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "flat-pack-design",
    "url": null,
    "page": "https://www.instructables.com/Flat-Pack-Design-Preparation",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/flat-pack-design/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "not fetched: the attachment needs an Instructables account (403)"
   },
   {
    "name": "nih-3dpx-000997",
    "url": null,
    "page": "https://3d.nih.gov/entries/3DPX-000997",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/nih-3dpx-000997/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "no Fusion file: the entry offers STL and its outputs only, in every version"
   },
   {
    "name": "a360-drone",
    "url": null,
    "page": "https://a360.co/3j54ZgE",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/a360-drone/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "not fetched: the share asks for an email address before it sends a download link"
   },
   {
    "name": "sheet-metal-enclosure",
    "url": null,
    "page": "https://www.cadcrowd.com/3d-models/parametric-sheet-metal-electrical-enclosure-autode",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/sheet-metal-enclosure/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "not fetched: downloads need a Cad Crowd account"
   },
   {
    "name": "blackbox",
    "url": null,
    "page": "https://blackbox.dozuki.com/Wiki/Source_Files",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/blackbox/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "gone: the site is deactivated (2026-12-02)"
   },
   {
    "name": "tormach-robotics",
    "url": null,
    "page": "https://tormach.atlassian.net/wiki/spaces/ROBO/pages/2112094580/3D+Models",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/tormach-robotics/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "got": [
+    {
+     "path": "ZA6_assembly v8.f3z",
+     "sha256": "26b0f5beb1c02633411397adc37714ef4fcc4087e6797c46191804eee3d322ac"
+    }
+   ],
+   "status": "fetched by an automated browser on 2026-12-02; `got` holds the files kept (only the Fusion ones, the newest version of each design)"
   },
   {
    "name": "mbot-classic",
    "url": null,
    "page": "https://mbot.robotics.umich.edu/docs/hardware/classic/building",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/mbot-classic/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "no Fusion file: STEP, DXF and STL only; the Fusion model is an embedded viewer"
   },
   {
    "name": "boost",
    "url": null,
    "page": "https://river-lab.github.io/BOOST/CAD.html",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/boost/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
-  },
-  {
-   "name": "printnc",
-   "url": null,
-   "page": "https://wiki.printnc.info/",
-   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/printnc/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "gone: the three A360 shares answer Unauthorized (2026-12-02)"
   },
   {
    "name": "machineweek-2018",
    "url": null,
    "page": "https://fabfi.cba.mit.edu/jakeread/machineweek-2018/-/blob/5406ac6f7a34366b4109a67dc25113ddb04efe14/README.md",
    "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/machineweek-2018/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed.",
+   "status": "not fetched: the host fails its TLS handshake"
   },
   {
-   "name": "autodesk-classroom-cad",
-   "url": null,
+   "name": "autodesk-learn-designs",
    "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
-   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/autodesk-classroom-cad/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed.",
+   "files": [
+    {
+     "path": "MountainBike.f3d",
+     "url": "https://files.upskill-dev.autodesk.com/public/fusion-adoption/fusion_fund/Open_close_export_upload_save_designs/MountainBike.f3d",
+     "sha256": "a1b6307ba9f113bbd59a7dacc10f94688d989407d49036010aea69ad5d7e22ca"
+    },
+    {
+     "path": "Turbine.f3d",
+     "url": "https://files.upskill-dev.autodesk.com/public/fusion-adoption/fusion_fund/Open_close_export_upload_save_designs/Turbine.f3d",
+     "sha256": "8032135e3fdd19aa76e1cd57228ec0eb0eb678b564fbe1d7e7fc5d96f9bb80fe"
+    },
+    {
+     "path": "VehicleSuspension.f3d",
+     "url": "https://files.upskill-dev.autodesk.com/public/fusion-adoption/fusion_fund/introtofusion/VehicleSuspension.f3d",
+     "sha256": "d0b0d8669e4c70abdc5a607aacbcab5efe0b9b233de9f93ce3fb8cc9821f3006"
+    },
+    {
+     "path": "Caster.f3d",
+     "url": "https://files.upskill-dev.autodesk.com/public/fusion-adoption/fusion_fund/introtofusion/Caster.f3d",
+     "sha256": "b3c7b0ddfa79e8bd62112c35f8eb175e70256d7048bd771cf67d091d774e77fe"
+    },
+    {
+     "path": "Air_Quality_Sensor_Assembly.f3z",
+     "url": "https://files.upskill-dev.autodesk.com/public/fusion-adoption/fusion_fund/introtofusion/Air_Quality_Sensor_Assembly.f3z",
+     "sha256": "6a215fcec3c6b6f86f0a00b7be7b8e6c0bd9a2569f0446b9f248b888cc5ce862"
+    }
+   ]
   },
   {
-   "name": "autodesk-classroom-cam",
-   "url": null,
+   "name": "autodesk-learn-cad-bts22-project-3-create-a-concept-model-using-freeform-modeling-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAD_BTS22/project-3/Create-a-concept-model-using-freeform-modeling-resources.zip",
+   "sha256": "8ae39e86debcc140a512514c08693d23992abab356b877ebeb8590b019228beb",
+   "archive": "Create-a-concept-model-using-freeform-modeling-resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-haasf360-c2-cad-cam-partprogramming-data-haas-c2-fusion-files",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/HaasF360/C2-CAD_CAM-PartProgramming/data/haas-c2-fusion-files.zip",
+   "sha256": "11ae8d29a88661e3f6d7aa1ad19c7ee9aa36a13274bee60185a6278126bbe022",
+   "archive": "haas-c2-fusion-files.zip",
    "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
-   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/autodesk-classroom-cam/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-haasf360-c2-cad-cam-partprogramming-data-haas-c2-practice-exercises",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/HaasF360/C2-CAD_CAM-PartProgramming/data/haas-c2-practice-exercises.zip",
+   "sha256": "63d7c67aa24a0a6674c2679e99ede08e141abd7e737032d13835851735f80bc8",
+   "archive": "haas-c2-practice-exercises.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-haasf360-c2-cad-cam-partprogramming-data-haas-c2-challenge-exercises",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/HaasF360/C2-CAD_CAM-PartProgramming/data/haas-c2-challenge-exercises.zip",
+   "sha256": "0e9a2331a49c393688d1034895b26095535c07cff8289b07183e258f32009626",
+   "archive": "haas-c2-challenge-exercises.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-haasf360-c2-cad-cam-partprogramming-data-haas-c2-course-challenge",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/HaasF360/C2-CAD_CAM-PartProgramming/data/haas-c2-course-challenge.zip",
+   "sha256": "2f2fd8c3c6fffb0bd5020f61dd7aa78f5f52b42bdd77adac903a654ecc546886",
+   "archive": "haas-c2-course-challenge.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cad-bts22-project-1-design-a-mechanical-assembly-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAD_BTS22/project-1/Design-a-mechanical-assembly-resources.zip",
+   "sha256": "8299725e51529940c3854366b6536d82db29db93de1957b9481e07f29f35f634",
+   "archive": "Design-a-mechanical-assembly-resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-dts-design-a-3d-label-using-cad-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/dts/Design_a_3D_label_using_CAD_Course_resources.zip",
+   "sha256": "9bc57b42a966e51303c191c0158ce1f2e8bbc6df6fc698f864eae11d13f6febb",
+   "archive": "Design_a_3D_label_using_CAD_Course_resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-dts-manufacture-a-3d-label-using-cam-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/dts/Manufacture_a_3D_label_using_CAM_Course_resources.zip",
+   "sha256": "2dd68c524a799c6ab788a879e7b88b73d76bfbe61c8379ac70c3bf219dba754b",
+   "archive": "Manufacture_a_3D_label_using_CAM_Course_resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-design-wallet-fusion-files-metric",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/design-wallet/Fusion_files_metric.zip",
+   "sha256": "3740561b361233f9bb822ab0d1eee723aa37bdf3c9aba4c610f06956d0609f93",
+   "archive": "Fusion_files_metric.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-design-wallet-fusion-files-imperial",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/design-wallet/Fusion_files_imperial.zip",
+   "sha256": "0854ed20fe13b79867f0be76aa24a27a4400e5b6df962a47138baaebfcd28443",
+   "archive": "Fusion_files_imperial.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-design-wallet-exercises-metric",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/design-wallet/Exercises_metric.zip",
+   "sha256": "0fcc439d37aab2d392f9baf1f4c7f8e9e4fe4242f047b1dd785d7b5d7e38501c",
+   "archive": "Exercises_metric.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-design-wallet-exercises-imperial",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/design-wallet/Exercises_imperial.zip",
+   "sha256": "13bdc027db72211c4a572c50e25950a45934368bb9166a6720d27ef8a7c6584d",
+   "archive": "Exercises_imperial.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-manufacture-wallet-fusion-files-metric",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/manufacture-wallet/Fusion_files_metric.zip",
+   "sha256": "7c5b767a06594ede777c226569f40b45481462eb17c38b1326f7935df78b2972",
+   "archive": "Fusion_files_metric.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-manufacture-wallet-fusion-files-imperial",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/manufacture-wallet/Fusion_files_imperial.zip",
+   "sha256": "765a1bb7ab2d41a075004349181f9937fd52ac5254e30ced50e0edaf3b9a1ac6",
+   "archive": "Fusion_files_imperial.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-manufacture-wallet-exercises-metric",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/manufacture-wallet/Exercises_metric.zip",
+   "sha256": "b4c7acce2916846d70758b80a827ab98cbf9ba607ee7f6a865c98fd196727538",
+   "archive": "Exercises_metric.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cad-bts22-project-5-design-products-using-freeform-modeling-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAD_BTS22/project-5/Design-products-using-freeform-modeling-resources.zip",
+   "sha256": "26d29b9fc49abb04fd6e5a4d79a7550fab501d01edef4095c185b5a31f52ab94",
+   "archive": "Design-products-using-freeform-modeling-resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-manufacture-wallet-exercises-imperial",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/manufacture-wallet/Exercises_imperial.zip",
+   "sha256": "16f394a0bf3bc599b046261697285741044b22208a666bd4fc1c382942cfe45e",
+   "archive": "Exercises_imperial.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-1-project-1-cylinder-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-1/Project%201%20-%20Cylinder_Course%20Resources.zip",
+   "sha256": "10f7e130da9387799a37efff4e6444bf62513c1528a519f1359821c7f31aa334",
+   "archive": "Project 1 - Cylinder_Course Resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-2-project-2-rod-soft-jaw-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-2/Project%202%20-%20Rod%20Soft%20Jaw_Course%20Resources.zip",
+   "sha256": "8143086ea9fcd6e17a25ce070c12a6accb2b887e0528069fd1bfa96312c9b352",
+   "archive": "Project 2 - Rod Soft Jaw_Course Resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-3-project-3-rod-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-3/project-3-rod-resources.zip",
+   "sha256": "095fe3177ae29b6a0031240cdd0c7ed131903d64654a52092f1590b3e7c3ae9c",
+   "archive": "project-3-rod-resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-4-project-4-crank-soft-jaw-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-4/Project%204%20-%20Crank%20soft%20jaw_Course%20Resources.zip",
+   "sha256": "cb5312f2c2c4312b1fc2183d9af0ca0d9701907fbc9b6ccb0ea9ed1e7f773395",
+   "archive": "Project 4 - Crank soft jaw_Course Resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-5-project-5-crank-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-5/Project%205%20-%20Crank_Course%20Resources.zip",
+   "sha256": "f986f2562094e62f3f7000df98e80fb89b00f20539cc54acd6f50f09814c0636",
+   "archive": "Project 5 - Crank_Course Resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-6-project-6-piston-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-6/Project%206%20-%20Piston_Course%20Resources.zip",
+   "sha256": "bb051adbe751cf19150d35b45b1f42edf9dc9193be84d167b02be3696a770603",
+   "archive": "Project 6 - Piston_Course Resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-7-project-7-engine-case-lh-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-7/Project%207%20-%20Engine%20Case%20LH_Course%20Resources.zip",
+   "sha256": "290198ac11971392bdb701c20d9ad12ee013c8a580d48281429d28fbfd53a094",
+   "archive": "Project 7 - Engine Case LH_Course Resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-8-project-8-cylinder-head-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-8/Project%208%20-%20Cylinder%20Head_Course%20Resources.zip",
+   "sha256": "2b3151ebdc576ea021feafbc0f85162dccf3c85c8690564c961a1c0d70c66339",
+   "archive": "Project 8 - Cylinder Head_Course Resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-9-cylinder-flange-soft-jaw-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-9/Cylinder%20Flange%20Soft%20Jaw_Course%20Resources.zip",
+   "sha256": "29c135e28b5e175defc129022aed3a2561bb5d9fc4b9e60e29aed931d4f68d65",
+   "archive": "Cylinder Flange Soft Jaw_Course Resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cad-bts22-project-4-design-a-model-for-3d-printing-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAD_BTS22/project-4/Design-a-model-for-3D-printing-resources.zip",
+   "sha256": "80f7a9ab91cda869f152edf80c86e4d2e7c535f04b79b84c9df9a665e0f8a9c3",
+   "archive": "Design-a-model-for-3D-printing-resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-project-10-cylinder-flange-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/project-10/Cylinder%20Flange_Course%20Resources.zip",
+   "sha256": "26eec5f59d3ac0fe1d5eceaa87f352bf3aead52f680154387f7e2ca1fa9edf88",
+   "archive": "Cylinder Flange_Course Resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam-turning-projects-custom-pen-cam-turning-pen-tip",
+   "url": "https://files.upskill-dev.autodesk.com/public/curriculum-toolkit/cam-turning-projects/custom-pen/cam_turning-pen_tip.zip",
+   "sha256": "78eeb2c4645cfb9640255f7cce88b0d239cb16c024b7a24dc4c6f18bf1eddaa6",
+   "archive": "cam_turning-pen_tip.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam-turning-projects-custom-pen-cam-turning-pen-main-body",
+   "url": "https://files.upskill-dev.autodesk.com/public/curriculum-toolkit/cam-turning-projects/custom-pen/cam_turning-pen_main_body.zip",
+   "sha256": "737aa09327828aef3c188b0048ca7ab37624e3a625c5239aa3adb951357ebbe0",
+   "archive": "cam_turning-pen_main_body.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam-turning-projects-custom-pen-cam-turning-pen-cap",
+   "url": "https://files.upskill-dev.autodesk.com/public/curriculum-toolkit/cam-turning-projects/custom-pen/cam_turning-pen_cap.zip",
+   "sha256": "fb734048e0a3bd5583509c0c5be21c5a7a14233b05621f7621748db2888361d3",
+   "archive": "cam_turning-pen_cap.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam-turning-projects-chip-hook-handle-datasets",
+   "url": "https://files.upskill-dev.autodesk.com/public/curriculum-toolkit/cam-turning-projects/Chip%20hook%20handle%20datasets.zip",
+   "sha256": "07fb34185afab240fd907d033c719b54215deca4281457511ecefc4ca12cf43b",
+   "archive": "Chip hook handle datasets.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam-turning-projects-chip-hook-cap-datasets",
+   "url": "https://files.upskill-dev.autodesk.com/public/curriculum-toolkit/cam-turning-projects/chip%20hook%20cap%20datasets.zip",
+   "sha256": "9d73c1deb3cad3e61bf23953615ed3876583ea0f58f8bea5e9dd721988b8593c",
+   "archive": "chip hook cap datasets.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam3x-motorcycle-dts-cam-3-axis-msl-flip-clip",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAM3x_Motorcycle/dts/CAM_3-axis_MSL_Flip-Clip.zip",
+   "sha256": "68aeefc1c12987f3b0e9a3cf8f95a48d4f32b1c8aa0b15465250430120a6b33c",
+   "archive": "CAM_3-axis_MSL_Flip-Clip.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam3x-motorcycle-dts-cam-3-axis-msl-right-hand-link",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAM3x_Motorcycle/dts/CAM_3-axis_MSL_Right-Hand-Link.zip",
+   "sha256": "44f143b1f7468a6313e0912217c0ca1ab2b5780d4bdb0f8b2e4f683750bb8373",
+   "archive": "CAM_3-axis_MSL_Right-Hand-Link.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-dts-design-a-caliper-case-insert-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/dts/Design_a_caliper_case_insert-Course_resources.zip",
+   "sha256": "a422d308e8883a97fd424569b1bdea04dfd445b8860a99245ccbc6f8d99f9005",
+   "archive": "Design_a_caliper_case_insert-Course_resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam3x-motorcycle-dts-cam-3-axis-msl-left-hand-link",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAM3x_Motorcycle/dts/CAM_3-axis_MSL_Left-Hand-Link.zip",
+   "sha256": "1b3d8d0b4ab7ed8400a00df1bed01fbe90dfecf677e7bb15a58177009c541527",
+   "archive": "CAM_3-axis_MSL_Left-Hand-Link.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam3x-powersports-dts-cam-3-axis-pwp-impeller",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAM3X_Powersports/dts/CAM_3-axis_PWP-Impeller.zip",
+   "sha256": "f88d684bd41d53bebc2daffde80263661e575322d705875ba2bd278f6639953b",
+   "archive": "CAM_3-axis_PWP-Impeller.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam3x-powersports-dts-cam-3-axis-pwp-housing",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAM3X_Powersports/dts/CAM_3-axis_PWP-Housing.zip",
+   "sha256": "6a1d2381ce35866ba6460526e3b5faae9146d6e83623e8ceb8ac188b69a53a07",
+   "archive": "CAM_3-axis_PWP-Housing.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-cam3x-powersports-dts-cam-3-axis-pwp-base",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/curriculum-toolkit/CAM3X_Powersports/dts/CAM_3-axis_PWP-Base.zip",
+   "sha256": "1b3360e2c678ab4efbb9517b2f26fc0b115a63edc8a3edd7f219524134c21cee",
+   "archive": "CAM_3-axis_PWP-Base.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-dts-design-a-device-stand-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/dts/Design_a_device_stand-Course_resources.zip",
+   "sha256": "a2b7dbf7026b43dbfdce3458c7966e544f716085fbe067e8852777615eac820a",
+   "archive": "Design_a_device_stand-Course_resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-dts-design-a-water-filter-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/dts/Design_a_water_filter-Course_resources.zip",
+   "sha256": "1db435eda5c24e7995818631f556fddd40c9fdec4f041d28c13eac62101cbdea",
+   "archive": "Design_a_water_filter-Course_resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-dts-design-a-storage-bin-using-cad-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/dts/Design_a_storage_bin_using_CAD_Course_resources.zip",
+   "sha256": "87f518e2cf113ebcbeccdd888be5de5754445b522d9f270923545ef255c0a46d",
+   "archive": "Design_a_storage_bin_using_CAD_Course_resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
+  },
+  {
+   "name": "autodesk-learn-dts-manufacture-a-storage-bin-using-cam-course-resources",
+   "url": "https://files.upskill-dev.autodesk.com/public/aex/fusion-projects/dts/Manufacture_a_storage_bin_using_CAM_Course_resources.zip",
+   "sha256": "2e3279c56e695771e575b155803ed0d4063f8766122ad6ca86e69f44f881d237",
+   "archive": "Manufacture_a_storage_bin_using_CAM_Course_resources.zip",
+   "page": "https://www.autodesk.com/learn/ondemand/collection/cad-cam-and-cnc-classroom-ready-projects",
+   "licence": "none stated",
+   "terms": "Autodesk, offered for download to educators and students on Autodesk Learning. No redistribution licence stated: downloaded for local testing only, never committed."
   },
   {
    "name": "autodesk-informed-design",
-   "url": null,
-   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/tkb-p/informed-design-sample-content-tkb-en",
-   "manual": "the host refuses scripted downloads or offers the files only behind its page: download the .f3d/.f3z files in a browser into corpus/fusion/files/autodesk-informed-design/ (unpack an archive there)",
-   "terms": "Third-party model; the licence is the one shown on the page. Downloaded for local testing only, never committed."
+   "url": "https://forums.autodesk.com/autodesk/attachments/autodesk/informed-design-sample-content-tkb-en/23/1/Informed%20Design%20Sample%20Content%20for%20Fusion.zip",
+   "sha256": "a4cdf6acecfb5801cd68c8263cae6e72145b109d83e3e6f6703b1c07ab6aebda",
+   "page": "https://forums.autodesk.com/t5/informed-design-sample-content/informed-design-sample-datasets-in-fusion/ta-p/14334552",
+   "licence": "none stated",
+   "terms": "Autodesk, sample datasets for Informed Design. No redistribution licence stated: downloaded for local testing only, never committed."
   }
  ],
  "catalogs": [

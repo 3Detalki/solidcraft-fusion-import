@@ -10,7 +10,8 @@ is drawn from it:
   repositories that hold no Fusion file.
 - `sources.json`: GitHub release assets (the newest version of each design) and files from
   other hosts, each checked by its sha256; and the sets that only a browser can fetch
-  (`manual`: download them into `files/NAME/`). `catalogs` are sites to search for more.
+  (`manual`: download them into `files/NAME/`; `got` holds the sha256 of the files fetched by
+  hand, `status` why a set is missing). `catalogs` are sites to search for more.
 
 `python3 tools/corpus.py fetch --system fusion [NAME...]` downloads them into `files/`
 (git-ignored): `files/github/OWNER__REPO/PATH` and `files/NAME/`. Nothing checks them yet

@@ -1,5 +1,5 @@
 {
- "note": "Fusion designs (.f3d, .f3z) in the public GitHub repositories of corpus/fusion/curated_seed.md (2026-12-02), and of the organisations it names (Positron3D, VzBoT3D, XRobots, RootCNC: their repositories that hold one), plus three linked from seed pages (railcore/parts and railcore/railcore-mini from railcore.org, Tecsmith/sr42-keyboard-case). Each repository is pinned to the newest commit of its default branch (OpenAstroTracker: branch develop-ui, the default one holds none) and each file checked by its git blob hash, or, kept in Git LFS (`lfs`), by its sha256 and size. Every Fusion file of a repository is listed, except: symbolic links (12), copies of a file listed before (5), and the two part libraries thinned to 40 files each, an even spread over their folders (VEX-CAD 1270, Adafruit_CAD_Parts 496; 1686 left out). `without`: seed repositories with no Fusion file at that commit (the archives of Robo4girls, HevORT, V-Core-3 and Sherpa_Mini hold STEP and STL only; Annex-Engineering publishes Parasolid and STEP); XRobots and RootCNC have no repository that holds one. Release assets are in sources.json. Files stay in corpus/fusion/files/github, never committed.",
+ "note": "Fusion designs (.f3d, .f3z) in the public GitHub repositories of corpus/fusion/curated_seed.md (2026-12-02), and of the organisations it names (Positron3D, VzBoT3D, XRobots, RootCNC: their repositories that hold one), plus five linked from seed pages (railcore/parts and railcore/railcore-mini from railcore.org, Tecsmith/sr42-keyboard-case, RaisingAwesome/JumboLaserEtcher from the Instructable, PrintNC-V4/Design from the PrintNC wiki). Each repository is pinned to the newest commit of its default branch (OpenAstroTracker: branch develop-ui, the default one holds none) and each file checked by its git blob hash, or, kept in Git LFS (`lfs`), by its sha256 and size. Every Fusion file of a repository is listed, except: symbolic links (12), copies of a file listed before (5), and the two part libraries thinned to 40 files each, an even spread over their folders (VEX-CAD 1270, Adafruit_CAD_Parts 496; 1686 left out). `without`: seed repositories with no Fusion file at that commit (the archives of Robo4girls, HevORT, V-Core-3 and Sherpa_Mini hold STEP and STL only; Annex-Engineering publishes Parasolid and STEP); XRobots and RootCNC have no repository that holds one. Release assets are in sources.json. Files stay in corpus/fusion/files/github, never committed. One file is broken as committed: OpenEarable/open-earable-ExG \"CAD/OpenEarable ExG Earpiece.f3z\" (67105350 bytes) ends inside its second member (local headers name members of about 100 MB) and has no central directory; kept as a case of a damaged file.",
  "repos": [
   {
    "repo": "boubounokefalos/Ender_SW",
@@ -2835,6 +2835,96 @@
     {
      "path": "Fusion360/sr42-keyboard.f3d",
      "blob": "c2d50f9cccbbb57fd639720611ea942c264fecf9"
+    }
+   ]
+  },
+  {
+   "repo": "RaisingAwesome/JumboLaserEtcher",
+   "page": "https://github.com/RaisingAwesome/JumboLaserEtcher",
+   "seed": "Jumbo CNC Laser Etcher (Instructables)",
+   "commit": "479401c4e5832ee04ce1e2c794f37faa55ff5eae",
+   "licence": "none stated",
+   "files": [
+    {
+     "path": "Jumbo Laser v11.f3d",
+     "blob": "7636c678896ab567ac49b33c41f7f60eb7c52e59"
+    }
+   ]
+  },
+  {
+   "repo": "PrintNC-V4/Design",
+   "page": "https://github.com/PrintNC-V4/Design",
+   "seed": "PrintNC Open-Source Steel-Frame CNC Router - PrintNC Wiki (.f3z)",
+   "commit": "6b00a9a0db5e317d44c0f8019430c758825448dc",
+   "licence": "CC-BY-4.0",
+   "files": [
+    {
+     "path": "Electronics_Cabinet/CAD/DIY_Electronics_Cabinet_v68.f3d",
+     "blob": "1db6a30c40b6435d3b7affa513be0b4f72b01625"
+    },
+    {
+     "path": "Electronics_Cabinet/CAD/MPX_Electronics_Cabinet_v29.f3d",
+     "blob": "c3e6c823f17481bbb4c62db6344fb5c1ffe06abd"
+    },
+    {
+     "path": "V3-Legacy/CAD/PrintNC-V3.0.f3d",
+     "blob": "99686f6b7332ed89a8cbf2370c6030812da13b32"
+    },
+    {
+     "path": "V4-Behind_the_Curtain/CAD/BKHM12_BF12_Risers.f3d",
+     "blob": "4c4796fec900875cb2b976d90b7a1dd006cadb2a"
+    },
+    {
+     "path": "V4-Behind_the_Curtain/CAD/BKHM15_BF15_Risers_and_Stepper_Plates.f3d",
+     "blob": "d88a60dfa6980dd8de83a325d7cbc097df16500c"
+    },
+    {
+     "path": "V4-Behind_the_Curtain/CAD/Cable_Chain_Mounts_15mm.f3d",
+     "blob": "fdac2793a2e048f326dd5eb4adbdc75dbcd6ca80"
+    },
+    {
+     "path": "V4-Behind_the_Curtain/CAD/Cable_Chains_24mm_holes.f3d",
+     "blob": "a5bc5ab63b32a8098b39861388841db4be083fbf"
+    },
+    {
+     "path": "V4-Behind_the_Curtain/CAD/Fasteners.f3d",
+     "blob": "e6cc697bbf12696d864937e3dc1174693b9fb049"
+    },
+    {
+     "path": "V4-Behind_the_Curtain/CAD/Linear_Motion_Hardware.f3d",
+     "blob": "ed674a5a2a5bad870f9cdac4b621544906496e8b"
+    },
+    {
+     "path": "V4-Behind_the_Curtain/CAD/PrintNC_Logo.f3d",
+     "blob": "d674804946678e7062b33aca8c095c18b3c90c7e"
+    },
+    {
+     "path": "V4-Behind_the_Curtain/CAD/Z_Axis_Stepper_Mounts.f3d",
+     "blob": "3bfdd84843a52178e2f4bffd027904f70b8d0cc5"
+    },
+    {
+     "path": "V4_MC-WC_CAD/Preview_Beta_Features/PrintNC V4 Metalcutter V4.0.39-B1.f3d",
+     "blob": "efe0faa930edea2693f7c327f17cf580cd60c693"
+    },
+    {
+     "path": "V4_MC-WC_CAD/Preview_Beta_Features/PrintNC V4 Metalcutter V4.0.39-B2.f3d",
+     "blob": "e78578c5cb18f9af91faf70fe6f825cd2a756319"
+    },
+    {
+     "path": "V4_MC-WC_CAD/Preview_Beta_Features/PrintNC V4 Metalcutter V4.0.39-B3.f3d",
+     "blob": "c68a6fba733d4d1252e3bc57dc4b94b32602a1d2"
+    },
+    {
+     "path": "V4_MC-WC_CAD/Preview_Beta_Features/PrintNC V4 Metalcutter V4.0.39-B4.f3d",
+     "blob": "f4bc6811b58edef45caff97ae74b16b9cab93a91"
+    },
+    {
+     "path": "V4_MC-WC_CAD/PrintNC V4 Metalcutter V4.0.38.f3d",
+     "blob": "6f833540b336d61d802ddcd0121e0840929e7143"
+    },
+    {
+     "path": "V4_MC-WC_CAD/PrintNC V4 Woodcutter V4.0.38.f3d",
+     "blob": "8f8c4e280aac4e6108abfba2d235c3e1a901efde"
     }
    ]
   }
