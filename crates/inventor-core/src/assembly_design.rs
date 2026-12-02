@@ -10,11 +10,12 @@
 
 use crate::assembly_features::{self, Features};
 use crate::budget;
-use crate::document::{self, FORMAT};
+use crate::document;
 use crate::finder::{self, Folder, How, Outcome, Report};
 use crate::iprops;
 use crate::model::Loss;
 use crate::occurrences::{self, Occurrence, Placed, Placement};
+use autodesk_core::design;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 
@@ -433,49 +434,19 @@ impl Written {
 /// cycles already).
 const MAX_DEPTH: usize = 64;
 
-/// SolidCraft's `transform` of a placement (WORKING-NOTES "Assemblies"): four rows, the
-/// images of x, y and z and the translation, in mm, i.e. the transpose of the row-major
-/// matrix the reader gives (`transform[j][i] = rotation[i][j]`, `transform[3][i] =
-/// translation[i]`).
+/// SolidCraft's `transform` of a placement ([`design::transform`]).
 pub fn transform(p: &Placement) -> [[f64; 4]; 4] {
-    let r = &p.rotation;
-    let t = &p.translation;
-    let z = |v: f64| if v == 0.0 { 0.0 } else { v };
-    [
-        [z(r[0][0]), z(r[1][0]), z(r[2][0]), 0.0],
-        [z(r[0][1]), z(r[1][1]), z(r[2][1]), 0.0],
-        [z(r[0][2]), z(r[1][2]), z(r[2][2]), 0.0],
-        [z(t[0]), z(t[1]), z(t[2]), 1.0],
-    ]
+    design::transform(&p.rotation, &p.translation)
 }
 
-/// The rotation made exactly orthonormal (Gram–Schmidt on its rows, the third the cross
-/// product of the first two): the reader takes rows within 1e-6 of it, SolidCraft refuses a
-/// design whose transform is off by more than about 1e-7 ("not placed by a rigid motion").
-/// A mirror image is left as it is (it is not placed).
+/// The rotation made exactly orthonormal ([`design::orthonormal`]): the reader takes rows
+/// within 1e-6 of it. A mirror image is left as it is (it is not placed).
 pub fn rigid(p: &Placement) -> Placement {
     if p.mirrored() {
         return *p;
     }
-    let n = |v: [f64; 3]| {
-        let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-        [v[0] / l, v[1] / l, v[2] / l]
-    };
-    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let x = n(p.rotation[0]);
-    let d = dot(p.rotation[1], x);
-    let y = n([
-        p.rotation[1][0] - d * x[0],
-        p.rotation[1][1] - d * x[1],
-        p.rotation[1][2] - d * x[2],
-    ]);
-    let z = [
-        x[1] * y[2] - x[2] * y[1],
-        x[2] * y[0] - x[0] * y[2],
-        x[0] * y[1] - x[1] * y[0],
-    ];
     Placement {
-        rotation: [x, y, z],
+        rotation: design::orthonormal(&p.rotation),
         translation: p.translation,
     }
 }
@@ -1764,14 +1735,7 @@ fn left_suppressed(asm: &AsmDef) -> Leave {
     }
 }
 
-/// The most placements SolidCraft 0.46.2 walks in a design (`MAX_PLACEMENTS` of its occurrence
-/// tree: the design's root, the top occurrence and every occurrence where it stands, through
-/// every placement of its sub-assembly). Past it the walk stops and the bodies further on are
-/// not in the design, without a word (WORKING-NOTES "At most 100000 placements").
-pub const MOST_PLACEMENTS: usize = 100_000;
-
-/// The report's code of the occurrences left out for [`MOST_PLACEMENTS`].
-pub const OVER_PLACEMENTS: &str = "occurrence-over-placements";
+pub use autodesk_core::design::{MOST_PLACEMENTS, OVER_PLACEMENTS};
 
 /// Per occurrence of the top assembly file, whether it is left out for [`MOST_PLACEMENTS`],
 /// and how many placements the design would have with every occurrence placed. In the file's
@@ -2197,13 +2161,7 @@ pub fn write(plan: &mut Plan) -> Written {
             variant_id[by].unwrap_or(0),
             &p.properties,
         ));
-        let mut file = format!("{}.step", p.name);
-        let mut n = 1;
-        while files_taken.iter().any(|f| f.eq_ignore_ascii_case(&file)) {
-            n += 1;
-            file = format!("{} ({n}).step", p.name);
-        }
-        files_taken.push(file.clone());
+        let file = design::step_file(&p.name, &mut files_taken);
         step_files[i] = Some(file.clone());
         if p.history.is_some() {
             // its features are written below; the text of its solid stays with the plan
@@ -2213,15 +2171,14 @@ pub fn write(plan: &mut Plan) -> Written {
             Ok(b) => std::mem::take(&mut b.step),
             Err(_) => String::new(),
         };
-        // the text is moved, not copied: `json!` would copy it
-        let mut feature = Map::new();
-        feature.insert("type".into(), json!("import"));
-        feature.insert("id".into(), json!(part_feature[i]));
-        feature.insert("name".into(), json!(p.name));
-        feature.insert("file".into(), json!(file));
-        feature.insert("step".into(), Value::String(step));
-        feature.insert("component".into(), json!(id));
-        features.push(Value::Object(feature));
+        // (the text is moved, not copied)
+        features.push(design::import_feature(
+            part_feature[i],
+            &p.name,
+            &file,
+            step,
+            id,
+        ));
         feature_parts.push(i);
     }
     // the changed solids: each a component of its own named after its occurrence, with the
@@ -2238,38 +2195,19 @@ pub fn write(plan: &mut Plan) -> Written {
             variant_id[*by].unwrap_or(0),
             &parts[*i].properties,
         ));
-        let stem: String = name
-            .chars()
-            .map(|ch| {
-                if matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
-                    || ch.is_control()
-                {
-                    '_'
-                } else {
-                    ch
-                }
-            })
-            .collect();
-        let mut file = format!("{stem}.step");
-        let mut n = 1;
-        while files_taken.iter().any(|f| f.eq_ignore_ascii_case(&file)) {
-            n += 1;
-            file = format!("{stem} ({n}).step");
-        }
-        files_taken.push(file.clone());
+        let file = design::step_file(&design::file_stem(name), &mut files_taken);
         changed_files[c] = Some(file.clone());
         let step = match &mut plan.changed[c].body {
             Ok(b) => std::mem::take(&mut b.step),
             Err(_) => String::new(),
         };
-        let mut feature = Map::new();
-        feature.insert("type".into(), json!("import"));
-        feature.insert("id".into(), json!(changed_feature[c]));
-        feature.insert("name".into(), json!(name));
-        feature.insert("file".into(), json!(file));
-        feature.insert("step".into(), Value::String(step));
-        feature.insert("component".into(), json!(id));
-        features.push(Value::Object(feature));
+        features.push(design::import_feature(
+            changed_feature[c],
+            name,
+            &file,
+            step,
+            id,
+        ));
         changed_features.push(c);
     }
     // the weld beads: each weldment's one solid a component of its own inside the weldment's,
@@ -2287,26 +2225,19 @@ pub fn write(plan: &mut Plan) -> Written {
             variant_id[*by].unwrap_or(0),
             &Map::new(),
         ));
-        let mut file = format!("{name}.step");
-        let mut n = 1;
-        while files_taken.iter().any(|f| f.eq_ignore_ascii_case(&file)) {
-            n += 1;
-            file = format!("{name} ({n}).step");
-        }
-        files_taken.push(file.clone());
+        let file = design::step_file(&name, &mut files_taken);
         bead_files[b] = Some(file.clone());
         let step = match &mut plan.beads[b].body {
             Ok(x) => std::mem::take(&mut x.step),
             Err(_) => String::new(),
         };
-        let mut feature = Map::new();
-        feature.insert("type".into(), json!("import"));
-        feature.insert("id".into(), json!(bead_feature[b]));
-        feature.insert("name".into(), json!(name));
-        feature.insert("file".into(), json!(file));
-        feature.insert("step".into(), Value::String(step));
-        feature.insert("component".into(), json!(id));
-        features.push(Value::Object(feature));
+        features.push(design::import_feature(
+            bead_feature[b],
+            &name,
+            &file,
+            step,
+            id,
+        ));
         bead_features.push(b);
     }
     // the histories: each part's features in its component, in the ids kept for them, and its
@@ -2352,7 +2283,14 @@ pub fn write(plan: &mut Plan) -> Written {
         let id = take();
         top_occurrence = Some(id);
         variant_at.insert(id, 0);
-        occs.push(json!({ "id": id, "component": top, "parent": 0, "name": top_name, "transform": transform(&Placement::IDENTITY), "grounded": true }));
+        occs.push(design::occurrence(
+            id,
+            *top,
+            0,
+            &top_name,
+            transform(&Placement::IDENTITY),
+            true,
+        ));
     }
     let parts = &plan.parts;
     for v in 0..variants.len() {
@@ -2392,7 +2330,14 @@ pub fn write(plan: &mut Plan) -> Written {
                     .as_ref()
                     .expect("placed occurrences have a placement"),
             );
-            occs.push(json!({ "id": id, "component": component, "parent": variant_id[v], "name": name, "transform": transform(&p), "grounded": o.grounded == Some(true) }));
+            occs.push(design::occurrence(
+                id,
+                component,
+                variant_id[v],
+                &name,
+                transform(&p),
+                o.grounded == Some(true),
+            ));
             members.push(id);
             if let Lead::Variant(w) = lead {
                 variant_at.insert(id, w);
@@ -2418,14 +2363,15 @@ pub fn write(plan: &mut Plan) -> Written {
         .first()
         .map(|a| a.name.clone())
         .unwrap_or_default();
-    // the lists are moved in: `json!` would copy them, the STEP texts of all parts with them
-    let mut json = json!({ "format": FORMAT, "name": top, "units": "mm" });
-    json["params"] = Value::Array(params);
-    json["features"] = Value::Array(features);
-    json["components"] = Value::Array(components);
-    json["occurrences"] = Value::Array(occs);
+    // (the lists are moved in, the STEP texts of all parts with them)
+    let mut json = design::document(&top, params, features, components, occs);
     if !members.is_empty() {
-        json["assembly"] = json!({ "rigid_groups": [{ "id": take(), "name": top, "component": variant_id.first().copied().flatten(), "members": members }] });
+        json["assembly"] = design::rigid_group(
+            take(),
+            &top,
+            variant_id.first().copied().flatten(),
+            members,
+        );
     }
     // the work planes, axes and points of each assembly file, in its component (and in each
     // copy of it), after every other feature: fixed where the file has them (MAPPING.md

@@ -17,8 +17,9 @@ first the exact solids, then the history checked against them.
 - `crates/autodesk-core` holds what the systems share: the list of systems (`System`: name,
   extensions, whether it imports), the reader of the stored solid's stream (`brep`), the STEP
   writer (`step`, `winding`), their geometry (`geom`, `curve`, `helix`), the work counters
-  (`budget`) and SolidCraft's measure of a stored solid with the rule that makes it the
-  reference (`measure`). `inventor-core` re-exports them under their old paths. Code moves there from the
+  (`budget`), SolidCraft's measure of a stored solid with the rule that makes it the
+  reference (`measure`) and the writer of a design of components, exact solids and placed
+  occurrences held by one rigid group (`design`). `inventor-core` re-exports them under their old paths. Code moves there from the
   system that has it when a second system needs it, not before; a system crate never depends
   on another. The shared reader's tests use Inventor fixtures (a dev-dependency on
   `inventor-core`): only bytes cross, the types of the two builds differ.

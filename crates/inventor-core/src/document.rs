@@ -9,7 +9,8 @@ use serde_json::{json, Map, Value};
 use crate::geom::{cross, dot, mul, sub, unit, vec3, V2, V3};
 use crate::model::*;
 
-pub const FORMAT: &str = "solidcraft/75";
+pub use autodesk_core::design::{body_only, component as component_object, FORMAT};
+use autodesk_core::design;
 /// How close (mm) a new point must land to an existing one to be joined to it.
 const CONNECT_TOLERANCE: f64 = 1e-6;
 /// Half the length (mm) SolidCraft gives an origin axis projected into a sketch.
@@ -993,11 +994,10 @@ pub fn parameter_prefix(name: &str, taken: &mut Vec<String>) -> String {
 /// (Unicode's, a no-break space included) and keep everything else; a name of white space
 /// only becomes `Component1` (SolidCraft's own name for a first component without one).
 pub fn component_name(name: &str) -> (String, Option<Loss>) {
-    let held = name.trim();
-    if !held.is_empty() {
+    if let Some(held) = design::held_name(name) {
         return (held.to_string(), None);
     }
-    let given = "Component1";
+    let given = design::UNNAMED_COMPONENT;
     let loss = Loss {
         severity: "info",
         subject: given.into(),
@@ -1008,14 +1008,6 @@ pub fn component_name(name: &str) -> (String, Option<Loss>) {
     };
     (given.into(), Some(loss))
 }
-
-/// The identity placement of the part's one occurrence.
-const IDENTITY: [[f64; 4]; 4] = [
-    [1.0, 0.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0, 0.0],
-    [0.0, 0.0, 1.0, 0.0],
-    [0.0, 0.0, 0.0, 1.0],
-];
 
 /// The part as one component (MAPPING.md "Output"), as SolidCraft's own STEP import makes a
 /// one-part file: a component named `name` holding every feature, sketches included, with
@@ -1031,34 +1023,14 @@ fn in_component(json: &mut Value, name: &str, properties: &Map<String, Value>) {
         }
     }
     json["components"] = json!([component_object(id, name, 0, properties)]);
-    json["occurrences"] = json!([{ "id": id + 1, "component": id, "parent": 0, "name": format!("{name}:1"), "transform": IDENTITY, "grounded": true }]);
-}
-
-/// A component `{id, name, parent}` with a part's component properties as the part importer
-/// sets them (`model::Part::component`): its own fields in `metadata`, the free ones in
-/// `properties`, each left out when empty.
-pub fn component_object(
-    id: u64,
-    name: &str,
-    parent: u64,
-    properties: &Map<String, Value>,
-) -> Value {
-    let mut component = object(json!({ "id": id, "name": name, "parent": parent }));
-    let fields: Map<String, Value> = properties
-        .iter()
-        .filter(|(k, _)| *k != "properties")
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
-    if !fields.is_empty() {
-        component.insert("metadata".into(), Value::Object(fields));
-    }
-    if let Some(free) = properties
-        .get("properties")
-        .filter(|p| p.as_object().is_some_and(|p| !p.is_empty()))
-    {
-        component.insert("properties".into(), free.clone());
-    }
-    Value::Object(component)
+    json["occurrences"] = Value::Array(vec![design::occurrence(
+        id + 1,
+        id,
+        0,
+        &format!("{name}:1"),
+        design::IDENTITY,
+        true,
+    )]);
 }
 
 /// The id after every id `document` uses (features, components and occurrences share them).
@@ -1135,13 +1107,6 @@ pub fn exact_body_bytes(document: &Value, step: &str, name: &str) -> Vec<u8> {
     let _ = serde_json::to_writer(&mut out, step);
     out.extend_from_slice(&marked[at + quoted.len()..]);
     out
-}
-
-/// A design that holds nothing but the body given as STEP text (`step`), named `name`: to
-/// have SolidCraft measure a body of the stored history.
-pub fn body_only(step: &str, name: &str) -> Value {
-    json!({ "format": FORMAT, "name": name, "units": "mm", "params": [],
-            "features": [{ "type": "import", "id": 1, "name": name, "file": format!("{name}.step"), "step": step }] })
 }
 
 #[cfg(test)]

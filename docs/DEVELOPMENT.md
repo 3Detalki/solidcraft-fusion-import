@@ -27,7 +27,7 @@ python3 tools/progress.py --open          # how far a run is; the page out/progr
 
 | Path | Contents |
 |---|---|
-| `crates/autodesk-core` | what the systems share: the list of systems, the stored-solid reader, the STEP writer and their geometry |
+| `crates/autodesk-core` | what the systems share: the list of systems, the stored-solid reader, the STEP writer and their geometry, the writer of a design of components, exact solids and placed occurrences (`design`) |
 | `crates/inventor-core` | Inventor: file reader, converter, where the stored solid lies, the check |
 | `crates/fusion-core` | Fusion: the archive, the designs in it, a design's structure (components, occurrences, which bodies of which blob are whose: `structure`), their solid blobs and the check of their solids; nothing imported yet |
 | `crates/autodesk-plugin` | the SolidCraft plugin (WebAssembly component), all systems |

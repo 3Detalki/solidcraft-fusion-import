@@ -8,6 +8,7 @@
 pub mod brep;
 pub mod budget;
 pub mod curve;
+pub mod design;
 pub mod geom;
 pub mod helix;
 pub mod layouts;
