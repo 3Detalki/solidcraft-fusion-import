@@ -142,8 +142,18 @@ Open:
     none (180 hold no closed body, 14 stop at the tag `09`). 2738 hold approximated faces
     (tolerance above 0).
   - By design: 1566 read clean in every blob, 248 have something refused, 12 give no solid.
-    665 designs have no `.smbh`: 503 only `.smb`, 162 no blob at all. What their bodies are is
-    open (a design without a timeline may keep its bodies in the `.smb`).
+    665 designs have no `.smbh`: 503 only `.smb`, 162 no blob at all (next point).
+  - **Designs with only `.smb` blobs** (503; every `.smb` read as it is): 7233 blobs, 7060
+    give closed bodies with nothing refused (6027 one body), 85 give closed bodies and refuse
+    others, 88 hold no closed body. By design: 435 clean, 34 with something refused, 34 no
+    solid. 320 of them have one blob, 123 five or more. So a design without a history blob
+    keeps closed bodies in its `.smb`; that these are its bodies as the user sees them (and
+    not, as in `Lego.f3d`, bodies a feature used) is the likely reading for a design with no
+    timeline, not shown on a file yet.
+  - **No blob at all** (162): 109 are the `.f3z` archives themselves (`Manifest.json`,
+    `DesignDescription.json`, the designs as members); 53 are designs with an empty
+    `Breps.BlobParts`, most with a `RedirectionsStream.dat` (assemblies of other designs,
+    presumably). So of 2382 designs 2283 give closed bodies one way or the other.
   - Why a body is refused, by blobs: not closed 260 (surface bodies, most likely); lump with
     several shells 55; shell without face 31 and `wire` 31 (sketch or wire bodies); spline
     surface `cyl_spl_sur` 21; body without lump 15; an edge shared by more than two faces 15;
@@ -184,9 +194,11 @@ So the timeline, sketches and parameters need a reader of their own; nothing of 
 
 ## Open questions, in the order to answer them
 
-1. Read the current model of every `.smbh` of the corpus (the reader must take it first) and
-   see whether it is the design everywhere: closed bodies only, designs with no `.smbh`
-   (503 have only `.smb`), what the first f64 of a `.smbh` counts (section 2).
+1. The reader takes a `.smbh` as a model (it refuses it for its first f64) and a design gives
+   the bodies of its `.smbh` blobs, or of its `.smb` blobs when it has none; then SolidCraft
+   measures a sample. Open beside it: a design with a timeline whose `.smb` bodies are not
+   the design (how to tell the two kinds of design apart other than by the `.smbh`), what
+   the first f64 of a `.smbh` counts, hidden bodies (section 2).
 1a. The tag `09` (30 blobs), and which of the record names the shared reader does not carry
    over, counted over the corpus (needs a run of the reader, not of the tags alone).
 2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
