@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/icon.svg" alt="Autodesk Import icon: a blue 3D letter I" width="128">
+  <img src="docs/img/icon.svg" alt="Autodesk Import icon: a blue 3D letter A" width="128">
 </p>
 
 <h1 align="center">Autodesk Import for SolidCraft</h1>
