@@ -120,7 +120,7 @@ class Opened(unittest.TestCase):
                                                   bodies={'measured': 7, 'placement_only': 2}), 9000)
         check_fusion.attach(rows, 'c.f3d', opened('DESIGN INCOMPLETE', left_out={'occurrence-unlisted': 1, 'body-not-confirmed': 1},
                                                   not_confirmed={'SolidCraft turns faces of the stored solid over': 1}), 2000)
-        check_fusion.attach(rows, 'd.f3d', opened('NO SOLID'), 100)
+        check_fusion.attach(rows, 'd.f3d', opened('NO SOLID', loss_codes={'occurrence-removed': 3, 'body-removed': 2, 'body-no-solid': 1}), 100)
         check_fusion.attach(rows, 'e.f3z', opened('ERROR', ['no end record']), 50)      # a file without a row of the first stage
         self.assertEqual([check_fusion.key(r) for r in rows if r.get('opened')], ['a.f3d', 'b.f3z!2.f3d', 'c.f3d', 'd.f3d', 'e.f3z'])
         self.assertEqual(check_fusion.opened_summary(rows),
@@ -136,6 +136,11 @@ class Opened(unittest.TestCase):
         self.assertIn('| occurrence-unlisted | 2 | 4 |', text)
         self.assertIn('| occurrence-unlisted | 2 | `c.f3d` (1 KB) |', text)
         self.assertIn('- `b.f3z`: 3 left out: occurrence-unlisted', text)
+        # what the timeline removed is counted apart, and is no loss
+        self.assertIn('### What the timeline removed', text)
+        self.assertIn('| occurrence-removed | 1 | 3 |', text)
+        self.assertIn('| body-removed | 1 | 2 |', text)
+        self.assertNotIn('| body-no-solid | 1 | 1 |', text)
         # a second run puts the new result in the place of the old one
         check_fusion.attach(rows, 'b.f3z', opened('DESIGN EXACT', root='1.f3d'), 9000)
         self.assertEqual([check_fusion.key(r) for r in rows if r['file'] == 'b.f3z' and r.get('opened')], ['b.f3z!1.f3d'])

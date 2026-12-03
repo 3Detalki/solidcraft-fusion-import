@@ -356,6 +356,10 @@ def opened_summary(rows):
     return 'Fusion files opened as designs: %d files: %s' % (len(these), ', '.join('%d %s' % (counts[v], v) for v in OPENED if counts[v]) or 'none')
 
 
+# What the importer reports as removed by the timeline (fusion_core::import, `REMOVED`).
+REMOVED = ('occurrence-removed', 'component-removed', 'body-removed', 'occurrence-removed-with-component')
+
+
 def opened_markdown(rows):
     """The report's part on the second stage; empty when no file was opened."""
     these = [r for r in rows if r.get('opened')]
@@ -367,7 +371,7 @@ def opened_markdown(rows):
             '%d not compared; %d bodies that are no solid bodies left out.'
             % (total('bodies'), total('bodies_placed'), total('placed'), total('occurrences'), total('components'), bodies('measured'), bodies('placement_only'),
                bodies('not_compared'), total('not_solids')), '']
-    out += ['DESIGN EXACT: every body and occurrence of the file is in the design, every body where its chain of occurrences has it (volume, area and centre '
+    out += ['DESIGN EXACT: every body and occurrence of the file that the timeline did not remove is in the design, every body where its chain of occurrences has it (volume, area and centre '
             'of mass of its solid measured alone; the box "bbox only"). DESIGN INCOMPLETE: what is placed is right, bodies or occurrences are left out. '
             'DESIGN DIFFERS: a body missing, extra, elsewhere or changed, or the design did not open.', '']
     left, where = collections.Counter(), collections.Counter()
@@ -377,6 +381,14 @@ def opened_markdown(rows):
     if left:
         out += ['### What is left out', '', '| Loss | Files | Cases |', '|---|---:|---:|']
         out += ['| %s | %d | %d |' % (code, where[code], n) for code, n in left.most_common()] + ['']
+    gone, files = collections.Counter(), collections.Counter()
+    for r in these:
+        for code, n in (r['opened'].get('loss_codes') or {}).items():
+            if code in REMOVED: gone[code] += n; files[code] += 1
+    if gone:
+        out += ['### What the timeline removed', '', 'Not in the design, so no loss (docs/fusion/MAPPING.md "Writing a design").', '',
+                '| What | Files | Cases |', '|---|---:|---:|']
+        out += ['| %s | %d | %d |' % (code, files[code], gone[code]) for code in REMOVED if gone[code]] + ['']
     found = opened_blockers(rows)
     if found:
         out += ['### What blocks the most designs (opened)', '', '| Reason | Files | Smallest file that shows it |', '|---|---:|---|']
