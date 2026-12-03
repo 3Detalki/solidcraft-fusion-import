@@ -365,12 +365,104 @@ stream version 2: 89, 3: 393, 4: 281, 5: 6, 8: 28 (the older forms of a referenc
 another design, mostly; the 89 of stream version 2 are every occurrence of its two designs:
 their layout is another, not looked at).
 
-Open on occurrences: 874 occurrences (107 designs; `Reciprocating Motion.f3d` 14 of 68) name
-a parent whose list holds no reference to them, though `ComponentInstancesRoot` does. Whether
-these are occurrences the timeline removed, or of another state of the design, is not
-followed: until then only the occurrences a parent lists are safe to place (the reader
-marks the others, loss `occurrence-unlisted`). Visibility (the light bulb) and grounding
-were not looked for.
+**An occurrence its parent's list does not name is not in the design: the timeline removed
+it.** 874 occurrences (107 designs; `Reciprocating Motion.f3d` 14 of 68) name a parent whose
+list holds no reference to them, though `ComponentInstancesRoot` does. The object stays in
+the file because the timeline still needs it; "The timeline" below has the rule and its
+counts (870 of the 874 follow from the timeline's items), "The display scene" the second
+witness (the scene has the placement of 1705 of 1768 listed occurrences and of none of 43
+unlisted ones). The list is not cut short by its layout: an emptied list keeps its count
+field with 0 (`Shifter_Cover v6.f3d`, list 1843: `00`, u32 1, `00 00`, u32 0, the
+component). Visibility (the light bulb) and grounding were not looked for.
+
+### The timeline
+
+| Class | GUID | Base |
+|---|---|---|
+| timeline | `B65B5682-9355-44C7-8AFC-823058C4A36B` | `98542EB9-A4F2-4137-A808-DBB5B3CD6159` |
+| a component's items | `3A6D1E62-99F8-4E32-BAAA-DBA0A2CFB27C` | |
+| owner of the two, one for each component | `C3423E04-7E85-4B44-8E31-A5FA9C100052` | |
+| creation item of an occurrence | `2D6E13A1-BBEF-4FB3-9277-00D99F634136` | `D0D7E795-ECF7-48A8-A7A3-F983C5A29F8B` |
+| state of an item | `6CCF41D5-40BE-48ED-A834-18F3EAED6C57` | |
+| feature that makes a component | `54F9ACE8-B5B8-4A6E-B582-64F629511DE4` | `BADF6309-013D-48F0-9AB0-0C05FB086CF4` |
+| feature Remove | `D3DC9613-9714-4DBE-99C4-0A76DB3327F1` | `BADF6309-...` |
+| feature that puts an occurrence back | `D57B1A22-9D5A-4D7D-A909-E08C579612CA` | `54F9ACE8-...` |
+| an occurrence path with its history | `549FBB80-B890-473E-A5C0-415D3D9BF4E6` | |
+| the features, without their parts | `2F4C1849-1A5A-4F6C-A086-8DD445CBF94B` | |
+
+All of module `Fusion`. Only what decides which occurrences exist is decoded; 1867 of the
+2346 designs have a timeline that holds items.
+
+- **Timeline**: header; `00 00`; a reference to its owner; a byte (1; 0 when empty); u32
+  count; that many references, the items in order (features, and their parts: a sketch's
+  and an extrude's own objects are items too). All 2151 that hold items read to the last
+  byte. Each component has one (37 bytes when empty); the items of the whole design are in
+  the root component's, or in that of a component with a history of its own
+  (`PrintNC-V3.0.f3d` has two that hold items).
+- **Owner**: holds u32 count and (s8 name, u64 count), the component's features by kind:
+  `DcCreateComponentMetaType`, `DcPlaceComponentInstanceMetaType`,
+  `DcPasteInstanceMetaType`, `DcDerivedPlaceComponentInstancesMetaType`,
+  `DcMirrorComponentMetaType`, `DcDeleteInstanceMetaType` (the Remove feature),
+  `DcDeleteBodyMetaType`, `DcSketchMetaType`, `DcExtrudeFeatureMetaType`, ...; then a u64
+  not understood (21 in `Shifter_Cover v6.f3d`, whose kinds add up to 19; 477 against 869
+  in design 5 of `out/fusion-extracted/ee21fb41775594f51cd7`), a list of references to the
+  occurrence paths, and at the end its timeline, its item list and its component.
+- **Creation item** (87 bytes, 88 with three flag bytes, 247 in stream version 3): header;
+  `00 00`; a reference to **the occurrence**; **the flags**; a reference to its state
+  object; `00`; a reference to the feature that made the occurrence; a second header (u32 3,
+  three digits, its id, an empty s8); a reference to the item list of the component the
+  occurrence was made in. 35482 in the corpus; an occurrence has one for each time a
+  feature brought it into a component (two or more for 1650 occurrences).
+- **Flags** of an item, in front of the reference to its state object: `00 00` (87-byte
+  items, stream versions 3 to 5) or `01 00 00`. Not clear on 54 creation items (`01 01` 12,
+  `01 01 00` 26, `01 01 01` 16), none of whose occurrences is listed, and on 4 Remove
+  features, whose occurrences are listed: the item is not in effect (suppressed, by the
+  look of it; what the third byte tells apart is not known). Samples:
+  `out/fusion-extracted/946b88961450785ccaed/9.f3d` (occurrences 7995, 8176, 8182 beside
+  their listed successors 25216, 25415, 25421), design 49 of `fc149a5a7d76ad524c1d` (a
+  Remove with `01 01 01`, its occurrence 210 listed).
+- **Remove** (270 bytes and up): header; `00 00` (`00 01 00 00 00 00` in two class
+  versions); u32 count and references to the features that go with it (joints); two u32
+  (the second counts a list seen with one entry: an occurrence, a matrix, a component); **a
+  reference to the creation item it removes**, which ends where an s16 GUID starts (zeros
+  in most); `ff ff ff ff`; s16 the name `RemoveInstance` (`Exemplar entfernen` in two); u32
+  its number; then an item's end (a reference, the flags, the state object). 2726 in the
+  corpus; the reference in front of the GUID is a creation item in every one.
+- **Put back**: the feature made when an occurrence is dragged into another component. It
+  refers to the Remove that took the occurrence out of the old one (1904 of 3171; the others
+  to none) and twice to the creation item it stands for, a new one in the new component's
+  item list. Dragged back, it names the old creation item again (design 5 of
+  `ee21fb41775594f51cd7`, occurrence 28437: creation items 28438 and 30380, Removes 30382
+  and 38277, put-backs 30386 and 38281, the last naming 28438; the occurrence is listed).
+- **Occurrence path**: u32 count and references to the occurrences from the root down, the
+  root component, then for each feature that touched the path: a byte (1 = there, 0 = not
+  there), a byte, a reference to the feature, and `01` or `00` with 16 f64 (the placement
+  after it). The entry of a Remove has 0 (`Shifter_Cover v6.f3d`, object 2932, path 400,
+  1893, 2925). Read on three designs only, not surveyed.
+
+**Which occurrences the timeline leaves.** A creation item counts when a timeline lists it
+and its flags are clear; a Remove and a put-back likewise. An occurrence is in the design
+when one of its creation items counts and was put back, by features other than the one
+that made it, at least as often as it was removed (`structure::left_by_timeline`). Against
+the lists, over the 33242 occurrences of the corpus that have a creation item:
+
+| | the timeline leaves it | the timeline removed it |
+|---|---|---|
+| listed by its parent | 32364 | 4 |
+| not listed | 4 | 870 |
+
+Of the 870: 801 by a Remove, 54 by flags, 15 by a creation item no timeline lists (the
+feature was deleted: `PrintNC-V3.0.f3d` 9, designs 5 and 7 of `ee21fb41775594f51cd7`). The
+20279 occurrences without a creation item (each design's root occurrence, designs without
+a history) are all listed. The exceptions, both open: design 5 of
+`out/fusion-extracted/968bf7af111cbf3b6328` (occurrences 25544 to 25550, of another design,
+in the root: clear creation items in the timeline, no Remove, not listed) and
+`VZ330-AluZ-BedWago.f3d` of `VzBoT3D__VzBoT-UserMods` (occurrences 4458 to 4473, listed,
+their creation items in no timeline). No design was found whose lists differ from the end
+of its timeline, so where a rolled-back timeline keeps its marker is not known.
+
+Of the 797 occurrences that are not read, a list names 700 and none names 97; these 97
+are not told apart yet.
 
 ### Other designs (a `.f3z`)
 
@@ -561,11 +653,17 @@ second witness of where a body is; not decoded beyond this.
   coordinates. The `Edge` nodes after one `Edges` are one body (24439 in 274 designs).
 - `TransformAttribute`: the s16 name, 4 zero bytes, 16 f32. Around a body it is the
   identity in the shaft sample.
+- **The scene holds the placement of the occurrences that are in the design, and of no
+  other**: an occurrence's matrix as 16 f32 by columns (translation in centimetres). In
+  the 23 designs that have a scene and occurrences their parent does not list, of the
+  occurrences with a translation of their own: listed 1705 found and 63 not, not listed 0
+  found and 43 not (two more share their matrix with a listed one). Counting the scene's
+  `Component`, `Body` or `Edges` names says nothing: they are neither one for each
+  occurrence nor one for each component.
 - After a body's faces and edges a block named `FusionAssetName` holds as f64 a box and the
   matrix of the body's box object, then an identity.
 - `Fusion_mesh_000`: f32 position and normal, 24 bytes a vertex, the blob's coordinates.
 
-### Looked at and ruled out
 ### Looked at and ruled out
 
 - The three digits in an object's header are not a version or a type code of the format:
@@ -573,7 +671,13 @@ second witness of where a body is; not decoded beyond this.
   to file for the same class.
 - The 30 values "like memory addresses" after a `.smb` blob object are the u64 list of the
   `E55D0457-...` object that follows it.
-- `ComponentReferenceData.json` (`{}`) and `Manifest.dat` do not name components.
+- `ComponentReferenceData.json` (`{}`) and `Manifest.dat` do not name components; no text
+  or JSON member of a design lists what is shown.
+- An occurrence its parent does not list is not told by its own object: listed and not
+  listed ones have the same layout and length, and `ComponentInstancesRoot` names both.
+- The occurrence paths and the creation items exist for removed occurrences as for the
+  others (a removed one keeps both); only the Remove, the flags and the timeline's list
+  tell them apart.
 - The transform is not in a separate object: it is in the occurrence, and absent as bytes
   when it is the identity.
 - Why a body lies outside the box its body object stores: not the state of the blob's
@@ -585,8 +689,8 @@ second witness of where a body is; not decoded beyond this.
 
 ### Not decoded
 
-The timeline, sketches, parameters and joints (classes of the modules `Fusion`, `MSketch`,
-`Geometry`); texts seen in them: `NsCommonData`, `edge_recipe_data`, `pt_tag`,
+The features of the timeline beyond "The timeline" above, sketches, parameters and joints
+(classes of the modules `Fusion`, `MSketch`, `Geometry`); texts seen in them: `NsCommonData`, `edge_recipe_data`, `pt_tag`,
 `crv_primary_id`, `CreateComponent`, parameter names (`d24`). The other segments
 (`FusionACTSegmentType1`, `FusionBrowserSegmentType1`, `ACT1`) have the same two streams and
 were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
@@ -605,8 +709,10 @@ were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
 2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
    Inventor's `seitenteil`).
 3. The design streams, what is left of the structure (section 3 has each with its
-   numbers): which occurrences and bodies are in the design as the user sees it (the 873
-   occurrences their parent's list does not name; visibility); the fields of a component's
+   numbers): which occurrences and bodies are in the design as the user sees it
+   (visibility; a rolled-back timeline, of which no sample is known; the two exceptions of
+   "The timeline"; components with bodies that no occurrence at all places; the 97
+   unread occurrences no list names); the fields of a component's
    list of occurrences; a `.smb` with several bodies beyond its keys; a reader for a body's
    name and for a component's name where the backward search fails (447); the occurrences
    of another design in stream versions 2 to 4 (797 occurrences not read); the 36 designs
