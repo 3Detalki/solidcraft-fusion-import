@@ -201,13 +201,16 @@ with the code of `tools/check_assembly.py`: `expect`, `choose`, `judge`, `Checke
    placement for every body (placement only).
 3. The design is opened once, headless (`solidcraft-cli run --in`): every body is counted
    by name, and as many placed bodies are measured as the time limit pays for, the cheapest
-   first. The answers are kept in `out/cache/BUILD/fusion-designs/`.
+   first. The answers are kept in `out/cache/BUILD/fusion-designs/`. A design named
+   `design-over-open-limit` is not opened: SolidCraft refuses the file for its size, which
+   shows nothing right or wrong in it (NO REFERENCE, counted by that code; its placements
+   are still compared with the report's).
 
 Verdicts: **DESIGN EXACT** (nothing left out, every body where expected), **DESIGN
 INCOMPLETE** (what is placed is right; a `dropped` loss, or placed bodies not compared),
 **DESIGN DIFFERS** (a body missing, extra, elsewhere, of another volume or area, or the
 design did not open), **NO REFERENCE** (nothing placed although something is left out, or no
-body compared), **NO SOLID** (nothing placed, nothing left out), **TIMEOUT** (the wall
+body compared: also a design over the open limit), **NO SOLID** (nothing placed, nothing left out), **TIMEOUT** (the wall
 clock; the bodies' measures alone are kept, so a second run gets further), **ERROR**. The
 report's "What blocks the most designs (opened)" counts files by loss code and by the
 bodies' reasons.

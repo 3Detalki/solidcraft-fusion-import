@@ -87,6 +87,17 @@ class Opened(unittest.TestCase):
         self.assertEqual(len(check_fusion.judged(['d'] * 30, known, {}, {}, {})[1]), 21)
         self.assertEqual(check_fusion.judged([], [], {}, {'refused': 2}, {})[0], 'NO REFERENCE')
 
+    def test_a_design_over_the_open_limit_is_not_opened_and_neither_right_nor_wrong(self):
+        result, why = check_fusion.over_open_limit([], 265)
+        self.assertEqual(result, 'NO REFERENCE')
+        self.assertIn('265 MB', why[0]); self.assertIn('design-over-open-limit', why[0])
+        # what the document itself shows wrong still differs
+        self.assertEqual(check_fusion.over_open_limit(['top:1/pin:2: not in the document'], 265), ('DESIGN DIFFERS', ['top:1/pin:2: not in the document']))
+        # the report counts it by its code, beside what is left out
+        o = opened('NO REFERENCE', why, left_out={'occurrence-not-rigid': 4}, loss_codes={'design-over-open-limit': 1, 'occurrence-not-rigid': 4, 'body-removed': 2})
+        self.assertEqual(check_fusion.opened_reasons(o), ['design-over-open-limit', 'occurrence-not-rigid'])
+        self.assertEqual(check_fusion.opened_reasons(opened('NO REFERENCE', why, loss_codes={'design-over-open-limit': 1})), ['design-over-open-limit'])
+
     def test_nothing_placed_is_no_solid_only_when_nothing_is_missing(self):
         self.assertEqual(check_fusion.nothing_placed({}), 'NO SOLID')
         self.assertEqual(check_fusion.nothing_placed({'other-design-unresolved': 4}), 'NO REFERENCE')

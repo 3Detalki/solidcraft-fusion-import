@@ -211,6 +211,16 @@ def judged(diffs, known, left_out, no_ref, unmeasurable):
     return 'DESIGN EXACT', []
 
 
+def over_open_limit(diffs, megabytes):
+    """(verdict, why) of a design the importer names as over SolidCraft's open limit
+    (`design-over-open-limit`): SolidCraft refuses the file for its size before it reads it, so
+    the design is not opened and no body is compared. That shows nothing wrong in it, and nothing
+    right: NO REFERENCE, unless the document's own placements (`diffs`) differ."""
+    if diffs: return judged(diffs, [], {}, {}, {})
+    return 'NO REFERENCE', ['no body compared: the design is %d MB, more than SolidCraft opens unless its limit is raised (%s); it is whole, and was not opened'
+                            % (megabytes, check_assembly.OVER_OPEN_LIMIT)]
+
+
 def _open_design(row, path, folder, checker, clock):
     ca = check_assembly
     cmd = [autodesk2sc.tool(), path, '-o', folder, '--check-only'] + (['--cache', checker.answers] if checker.answers else [])
@@ -249,6 +259,11 @@ def _open_design(row, path, folder, checker, clock):
         far = lambda got: (max(abs(a - b) for ra, rb in zip(got[0], ins['rotation']) for a, b in zip(ra, rb)), math.dist(got[1], ins['translation_mm']))
         dr, dt = far(min(left, key=lambda g: sum(far(g))))      # of several of one path, the nearest (a component's bodies share theirs)
         if dr > 1e-6 or dt > ca.COM_MM: diffs.append('%s: the document places it %.4g mm, %.2g off the expected placement' % (ins['path'], dt, dr))
+    if ca.OVER_OPEN_LIMIT in row['loss_codes']:
+        result, why = over_open_limit(diffs, rep['document']['bytes'] >> 20)
+        row['bodies'] = {'expected': totals.get('bodies_placed') or 0, 'measured': 0, 'placement_only': len(known), 'not_compared': (totals.get('bodies_placed') or 0) - len(known)}
+        row.update(result=result, differences=why + (left_lines(left_out, row['refused'], row['not_confirmed']) if result != 'DESIGN DIFFERS' else []))
+        return
     chosen = ca.choose(known, checker.timeout, rep['document']['bytes'])
     got = checker.design(ca.measuring(chosen, []), document, clock, folder)
     if 'error' in got and 'unknown body name' in got['error']:
@@ -334,6 +349,7 @@ def opened_reasons(o):
     out |= {'body not read: ' + part for why in o.get('refused') or {} for part in why.split(', ')}
     out |= {'body not confirmed: ' + part for why in o.get('not_confirmed') or {} for part in confirm_kinds(why)}
     out |= {'(not compared) ' + why for why in list(o.get('no_reference') or {}) + list(o.get('not_measurable') or {})}
+    if check_assembly.OVER_OPEN_LIMIT in (o.get('loss_codes') or {}): out.add(check_assembly.OVER_OPEN_LIMIT)
     if o['result'] in ('DESIGN DIFFERS', 'ERROR', 'TIMEOUT', 'NO REFERENCE') and not out:
         first = (o.get('differences') or ['no reason given'])[0]
         out.add(re.sub(r'^.*?\): ', '', re.sub(r'[-+]?\d[\d.e+-]*', 'N', first))[:120] if o['result'] == 'DESIGN DIFFERS' else first[:160])
