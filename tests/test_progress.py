@@ -68,7 +68,7 @@ class Progress(unittest.TestCase):
         for tab in ('overview', 'inventor', 'fusion', 'roadmap', 'runs'):      # a tab for each system
             self.assertIn(f'<div class="tab" id="{tab}">', text)
         self.assertIn('8 of 20 parts', text)                   # exact: the big number
-        self.assertIn('70.0 % <span class="dim">· 14 parts</span>', text)   # open correctly: a fact
+        self.assertIn('70.0 % <span class="dim aside">14 parts</span>', text)   # open correctly: a fact
         self.assertIn('45.0 %', text)                          # the plugin gives the history
         self.assertIn('holes &amp; &lt;slots&gt;', text)
         self.assertIn('needs &lt;input_folder&gt;', text)
@@ -84,7 +84,7 @@ class Progress(unittest.TestCase):
         text = self.page()
         self.assertIn('<button class="copy" data-path="/x/my parts/a/one.ipt">Copy path</button>', text)
         self.assertIn('<a class="name" href="check-report.html#%s"><span class="dir">a/</span><b>one.ipt</b></a>' % progress.anchor('a/one.ipt'), text)   # became exact
-        self.assertIn('exact → within tolerance', text)                    # worse
+        self.assertIn('exact, now within tolerance', text)                    # worse
         self.assertNotIn('file://', text)
         self.assertEqual(re.findall(r'https?://', text), [])
 
@@ -219,7 +219,7 @@ class Kinds(unittest.TestCase):
         self.assertIn('Fusion check running: 2 of 2 files through the plugin', self.page())
         json.dump([run, dict(run, run=3, plugin={'files': 3, 'exact': 1, 'incomplete': 1, 'refused': 1})], open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()
-        self.assertIn('<dt>Plugin exact</dt><dd>33.3 % <span class="dim">· 1 of 3 files</span></dd>', text)
+        self.assertIn('<dt>Plugin exact</dt><dd>33.3 % <span class="dim aside">1 of 3 files</span></dd>', text)
         self.assertIn('<th>Opened exact</th><th>Solids</th><th>Plugin exact</th>', text)
         self.assertIn('<td class="up">66.7 %</td><td>75.0 %</td><td>33.3 %</td>', text)      # run 3: opened exact, solids, plugin exact
         self.assertIn('<td class="up">66.7 %</td><td>75.0 %</td><td>–</td>', text)           # run 2 had no plugin stage
@@ -280,7 +280,7 @@ class Kinds(unittest.TestCase):
         self.assertIn('Inventor check running: 2 of 4 assemblies', page)
         self.assertIn('Assemblies (.iam) to look at', page)
         self.assertIn('<button class="copy" data-path="/x/a.iam">Copy path</button>', page)
-        self.assertIn('assembly incomplete → assembly exact', page)
+        self.assertIn('assembly incomplete, now assembly exact', page)
 
     # the open issues on the overview: GitHub's answer is a stub, kept in issues.json of the test's folder
     ISSUES = [{'number': 5, 'title': 'Loft <b>fails</b> & "more"', 'url': 'https://github.com/o/r/issues/5', 'author': {'login': 'ann<i>'},
@@ -298,8 +298,8 @@ class Kinds(unittest.TestCase):
         self.assertIn('<section class="issues"><header><h2>2 open issues</h2>', text)
         self.assertIn('<a href="https://github.com/o/r/issues/5" target="_blank" rel="noopener noreferrer">Loft &lt;b&gt;fails&lt;/b&gt; &amp; &quot;more&quot;</a>', text)
         self.assertIn('<span class="tag">bug&lt;</span>', text)
-        self.assertRegex(text, r'ann&lt;i&gt; · 2d ago · 2 comments')
-        self.assertIn('<b>#6</b><span class="msg">Elsewhere</span><span class="dim">1 comment</span>', text)     # not GitHub's address: no link
+        self.assertRegex(text, r'ann&lt;i&gt;</span><span class="aside">2d ago</span><span class="aside">2 comments')
+        self.assertIn('<b>#6</b><span class="msg">Elsewhere</span><span class="dim"><span class="aside">1 comment</span></span>', text)     # not GitHub's address: no link
         self.assertNotIn('javascript', text)
         self.assertNotIn('<b>fails', text)
         with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(progress, 'gh_issues', lambda: self.fail('asked again')), \

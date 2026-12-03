@@ -540,8 +540,8 @@ def headline(runs):
     last = runs[-1]; n = last['parts']; c = count(last, CORRECT)
     segs = segments(last, SEGMENTS)
     x = last.get('exact', 0)
-    facts = [('Run', f'{last["run"]} <span class="dim">· {last["date"]}</span>'),
-             ('Open correctly', f'{share(c, n)} <span class="dim">· {c:,} parts</span>')]
+    facts = [('Run', f'{last["run"]} <span class="dim aside">{last["date"]}</span>'),
+             ('Open correctly', f'{share(c, n)} <span class="dim aside">{c:,} parts</span>')]
     if 'plugin' in last:
         facts.append(('Plugin gives the history', share(last['plugin']['history'], n)))
     return kpi('Inventor ' + KIND['parts']['title'].lower(), share(x, n), f'exact, the history equals the stored solid: {x:,} of {n:,} parts', segs, n, 'parts', facts)
@@ -557,7 +557,7 @@ def assemblies_headline(runs):
     b = last['assemblies']; n = b['assemblies']
     segs = segments(b, ASSEMBLY_SEGMENTS)
     o = b['occurrences']
-    facts = [('Run', f'{last["run"]} <span class="dim">· {last["date"]}</span>'),
+    facts = [('Run', f'{last["run"]} <span class="dim aside">{last["date"]}</span>'),
              ('Occurrences placed', f'{o["placed"]:,} <span class="dim">of {o["read"]:,}</span>')]
     if 'plugin' in b:
         facts.append(('Plugin exact', share(b['plugin']['exact'], n)))
@@ -720,16 +720,16 @@ def fusion_headline(rm, files=FUSION_FILES):
         return (empty(files_title, 'not opened by a recorded run yet', road + corpus)
                 + empty(FUSION['title'], 'not measured by a recorded run yet', []))
     r = runs[-1]; d = r['designs']
-    run = ('Run', f'{r["run"]} <span class="dim">· {r["date"]}</span>')
+    run = ('Run', f'{r["run"]} <span class="dim aside">{r["date"]}</span>')
     o = next((x for x in reversed(runs) if x.get('opened')), None)
     if o:
         f = o['opened']['files']
         segs = segments(o['opened'], OPENED_SEGMENTS)
-        facts = [('Run', f'{o["run"]} <span class="dim">· {o["date"]}</span>'),
+        facts = [('Run', f'{o["run"]} <span class="dim aside">{o["date"]}</span>'),
                  ('Occurrences placed', f'{o["opened"]["occurrences"]["placed"]:,} <span class="dim">of {o["opened"]["occurrences"]["read"]:,}</span>')]
         p = next((x for x in reversed(runs) if x.get('plugin')), None)      # the latest run with the plugin stage, counted apart
         if p:
-            facts.append(('Plugin exact', f'{share(p["plugin"]["exact"], p["plugin"]["files"])} <span class="dim">· {p["plugin"]["exact"]:,} of {p["plugin"]["files"]:,} files'
+            facts.append(('Plugin exact', f'{share(p["plugin"]["exact"], p["plugin"]["files"])} <span class="dim aside">{p["plugin"]["exact"]:,} of {p["plugin"]["files"]:,} files'
                                           f'{"" if p is o else ", run %d" % p["run"]}</span>'))
         files_tile = kpi(files_title, share(o['opened']['exact'], f), f'open exact, every body in place: {o["opened"]["exact"]:,} of {f:,} files',
                          segs, f, 'files', facts + road)
@@ -752,11 +752,11 @@ def status(run, now):
     going = [s for s in run.values() if not s['finished'] and not s.get('waiting')]
     if going:
         s = going[0]; whole = whole_left(run)
-        left = f' · {clock(whole)} left' if whole is not None else f' · {clock(s["left"])} left' if s['left'] is not None else ''
+        left = f'<span class="aside">{clock(whole)} left</span>' if whole is not None else f'<span class="aside">{clock(s["left"])} left</span>' if s['left'] is not None else ''
         return f'<span class="status live"><i></i>Checking {s["kind"]["noun"]} {pct(s["done"], s["total"]):.0f} %{left}</span>'
     if run:
         ended = max(s['ended'] for s in run.values())
-        return f'<span class="status"><i></i>Idle · last check {ended:%d %b %H:%M}</span>'
+        return f'<span class="status"><i></i>Idle<span class="aside">last check {ended:%d %b %H:%M}</span></span>'
     return ''
 
 
@@ -792,7 +792,7 @@ def run_card(s, now, whole=None):
     moves = ''
     if s['moves']:
         rows = ''.join(f'<li class="{"up" if rank[b] < rank[a] else "down" if rank[b] > rank[a] else ""}">'
-                       f'<span>{dot(COLOUR[a])}{e(short(a))}</span><span class="arrow">→</span><span>{dot(COLOUR[b])}{e(short(b))}</span><b>{k:,}</b></li>'
+                       f'<span>{dot(COLOUR[a])}{e(short(a))}</span><span class="arrow">{ARROW}</span><span>{dot(COLOUR[b])}{e(short(b))}</span><b>{k:,}</b></li>'
                        for (a, b), k in s['moves'].most_common(8))
         fc = (f'<span class="dim">{exact} {s["before"]:,} before, {"now" if s["finished"] else "forecast"} <b>{s["forecast"]:,}</b></span>'
               if s['forecast'] is not None else '')
@@ -829,8 +829,8 @@ def parts_card(s):
     if kind['key'] != 'parts':
         rank, exact = RANKS[kind['key']], kind['exact']
         failed = sorted((p, v.lower()) for p, v in s['new'].items() if v in kind['failed'])
-        worse = sorted((p, f'{a.lower()} → {b.lower()}') for p, a, b in s['changed'] if rank[b] > rank[a] and b not in kind['failed'])
-        better = sorted((p, f'{a.lower()} → {exact.lower()}') for p, a, b in s['changed'] if b == exact)
+        worse = sorted((p, f'{a.lower()}, now {b.lower()}') for p, a, b in s['changed'] if rank[b] > rank[a] and b not in kind['failed'])
+        better = sorted((p, f'{a.lower()}, now {exact.lower()}') for p, a, b in s['changed'] if b == exact)
         body = (part_list('Failed (timeout, error)', failed, {}, s['paths'], '--failed')
                 + part_list('Worse than the run before', worse, {}, s['paths'], '--differs')
                 + part_list(f'Became {exact.lower()}', better, {}, s['paths'], '--exact'))
@@ -844,8 +844,8 @@ def parts_card(s):
         except (OSError, ValueError, KeyError):
             pass
     failed = sorted((p, v.lower()) for p, v in s['new'].items() if v in FAILED)
-    worse = sorted((p, f'{a.lower()} → {b.lower()}') for p, a, b in s['changed'] if RANK[b] > RANK[a] and b not in FAILED)
-    better = sorted((p, f'{a.lower()} → exact') for p, a, b in s['changed'] if b == 'EXACT')
+    worse = sorted((p, f'{a.lower()}, now {b.lower()}') for p, a, b in s['changed'] if RANK[b] > RANK[a] and b not in FAILED)
+    better = sorted((p, f'{a.lower()}, now exact') for p, a, b in s['changed'] if b == 'EXACT')
     paths = {**s.get('paths', {}), **files}
     body = (part_list('Failed (timeout, error, rebuild failed)', failed, files, paths, '--failed')
             + part_list('Worse than the run before', worse, files, paths, '--differs')
@@ -1107,7 +1107,7 @@ def issue_row(i, now):
     labels = ''.join(f' <span class="tag">{e(text_of(l, "name"))}</span>' for l in (i.get('labels') if isinstance(i.get('labels'), list) else []) if text_of(l, 'name'))
     n = issue_comments(i)
     age = issue_age(i.get('createdAt'), now)
-    facts = ' · '.join(x for x in (e(text_of(i.get('author'), 'login')), f'{age} ago' if age else '', f'{n} comment{"" if n == 1 else "s"}') if x)
+    facts = ''.join(f'<span class="aside">{x}</span>' for x in (e(text_of(i.get('author'), 'login')), f'{age} ago' if age else '', f'{n} comment{"" if n == 1 else "s"}') if x)
     return f'<li><b>#{e(text_of(i, "number"))}</b><span class="msg">{name}{labels}</span><span class="dim">{facts}</span></li>'
 
 
@@ -1167,7 +1167,7 @@ h2{font-size:.78rem;font-weight:600;margin:0;text-transform:uppercase;letter-spa
 h3{font-size:.9rem;font-weight:600;margin:0}
 p{margin:4px 0}.dim{color:var(--dim);font-weight:normal}.up{color:var(--up)}.down{color:var(--down)}
 section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-top:14px}
-details.fold>summary{display:flex;align-items:baseline;gap:12px;cursor:pointer;list-style:none}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary h2{flex:1}details.fold>summary h2::before{content:'▸';display:inline-block;width:1.1em;color:var(--faint)}details.fold[open]>summary h2::before{content:'▾'}
+details.fold>summary{display:flex;align-items:baseline;gap:12px;cursor:pointer;list-style:none}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary h2{flex:1}details.fold>summary h2::before{content:'';display:inline-block;width:5px;height:5px;margin:0 10px 2px 1px;border:solid var(--faint);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}details.fold[open]>summary h2::before{transform:rotate(45deg)}
 section>header{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}section>header h2{flex:1}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:7px;flex:none}
 /* the head: one bar that stays at the top, the title, the tabs and the state of the checks */
@@ -1241,7 +1241,7 @@ section.issues{border-color:var(--note);box-shadow:inset 3px 0 0 var(--note)}sec
 .milestone>p{margin-left:32px;font-size:.82rem}.milestone.not-started h3{color:var(--dim)}
 .steps{list-style:none;margin:6px 0 0 32px;padding:0;font-size:.82rem;color:var(--faint)}
 .steps li{padding:2px 0 2px 20px;position:relative}.steps li::before{content:"";position:absolute;left:2px;top:.6em;width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--faint)}
-.steps li.done{color:var(--dim)}.steps li.done::before{content:"\\2713";box-shadow:none;color:var(--exact);top:2px;left:0;width:auto;height:auto;font-size:.8rem}
+.steps li.done{color:var(--dim)}.steps li.done::before{box-shadow:none;background:var(--exact)}
 .steps li.in-progress{color:var(--ink);font-weight:500}.steps li.in-progress::before{background:var(--accent);box-shadow:0 0 0 3px rgba(61,220,132,.2)}
 .note{color:var(--note);font-size:.8rem;margin-left:32px!important}
 /* runs */
@@ -1307,6 +1307,7 @@ main:not(:has(.tab:target)) nav a[href="#overview"],main:has(.tab:target) nav a{
 .type{background:none;padding:0;text-align:left;font-weight:500;color:var(--faint)}.type.feat,.type.fix,.type.docs,.type.test,.type.perf{color:var(--dim)}
 .pill.up{background:color-mix(in srgb,var(--up) 14%,transparent)}.pill.down{background:color-mix(in srgb,var(--down) 14%,transparent)}
 .milestone.done .num{color:#0f1012}
+.aside{margin-left:.9em}.aside:first-child{margin-left:0}.moves .arrow{display:flex;justify-content:center;color:var(--faint)}
 /* each system's product colour, as a mark only: its initial, its tab's underline, the top edge of its panel */
 :root{--inv:#f2b51b;--fus:#f26b1d}.sys-inventor{--sys:var(--inv)}.sys-fusion{--sys:var(--fus)}
 .logo{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:4px;margin-right:9px;background:var(--sys);color:#1b1306;font-size:.7rem;font-weight:800;line-height:1;vertical-align:-3px}
@@ -1349,6 +1350,9 @@ def fusion_runs_card():
             f'<th class="what">What changed</th></tr>{rows}</table>{more(len(runs))}</div></section>')
 
 
+ARROW = ('<svg width="14" height="8" viewBox="0 0 14 8" aria-hidden="true"><path d="M0 4h12M9 1l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>')
+
+
 def logo(system):
     """The system's mark: its initial on its product colour."""
     return f'<span class="logo sys-{system.lower()}">{system[0]}</span>'
@@ -1356,7 +1360,7 @@ def logo(system):
 
 def system_block(name, state, link, tiles):
     """One system on the overview: its name, what a user gets from it today, and its tiles."""
-    return (f'<div class="system sys-{link}"><header><h2>{logo(name)}{e(name)}</h2><span class="dim">{state}</span><a href="#{link}">details →</a></header>'
+    return (f'<div class="system sys-{link}"><header><h2>{logo(name)}{e(name)}</h2><span class="dim">{state}</span><a href="#{link}">Details</a></header>'
             f'<div class="kpis">{tiles}</div></div>')
 
 
@@ -1386,7 +1390,7 @@ def page(runs, rm, run, commits, now, out=OUT, issues=None):
                                'fusion', fusion_headline(rm)))
     inventor = (''.join(who_card(who_out, k) for k in ('parts', 'assemblies')) + inventor_cards
                 + (''.join(parts_card(s) for s in run.values()) or none)
-                + '<p class="dim reports">Every part: <a href="check-report.html">check-report.html</a> · every assembly: '
+                + '<p class="dim reports">Every part: <a href="check-report.html">check-report.html</a>. Every assembly: '
                   '<a href="check-assemblies.html">check-assemblies.html</a></p>')
     fusion_tab = (who_card(who_out, 'fusion') + run_card(fusion, now) + run_card(opened, now) + run_card(through, now) + (parts_card(fusion) or none) + parts_card(opened) + parts_card(through)
                   + '<p class="dim reports">Every design that is not solids, and what blocks the most designs: '
