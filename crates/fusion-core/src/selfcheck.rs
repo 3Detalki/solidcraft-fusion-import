@@ -595,8 +595,14 @@ fn sentence(text: &str) -> String {
 pub fn told(report: &Value, checked: &Checked) -> Value {
     let totals = &report["totals"];
     let n = |key: &str| totals[key].as_u64().unwrap_or(0);
+    // a body of several separate pieces is a body for each piece in SolidCraft: the number
+    // the user counts in the design is said whenever it is another
+    let pieces = match totals["solids_placed"].as_u64() {
+        Some(solids) if solids != n("bodies_placed") => format!(" ({solids} solids)"),
+        _ => String::new(),
+    };
     let holds = format!(
-        "{} in {}, {}, {} of {} placed",
+        "{} in {}{pieces}, {}, {} of {} placed",
         counted(n("bodies"), "body"),
         match n("bodies_placed") {
             1 => "1 place".to_string(),
@@ -628,7 +634,11 @@ pub fn told(report: &Value, checked: &Checked) -> Value {
         Outcome::NothingToCheck => "no solid body to check",
         Outcome::Checked => "each body read by SolidCraft as written",
     };
-    items.push(item("dropped", "Exact solids, no feature history", "feature history", &format!("The design holds the exact solids stored in the Fusion file: {holds}. {HISTORY}"), "exact-solids"));
+    let shown = match pieces.is_empty() {
+        true => String::new(),
+        false => format!(". Bodies of several separate pieces are among them: SolidCraft shows each piece as a body, {} bodies in all", n("solids_placed")),
+    };
+    items.push(item("dropped", "Exact solids, no feature history", "feature history", &format!("The design holds the exact solids stored in the Fusion file: {holds}{shown}. {HISTORY}"), "exact-solids"));
     for l in &losses {
         let code = l["code"].as_str().unwrap_or_default();
         if is_removed(code) {
@@ -1004,6 +1014,17 @@ mod tests {
         );
         assert!(items.iter().all(|i| i["title"].as_str().is_some_and(|t| !t.is_empty() && t.len() <= 120)));
         assert_eq!(told["details"]["loss"]["body-not-read"], 2);
+        // a body of several pieces: the number of bodies SolidCraft shows is said
+        let mut pieces = report.clone();
+        pieces["totals"]["solids"] = json!(10);
+        pieces["totals"]["solids_placed"] = json!(14);
+        let said = super::told(&pieces, &checked);
+        assert!(said["summary"].as_str().unwrap().contains(": 7 bodies in 9 places (14 solids), 3 components"), "{}", said["summary"]);
+        assert!(said["items"][0]["message"].as_str().unwrap().contains("SolidCraft shows each piece as a body, 14 bodies in all. The timeline"), "{}", said["items"][0]["message"]);
+        assert_eq!(said["details"]["totals"]["solids_placed"], 14);
+        // (as many solids as places: nothing more to say)
+        pieces["totals"]["solids_placed"] = json!(9);
+        assert_eq!(super::told(&pieces, &checked)["summary"], told["summary"]);
         // a design with nothing left out says so
         let mut whole = report.clone();
         whole["loss"] = json!([]);

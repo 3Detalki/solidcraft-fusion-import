@@ -798,12 +798,17 @@ impl Read {
         }
         const UNIT: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         let mut instances = Vec::new();
+        // the solids of each body written, and of every placement: SolidCraft shows a body
+        // of several separate pieces as a body for each piece
+        let pieces: Vec<u64> = parts.iter().map(|(_, about)| about["solids"].as_u64().unwrap_or(1)).collect();
+        let mut solids_placed = 0u64;
         let mut stack = vec![(0usize, format!("{top}:1"), UNIT, [0.0f64; 3])];
         if written.top_occurrence.is_none() {
             stack.clear();
         }
         while let Some((c, path, rotation, translation)) = stack.pop() {
             for &k in &by_component[c] {
+                solids_placed += pieces[k];
                 instances.push(json!({ "path": path, "part": k, "rotation": rotation, "translation_mm": translation }));
             }
             // pushed in reverse, so that they are walked in the file's order
@@ -843,6 +848,8 @@ impl Read {
                 "placed": placed,
                 "bodies": parts.len(),
                 "bodies_placed": instances.len(),
+                "solids": pieces.iter().sum::<u64>(),
+                "solids_placed": solids_placed,
                 "not_solids": count("body-no-solid"),
                 "left_out": left_out,
                 "removed": removed,
@@ -872,7 +879,9 @@ pub struct Imported {
     /// The design document (`solidcraft/75`).
     pub json: Value,
     /// What was written and what was not: `totals` (designs, components, occurrences read
-    /// and `placed`, `bodies` written and `bodies_placed`, `not_solids`, `left_out` by code,
+    /// and `placed`, `bodies` written and `bodies_placed`, their `solids` and `solids_placed`
+    /// (a body of several separate pieces is a body for each in SolidCraft: `solids_placed`
+    /// is the number of bodies the opened design shows), `not_solids`, `left_out` by code,
     /// `removed` by code (what the timeline removed: no loss),
     /// `bodies_refused` and `bodies_not_confirmed` by reason, `step_bytes`), `parts` (each
     /// body written: component, blob, key, feature, STEP file, solids, faces, tolerance),
@@ -1151,12 +1160,15 @@ mod tests {
             bodies: vec![body(1, "frame"), body(2, "pin"), body(2, "pin")],
             ..Read::default()
         };
+        // the pin is a body of three separate pieces: three bodies in SolidCraft at each place
+        read.bodies[1].solids = 3;
         read.leave_out(2, "SolidCraft turns faces of the stored solid over");
         read.leave_out(2, "again");
         let w = read.write();
         let r = &w.report;
         assert_eq!(r["totals"]["bodies"], 2);
         assert_eq!(r["totals"]["bodies_placed"], 3);
+        assert_eq!((&r["totals"]["solids"], &r["totals"]["solids_placed"]), (&json!(4), &json!(7)));
         assert_eq!(r["totals"]["placed"], 3);
         assert_eq!(r["totals"]["left_out"], json!({ "body-not-confirmed": 1 }));
         assert_eq!(

@@ -250,9 +250,9 @@ pub fn design(args: &Args) -> Result<u8, String> {
     let file = args.outdir.join(format!("{name}.report.json"));
     std::fs::write(&file, pretty(&report)).map_err(|e| format!("{}: {e}", file.display()))?;
     println!(
-        "{name}: {} components, {} of {} occurrences placed, {} bodies in {} places, {} bodies that are no solids left out",
+        "{name}: {} components, {} of {} occurrences placed, {} bodies in {} places ({} solids), {} bodies that are no solids left out",
         totals["components"], totals["placed"], totals["occurrences"], totals["bodies"],
-        totals["bodies_placed"], totals["not_solids"],
+        totals["bodies_placed"], totals["solids_placed"], totals["not_solids"],
     );
     for loss in report["loss"].as_array().into_iter().flatten() {
         println!(
