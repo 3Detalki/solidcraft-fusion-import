@@ -1155,6 +1155,11 @@ have at most 4 files, 90 % at most 18, a few more than 500 (largest 1485); none 
   `X (2)`, `X (3)`, `X)` → `X)(2)`).
 - **Hidden** construction items are the document's `visibility.hidden_origin` (by name,
   design-wide; the object may hold that key alone).
+- **Sketches** (0.54.1): a sketch that a feature of the design uses is hidden, any other is
+  shown. `visibility.hidden_sketches` and `visibility.shown_sketches` (feature ids) overrule
+  that per sketch; an id that names no feature is ignored. `document.inspect` gives each
+  sketch's `visible`: the headless way to check. `browser.visibility {visible, items}` is the
+  command that makes the lists.
 - To see where an item stands headless: `browser.find {kinds: ["construction"]}` (one match per
   placement, with its path), then `select.set {items: [{type: plane | axis | construction_point,
   name}]}` and `selection.get` (world geometry). `select.set` takes no `path`: it gives one

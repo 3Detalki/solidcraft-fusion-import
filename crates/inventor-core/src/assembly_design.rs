@@ -109,6 +109,10 @@ pub struct History {
     /// `base` (`document::rebase`); empty while a design written from the plan holds them.
     pub features: Vec<Value>,
     pub base: u64,
+    /// The sketches of `features` that the part's document hides and those it shows against
+    /// SolidCraft's default (`document::sketch_visibility`), their ids moved with `base`.
+    pub hidden_sketches: Vec<u64>,
+    pub shown_sketches: Vec<u64>,
     /// The part's parameters, named with its prefix (`document::parameter_prefix`).
     pub params: Vec<Value>,
     /// Its text parameters, named the same way (the document's `text_params`).
@@ -2265,11 +2269,18 @@ pub fn write(plan: &mut Plan) -> Written {
     let mut history_parts = Vec::new();
     let mut history_ms = 0.0;
     let mut histories = Vec::new();
+    let (mut hidden_sketches, mut shown_sketches): (Vec<u64>, Vec<u64>) = Default::default();
     for &i in &with_history {
         let (Some(id), Some(h)) = (part_id[i], parts[i].history.as_mut()) else {
             continue;
         };
-        document::rebase(&mut h.features, history_base[i] as i64 - h.base as i64, id);
+        let by = history_base[i] as i64 - h.base as i64;
+        document::rebase(&mut h.features, by, id);
+        for list in [&mut h.hidden_sketches, &mut h.shown_sketches] {
+            list.iter_mut().for_each(|s| *s = (*s as i64 + by) as u64);
+        }
+        hidden_sketches.extend(&h.hidden_sketches);
+        shown_sketches.extend(&h.shown_sketches);
         h.base = history_base[i];
         history_parts.push((i, h.features.len()));
         history_ms += h.ms;
@@ -2439,6 +2450,8 @@ pub fn write(plan: &mut Plan) -> Written {
         if !hidden.is_empty() {
             json["visibility"] = json!({ "hidden_origin": hidden });
         }
+        // the parts' sketches, hidden and shown as their own documents have them
+        document::set_sketch_visibility(&mut json, &hidden_sketches, &shown_sketches);
         (
             written
                 .into_iter()
@@ -2656,16 +2669,29 @@ pub fn write(plan: &mut Plan) -> Written {
             for code in h
                 .losses
                 .iter()
-                .filter(|c| !matches!(**c, "history-exact" | "history-within-tolerance"))
+                .filter(|c| !matches!(**c, "history-exact" | "history-within-tolerance" | "sketches-hidden"))
             {
                 match codes.iter_mut().find(|c| c.0 == *code) {
                     Some(c) => c.1 += 1,
                     None => codes.push((code, 1)),
                 }
             }
-            if !h.losses.is_empty() {
-                with_items.push(format!("{} ({})", p.name, h.losses.len()));
+            // (the sketches' visibility is said once for the design, below)
+            let items = h.losses.iter().filter(|c| **c != "sketches-hidden").count();
+            if items > 0 {
+                with_items.push(format!("{} ({items})", p.name));
             }
+        }
+        let of = |f: fn(&History) -> usize| -> usize {
+            kept.iter().filter_map(|p| p.history.as_ref()).map(f).sum()
+        };
+        if let Some(mut item) = document::visibility_item(
+            of(|h| h.hidden_sketches.len()),
+            of(|h| h.shown_sketches.len()),
+        ) {
+            item.subject = top.clone();
+            item.message = format!("in the parts' histories, {}", item.message);
+            losses.push(item);
         }
         if !codes.is_empty() {
             codes.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));

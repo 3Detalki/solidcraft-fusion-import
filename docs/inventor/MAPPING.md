@@ -413,6 +413,40 @@ A projection SolidCraft refuses all the same (it took another edge than meant: a
 the sketch was refused, so the body differs, or an edge was not there yet) is converted again
 without that point: see *What SolidCraft refuses*.
 
+### Sketch visibility
+
+A sketch is hidden or shown as the file has it (FORMAT.md "Sketch", "Shown or hidden": bit
+`0x4000` of the sketch's header, 2D and 3D; `Sketch::shown`, none for a sketch the importer
+makes itself). SolidCraft's own rule is: a sketch that a feature of the design uses is
+hidden, any other is shown; the design's `visibility` overrules it per sketch, by feature id
+(`hidden_sketches`, `shown_sketches`). Inventor's default is the same, so only the
+exceptions would need writing; but the importer's designs lose features after the document
+is written (the exact body in place of the history, the sketches alone, a feature SolidCraft
+refuses), and every sketch of such a design then counts as unused and would show. So
+`document::write` writes:
+
+- every sketch the file hides into `visibility.hidden_sketches`, used or not;
+- a sketch the file shows into `visibility.shown_sketches` when a feature of the document
+  uses it (a shared sketch, mostly); a shown sketch that no feature uses is in neither list;
+- no `visibility` at all for a part without such a sketch.
+
+The derived designs (`with_exact_body`, `sketches_only`) keep the lists; an id of a feature
+that is no longer there is ignored by SolidCraft. In an assembly with part histories the ids
+move with the features (`History::hidden_sketches`, `shown_sketches`), and the design's one
+`visibility` holds them beside `hidden_origin`.
+
+Report: one info item `sketches-hidden`, subject `sketches`, "N sketches are hidden[ and M
+sketches that a feature uses are shown], as in Inventor", among the document writer's items
+(the plugin, `--as-plugin`, `--emit document`); for an assembly once, "in the parts'
+histories, ...", and not counted among `part-history-items`. No item when the file hides
+none and shows none against the default.
+
+Not done: the command script (`script::write`, the route of the check) does not set
+visibility; a design built from it shows a hidden sketch that no feature uses. The sketches
+of an assembly file are not imported (`assembly-reference-geometry`). A part's own work
+planes, axes and points are not written ("Features", the open decision): FORMAT.md has what
+was found about their shown bit.
+
 ## Features
 
 **History.** The entries are taken from the history tree (FORMAT.md "History"): the children

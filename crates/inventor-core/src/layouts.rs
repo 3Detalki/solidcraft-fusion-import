@@ -327,6 +327,9 @@ pub const ORIGIN_POINTS: usize = 1;
 /// assembly"). Its geometry has the layout of a constraint side's copy (`COPY_PLANE_BACK`,
 /// `COPY_LINE_BACK`, the point after the context as [`ConstraintLayout`] places it).
 pub const WORK_SHOWN: u32 = 0x4000;
+/// The header flag of a sketch, 2D or 3D, that is shown (FORMAT.md "Sketch", "Shown or
+/// hidden"): the same bit, in every release.
+pub const SKETCH_SHOWN: u32 = WORK_SHOWN;
 /// In a work point of the assembly, from the end of header B: a u32, the context reference
 /// and 4 bytes before its three numbers (the 4 more bytes of releases from 2018, `extra`,
 /// follow).
