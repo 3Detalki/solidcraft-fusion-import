@@ -284,13 +284,14 @@ def _open_design(row, path, folder, checker, clock):
     if len(world) != count_expected: diffs.append('%d bodies in the design, %d expected' % (len(world), count_expected))
     missing = [e for e in known if e['actual'] is None]
     if missing: diffs.append('%d expected bodies not in the design, e.g. %s of %s' % (len(missing), missing[0]['definition'], missing[0]['path']))
-    bad, within, unmeasurable = [], [], collections.Counter()
+    bad, within, unmeasurable, loose = [], [], collections.Counter(), []
     for e in chosen:
         if e['world'] not in measured: bad.append((e, ['not measured'])); continue
         how, d = ca.judge(e, measured[e['world']])
         if how == 'within tolerance': within.append(e)
         elif how == 'not measurable': unmeasurable[d[0][:160]] += 1
         elif how == 'differs': bad.append((e, d))
+        if how in ('exact', 'within tolerance') and ca.box_slack_used(e, measured[e['world']]): loose.append(e)
     if bad:
         # a body that does not agree may be another placement of its definition: matched by place among them
         pool = collections.defaultdict(list)
@@ -303,12 +304,15 @@ def _open_design(row, path, folder, checker, clock):
     row['bodies'] = {'expected': count_expected, 'measured': len(chosen), 'placement_only': len(known) - len(chosen),
                      'not_compared': count_expected - len(known) + sum(unmeasurable.values())}
     if within: row['bodies']['within_tolerance'] = len(within)
+    if loose: row['bodies']['box_slack'] = len(loose)
     if no_ref: row['no_reference'] = dict(no_ref)
     if unmeasurable: row['not_measurable'] = dict(unmeasurable)
     result, why = judged(diffs, known, left_out, no_ref, unmeasurable)
     row.update(result=result, differences=why + (left_lines({}, row['refused'], row['not_confirmed']) if result != 'DESIGN DIFFERS' else []))
     if result != 'DESIGN DIFFERS' and within:
         row.setdefault('notes', []).append('%d bodies equal to their solid alone only within its tolerance (approximated faces)' % len(within))
+    if result != 'DESIGN DIFFERS' and loose:
+        row.setdefault('notes', []).append(ca.box_note(len(loose)))
     if result != 'DESIGN DIFFERS' and row['bodies']['placement_only']:
         row.setdefault('notes', []).append('%d of %d bodies measured, %d placement only (slow to measure)' % (len(chosen), len(known), len(known) - len(chosen)))
 

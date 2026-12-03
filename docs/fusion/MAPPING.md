@@ -192,7 +192,8 @@ with the code of `tools/check_assembly.py`: `expect`, `choose`, `judge`, `Checke
    the importer and is in the design only when SolidCraft reads it as written.
 2. The expectation of each placed body (the report's `instances`): volume and area of the
    body alone (relative 1e-6), its centre of mass at R·c + t (1e-3 mm), and the box as "bbox
-   only"; within the limits of an approximated solid where the body's `tolerance_mm` is
+   only" (1e-3 mm; for a body with spline faces 1e-4 of its diagonal, counted in
+   `bodies.box_slack`: Inventor's step 3); within the limits of an approximated solid where the body's `tolerance_mm` is
    above 0. The document's transforms, composed down the tree, must give the report's
    placement for every body (placement only).
 3. The design is opened once, headless (`solidcraft-cli run --in`): every body is counted

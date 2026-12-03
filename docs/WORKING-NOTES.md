@@ -301,12 +301,17 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   bearing's balls differ among themselves); volume, area and centre are right. The assembly
   check compares no box for such a part. Alone it shows on a ball whose sphere axis is tilted
   18° to 25° from a main axis: the box ends at the pole's height (#24861).
-- **The box of a body can depend on where it stands also without a face without
-  bounds**: `Canopy` of `a3.f3d` (`davinciucberkeley-collab__DBF-VTOL`; 17 faces, tolerance
-  1e-5 mm) measures z up to 54.9963 mm alone and up to 70.0000 mm in a design that only shifts
-  it by 15 mm in z (0.52.0): 3.7e-3 mm apart, volume, area and centre of mass equal. The
-  checks of placed bodies keep the box as "bbox only" with 1e-3 mm, so such a design is
-  DIFFERS on its box alone; read the difference before taking it for a wrong placement.
+- **The box of a body with spline faces can stop short of the body, differently where it
+  stands** (0.52.0): `Canopy` of `VTOL_Fusion.f3d` (`davinciucberkeley-collab__DBF-VTOL`; 17
+  faces, its top at z = 55 inside a spline face, its highest vertex at 54.994) measures z up
+  to 54.99635 mm alone, and 62.30000, 70.00000 and 39.99850 with every `CARTESIAN_POINT` of
+  the same STEP but the root placement's origin moved by 7.3, 15 and −15.0015 mm in z
+  (`autodesk2sc FILE --check-only -o DIR`, then `solidcraft-cli eval Canopy.step` on each
+  text); volume, area and centre of mass are equal in all. That is 3.65e-3 mm, 1.5e-5 of the
+  box diagonal; the 145 other bodies with spline faces measured in three designs have the box
+  of their solid alone to 1e-10 mm. The checks of placed bodies give such a body
+  (`B_SPLINE_SURFACE` in its STEP) a box slack of 1e-4 of its diagonal
+  (`check_assembly.BOX_SPLINE`) and count the bodies that needed it (`bodies.box_slack`).
 - Some correct files are misread (body left open, faces turned over or left out, "knot
   multiplicity", "edge lies N mm off the face"). "Turned over" changes the area with no error
   (counted negative; thin flat rings, MAPPING "Thin flat rings"), so the check treats all of

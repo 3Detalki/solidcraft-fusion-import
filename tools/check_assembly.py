@@ -54,6 +54,11 @@ import assembly_refs
 VERDICTS = ['ASSEMBLY EXACT', 'ASSEMBLY INCOMPLETE', 'ASSEMBLY DIFFERS', 'NO REFERENCE', 'TIMEOUT', 'ERROR']
 NOT_INCOMPLETE = ('occurrence-suppressed',)      # left out as Inventor shows it
 REL, COM_MM, BOX_MM = 1e-6, 1e-3, 1e-3           # volume and area relative; centre and box in mm
+# Of the box diagonal of a body with spline faces: what its box may be off beyond BOX_MM. SolidCraft's
+# box of such a body can stop short of it, differently where the body stands (WORKING-NOTES: 1.5e-5
+# of the diagonal seen); an error of orientation that the centre of mass does not show turns the body
+# about that centre and moves the box by a share of its size
+BOX_SPLINE = 1e-4
 MEASURE_SHARE = 0.5      # of the time left after opening, at most this much is spent measuring placed bodies
 OPEN_S_PER_MB = 4        # opening a design takes 1 to 3.6 s per MB of document (corpus sample, 0.46.2)
 STARTUP_S = 0.4          # of a part's measure alone, what is not measuring (starting, reading the STEP)
@@ -466,7 +471,7 @@ def compare_body(exp, got, limits=None):
     dc = math.dist(got['center'], exp['center']) if got.get('center') else None
     if dc is None or dc > lim['com']: d.append('centre of mass %s mm from where expected' % ('?' if dc is None else '%.4g' % dc))
     if got.get('bbox') and exp.get('box'):
-        lo, hi, bx = exp['box'][0], exp['box'][1], lim['box']
+        lo, hi, bx = exp['box'][0], exp['box'][1], max(lim['box'], 0.0 if exp.get('by_history') else exp.get('box_slack') or 0.0)
         if exp['axis_turn']: bad = max(abs(a - b) for a, b in zip(got['bbox'][0] + got['bbox'][1], lo + hi)) > bx
         else: bad = any(g < l - bx for g, l in zip(got['bbox'][0], lo)) or any(g > h + bx for g, h in zip(got['bbox'][1], hi))
         if bad: d.append('bbox only: box %s, expected %s %s' % (fmt(got['bbox']), 'equal to' if exp['axis_turn'] else 'within', fmt([lo, hi])))
@@ -486,6 +491,20 @@ def judge(exp, got):
         wide = {k: max(v, (wide or {}).get(k, 0.0)) for k, v in gap.items()} if wide or exp.get('gap') else None
     if wide and not compare_body(exp, got, wide): return 'within tolerance', d
     return 'differs', d
+
+
+def box_slack_used(exp, got):
+    """Whether the measured body `got` has the box expected (`exp`) only with the slack of a body
+    with spline faces (`box_slack`, BOX_SPLINE), not by the limit every other box is held to."""
+    if not exp.get('box_slack') or exp.get('by_history') or got.get('volume') is None: return False
+    loose = {'volume': math.inf, 'area': math.inf, 'com': math.inf, 'box': max(BOX_MM, (exp.get('wide') or {}).get('box', 0.0))}
+    return bool(compare_body(dict(exp, box_slack=0.0), got, loose))
+
+
+def box_note(n):
+    """The row's note on `n` bodies whose box agrees only with that slack."""
+    return ('%d bodies with spline faces whose box is more than %g mm, less than %g of its diagonal, from the box of the solid alone '
+            '(bbox only: SolidCraft\'s box of such a body is not always the body\'s)' % (n, BOX_MM, BOX_SPLINE))
 
 
 def fmt(box): return '[%s]' % ', '.join('%.3f' % x for x in box[0] + box[1])
@@ -631,6 +650,7 @@ def expect(rep, folder, doc, checker, clock, memo=None):
         try:
             parts[k] = dict(checker.part(os.path.join(folder, facts(rep, k)['step']), clock, memo))
             parts[k]['whole_faces'] = whole_faces(os.path.join(folder, facts(rep, k)['step']))
+            parts[k]['spline_faces'] = spline_faces(os.path.join(folder, facts(rep, k)['step']))
         except OutOfTime as e: errors.append(e)
         except Exception as e: parts[k] = {'error': '%s: %s' % (type(e).__name__, e)}
     for k in need:
@@ -680,6 +700,7 @@ def expect(rep, folder, doc, checker, clock, memo=None):
                  'path': ins['path'], 'part': k, 'volume': b['volume'], 'area': b['area'], 'center': moved(rot, t, b['center']),
                  'box': moved_box(rot, t, b['bbox']) if b.get('bbox') and not p.get('whole_faces') else None, 'axis_turn': axis_turn(rot),
                  'cost': max(0.05, p.get('seconds', 0) - STARTUP_S) / max(len(p['bodies']), 1) / PARALLEL}
+            if e['box'] and p.get('spline_faces'): e['box_slack'] = BOX_SPLINE * math.dist(b['bbox'][0], b['bbox'][1])
             e['wide'] = widened_limits(e, b, facts(rep, k))
             expected.append(e)
     return placed, by_ids, parts, defs, expected, no_ref, other_bodies
@@ -705,6 +726,14 @@ def whole_faces(step):
     (volume, area and centre are right), so the boxes of that file's bodies are not compared."""
     try:
         with open(step, 'rb') as f: return b"ADVANCED_FACE('',()," in f.read()
+    except OSError: return False
+
+
+def spline_faces(step):
+    """Whether the STEP file holds a spline face: SolidCraft's box of such a body is not always the
+    body's (BOX_SPLINE), so the boxes of that file's bodies are compared with that slack."""
+    try:
+        with open(step, 'rb') as f: return b'B_SPLINE_SURFACE' in f.read()
     except OSError: return False
 
 
@@ -948,7 +977,7 @@ def _check(row, path, root, folder, checker, clock, plan, after_write, as_plugin
     if missing: diffs.append('%d expected bodies not in the design, e.g. %s of %s' % (len(missing), missing[0]['definition'], missing[0]['path']))
     # by name first; a body that does not agree may be another placement of its definition (the
     # plain name taken by another one than foreseen): matched by place among them
-    bad, within, unmeasurable = [], [], collections.Counter()
+    bad, within, unmeasurable, loose = [], [], collections.Counter(), []
     # the weld beads of the weldments: bodies of their own kind, counted apart
     is_bead = lambda e: isinstance(e['part'], tuple) and e['part'][0] == 'bead'
     bead_differ = 0
@@ -958,6 +987,7 @@ def _check(row, path, root, folder, checker, clock, plan, after_write, as_plugin
         if how == 'within tolerance': within.append(e)
         elif how == 'not measurable': unmeasurable[d[0][:160]] += 1
         elif how == 'differs': bad.append((e, d))
+        if how in ('exact', 'within tolerance') and box_slack_used(e, measured[e['world']]): loose.append(e)
     if bad:
         pool = collections.defaultdict(list)
         for e in chosen: pool[e['definition']].append(measured.get(e['world']))
@@ -978,6 +1008,8 @@ def _check(row, path, root, folder, checker, clock, plan, after_write, as_plugin
                     'hold them (%s)' % (feat['differ'], feat['example'])] if feat['differ'] else []) +
                   ['%d placements changed by an assembly feature not compared: %s' % (v, k) for k, v in feat['not_compared'].items()])
     if within: row['bodies']['within_tolerance'] = len(within)
+    if loose and not diffs:
+        row['bodies']['box_slack'] = len(loose); row.setdefault('notes', []).append(box_note(len(loose)))
     if no_ref: row['no_reference'] = dict(no_ref)
     if unmeasurable: row['not_measurable'] = dict(unmeasurable)
     if diffs: row.update(result='ASSEMBLY DIFFERS', differences=diffs[:20] + (['and %d more' % (len(diffs) - 20)] if len(diffs) > 20 else []))

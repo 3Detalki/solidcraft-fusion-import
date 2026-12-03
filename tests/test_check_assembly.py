@@ -299,6 +299,37 @@ class AssemblyCheck(unittest.TestCase):
         # a body SolidCraft cannot measure where it stands is not compared, with its words
         self.assertEqual(check_assembly.judge(exp, got(volume=None, area=None, center=None, error='step control')), ('not measurable', ['step control']))
 
+    def test_the_box_of_a_body_with_spline_faces_has_a_slack_of_its_own(self):
+        # `Canopy` (WORKING-NOTES): alone SolidCraft's box ends 3.65e-3 mm below the body's top, in
+        # the design, 15 mm higher, at it; volume, area and centre of mass agree
+        alone = {'volume': 206390.4278, 'area': 36276.4203, 'center': [-0.38, -127.38, 38.38], 'bbox': [[-52.9156, -230.1447, 15.0015], [52.9159, -20.01, 54.99635]]}
+        exp = dict(alone, center=[-0.38, 202.62, 53.38], box=check_assembly.moved_box([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0, 330, 15], alone['bbox']), axis_turn=True)
+        got = dict(alone, center=exp['center'], bbox=[[-52.9156, 99.8553, 30.0015], [52.9159, 309.99, 70.0]])
+        how, d = check_assembly.judge(exp, got)
+        self.assertEqual(how, 'differs'); self.assertIn('bbox only', d[0])
+        slack = dict(exp, box_slack=check_assembly.BOX_SPLINE * 238.7)
+        self.assertEqual(check_assembly.judge(slack, got), ('exact', []))
+        self.assertTrue(check_assembly.box_slack_used(slack, got))
+        self.assertFalse(check_assembly.box_slack_used(slack, dict(got, bbox=exp['box'])))
+        self.assertIn('1 bodies with spline faces', check_assembly.box_note(1))
+        # the slack is of the box alone, and of a share of the body's size: a body turned about its
+        # centre, 0.1 mm off in its box, differs, and so does what volume, area and centre decide
+        self.assertEqual(check_assembly.judge(slack, dict(got, bbox=[[-52.9156, 99.8553, 30.0015], [52.9159, 309.99, 70.1]]))[0], 'differs')
+        self.assertEqual(check_assembly.judge(slack, dict(got, volume=206391.0))[0], 'differs')
+        self.assertEqual(check_assembly.judge(slack, dict(got, area=36277.0))[0], 'differs')
+        self.assertEqual(check_assembly.judge(slack, dict(got, center=[-0.38, 202.62, 53.39]))[0], 'differs')
+        # not for a body built by its part's history: the parts' check decided that one
+        self.assertEqual(check_assembly.judge(dict(slack, by_history=True), got)[0], 'differs')
+        # a turn that maps no axis onto an axis: the body lies in the moved box, with that slack
+        inside = dict(slack, axis_turn=False)
+        self.assertEqual(check_assembly.judge(inside, got)[0], 'exact')
+        self.assertEqual(check_assembly.judge(dict(inside, box_slack=0.0), got)[0], 'differs')
+        # which files: those with a spline face
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (('s.step', "#1=(BOUNDED_SURFACE()B_SPLINE_SURFACE(5,2,((#2))))"), ('p.step', "#1=PLANE('',#2);#3=B_SPLINE_CURVE_WITH_KNOTS('',3,(#4));")):
+                with open(os.path.join(tmp, name), 'w') as f: f.write(text)
+            self.assertEqual([check_assembly.spline_faces(os.path.join(tmp, n)) for n in ('s.step', 'p.step', 'none.step')], [True, False, False])
+
     def test_a_placement_is_found_by_the_name_solidcraft_gives_its_body(self):
         ids = {'285/727': 'top:1/hex:2'}
         self.assertEqual(check_assembly.placement_named('pin (top:1/pin:2)', 'pin', ids), 'top:1/pin:2')

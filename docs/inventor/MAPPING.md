@@ -3152,7 +3152,12 @@ own, so the reference is put together per placed body:
    volume and area of the part's body unchanged (relative 1e-6), centre of mass at R·c + t
    (1e-3 mm), and the box as "bbox only": equal to the moved box of the part's box when R maps
    axes onto axes, else the body must lie inside it; no box for the bodies of a part whose
-   STEP holds a face without bounds (WORKING-NOTES "Reading our STEP"). **A part whose stored solid may be off
+   STEP holds a face without bounds (WORKING-NOTES "Reading our STEP"), and for those of a
+   STEP with a spline face a slack of 1e-4 of the body's box diagonal beyond the 1e-3 mm
+   (`BOX_SPLINE`: SolidCraft's box of such a body can stop short of it, differently where it
+   stands; an error of orientation that the centre of mass does not show moves the box by a
+   share of the body's size). A body that needed the slack is counted (`bodies.box_slack`)
+   and named in the row's notes; a body built by its part's history gets none. **A part whose stored solid may be off
    the true part** (the report's `tolerance_mm` > 0, with `approximated_mm3` and `gap_mm`:
    `oracle::Tolerance`) is compared, where it is not equal so, within the limits of the parts'
    check (`oracle::Limits::widened`, "Approximated faces"; `check_assembly.widened_limits`,
