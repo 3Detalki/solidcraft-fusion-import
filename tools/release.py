@@ -27,6 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(ROOT, "docs", "releases.json")
 NOTES = os.path.join(ROOT, "docs", "releases")
 RESULTS = os.path.join(ROOT, "docs", "results.json")
+RESULTS_FUSION = os.path.join(ROOT, "docs", "results-fusion.json")
 MANIFEST = os.path.join(ROOT, "autodesk-import", "plugin.json")
 # the SolidCraft Workshop listing (https://workshop.solidcraft.io/docs/publishing.md): its version
 # must name the release's tag before it is pushed, so that the Workshop lists the release itself
@@ -151,7 +152,25 @@ def set_version(version, sc=None):
     open(CARGO, "w").write(head + sep + re.sub(r'(?m)^(version\s*=\s*")[^"]+(")', rf"\g<1>{version}\g<2>", rest, count=1))
 
 
-def notes(version, sc, about, run, entry_before, changes, accept_drop):
+def fusion_run():
+    """The last recorded Fusion run (docs/results-fusion.json), or None."""
+    if not os.path.exists(RESULTS_FUSION): return None
+    d = json.load(open(RESULTS_FUSION))
+    runs = d.get("runs") if isinstance(d, dict) else d
+    return runs[-1] if runs else None
+
+
+def fusion_stop(fusion, sc_installed):
+    """Why the last Fusion run does not carry a release for the installed SolidCraft ([] = it does)."""
+    if not fusion: return ["docs/results-fusion.json has no run"]
+    on = str(fusion.get("solidcraft", "(not recorded)"))
+    if on != sc_installed and not on.startswith(sc_installed + "-"):
+        return [f"Fusion's run {fusion['run']} was measured on SolidCraft {on}, not {sc_installed}: "
+                "make and record a full Fusion run (CLAUDE.md, \"The full corpus run\")"]
+    return []
+
+
+def notes(version, sc, about, run, entry_before, changes, accept_drop, fusion=None):
     """The release notes (Markdown); the first line is the release's title."""
     p, a = run, run.get("assemblies", {})
     pct = lambda n, of: f"{100 * n / of:.1f} %" if of else "–"
@@ -160,7 +179,8 @@ def notes(version, sc, about, run, entry_before, changes, accept_drop):
              "SolidCraft updates, install the release made for the new version.", "",
              "## Files", "",
              "- `autodesk-import.zip`: the plugin. SolidCraft > Preferences > Plugins > Install plugin…, "
-             "then File > Open an `.ipt` or `.iam`.",
+             "then File > Open an Inventor part or assembly (`.ipt`, `.iam`) or a Fusion design (`.f3d`, `.f3z`: "
+             "its exact solids, no history yet).",
              "- `batch-import.sh` (Linux, macOS) and `batch-import.cmd` (Windows): import every part of a "
              "folder with the installed plugin, `NAME.sc` beside each `NAME.ipt`.",
              "- `inventor-import-mapping.html`: the offline editor of `inventor-import.json`, the "
@@ -176,6 +196,14 @@ def notes(version, sc, about, run, entry_before, changes, accept_drop):
     if a:
         lines.append(f"- Assemblies: {a.get('assemblies')}; exact {a.get('exact')} "
                      f"({pct(a.get('exact') or 0, a.get('assemblies'))}).")
+    if fusion:
+        f, o, g = fusion, fusion.get("opened") or {}, fusion.get("plugin") or {}
+        lines.append(f"- Fusion, run {f['run']} ({f['date']}): {f['designs']} designs in {f['files']} files; "
+                     f"{f['solids']} ({pct(f['solids'], f['designs'])}) with every solid body carried over"
+                     + (f"; opened as designs, {o['exact']} of {o['files']} files exact, {o.get('incomplete', 0)} "
+                        f"incomplete (what is left out is named), {o.get('differs', 0)} differ" if o else "")
+                     + (f"; through the plugin {g['exact']} exact, {g.get('refused', 0)} refused as too large" if g else "")
+                     + ".")
     lines += ["", "Each version's counts are in `docs/RESULTS.md` of the repository."]
     drops = falls(run, entry_before["counts"] if entry_before else None)
     if drops:
@@ -328,6 +356,7 @@ def cmd_verify(a):
     runs = json.load(open(RESULTS))
     run = runs[-1] if runs else None
     stop = evidence(run, sc, sup, entries, code_changed(run["commit"]) if run else [], a.accept_drop)
+    stop += fusion_stop(fusion_run(), sc)
     if stop: sys.exit("not verified:\n- " + "\n- ".join(stop))
     version = next_version(plugin_version(), entries, sc)
     if os.path.exists(os.path.join(NOTES, f"v{version}.md")) or remote_tag(version):
@@ -353,7 +382,7 @@ def cmd_verify(a):
         raise
     before = entries[-1] if entries else None
     os.makedirs(NOTES, exist_ok=True)
-    text = notes(version, sc, about, run, before, changes_since(entries), a.accept_drop)
+    text = notes(version, sc, about, run, before, changes_since(entries), a.accept_drop, fusion_run())
     open(os.path.join(NOTES, f"v{version}.md"), "w").write(text)
     entries.append({"version": version, "solidcraft": sc, "about": about, "run": run["run"],
                     "run_commit": run["commit"], "date": run["date"], "counts": counts(run),

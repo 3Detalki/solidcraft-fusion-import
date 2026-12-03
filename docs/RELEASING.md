@@ -24,7 +24,7 @@ in that session, before other work.
    the SolidCraft version of the run), `docs/STATUS.md` replaced, all committed. When a count fell
    against the last release, fix it and run again, or know why.
 4. **Verify**: `python3 tools/release.py verify` on main with a clean tree and no run in progress.
-   It refuses when the last recorded run is not on the installed version, when code changed since
+   It refuses when the last recorded run, or Fusion's (`docs/results-fusion.json`), is not on the installed version, when code changed since
    that run (docs and tools may change), or when parts exact, within tolerance, distinct exact or
    assemblies exact fell against the last verified version (`--accept-drop "why"` puts the reason
    in the notes). Then it sets the next version (the first release keeps 0.1.0; a new SolidCraft

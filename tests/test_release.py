@@ -64,6 +64,21 @@ class Release(unittest.TestCase):
         same = [{'version': '0.1.0', 'solidcraft': '0.49.1', 'run': 55, 'counts': release.counts(RUN)}]
         self.assertTrue(stops(entries=same))                              # verified already
 
+    def test_the_notes_name_fusion_and_its_run(self):
+        f = {'run': 5, 'date': '2026-12-03', 'designs': 100, 'files': 40, 'solids': 90,
+             'opened': {'files': 40, 'exact': 30, 'incomplete': 9, 'differs': 0}, 'plugin': {'exact': 29, 'refused': 2}}
+        text = release.notes('0.3.0', '0.54.1', 'x', RUN, None, [], None, f)
+        self.assertIn('`.f3d`, `.f3z`', text)
+        self.assertIn('Fusion, run 5 (2026-12-03): 100 designs in 40 files; 90 (90.0 %)', text)
+        self.assertIn('30 of 40 files exact, 9 incomplete', text)
+        self.assertIn('through the plugin 29 exact, 2 refused', text)
+
+    def test_fusions_run_must_be_on_the_installed_solidcraft(self):
+        self.assertEqual(release.fusion_stop({'run': 5, 'solidcraft': '0.54.1-1-2'}, '0.54.1'), [])
+        self.assertEqual(release.fusion_stop({'run': 5, 'solidcraft': '0.54.1'}, '0.54.1'), [])
+        self.assertIn('0.52.0', release.fusion_stop({'run': 4, 'solidcraft': '0.52.0-1-2'}, '0.54.1')[0])
+        self.assertTrue(release.fusion_stop(None, '0.54.1'))
+
     def test_a_fall_needs_a_reason(self):
         better = dict(RUN, exact=45)
         before = [{'version': '0.1.0', 'solidcraft': '0.48.1', 'run': 50, 'counts': release.counts(better)}]
