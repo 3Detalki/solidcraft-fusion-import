@@ -952,7 +952,7 @@ def runs_card(runs):
     """The chart and the table, of the last CHART_RUNS runs or of all; the buttons switch (RUNS_JS)."""
     rows = ''.join(f'<tr{old(i)}><td>{r["run"]}</td><td>{when(r)}</td><td>{r["parts"]:,}</td><td>{took(r.get("seconds"))}</td>'
                    f'<td class="up">{share(count(r, CORRECT), r["parts"])}</td><td>{share(r.get("exact", 0), r["parts"])}</td>'
-                   f'<td class="what">{e(r["change"])}</td></tr>' for i, r in enumerate(reversed(runs)))
+                   f'<td class="what" title="{e(r["change"])}">{e(r["change"])}</td></tr>' for i, r in enumerate(reversed(runs)))
     return (f'<section class="runs last"><header><h2>{e(KIND["parts"]["title"])} by run</h2>{key(("correct", "correct"), ("exact", "exact"), ("mark", "files added"))}{switch(len(runs))}</header>'
             f'{charts(runs)}'
             f'<div class="scroll"><table><tr><th>Run</th><th>Date</th><th>Parts</th><th>Duration</th><th>Correct</th><th>Exact</th><th class="what">What changed</th></tr>'
@@ -1247,7 +1247,7 @@ table{border-collapse:collapse;width:100%;font-size:.8rem;margin-top:12px}
 th,td{padding:5px 8px;border-top:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}
 th{color:var(--faint);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;border:0}
 .scroll{max-height:260px;overflow-y:auto;margin-top:8px}.scroll th{position:sticky;top:0;z-index:1;background:var(--card)}
-tr:hover td{background:var(--raise)}.what{text-align:left;white-space:normal;color:var(--dim)}td.what{min-width:16em}
+tr:hover td{background:var(--raise)}.what{text-align:left;white-space:normal;color:var(--dim)}td.what{min-width:16em}.scroll td.what{width:100%;max-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 table.who tr.group td{padding-top:14px;border-top:1px solid var(--faint);color:var(--ink)}table.who td.verdict{white-space:nowrap;padding-left:16px}table.who tr.group:hover td{background:none}
 /* parts to look at */
 section>h3{display:flex;align-items:center;margin-top:16px}.count{color:var(--faint);font-weight:500;margin-left:8px}
@@ -1286,7 +1286,7 @@ def fusion_runs_card():
                    f'<td class="up">{share(r["opened"]["exact"], r["opened"]["files"]) if r.get("opened") else "–"}</td>'
                    f'<td>{share(r["solids"], r["designs"])}</td>'
                    f'<td>{share(r["plugin"]["exact"], r["plugin"]["files"]) if r.get("plugin") else "–"}</td>'
-                   f'<td class="what">{e(r["change"])}</td></tr>' for i, r in enumerate(reversed(runs)))
+                   f'<td class="what" title="{e(r["change"])}">{e(r["change"])}</td></tr>' for i, r in enumerate(reversed(runs)))
     return (f'<section class="runs last">{head}{charts(runs, lines, "Fusion files opened exact, designs with all their solids, files exact through the plugin", 220, lambda r: r.get("files") or r["designs"])}'
             f'<div class="scroll"><table><tr><th>Run</th><th>Date</th><th>Files</th><th>Designs</th><th>Duration</th><th>Opened exact</th><th>Solids</th><th>Plugin exact</th>'
             f'<th class="what">What changed</th></tr>{rows}</table></div></section>')
