@@ -6,3 +6,6 @@ corpus/fusion/files/
 reference/
 target/
 .claude/worktrees/
+
+# personal Claude Code settings
+.claude/settings.local.json
