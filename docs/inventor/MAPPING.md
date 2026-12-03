@@ -2423,6 +2423,14 @@ circles as a bound of its own reads right, so the writer adds it:
   signed area there has the sign of a hole (a loop runs counter-clockwise about the face's
   normal; the torus's own normal, away from the tube's centre line, is ∂/∂u × ∂/∂v, so a hole
   has a negative area when the face's normal is that one and a positive area otherwise).
+- A point on the axis (a torus with minor = major: its tube reaches the axis) has no angle
+  round the axis; `atan2` gives rounding noise there, and another in the plugin (WebAssembly)
+  than on the command line. Such a point takes the angle of the point before it (the loop's
+  first that of the first point off the axis), and the loop is closed along that point's line.
+  `Life Fitness IC7.f3d` (Fusion; three bodies, each a sliver from the axis point in a
+  fillet's corner): by the noise the plugin wrote the sliver as the whole torus but the
+  sliver, a body 157.9 mm³ smaller (the torus's 2π²·2·2²), which SolidCraft read as closed
+  with every face.
 - Where: the circle round the axis at the tube angle in the middle of the widest tube angle
   the loops leave free, and the circle round the tube at the angle round the axis in the
   middle of the widest one free there; each needs 0.02 rad free, else the face stays as it is.

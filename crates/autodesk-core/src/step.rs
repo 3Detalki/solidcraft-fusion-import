@@ -921,10 +921,27 @@ fn torus_seams(
         }
         // the loop in (angle round the axis, angle round the tube), each near the one before
         let mut uv: Vec<[f64; 2]> = Vec::with_capacity(points.len() + 1);
+        // A point on the axis (a torus whose tube reaches it: `major` = `minor`) has no angle
+        // round the axis: what `atan2` gives there is rounding noise, another on another
+        // machine. It takes the angle of the point before it, the loop's first that of the
+        // first point after it that has one; the loop then runs along the axis point's line
+        // from the angle it arrives at to the one it leaves at.
+        let on_axis = |p: &V3| {
+            let d = sub(*p, centre);
+            dot(d, x).hypot(dot(d, y)) <= 1e-9 * major
+        };
+        let begin = points.iter().position(|p| !on_axis(p))?;
         for p in points.iter().chain(points.first()) {
             let d = sub(*p, centre);
             let (dx, dy) = (dot(d, x), dot(d, y));
             let mut at = [dy.atan2(dx), dot(d, axis).atan2(dx.hypot(dy) - major)];
+            if on_axis(p) {
+                let from = sub(points[begin], centre);
+                at[0] = match uv.last() {
+                    Some(last) => last[0],
+                    None => dot(from, y).atan2(dot(from, x)),
+                };
+            }
             if let Some(last) = uv.last() {
                 for i in 0..2 {
                     at[i] = last[i] + (at[i] - last[i] + PI).rem_euclid(TAU) - PI;
@@ -937,10 +954,15 @@ fn torus_seams(
             return None;
         }
         // a loop runs counter-clockwise about the face's normal: a hole has the face outside
+        // (a loop through an axis point closes along that point's line: the last term)
         let area: f64 = uv
             .windows(2)
             .map(|w| w[0][0] * w[1][1] - w[1][0] * w[0][1])
-            .sum();
+            .sum::<f64>()
+            + match points.iter().any(on_axis) {
+                true => last[0] * first[1] - first[0] * last[1],
+                false => 0.0,
+            };
         if area == 0.0 || (area > 0.0) == positive {
             return None;
         }
@@ -2277,6 +2299,65 @@ mod tests {
         }];
         s.solids = vec![vec![0]];
         s
+    }
+
+    /// A sliver on the torus about z whose tube reaches the axis (radii 2 and 2), from the
+    /// axis point out between the angles 0.03 and 0 round the axis. The axis point is stored
+    /// off the axis by rounding: the vertex towards the angle `vertex`, the end of the edge
+    /// that comes back to it towards `end`.
+    fn sliver_from_the_axis_point(vertex: f64, end: f64) -> Solid {
+        use std::f64::consts::PI;
+        let mut s = torus_face(true);
+        let on = |u: f64, v: f64| {
+            let rho = 2.0 + 2.0 * v.cos();
+            [rho * u.cos(), rho * u.sin(), 2.0 * v.sin()]
+        };
+        let line = |points: Vec<V3>| Curve::Spline {
+            degree: 1,
+            knots: (0..points.len()).map(|k| k as f64).collect(),
+            multiplicities: (0..points.len())
+                .map(|k| if k == 0 || k + 1 == points.len() { 2 } else { 1 })
+                .collect(),
+            points,
+            weights: None,
+            closed: false,
+            tolerance: 0.0,
+        };
+        let noise = |a: f64| [1e-15 * a.cos(), 1e-15 * a.sin(), 0.0];
+        s.points = vec![noise(vertex), on(0.0, 1.5 * PI)];
+        s.curves = vec![
+            line(vec![noise(vertex), on(0.03, 1.02 * PI), on(0.03, 1.5 * PI), on(0.0, 1.5 * PI)]),
+            line(vec![on(0.0, 1.5 * PI), on(0.0, 1.02 * PI), noise(end)]),
+        ];
+        let Surface::Torus { major, minor, .. } = &mut s.surfaces[0] else {
+            unreachable!()
+        };
+        (*major, *minor) = (2.0, 2.0);
+        s.faces[0].loops = vec![Loop::Edges(vec![(0, true), (1, true)])];
+        s
+    }
+
+    /// The angle round the axis of a point on the axis is rounding noise, and another in the
+    /// plugin than on the command line (`Life Fitness IC7.f3d`: such a sliver was the whole
+    /// torus but the sliver in the plugin, 158 mm³ less, and SolidCraft read both).
+    #[test]
+    fn a_torus_loop_through_the_axis_point_does_not_follow_its_rounding() {
+        let mut answers = Vec::new();
+        for vertex in [0.0, 1.5, 3.0, -1.5, -3.0] {
+            for end in [0.0, 1.5, 3.0, -1.5, -3.0] {
+                for forward in [true, false] {
+                    let mut s = sliver_from_the_axis_point(vertex, end);
+                    s.faces[0].forward = forward;
+                    let text = write(&s, "sliver");
+                    answers.push((forward, text.matches("=CIRCLE(").count(), text.matches("=EDGE_LOOP(").count()));
+                }
+            }
+        }
+        // the same for every rounding; one way round it is the sliver, bounded by its loop
+        for pair in answers.chunks(2) {
+            assert_eq!(pair, &answers[..2], "{answers:?}");
+        }
+        assert!(answers[..2].iter().any(|a| (a.1, a.2) == (0, 1)), "{answers:?}");
     }
 
     /// SolidCraft 0.52.0 reads a torus face that is the torus but for some holes as those
