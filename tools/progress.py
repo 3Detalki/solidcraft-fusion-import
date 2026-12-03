@@ -869,7 +869,7 @@ def roadmap_card(rm):
                      f'<span class="state">{state}</span><span class="frac">{done}/{total}</span>'
                      f'<span class="mini"><span style="width:{pct(done, total):.0f}%"></span></span></header>'
                      f'<p class="dim">{e(st.get("goal") or "")}</p><ul class="steps">{steps}</ul>{note}</li>')
-    return f'<section><h2>Roadmap</h2><ol class="milestones">{"".join(items)}</ol></section>'
+    return f'<section><h2>Roadmap</h2><ol class="milestones">{"".join(reversed(items))}</ol></section>'      # the last milestone first, 1 at the bottom
 
 
 CHART_RUNS = 15                             # the chart shows the latest runs, zoomed to their range
@@ -955,8 +955,8 @@ def runs_card(runs):
                    f'<td class="what">{e(r["change"])}</td></tr>' for i, r in enumerate(reversed(runs)))
     return (f'<section class="runs last"><header><h2>{e(KIND["parts"]["title"])} by run</h2>{key(("correct", "correct"), ("exact", "exact"), ("mark", "files added"))}{switch(len(runs))}</header>'
             f'{charts(runs)}'
-            f'<table><tr><th>Run</th><th>Date</th><th>Parts</th><th>Duration</th><th>Correct</th><th>Exact</th><th class="what">What changed</th></tr>'
-            f'{rows}</table></section>{assemblies_card(runs)}')
+            f'<div class="scroll"><table><tr><th>Run</th><th>Date</th><th>Parts</th><th>Duration</th><th>Correct</th><th>Exact</th><th class="what">What changed</th></tr>'
+            f'{rows}</table></div></section>{assemblies_card(runs)}')
 
 
 def assemblies_card(runs):
@@ -974,8 +974,8 @@ def assemblies_card(runs):
                    f'<td>{b(r)["occurrences"]["placed"]:,} of {b(r)["occurrences"]["read"]:,}</td>'
                    f'<td>{share(b(r)["plugin"]["exact"], b(r)["assemblies"]) if "plugin" in b(r) else "–"}</td></tr>' for i, r in enumerate(reversed(done)))
     return (f'<section class="runs last">{head}{charts(done, lines, "Assemblies exact and incomplete", 180, lambda r: r["assemblies"]["assemblies"])}'
-            f'<table><tr><th>Run</th><th>Date</th><th>Assemblies</th><th>Duration</th><th>Exact</th><th>Incomplete</th><th>Occurrences placed</th><th>Plugin exact</th></tr>'
-            f'{rows}</table><p class="dim">Runs without a row measured parts only. Duration: the check of this kind of file in the full run, without the pass over its timeouts; short when the answers of SolidCraft come from the cache.</p></section>')
+            f'<div class="scroll"><table><tr><th>Run</th><th>Date</th><th>Assemblies</th><th>Duration</th><th>Exact</th><th>Incomplete</th><th>Occurrences placed</th><th>Plugin exact</th></tr>'
+            f'{rows}</table></div><p class="dim">Runs without a row measured parts only. Duration: the check of this kind of file in the full run, without the pass over its timeouts; short when the answers of SolidCraft come from the cache.</p></section>')
 
 
 # The last runs or all of them, in every runs card at once; the choice is kept across the page's
@@ -1246,6 +1246,7 @@ section.issues{border-color:var(--note);box-shadow:inset 3px 0 0 var(--note)}sec
 table{border-collapse:collapse;width:100%;font-size:.8rem;margin-top:12px}
 th,td{padding:5px 8px;border-top:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}
 th{color:var(--faint);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;border:0}
+.scroll{max-height:420px;overflow-y:auto;margin-top:8px}.scroll th{position:sticky;top:0;z-index:1;background:var(--card)}
 tr:hover td{background:var(--raise)}.what{text-align:left;white-space:normal;color:var(--dim)}td.what{min-width:16em}
 table.who tr.group td{padding-top:14px;border-top:1px solid var(--faint);color:var(--ink)}table.who td.verdict{white-space:nowrap;padding-left:16px}table.who tr.group:hover td{background:none}
 /* parts to look at */
@@ -1287,8 +1288,8 @@ def fusion_runs_card():
                    f'<td>{share(r["plugin"]["exact"], r["plugin"]["files"]) if r.get("plugin") else "–"}</td>'
                    f'<td class="what">{e(r["change"])}</td></tr>' for i, r in enumerate(reversed(runs)))
     return (f'<section class="runs last">{head}{charts(runs, lines, "Fusion files opened exact, designs with all their solids, files exact through the plugin", 220, lambda r: r.get("files") or r["designs"])}'
-            f'<table><tr><th>Run</th><th>Date</th><th>Files</th><th>Designs</th><th>Duration</th><th>Opened exact</th><th>Solids</th><th>Plugin exact</th>'
-            f'<th class="what">What changed</th></tr>{rows}</table></section>')
+            f'<div class="scroll"><table><tr><th>Run</th><th>Date</th><th>Files</th><th>Designs</th><th>Duration</th><th>Opened exact</th><th>Solids</th><th>Plugin exact</th>'
+            f'<th class="what">What changed</th></tr>{rows}</table></div></section>')
 
 
 def system_block(name, state, link, tiles):
