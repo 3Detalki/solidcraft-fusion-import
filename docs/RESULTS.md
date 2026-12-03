@@ -269,24 +269,38 @@ Runs 1 to 41 measured parts only.
 
 ## Fusion designs (.f3d, .f3z)
 
-Nothing opens yet: a run measures the solids the importer reads from each design, as SolidCraft reads them. Latest: run 2, 2 December 2026, 2383 designs in 691 files.
+Not in the plugin yet. A run measures the solids the importer reads from each design, as SolidCraft reads them, and then each file written as a design on the command line and opened. Latest: run 3, 3 December 2026, 2383 designs in 691 files.
 
 | Result | Designs | Share |
 |---|---:|---:|
-| **Solids** | 2140 | 89.8 % |
+| **Solids** | 2141 | 89.8 % |
 | Incomplete | 38 | 1.6 % |
-| No reference | 104 | 4.4 % |
+| No reference | 106 | 4.4 % |
 | No solid | 97 | 4.1 % |
-| Timeout | 3 | 0.1 % |
+| Timeout | 0 | 0.0 % |
 | Error | 1 | <0.1 % |
 
-53919 solid bodies carried over and read by SolidCraft as written.
+58733 solid bodies carried over and read by SolidCraft as written.
 
 | Run | Date | Designs | Solids | Incomplete | No reference | No solid | Timeout | Error |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 3 | 2026-12-03 | 2383 | **89.8 %** | 1.6 % | 4.4 % | 4.1 % | 0.0 % | <0.1 % |
 | 2 | 2026-12-02 | 2383 | **89.8 %** | 1.6 % | 4.4 % | 4.1 % | 0.1 % | <0.1 % |
 | 1 | 2026-12-02 | 2383 | **89.6 %** | 1.9 % | 4.4 % | 3.9 % | 0.1 % | <0.1 % |
 
+### Opened as designs
+
+Each file written as one design (a `.f3z` with its member designs) and opened in SolidCraft: 73,619 of 45,248 solid bodies and 37,783 of 42,866 occurrences placed in run 3.
+
+| Run | Date | Files | Exact | Incomplete | Differs | No reference | No solid | Timeout | Error |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 3 | 2026-12-03 | 691 | **74.7 %** | 21.4 % | 1.2 % | 1.2 % | 1.0 % | 0.4 % | 0.1 % |
+
+- **Exact**: every body and occurrence of the file is in the design, each body where its chain of occurrences has it (volume, area and centre of mass of its stored solid).
+- **Incomplete**: what is placed is right; bodies or occurrences are left out, each named.
+- **Differs**: a body is not where the file has it, or SolidCraft did not open the design.
+
+- **Fusion run 3** (`4337918`): each file written as one design and opened; an occurrence the timeline removed is no loss
 - **Fusion run 2** (`cbd073d`): a design's bodies are chosen for each component, and only those the design lists
 - **Fusion run 1** (`2201daf`): the first run: each design's solids, read by the shared reader, as SolidCraft reads them
 
