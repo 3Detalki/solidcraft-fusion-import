@@ -1275,6 +1275,25 @@ fn nearest_vertices(solid: &Solid) -> f64 {
     best
 }
 
+/// A text of [`write`] under another product name, without copying it: the text's head
+/// with `name` replaced by `other`, and the rest of the text as it is. `None` when `text` is
+/// not what [`write`] gives for `name`.
+pub fn renamed<'a>(text: &'a str, name: &str, other: &str) -> Option<(String, &'a str)> {
+    // the name stands in the file's name and in the product, which is the fourth instance
+    let cut = text.find("\n#5=")? + 1;
+    let (head, rest) = text.split_at(cut);
+    let (name, other) = (string(name), string(other));
+    let file = format!("FILE_NAME('{name}.step'");
+    let product = format!("#4=PRODUCT('{name}','{name}'");
+    if head.matches(&file).count() != 1 || head.matches(&product).count() != 1 {
+        return None;
+    }
+    let head = head
+        .replacen(&file, &format!("FILE_NAME('{other}.step'"), 1)
+        .replacen(&product, &format!("#4=PRODUCT('{other}','{other}'"), 1);
+    Some((head, rest))
+}
+
 /// The STEP file for `solid`; `name` becomes the product name.
 pub fn write(solid: &Solid, name: &str) -> String {
     let name = string(name);

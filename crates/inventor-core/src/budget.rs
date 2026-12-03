@@ -16,25 +16,7 @@ pub const NO_PROOFS: &str =
 
 pub use autodesk_core::budget::*;
 
-/// The plugin's limits: `runtime.limits` of `autodesk-import/plugin.json` (a test of the
-/// plugin crate keeps the two equal).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Limits {
-    pub fuel: f64,
-    /// Bytes of memory.
-    pub memory: f64,
-    pub deadline_ms: f64,
-}
-
 const MIB: f64 = 1048576.0;
-
-impl Limits {
-    pub const PLUGIN: Limits = Limits {
-        fuel: 100e9,
-        memory: 128.0 * MIB,
-        deadline_ms: 600_000.0,
-    };
-}
 
 /// What the work on a part grows with.
 #[derive(Debug, Clone, Copy, PartialEq)]

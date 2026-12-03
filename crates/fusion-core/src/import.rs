@@ -10,6 +10,7 @@
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
+use autodesk_core::budget;
 use autodesk_core::design::{self, Tree};
 use autodesk_core::measure::Tolerance;
 use autodesk_core::step;
@@ -371,8 +372,11 @@ pub struct Body {
     pub step: String,
     /// What the caller had SolidCraft measure of the STEP alone, for the report.
     pub alone: Option<Value>,
-    /// Why the body is not written, when the caller left it out ([`Read::leave_out`]).
+    /// Why the body is not written, when the caller left it out ([`Read::leave_out`],
+    /// [`Read::leave_unpaid`]).
     pub left_out: Option<String>,
+    /// Whether it is left out because the plugin's limits do not pay for its check.
+    pub over_budget: bool,
 }
 
 /// A file as read: the tree and the bodies of its placed components.
@@ -384,6 +388,9 @@ pub struct Read {
     pub bodies: Vec<Body>,
     /// The solid bodies the reader did not carry over, by its reason.
     pub refused: BTreeMap<String, usize>,
+    /// Why bodies and blobs were left out for the plugin's limits: the first few reasons
+    /// (their number is the losses' [`OVER_BUDGET`] and [`BLOB_OVER_BUDGET`]).
+    pub over_budget: Vec<String>,
 }
 
 /// The code of the bodies of components that are not placed, and what it says.
@@ -393,11 +400,74 @@ const NOT_PLACED_MESSAGE: &str = "the bodies of components that are not placed a
 /// The code of the bodies the caller left out ([`Read::leave_out`]).
 pub const NOT_CONFIRMED: &str = "body-not-confirmed";
 
+/// The code of the listed bodies of a blob, and of the bodies read, that the plugin's limits
+/// do not pay for; and of a blob in that state whose bodies the design does not list.
+pub const OVER_BUDGET: &str = "body-over-budget";
+pub const BLOB_OVER_BUDGET: &str = "blob-over-budget";
+const OVER_BUDGET_MESSAGE: &str = "bodies the limits SolidCraft sets the plugin (memory, work, time) do not pay for are left out; the command line (autodesk2sc) has no such limits";
+
+/// The most reasons kept of the bodies left out for the limits ([`Read::over_budget`]).
+const MOST_REASONS: usize = 5;
+
+/// What a reading is held to in the plugin ([`read_within`]).
+pub struct Within<'a> {
+    pub budget: budget::Design,
+    /// The plugin's memory now, bytes, where it can read it.
+    pub memory: Option<fn() -> f64>,
+    /// Told the blobs done and how many there are; `false` ends the reading (cancelled).
+    pub progress: &'a mut dyn FnMut(usize, usize) -> bool,
+}
+
+impl Within<'_> {
+    fn memory_now(&self) -> Option<f64> {
+        self.memory.map(|m| m())
+    }
+}
+
 /// Reads the Fusion file `data` (a `.f3d`, or a `.f3z` with its member designs); `name` is
 /// the design's name when the file gives none (the file's name without its extension).
 pub fn read(data: &[u8], name: &str) -> Result<Read, Error> {
-    let designs = crate::designs(data)?;
-    let file = structure::of_designs(data, &designs);
+    read_designs(crate::root_name(data), crate::designs(data)?, name, None)
+}
+
+/// As [`read`] within the plugin's limits: the file is given up (a `.f3d` is not copied, a
+/// `.f3z` is freed once its designs are unpacked), a design's bytes are freed when its
+/// bodies are read, the blobs are read the smallest first, and a blob or body the limits do
+/// not pay for is left out and counted ([`OVER_BUDGET`], [`BLOB_OVER_BUDGET`]). A file
+/// whose designs do not fit unpacked is refused.
+pub fn read_within(data: Vec<u8>, name: &str, within: &mut Within) -> Result<Read, Error> {
+    let file = data.len();
+    let memory = within.memory_now();
+    let budget = &mut within.budget;
+    let (root, designs) = crate::designs_of(data, &mut |unpacked| {
+        budget.unpack(unpacked, true, memory).map_err(|why| {
+            format!("the file is too large for the plugin: its designs unpack to {:.0} MB beside the file of {:.0} MB ({why}). The command line (autodesk2sc) has no such limit", unpacked as f64 / 1e6, file as f64 / 1e6)
+        })
+    })?;
+    if designs.len() > 1 || !designs[0].0.is_empty() {
+        // the archive itself is gone
+        within.budget.free(file);
+    }
+    read_designs(root, designs, name, Some(within))
+}
+
+/// The bodies of one blob to read for a component.
+struct Task {
+    component: usize,
+    design: usize,
+    /// The blob among the design's ([`crate::blob_members`]).
+    blob: usize,
+    keys: Option<Vec<u64>>,
+    unpacked: usize,
+}
+
+fn read_designs(
+    root: Option<String>,
+    mut designs: Vec<(String, Vec<u8>)>,
+    name: &str,
+    mut within: Option<&mut Within>,
+) -> Result<Read, Error> {
+    let file = structure::of_members(root, &designs);
     let root = match (&file.root, designs.len()) {
         (_, 1) => 0,
         (Some(root), _) => designs
@@ -425,59 +495,146 @@ pub fn read(data: &[u8], name: &str) -> Result<Read, Error> {
     for (c, x) in out.plan.components.iter().enumerate() {
         of_design.entry(x.design).or_default().push(c);
     }
-    for (d, components) in of_design {
-        let blobs = crate::solid_blobs(&designs[d].1)?;
-        for c in components {
-            let (id, name) = (out.plan.components[c].id, out.plan.components[c].name.clone());
-            match (id, &structures[d].1) {
+    let free = |designs: &mut Vec<(String, Vec<u8>)>, d: usize, within: &mut Option<&mut Within>| {
+        if let Some(w) = within {
+            w.budget.free(std::mem::take(&mut designs[d].1).len());
+        }
+    };
+    // a design nothing is placed from is not read
+    for d in 0..designs.len() {
+        if !of_design.contains_key(&d) {
+            free(&mut designs, d, &mut within);
+        }
+    }
+    // the blobs to read, in the file's order
+    let mut members = BTreeMap::new();
+    let mut tasks: Vec<Task> = Vec::new();
+    for (&d, components) in &of_design {
+        let blobs = crate::blob_members(&designs[d].1)?;
+        for &c in components {
+            match (out.plan.components[c].id, &structures[d].1) {
                 (Some(id), Ok(s)) => {
-                    let own = |b: &&crate::Blob| s.folder.is_empty() || b.folder == s.folder;
+                    let own = |b: &&crate::BlobMember| s.folder.is_empty() || b.folder == s.folder;
                     let lists = s.components.iter().find(|x| x.id == id);
                     for list in lists.into_iter().flat_map(|x| x.body_blobs()) {
                         if list.bodies.is_empty() {
                             continue;
                         }
                         let keys: Vec<u64> = list.bodies.iter().map(|&(key, _)| key).collect();
-                        match blobs.iter().filter(own).find(|b| b.name == list.name) {
-                            Some(blob) => out.take(c, &name, blob, Some(&keys)),
+                        let found = blobs.iter().enumerate().filter(|(_, b)| own(b)).find(|(_, b)| b.name == list.name);
+                        match found {
+                            Some((blob, member)) => tasks.push(Task { component: c, design: d, blob, unpacked: member.unpacked, keys: Some(keys) }),
                             None => lose(&mut out.plan.losses, "blob-missing", keys.len(), "bodies listed in a blob that is not in the file are left out"),
                         }
                     }
                 }
                 _ => {
-                    let why = structures[d].1.as_ref().map_or_else(|e| e.as_str(), |_| "");
-                    let (chosen, _) = crate::design_blobs(&blobs, Err(why));
-                    for one in chosen {
-                        out.take(c, &name, one.blob, None);
+                    // which bodies are the design's is not read (`crate::design_blobs`)
+                    let history = blobs.iter().any(|b| b.history);
+                    for (blob, member) in blobs.iter().enumerate().filter(|(_, b)| b.history == history) {
+                        tasks.push(Task { component: c, design: d, blob, unpacked: member.unpacked, keys: None });
                     }
                 }
             }
         }
+        members.insert(d, blobs);
+    }
+    // within limits the smallest first, design by design, so that what they do not pay for
+    // is the largest and a design's bytes are freed when its bodies are read
+    let mut order: Vec<usize> = (0..tasks.len()).collect();
+    if within.is_some() {
+        let mut of: BTreeMap<usize, usize> = BTreeMap::new();
+        for t in &tasks {
+            *of.entry(t.design).or_insert(0) += t.unpacked;
+        }
+        order.sort_by_key(|&k| (of[&tasks[k].design], tasks[k].design, tasks[k].unpacked));
+    }
+    // each body read with the task it is of, to put them back into the file's order
+    let mut of_task: Vec<usize> = Vec::new();
+    for (done, &k) in order.iter().enumerate() {
+        let task = &tasks[k];
+        if let Some(w) = &mut within {
+            if !(w.progress)(done, order.len()) {
+                return Err(Error::Cancelled);
+            }
+            let memory = w.memory_now();
+            if let Err(why) = w.budget.admit(task.unpacked, memory) {
+                match &task.keys {
+                    Some(keys) => lose(&mut out.plan.losses, OVER_BUDGET, keys.len(), OVER_BUDGET_MESSAGE),
+                    None => lose(&mut out.plan.losses, BLOB_OVER_BUDGET, 1, "the bodies of a solid blob the plugin's limits do not pay for are left out"),
+                }
+                out.over(format!("a solid blob of {:.1} MB: {why}", task.unpacked as f64 / 1e6));
+                continue;
+            }
+        }
+        let blob = members[&task.design][task.blob].read(&designs[task.design].1)?;
+        let name = out.plan.components[task.component].name.clone();
+        out.take(task.component, &name, &blob, task.keys.as_deref(), within.as_deref_mut());
+        of_task.resize(out.bodies.len(), k);
+        let last = order[done + 1..].iter().all(|&j| tasks[j].design != task.design);
+        if last {
+            free(&mut designs, task.design, &mut within);
+        }
+    }
+    if within.is_some() {
+        let mut bodies: Vec<(usize, Body)> = of_task.into_iter().zip(std::mem::take(&mut out.bodies)).collect();
+        bodies.sort_by_key(|&(task, _)| task);
+        out.bodies = bodies.into_iter().map(|(_, body)| body).collect();
     }
     Ok(out)
 }
 
 impl Read {
-    /// The bodies of `blob` with `keys` (or all) as bodies of the component `c`.
-    fn take(&mut self, c: usize, name: &str, blob: &crate::Blob, keys: Option<&[u64]>) {
-        let losses = &mut self.plan.losses;
-        let (bodies, missing) = match crate::bodies_of(blob, keys) {
-            Ok(read) => read,
+    /// Keeps why a body or blob is left out for the limits (the first few).
+    fn over(&mut self, why: String) {
+        if self.over_budget.len() < MOST_REASONS {
+            self.over_budget.push(why);
+        }
+    }
+
+    /// The bodies of `blob` with `keys` (or all) as bodies of the component `c`; `within`:
+    /// each held to what the plugin's limits pay for.
+    fn take(&mut self, c: usize, name: &str, blob: &crate::Blob, keys: Option<&[u64]>, mut within: Option<&mut Within>) {
+        let open = match crate::open_blob(blob, keys) {
+            Ok(open) => open,
             Err(why) => {
                 // a blob that holds no body at all is no loss when none was listed
                 let count = keys.map_or(1, <[u64]>::len);
-                lose(losses, "blob-unread", count, &format!("the bodies of a blob that is not read are left out ({why})"));
+                lose(&mut self.plan.losses, "blob-unread", count, &format!("the bodies of a blob that is not read are left out ({why})"));
                 *self.refused.entry(why.to_string()).or_insert(0) += count;
                 return;
             }
         };
-        lose(losses, "body-not-in-blob", missing.len(), "a body the design lists is not in its blob");
-        if !missing.is_empty() {
-            *self.refused.entry(crate::NOT_IN_BLOB.to_string()).or_insert(0) += missing.len();
+        lose(&mut self.plan.losses, "body-not-in-blob", open.missing.len(), "a body the design lists is not in its blob");
+        if !open.missing.is_empty() {
+            *self.refused.entry(crate::NOT_IN_BLOB.to_string()).or_insert(0) += open.missing.len();
         }
-        for body in bodies {
-            let solid = match body.solid {
-                Ok(solid) => solid,
+        for &(key, record) in &open.asked {
+            if let Some(w) = &mut within {
+                let allowed = w.budget.body();
+                budget::allow_at_most(allowed.units, allowed.memory);
+                budget::hold_solid(blob.data.len());
+            }
+            let read = open.body(record).map(|solid| {
+                let mut text = step::write(&solid, name);
+                text.shrink_to_fit();
+                (solid.solids.len(), solid.solids.iter().map(Vec::len).sum::<usize>(), Tolerance::of(&solid), text)
+            });
+            if let Some(w) = &mut within {
+                // a reading the limits ended is worth nothing, whatever it gave
+                let stopped = budget::stopped().then(budget::stopped_for_memory);
+                let text = read.as_ref().map_or(0, |r| r.3.len());
+                let paid = w.budget.read(blob.data.len(), budget::held(), text.max(budget::text_held()), budget::spent(), stopped);
+                budget::allow(None);
+                if let Err(why) = paid {
+                    lose(&mut self.plan.losses, OVER_BUDGET, 1, OVER_BUDGET_MESSAGE);
+                    self.over(format!("a body of {name}: {why}"));
+                    continue;
+                }
+            }
+            let losses = &mut self.plan.losses;
+            let (solids, faces, tolerance, text) = match read {
+                Ok(read) => read,
                 Err(why) => {
                     let why = why.to_string();
                     if check::not_a_solid(&why) || why == autodesk_core::brep::NO_SOLID {
@@ -492,15 +649,16 @@ impl Read {
             self.bodies.push(Body {
                 component: c,
                 blob: blob.name.clone(),
-                key: body.key,
-                record: body.record,
+                key,
+                record,
                 name: name.to_string(),
-                solids: solid.solids.len(),
-                faces: solid.solids.iter().map(Vec::len).sum(),
-                tolerance: Tolerance::of(&solid),
-                step: step::write(&solid, name),
+                solids,
+                faces,
+                tolerance,
+                step: text,
                 alone: None,
                 left_out: None,
+                over_budget: false,
             });
         }
     }
@@ -516,9 +674,23 @@ impl Read {
         }
     }
 
+    /// Leaves the body `body` out of the design, because the plugin's limits do not pay for
+    /// SolidCraft's look at it (`why`), and gives its STEP text up.
+    pub fn leave_unpaid(&mut self, body: usize, why: &str) {
+        if let Some(b) = self.bodies.get_mut(body) {
+            if b.left_out.is_none() {
+                b.left_out = Some(why.to_string());
+                b.over_budget = true;
+                b.step = String::new();
+                lose(&mut self.plan.losses, OVER_BUDGET, 1, OVER_BUDGET_MESSAGE);
+                self.over(why.to_string());
+            }
+        }
+    }
+
     /// The design document and the report. The STEP texts move into the document.
     pub fn write(self) -> Imported {
-        let Read { root, plan, bodies, refused } = self;
+        let Read { root, plan, bodies, refused, over_budget } = self;
         let mut losses = plan.losses;
         let mut tree = Tree::default();
         for c in &plan.components {
@@ -536,9 +708,14 @@ impl Read {
         for b in bodies {
             let about = json!({ "component": plan.components[b.component].name, "blob": b.blob, "key": b.key, "record": b.record });
             if let Some(why) = &b.left_out {
-                *unconfirmed.entry(why.clone()).or_insert(0) += 1;
                 let mut about = about;
-                about["code"] = json!(NOT_CONFIRMED);
+                about["code"] = json!(match b.over_budget {
+                    true => OVER_BUDGET,
+                    false => {
+                        *unconfirmed.entry(why.clone()).or_insert(0) += 1;
+                        NOT_CONFIRMED
+                    }
+                });
                 about["why"] = json!(why);
                 left.push(about);
                 place.push(None);
@@ -667,6 +844,10 @@ impl Read {
             "instances": instances,
             "loss": losses.iter().map(Loss::json).collect::<Vec<Value>>(),
         });
+        let mut report = report;
+        if !over_budget.is_empty() {
+            report["totals"]["over_budget"] = json!(over_budget);
+        }
         Imported {
             json: written.json,
             report,
@@ -918,6 +1099,7 @@ mod tests {
             step: format!("ISO-10303-21; /* {name} */ END-ISO-10303-21;"),
             alone: None,
             left_out: None,
+            over_budget: false,
         }
     }
 

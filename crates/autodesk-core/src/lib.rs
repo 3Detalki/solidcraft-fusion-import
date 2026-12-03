@@ -42,12 +42,11 @@ impl System {
         }
     }
 
-    /// Whether the system's files are imported today. The plugin's manifest names the
-    /// extensions of these systems only.
+    /// Whether the system's files are imported today (Fusion: as exact solids, no history
+    /// yet). The plugin's manifest names the extensions of these systems only.
     pub fn imports(self) -> bool {
         match self {
-            System::Inventor => true,
-            System::Fusion => false,
+            System::Inventor | System::Fusion => true,
         }
     }
 
@@ -95,6 +94,6 @@ mod tests {
         all.sort();
         all.dedup();
         assert_eq!(all.len(), count);
-        assert_eq!(imported_extensions(), ["ipt", "iam"]);
+        assert_eq!(imported_extensions(), ["ipt", "iam", "f3d", "f3z"]);
     }
 }

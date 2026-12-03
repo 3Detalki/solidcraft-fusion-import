@@ -4,10 +4,12 @@
 //! ([`solid_blobs`]), which of them hold its bodies ([`design_blobs`]) and their closed
 //! bodies ([`solid_of`], [`bodies_of`]) with the reader Inventor's stored solid shares
 //! (`autodesk_core::brep`). [`import`] writes a file as a SolidCraft design of its exact
-//! solids; the plugin does not offer it yet ([`NOT_YET`]).
+//! solids; [`selfcheck`] is the plugin's route: the same within the plugin's limits, each
+//! body confirmed by SolidCraft before it is handed over.
 
 pub mod check;
 pub mod import;
+pub mod selfcheck;
 pub mod structure;
 pub mod zip;
 
@@ -16,9 +18,6 @@ use autodesk_core::System;
 
 pub const SYSTEM: System = System::Fusion;
 
-/// What the plugin tells the user when a Fusion file is given.
-pub const NOT_YET: &str = "Fusion files (.f3d, .f3z) are not imported yet";
-
 /// Why a file was not imported.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
@@ -26,12 +25,15 @@ pub enum Error {
     Unsupported(String),
     /// The file is not what its name says, or is damaged.
     Unreadable(String),
+    /// The user ended the import.
+    Cancelled,
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Unsupported(message) | Error::Unreadable(message) => f.write_str(message),
+            Error::Cancelled => f.write_str("the import was cancelled"),
         }
     }
 }
@@ -60,6 +62,34 @@ pub fn designs(data: &[u8]) -> Result<Vec<(String, Vec<u8>)>, Error> {
         out.push((String::new(), data.to_vec()));
     }
     Ok(out)
+}
+
+/// The design a `.f3z` opens, as its `Manifest.json` names it; none in a `.f3d`.
+pub fn root_name(data: &[u8]) -> Option<String> {
+    let members = zip::members(data).ok()?;
+    let manifest = members.iter().find(|m| m.name == "Manifest.json")?;
+    let json: serde_json::Value = serde_json::from_slice(&zip::read(data, manifest).ok()?).ok()?;
+    Some(json.get("root")?.as_str()?.to_string())
+}
+
+/// As [`designs`] with [`root_name`], for a caller short of memory (the plugin): the file
+/// is given up, so a `.f3d` is not copied and a `.f3z` is freed once its member designs
+/// are unpacked. `allow` is asked first with the bytes those members unpack to; its `Err`
+/// (why) ends the reading.
+pub fn designs_of(
+    data: Vec<u8>,
+    allow: &mut dyn FnMut(usize) -> Result<(), String>,
+) -> Result<(Option<String>, Vec<(String, Vec<u8>)>), Error> {
+    let members = zip::members(&data).map_err(Error::Unreadable)?;
+    let inside = |m: &&zip::Member| m.name.to_ascii_lowercase().ends_with(".f3d");
+    let unpacked: usize = members.iter().filter(inside).map(zip::Member::unpacked).sum();
+    if unpacked == 0 {
+        return Ok((None, vec![(String::new(), data)]));
+    }
+    allow(unpacked).map_err(Error::Unsupported)?;
+    let mut out = Vec::new();
+    nested(&data, "", NESTED, &mut out)?;
+    Ok((root_name(&data), out))
 }
 
 fn nested(
@@ -157,17 +187,39 @@ pub fn design_blobs<'a>(
     (chosen, losses)
 }
 
-/// The solid blobs of the design in `data` (`.smb`, `.smbh`), in the archive's order.
-pub fn solid_blobs(data: &[u8]) -> Result<Vec<Blob>, Error> {
-    let unreadable = |why: String| Error::Unreadable(why);
+/// A solid blob of a design as the archive lists it, not unpacked ([`BlobMember::read`]).
+pub struct BlobMember {
+    pub name: String,
+    pub folder: String,
+    pub history: bool,
+    /// The bytes it unpacks to.
+    pub unpacked: usize,
+    member: zip::Member,
+}
+
+impl BlobMember {
+    /// The blob, unpacked from the design `data` it was listed in.
+    pub fn read(&self, data: &[u8]) -> Result<Blob, Error> {
+        Ok(Blob {
+            name: self.name.clone(),
+            folder: self.folder.clone(),
+            history: self.history,
+            data: zip::read(data, &self.member).map_err(Error::Unreadable)?,
+        })
+    }
+}
+
+/// The solid blobs of the design in `data` (`.smb`, `.smbh`) as the archive lists them, in
+/// its order.
+pub fn blob_members(data: &[u8]) -> Result<Vec<BlobMember>, Error> {
     let mut out = Vec::new();
-    for member in zip::members(data).map_err(unreadable)? {
+    for member in zip::members(data).map_err(Error::Unreadable)? {
         let history = member.name.ends_with(".smbh");
         if !history && !member.name.ends_with(".smb") {
             continue;
         }
         let name = member.name.rsplit('/').next().unwrap_or(&member.name);
-        out.push(Blob {
+        out.push(BlobMember {
             name: name.to_string(),
             folder: member
                 .name
@@ -176,10 +228,16 @@ pub fn solid_blobs(data: &[u8]) -> Result<Vec<Blob>, Error> {
                 .unwrap_or_default()
                 .to_string(),
             history,
-            data: zip::read(data, &member).map_err(unreadable)?,
+            unpacked: member.unpacked(),
+            member,
         });
     }
     Ok(out)
+}
+
+/// The solid blobs of the design in `data` (`.smb`, `.smbh`), in the archive's order.
+pub fn solid_blobs(data: &[u8]) -> Result<Vec<Blob>, Error> {
+    blob_members(data)?.iter().map(|m| m.read(data)).collect()
 }
 
 /// What [`solid_of`] says when a body the design lists is not in the blob.
@@ -296,10 +354,29 @@ pub struct BodyRead {
     pub solid: Result<Solid, Blocked>,
 }
 
-/// The bodies of the current model of `blob` with the keys `keys` ([`Chosen::bodies`]), or
-/// all of them, each read on its own, and the keys the blob has no body for. `Err` when the
-/// blob cannot be read at all.
-pub fn bodies_of(blob: &Blob, keys: Option<&[u64]>) -> Result<(Vec<BodyRead>, Vec<u64>), Blocked> {
+/// A blob opened to read its bodies one after the other ([`open_blob`]): no more than one
+/// body's model is held at a time.
+pub struct OpenBlob<'a> {
+    parsed: brep::Parsed,
+    stream: std::borrow::Cow<'a, [u8]>,
+    /// The bodies asked for that the blob holds: the key the design lists each by (`None`
+    /// when every body was asked for) and its record number.
+    pub asked: Vec<(Option<u64>, usize)>,
+    /// The keys asked for that the blob has no body for.
+    pub missing: Vec<u64>,
+}
+
+impl OpenBlob<'_> {
+    /// The body of the record `record` as a model of its own (lengths in mm), or why it
+    /// is no solid that is carried over.
+    pub fn body(&self, record: usize) -> Result<Solid, Blocked> {
+        brep::read_bodies(&self.parsed, &self.stream, &[record])
+    }
+}
+
+/// The current model of `blob` opened for the bodies with the keys `keys`
+/// ([`Chosen::bodies`]), or for all of them. `Err` when the blob cannot be read at all.
+pub fn open_blob<'a>(blob: &'a Blob, keys: Option<&[u64]>) -> Result<OpenBlob<'a>, Blocked> {
     let (parsed, stream) = parsed(blob)?;
     let (asked, missing): (Vec<(Option<u64>, usize)>, Vec<u64>) = match keys {
         None => {
@@ -313,12 +390,25 @@ pub fn bodies_of(blob: &Blob, keys: Option<&[u64]>) -> Result<(Vec<BodyRead>, Ve
             (found.collect(), missing)
         }
     };
-    let bodies = asked.into_iter().map(|(key, record)| BodyRead {
+    Ok(OpenBlob {
+        parsed,
+        stream,
+        asked,
+        missing,
+    })
+}
+
+/// The bodies of the current model of `blob` with the keys `keys` ([`Chosen::bodies`]), or
+/// all of them, each read on its own, and the keys the blob has no body for. `Err` when the
+/// blob cannot be read at all.
+pub fn bodies_of(blob: &Blob, keys: Option<&[u64]>) -> Result<(Vec<BodyRead>, Vec<u64>), Blocked> {
+    let open = open_blob(blob, keys)?;
+    let bodies = open.asked.iter().map(|&(key, record)| BodyRead {
         key,
         record,
-        solid: brep::read_bodies(&parsed, &stream, &[record]),
+        solid: open.body(record),
     });
-    Ok((bodies.collect(), missing))
+    Ok((bodies.collect(), open.missing.clone()))
 }
 
 #[cfg(test)]
@@ -418,7 +508,8 @@ mod tests {
     }
 
     #[test]
-    fn the_plugin_does_not_offer_fusion_files_yet() {
-        assert!(!SYSTEM.imports());
+    fn the_plugin_offers_fusion_files() {
+        assert!(SYSTEM.imports());
+        assert!(autodesk_core::imported_extensions().contains(&"f3z"));
     }
 }

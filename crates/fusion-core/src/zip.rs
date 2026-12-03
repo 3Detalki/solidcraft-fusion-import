@@ -17,6 +17,13 @@ pub struct Member {
     header: usize,
 }
 
+impl Member {
+    /// The bytes the member unpacks to, as the directory says.
+    pub fn unpacked(&self) -> usize {
+        self.unpacked
+    }
+}
+
 fn u16_at(data: &[u8], at: usize) -> Option<usize> {
     Some(u16::from_le_bytes(data.get(at..at + 2)?.try_into().ok()?) as usize)
 }

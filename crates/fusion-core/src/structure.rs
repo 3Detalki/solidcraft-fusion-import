@@ -913,12 +913,12 @@ pub fn of_file(data: &[u8]) -> Result<File, Error> {
 
 /// As [`of_file`], for the designs of the file already taken out of it ([`crate::designs`]).
 pub fn of_designs(data: &[u8], designs: &[(String, Vec<u8>)]) -> File {
-    let root = zip::members(data).ok().and_then(|members| {
-        let manifest = members.iter().find(|m| m.name == "Manifest.json")?;
-        let json: serde_json::Value =
-            serde_json::from_slice(&zip::read(data, manifest).ok()?).ok()?;
-        Some(json.get("root")?.as_str()?.to_string())
-    });
+    of_members(crate::root_name(data), designs)
+}
+
+/// As [`of_designs`], with the root design the file names ([`crate::root_name`]) in place
+/// of the file.
+pub fn of_members(root: Option<String>, designs: &[(String, Vec<u8>)]) -> File {
     let extras: Vec<Extras> = designs.iter().map(|(_, d)| extras(d)).collect();
     let mut out = Vec::with_capacity(designs.len());
     for (number, (name, design)) in designs.iter().enumerate() {
