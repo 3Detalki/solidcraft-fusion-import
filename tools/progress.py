@@ -541,10 +541,11 @@ def headline(runs):
     segs = segments(last, SEGMENTS)
     x = last.get('exact', 0)
     facts = [('Run', f'{last["run"]} <span class="dim aside">{last["date"]}</span>'),
-             ('Open correctly', f'{share(c, n)} <span class="dim aside">{c:,} parts</span>')]
+             ('History exact', f'{share(x, n)} <span class="dim aside">{x:,} parts</span>')]
     if 'plugin' in last:
         facts.append(('Plugin gives the history', share(last['plugin']['history'], n)))
-    return kpi('Inventor ' + KIND['parts']['title'].lower(), share(x, n), f'exact, the history equals the stored solid: {x:,} of {n:,} parts', segs, n, 'parts', facts)
+    # the big number counts as Fusion's does: the part opens as the solid the file stores, with its history or without
+    return kpi('Inventor ' + KIND['parts']['title'].lower(), share(c, n), f'open correctly, solid or history: {c:,} of {n:,} parts', segs, n, 'parts', facts)
 
 
 def assemblies_headline(runs):
