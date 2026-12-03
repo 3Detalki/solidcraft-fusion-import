@@ -548,7 +548,7 @@ def assemblies_headline(runs):
              ('Occurrences placed', f'{o["placed"]:,} <span class="dim">of {o["read"]:,}</span>')]
     if 'plugin' in b:
         facts.append(('Plugin exact', share(b['plugin']['exact'], n)))
-    return kpi('Inventor ' + KIND['assemblies']['title'].lower(), share(b['exact'], n), f'exact, every part in place: {b["exact"]:,} of {n:,} assemblies, run {last["run"]}',
+    return kpi('Inventor ' + KIND['assemblies']['title'].lower(), share(b['exact'], n), f'exact, every part in place: {b["exact"]:,} of {n:,} assemblies',
                segs, n, 'assemblies', facts)
 
 
@@ -718,7 +718,7 @@ def fusion_headline(rm, files=FUSION_FILES):
         if p:
             facts.append(('Plugin exact', f'{share(p["plugin"]["exact"], p["plugin"]["files"])} <span class="dim">· {p["plugin"]["exact"]:,} of {p["plugin"]["files"]:,} files'
                                           f'{"" if p is o else ", run %d" % p["run"]}</span>'))
-        files_tile = kpi(files_title, share(o['opened']['exact'], f), f'open exact, every body in place: {o["opened"]["exact"]:,} of {f:,} files, run {o["run"]}',
+        files_tile = kpi(files_title, share(o['opened']['exact'], f), f'open exact, every body in place: {o["opened"]["exact"]:,} of {f:,} files',
                          segs, f, 'files', facts + road)
     else:
         files_tile = empty(files_title, 'not opened by a recorded run yet: the designs\' solids are read, they do not open yet', road)
@@ -726,7 +726,7 @@ def fusion_headline(rm, files=FUSION_FILES):
     if r.get('opened'):
         facts.append(('Bodies in the designs', f'{r["opened"]["bodies"]["distinct"]:,} <span class="dim">in {r["opened"]["bodies"]["places"]:,} places</span>'))
     segs = [(label, var, r.get(k, 0)) for k, label, var in FUSION_SEGMENTS if r.get(k, 0)]
-    return files_tile + kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs, run {r["run"]}',
+    return files_tile + kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs',
                             segs, d, 'designs', facts)
 
 
@@ -747,6 +747,12 @@ def status(run, now):
     return ''
 
 
+def short(v):
+    """A verdict in a check's card, whose title names the kind already: 'assembly exact' is 'exact'."""
+    v = v.lower()
+    return next((v[len(k):] for k in ('assembly ', 'design ', 'plugin ') if v.startswith(k)), v)
+
+
 def run_card(s, now, whole=None):
     """The check of one kind of file: how far (the bar coloured by the verdicts so far), the counts,
     against the run before. `whole`: the time left of the whole run when more than this kind is
@@ -765,20 +771,22 @@ def run_card(s, now, whole=None):
             else f'Last {system} check finished {s["ended"]:%H:%M}: {n:,} {what}')
     eta = (f'<span class="eta"><b>{clock(s["left"])}</b> left</span>' if s['left'] is not None and not s['finished']
            else f'<span class="eta dim">{pct(n, t):.1f} %</span>')
-    meter = ''.join(f'<span style="width:{pct(s["counts"][v], t):.3f}%;--c:var({COLOUR[v]})" title="{e(v.lower())}: {s["counts"][v]:,}"></span>'
+    meter = ''.join(f'<span style="width:{pct(s["counts"][v], t):.3f}%;--c:var({COLOUR[v]})" title="{e(short(v))}: {s["counts"][v]:,}"></span>'
                     for v in kind['verdicts'] if s['counts'][v])
-    chips = ''.join(f'<li>{dot(COLOUR[v])}{e(v.lower())} <b>{s["counts"][v]:,}</b></li>' for v in kind['verdicts'] if s['counts'][v])
+    chips = ''.join(f'<li>{dot(COLOUR[v])}{e(short(v))} <b>{s["counts"][v]:,}</b></li>' for v in kind['verdicts'] if s['counts'][v])
     rank = RANKS[kind['key']]
-    exact = 'exact' if kind['key'] == 'parts' else kind['exact'].lower()
+    exact = short(kind['exact'])
     moves = ''
     if s['moves']:
         rows = ''.join(f'<li class="{"up" if rank[b] < rank[a] else "down" if rank[b] > rank[a] else ""}">'
-                       f'<span>{dot(COLOUR[a])}{e(a.lower())}</span><span class="arrow">→</span><span>{dot(COLOUR[b])}{e(b.lower())}</span><b>{k:,}</b></li>'
+                       f'<span>{dot(COLOUR[a])}{e(short(a))}</span><span class="arrow">→</span><span>{dot(COLOUR[b])}{e(short(b))}</span><b>{k:,}</b></li>'
                        for (a, b), k in s['moves'].most_common(8))
         fc = (f'<span class="dim">{exact} {s["before"]:,} before, {"now" if s["finished"] else "forecast"} <b>{s["forecast"]:,}</b></span>'
               if s['forecast'] is not None else '')
-        moves = (f'<div class="against"><h3>Against the run before</h3><span class="pill {"up" if s["gained"] else "zero"}">+{s["gained"]} became {exact}</span>'
-                 f'<span class="pill {"down" if s["lost"] else "zero"}">−{s["lost"]} no longer {exact}</span>{fc}</div><ul class="moves">{rows}</ul>')
+        pills = ((f'<span class="pill up">+{s["gained"]} became {exact}</span>' if s['gained'] else '')
+                 + (f'<span class="pill down">−{s["lost"]} no longer {exact}</span>' if s['lost'] else '')
+                 or f'<span class="dim">no file became or stopped being {exact}</span>')
+        moves = f'<div class="against"><h3>Against the run before</h3>{pills}{fc}</div><ul class="moves">{rows}</ul>'
     rest = f'<p class="dim whole">the whole run (every kind): about {clock(whole)} left</p>' if whole is not None else ''
     return (f'<section class="run{"" if s["finished"] else " live"}"><header><h2>{head}</h2>{eta}</header>'
             f'<div class="meter">{meter}</div><ul class="chips">{chips}</ul>{moves}{rest}</section>')
@@ -1293,6 +1301,8 @@ def page(runs, rm, run, commits, now, out=OUT, issues=None):
     log = ''.join(commit_row(c) for c in commits) or '<li class="dim">none yet</li>'
     none = '<section><p class="dim">No corpus check yet.</p></section>'
     inventor_cards = ''.join(run_card(s, now, whole) for s in run.values())
+    live_cards = ''.join(run_card(s, now, whole) for s in run.values() if not s['finished']) + ''.join(      # finished: the tiles say it
+        run_card(s, now) for s in (fusion, opened, through) if s and not s['finished'])
     inventor_tiles = (headline(runs) + assemblies_headline(runs) if runs
                       else '<section class="kpi empty"><p class="dim">No corpus run recorded yet.</p></section>')
     overview = (system_block('Inventor', 'parts and assemblies open in the plugin', 'inventor', inventor_tiles)
@@ -1316,7 +1326,7 @@ def page(runs, rm, run, commits, now, out=OUT, issues=None):
 <div class="tab" id="overview">
 {issues_card(issues, now)}
 {overview}
-{inventor_cards}{run_card(fusion, now)}{run_card(opened, now)}{run_card(through, now)}
+{live_cards}
 <section><header><h2>Commits today</h2><span class="dim">the last 10</span></header><ul class="commits">{log}</ul></section>
 </div>
 <div class="tab" id="inventor">{inventor}</div>

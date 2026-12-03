@@ -184,7 +184,7 @@ class Kinds(unittest.TestCase):
         json.dump([{'run': 1, 'date': '2026-11-20', 'commit': 'abc', 'change': 'first', 'designs': 4, 'files': 3, 'solids': 3, 'no_solid': 1, 'bodies': 7}],
                   open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()
-        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">75.0 %</p><p class="what">all solids read: 3 of 4 designs, run 1</p>', text)
+        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">75.0 %</p><p class="what">all solids read: 3 of 4 designs</p>', text)
         self.assertIn('<h2>Fusion designs (.f3d, .f3z) by run</h2>', text)
         self.assertIn('<h2>Fusion files (.f3d, .f3z)</h2><p class="big">–</p><p class="what">not opened by a recorded run yet', text)
         # the second stage: the files written as designs and opened, live and recorded
@@ -200,8 +200,8 @@ class Kinds(unittest.TestCase):
         json.dump([run], open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()
         # two tiles, as Inventor's: the files opened exact, the designs with all their solids
-        self.assertIn('<h2>Fusion files (.f3d, .f3z)</h2><p class="big">66.7 %</p><p class="what">open exact, every body in place: 2 of 3 files, run 2</p>', text)
-        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">75.0 %</p><p class="what">all solids read: 3 of 4 designs, run 2</p>', text)
+        self.assertIn('<h2>Fusion files (.f3d, .f3z)</h2><p class="big">66.7 %</p><p class="what">open exact, every body in place: 2 of 3 files</p>', text)
+        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">75.0 %</p><p class="what">all solids read: 3 of 4 designs</p>', text)
         self.assertIn('<dt>Bodies in the designs</dt><dd>6 <span class="dim">in 7 places</span></dd>', text)
         self.assertNotIn('Fusion files opened as designs</h2>', text)
         self.assertNotIn('Plugin exact</dt>', text)             # no run measured the plugin: nothing said of it
@@ -259,7 +259,7 @@ class Kinds(unittest.TestCase):
         page = self.page()
         self.assertIn('Assemblies (.iam): 4 to check after the parts', page)
         self.assertIn('the whole run (every kind): about 11m left', page)
-        self.assertIn('exact, every part in place: 4 of 8 assemblies, run 3', page)
+        self.assertIn('exact, every part in place: 4 of 8 assemblies', page)
         self.assertIn('<td class="up">50.0 %</td><td>25.0 %</td><td>70 of 90</td><td>37.5 %</td>', page)   # the assemblies' history
         # the parts are done, the assemblies run: their own count and forecast, against their run before
         open(self.log, 'a').write('DIFFERS        2022   c.ipt\n\nreport: out/check-report.html, out/check-report.md\n')
