@@ -782,7 +782,7 @@ def run_card(s, now, whole=None):
     system = 'Fusion' if kind['key'].startswith('fusion') else 'Inventor'      # each system's check is its own
     head = (f'{system} check running: {n:,} of {t:,} {what}' if not s['finished']
             else f'Last {system} check finished {s["ended"]:%H:%M}: {n:,} {what}')
-    eta = (f'<span class="eta"><b>{clock(s["left"])}</b> left</span>' if s['left'] is not None and not s['finished']
+    eta = (f'<span class="eta"><span class="state-live">In progress</span><b>{clock(s["left"])}</b> left</span>' if s['left'] is not None and not s['finished']
            else f'<span class="eta dim">{pct(n, t):.1f} %</span>')
     meter = ''.join(f'<span style="width:{pct(s["counts"][v], t):.3f}%;--c:var({COLOUR[v]})" title="{e(short(v))}: {s["counts"][v]:,}"></span>'
                     for v in kind['verdicts'] if s['counts'][v])
@@ -1281,6 +1281,33 @@ opacity:0;transform:translateY(8px);transition:opacity .35s ease,transform .35s 
 #toast.show{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){#tick{animation:none;display:none}#toast{transition:none}}
 footer{color:var(--faint);font-size:.74rem;margin-top:24px;line-height:1.6}
+/* the sober look: neutral figures, muted status colours, groups told apart by structure, not by colour */
+:root{--bg:#0f1012;--card:#16181b;--raise:#1d2024;--line:#26292e;--ink:#e6e6e3;--dim:#8f939a;--faint:#5c6067;
+--accent:#7aa2f7;--up:#4fae7f;--down:#d9625c;--note:#c99a4b;
+--exact:#4fae7f;--tol:#a9b85a;--import:#4b9fb5;--nosolid:#5f646c;--differs:#c48a3e;--noref:#8c80cf;--failed:#cf5450;--wrong:#cc6c45}
+section{border-radius:8px}
+.kpi .big{color:var(--ink);font-size:2.3rem;font-weight:600;letter-spacing:-.02em;margin:10px 0 2px}
+h2,.run h2{text-transform:none;letter-spacing:0;font-size:.88rem;color:var(--ink)}
+.tab>.activity:first-child,.tab>.activity:first-child{margin-top:18px}
+.bar{height:6px;border-radius:3px;gap:1px}.meter{height:6px;border-radius:3px}
+.system,.activity{margin-top:30px}
+.system>header,.activity>header{display:flex;align-items:baseline;gap:12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.system>header h2,.activity>header h2{font-size:.95rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--ink)}
+.activity>header{margin-bottom:0}.activity{margin-top:18px}
+.system>header a{color:var(--dim)}.system>header a:hover{color:var(--ink)}
+.system .kpis{gap:0;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.system .kpis section{margin:0;border:0;border-radius:0;background:none;padding:18px 20px}
+.system .kpis section+section{border-left:1px solid var(--line)}
+@media (max-width:760px){.system .kpis section+section{border-left:0;border-top:1px solid var(--line)}}
+.run.live{border-color:var(--line)}.run h2{font-weight:600}
+.state-live{font-size:.72rem;font-weight:600;color:var(--accent);margin-right:12px;text-transform:uppercase;letter-spacing:.06em}
+.status.live i{background:var(--accent);box-shadow:none;animation:none}
+.top nav a{font-weight:500}
+main:not(:has(.tab:target)) nav a[href="#overview"],main:has(.tab:target) nav a{border-bottom-width:2px}
+.type{background:none;padding:0;text-align:left;font-weight:500;color:var(--faint)}.type.feat,.type.fix,.type.docs,.type.test,.type.perf{color:var(--dim)}
+.pill.up{background:color-mix(in srgb,var(--up) 14%,transparent)}.pill.down{background:color-mix(in srgb,var(--down) 14%,transparent)}
+.milestone.done .num{color:#0f1012}
+
 """
 
 
@@ -1352,15 +1379,16 @@ def page(runs, rm, run, commits, now, out=OUT, issues=None):
 <nav><a href="#overview">Overview</a><a href="#inventor">Inventor</a><a href="#fusion">Fusion</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a></nav>
 {status(badge, now)}</header>
 <div class="tab" id="overview">
-{live_cards}
+{f'<div class="activity"><header><h2>Running now</h2></header>{live_cards}</div>' if live_cards else ''}
 {issues_card(issues, now)}
 {overview}
-<section><header><h2>Commits today</h2><span class="dim">the last 10</span></header><ul class="commits">{log}</ul></section>
+<div class="activity"><header><h2>Commits today</h2><span class="dim">the last 10</span></header><section><ul class="commits">{log}</ul></section></div>
 </div>
 <div class="tab" id="inventor">{inventor}</div>
 <div class="tab" id="fusion">{fusion_tab}</div>
 <div class="tab" id="roadmap">{roadmap_card(rm)}</div>
-<div class="tab" id="runs">{runs_card(runs) if runs else '<section><p class="dim">No Inventor run recorded yet.</p></section>'}{fusion_runs_card()}</div>
+<div class="tab" id="runs"><div class="activity"><header><h2>Inventor</h2></header>{runs_card(runs) if runs else '<section><p class="dim">No Inventor run recorded yet.</p></section>'}</div>
+<div class="activity"><header><h2>Fusion</h2></header>{fusion_runs_card()}</div></div>
 <footer>Each system has its own files, checks and numbers; none are added together. Inventor: correct = exact + within
 tolerance + import only + no solid in the file, measured against the solid stored in each file; assemblies exact = every
 occurrence placed, each body where its part and placement put it. Fusion: solids = every solid body of the design read, and
