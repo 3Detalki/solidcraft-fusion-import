@@ -201,7 +201,8 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
   `python3 tools/record_run.py --system fusion "what changed"` into `docs/results-fusion.json`).
 - Every run starts in a memory-capped scope of its own, never as a plain command: `systemd-run
   --user --scope -p MemoryMax=14G -p MemorySwapMax=2G python3 tools/corpus.py run ...`. A run
-  without the cap filled the machine's memory and took every session down (2026-12-02).
+  without the cap filled the machine's memory and took every session down (2026-12-02). A run
+  with a plugin stage (`--plugin`) takes `--jobs 4`: six reached the cap (Fusion, 2026-12-03).
 - `python3 tools/corpus.py run --jobs 6` (6 of the 8 cores, never more), in the background, after
   a task is finished, not after each edit. Never wait for it inside an agent turn; `python3
   tools/progress.py` says how far it is. Read only the summary at the top of
