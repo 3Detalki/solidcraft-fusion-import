@@ -34,6 +34,7 @@ use serde_json::{json, Value};
 wit_bindgen::generate!({ world: "importer-plugin", path: "../../wit" });
 
 mod assembly;
+mod fusion;
 #[cfg(all(feature = "probe-alloc", target_arch = "wasm32"))]
 mod counting;
 
@@ -105,7 +106,7 @@ fn plain(text: &str, max: usize) -> String {
     cut
 }
 
-fn read_file(size: u64) -> Result<Vec<u8>, PluginError> {
+fn read_file(size: u64, what: &str) -> Result<Vec<u8>, PluginError> {
     let mut data = Vec::with_capacity(size.min(256 << 20) as usize);
     loop {
         if control::cancelled() {
@@ -119,7 +120,7 @@ fn read_file(size: u64) -> Result<Vec<u8>, PluginError> {
         if size > 0 {
             control::progress(
                 0.3 * (data.len() as f32 / size as f32).min(1.0),
-                "Reading the part",
+                what,
             );
         }
     }
@@ -733,9 +734,10 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
 
 impl Guest for Plugin {
     fn import_file(_entry: String, file: FileInfo, options: String) -> Result<String, PluginError> {
-        // the system by the file's name; a name of no system is read as Inventor's
+        // the system by the file's name; a name of no system is read as Inventor's. A
+        // Fusion design has no options (its entry of the manifest asks for none)
         if autodesk_core::System::of_file_name(&file.name) == Some(fusion_core::SYSTEM) {
-            return Err(PluginError::Unsupported(fusion_core::NOT_YET.to_string()));
+            return fusion::import(&file);
         }
         let options: Value = if options.trim().is_empty() {
             json!({})
@@ -781,7 +783,7 @@ impl Guest for Plugin {
             return assembly::import(&file, properties, &options, content, &said);
         }
         let limits = budget::Limits::PLUGIN;
-        let data = read_file(file.size)?;
+        let data = read_file(file.size, "Reading the part")?;
         control::progress(0.35, "Decoding the part");
         // opened once: the conversion, the reference and the bodies of the history all ask it
         let opened = inventor_core::container::PartFile::open(&data, year)
@@ -1102,12 +1104,31 @@ mod tests {
             manifest["runtime"]["permissions"],
             json!({ "input_folder": true })
         );
-        // the one entry opens parts and assemblies; an assembly's report names the option
-        // its parts follow by its title
+        // one entry for each system that imports, in their order, each with its
+        // extensions; Inventor's opens parts and assemblies, and an assembly's report names
+        // the option its parts follow by its title. Fusion's asks for no option, so that
+        // its form shows none of Inventor's
+        let entries = manifest["runtime"]["entries"].as_array().unwrap();
+        let systems: Vec<autodesk_core::System> = autodesk_core::System::ALL
+            .into_iter()
+            .filter(|s| s.imports())
+            .collect();
+        assert_eq!(entries.len(), systems.len());
+        for (entry, system) in entries.iter().zip(&systems) {
+            assert_eq!(entry["extensions"], json!(system.extensions()));
+            assert_eq!(entry["kind"], "importer");
+        }
         assert_eq!(
-            manifest["runtime"]["entries"][0]["extensions"],
-            json!(autodesk_core::imported_extensions())
+            entries[1]["input_schema"]["properties"],
+            json!({}),
+            "Fusion has no options"
         );
+        let all: Vec<&str> = entries
+            .iter()
+            .flat_map(|e| e["extensions"].as_array().unwrap())
+            .map(|e| e.as_str().unwrap())
+            .collect();
+        assert_eq!(all, autodesk_core::imported_extensions());
         assert_eq!(
             inventor_core::assembly_import::CONTENT_OPTION_TITLE,
             IMPORT_AS_TITLE

@@ -50,14 +50,14 @@ impl HostFiles for Files {
 
 /// Hands what is written to the host in pieces of at most 1 MiB: a design is never held as
 /// bytes beside its document.
-struct Pieces<F: FnMut(&[u8]) -> Result<(), String>> {
+pub(crate) struct Pieces<F: FnMut(&[u8]) -> Result<(), String>> {
     piece: Vec<u8>,
     give: F,
     bytes: usize,
 }
 
 impl<F: FnMut(&[u8]) -> Result<(), String>> Pieces<F> {
-    fn new(give: F) -> Self {
+    pub(crate) fn new(give: F) -> Self {
         Pieces {
             piece: Vec::with_capacity(CHUNK),
             give,
@@ -75,8 +75,13 @@ impl<F: FnMut(&[u8]) -> Result<(), String>> Pieces<F> {
     }
 
     /// Writes `document` through; the bytes handed over.
-    fn document(mut self, document: &Value) -> Result<usize, String> {
+    pub(crate) fn document(mut self, document: &Value) -> Result<usize, String> {
         serde_json::to_writer(&mut self, document).map_err(|e| e.to_string())?;
+        self.end()
+    }
+
+    /// Hands the last piece over; the bytes handed over in all.
+    pub(crate) fn end(mut self) -> Result<usize, String> {
         self.pass().map_err(|e| e.to_string())?;
         Ok(self.bytes)
     }
@@ -206,7 +211,7 @@ fn counted_facts(counted: &std::cell::RefCell<Vec<[f64; 4]>>) -> Value {
 
 /// The plugin's memory now, bytes: its linear memory never shrinks, so this is its
 /// highest so far.
-fn memory_now() -> f64 {
+pub(crate) fn memory_now() -> f64 {
     #[cfg(target_arch = "wasm32")]
     return core::arch::wasm32::memory_size(0) as f64 * 65536.0;
     #[cfg(not(target_arch = "wasm32"))]

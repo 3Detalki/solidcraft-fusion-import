@@ -2,7 +2,7 @@
   "id": "autodesk-import",
   "name": "Autodesk Import",
   "version": "0.2.4",
-  "description": "Opens Inventor parts (.ipt) and assemblies (.iam). A part's feature history is kept when it rebuilds the part exactly; otherwise you get the exact solid, with sketches and parameters. An assembly's parts follow the same rule.",
+  "description": "Opens Inventor parts (.ipt) and assemblies (.iam): a part's feature history is kept when it rebuilds the part exactly, otherwise you get the exact solid. Fusion designs (.f3d, .f3z) open as their exact solids, without history.",
   "capabilities": ["formats@0.2", "evaluate@0.2"],
   "runtime": {
     "module": "autodesk-import.wasm",
@@ -45,6 +45,16 @@
               "default": false
             }
           }
+        }
+      },
+      {
+        "name": "open-fusion",
+        "kind": "importer",
+        "extensions": ["f3d", "f3z"],
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-icon": "icons/autodesk_import.svg",
+          "properties": {}
         }
       }
     ],
