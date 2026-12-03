@@ -801,7 +801,7 @@ def run_card(s, now, whole=None):
                  or f'<span class="dim">no file became or stopped being {exact}</span>')
         moves = f'<div class="against"><h3>Against the run before</h3>{pills}{fc}</div><ul class="moves">{rows}</ul>'
     rest = f'<p class="dim whole">the whole run (every kind): about {clock(whole)} left</p>' if whole is not None else ''
-    return (f'<section class="run{"" if s["finished"] else " live"}"><header><h2>{head}</h2>{eta}</header>'
+    return (f'<section class="run sys-{system.lower()}{"" if s["finished"] else " live"}"><header><h2>{logo(system)}{head}</h2>{eta}</header>'
             f'<div class="meter">{meter}</div><ul class="chips">{chips}</ul>{moves}{rest}</section>')
 
 
@@ -1307,6 +1307,13 @@ main:not(:has(.tab:target)) nav a[href="#overview"],main:has(.tab:target) nav a{
 .type{background:none;padding:0;text-align:left;font-weight:500;color:var(--faint)}.type.feat,.type.fix,.type.docs,.type.test,.type.perf{color:var(--dim)}
 .pill.up{background:color-mix(in srgb,var(--up) 14%,transparent)}.pill.down{background:color-mix(in srgb,var(--down) 14%,transparent)}
 .milestone.done .num{color:#0f1012}
+/* each system's product colour, as a mark only: its initial, its tab's underline, the top edge of its panel */
+:root{--inv:#f2b51b;--fus:#f26b1d}.sys-inventor{--sys:var(--inv)}.sys-fusion{--sys:var(--fus)}
+.logo{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:4px;margin-right:9px;background:var(--sys);color:#1b1306;font-size:.7rem;font-weight:800;line-height:1;vertical-align:-3px}
+.system>header h2,.activity>header h2{display:flex;align-items:center}
+.system .kpis{border-top:2px solid var(--sys)}
+section.issues{border-color:var(--line);box-shadow:none}section.issues h2{color:var(--ink)}.issue-list b{color:var(--dim)}
+main:has(#inventor:target) nav a[href="#inventor"],main:has(#fusion:target) nav a[href="#fusion"]{border-bottom-color:var(--sys)}
 
 """
 
@@ -1333,9 +1340,14 @@ def fusion_runs_card():
             f'<th class="what">What changed</th></tr>{rows}</table>{more(len(runs))}</div></section>')
 
 
+def logo(system):
+    """The system's mark: its initial on its product colour."""
+    return f'<span class="logo sys-{system.lower()}">{system[0]}</span>'
+
+
 def system_block(name, state, link, tiles):
     """One system on the overview: its name, what a user gets from it today, and its tiles."""
-    return (f'<div class="system"><header><h2>{e(name)}</h2><span class="dim">{state}</span><a href="#{link}">details →</a></header>'
+    return (f'<div class="system sys-{link}"><header><h2>{logo(name)}{e(name)}</h2><span class="dim">{state}</span><a href="#{link}">details →</a></header>'
             f'<div class="kpis">{tiles}</div></div>')
 
 
@@ -1376,7 +1388,7 @@ def page(runs, rm, run, commits, now, out=OUT, issues=None):
 {FAVICON}<title>Autodesk import progress</title><style>{CSS}{COPY_CSS}</style></head>
 <body><div id="tick" style="--t:{REFRESH}s"></div><div id="toast" role="status"><i></i>Updated {now:%H:%M:%S}</div><main>
 <header class="top"><h1>Autodesk import</h1>
-<nav><a href="#overview">Overview</a><a href="#inventor">Inventor</a><a href="#fusion">Fusion</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a></nav>
+<nav><a href="#overview">Overview</a><a href="#inventor" class="sys-inventor">Inventor</a><a href="#fusion" class="sys-fusion">Fusion</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a></nav>
 {status(badge, now)}</header>
 <div class="tab" id="overview">
 {f'<div class="activity"><header><h2>Running now</h2></header>{live_cards}</div>' if live_cards else ''}
@@ -1387,8 +1399,8 @@ def page(runs, rm, run, commits, now, out=OUT, issues=None):
 <div class="tab" id="inventor">{inventor}</div>
 <div class="tab" id="fusion">{fusion_tab}</div>
 <div class="tab" id="roadmap">{roadmap_card(rm)}</div>
-<div class="tab" id="runs"><div class="activity"><header><h2>Inventor</h2></header>{runs_card(runs) if runs else '<section><p class="dim">No Inventor run recorded yet.</p></section>'}</div>
-<div class="activity"><header><h2>Fusion</h2></header>{fusion_runs_card()}</div></div>
+<div class="tab" id="runs"><div class="activity sys-inventor"><header><h2>{logo('Inventor')}Inventor</h2></header>{runs_card(runs) if runs else '<section><p class="dim">No Inventor run recorded yet.</p></section>'}</div>
+<div class="activity sys-fusion"><header><h2>{logo('Fusion')}Fusion</h2></header>{fusion_runs_card()}</div></div>
 <footer>Each system has its own files, checks and numbers; none are added together. Inventor: correct = exact + within
 tolerance + import only + no solid in the file, measured against the solid stored in each file; assemblies exact = every
 occurrence placed, each body where its part and placement put it. Fusion: solids = every solid body of the design read, and

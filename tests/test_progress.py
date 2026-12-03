@@ -291,7 +291,7 @@ class Kinds(unittest.TestCase):
         now = NOW + datetime.timedelta(minutes=minutes)
         progress.write(self.tmp.name, self.data, self.roadmap, git=False, now=now, issues=fetch)
         text = open(os.path.join(self.tmp.name, 'progress.html')).read()
-        return text[text.index('<div class="tab" id="overview">'):text.index('<div class="system">')]     # above the systems
+        return text[text.index('<div class="tab" id="overview">'):text.index('<div class="system ')]     # above the systems
 
     def test_shown_and_escaped(self):
         text = self.shown(lambda: self.ISSUES)
@@ -312,7 +312,7 @@ class Kinds(unittest.TestCase):
         self.assertIn('<p class="dim reports issues-line">No open issues</p>', text)
         self.assertNotIn('<section class="issues">', text)
         self.assertEqual(progress.issues_text(progress.open_issues(self.tmp.name, NOW, None)), 'open issues: 0')
-        self.assertNotIn('issues', self.page().split('<div class="system">')[0].split('id="overview">')[1])    # nothing asked: nothing shown
+        self.assertNotIn('issues', self.page().split('<div class="system ')[0].split('id="overview">')[1])    # nothing asked: nothing shown
 
     def test_cache_and_failure(self):
         asked = []
