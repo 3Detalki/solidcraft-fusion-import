@@ -216,6 +216,17 @@ class Plugin(unittest.TestCase):
         p = check_fusion.plugin_judged(told(3), 2, measured, self.cube)
         self.assertEqual((p['result'], p['differences']), ('PLUGIN DIFFERS', ['2 bodies in the design, the report says 3 placed']))
 
+    def test_a_body_of_several_pieces_is_counted_as_the_bodies_the_design_shows(self):
+        # one body of two separate pieces and one of one: three bodies in SolidCraft, which the report says
+        pieces = told(2)
+        pieces['details']['totals']['solids_placed'] = 3
+        p = check_fusion.plugin_judged(pieces, 3, [body(e) for e in self.cube], self.cube)
+        self.assertEqual((p['result'], p['differences']), ('PLUGIN EXACT', []))
+        self.assertEqual(p['bodies']['reported'], 3)
+        # a report that says another number than the design shows differs
+        p = check_fusion.plugin_judged(pieces, 2, [body(e) for e in self.cube[:2]], self.cube)
+        self.assertEqual((p['result'], p['differences']), ('PLUGIN DIFFERS', ['2 bodies in the design, the report says 3 placed']))
+
     def test_an_unchecked_design_is_its_own_verdict_and_must_say_so_first(self):
         measured = [body(e) for e in self.cube]
         p = check_fusion.plugin_judged(told(3, first='solids-unchecked'), 3, measured, self.cube)

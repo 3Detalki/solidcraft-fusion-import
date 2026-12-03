@@ -506,13 +506,15 @@ def plugin_judged(told, count, measured, expected, line_left_out=None):
     codes = [i.get('code') for i in told.get('items') or []]
     left_out = dict(totals.get('left_out') or {})
     placed = totals.get('bodies_placed') or 0
+    # a body of several separate pieces is a body for each in SolidCraft: the report says how many the design shows
+    shown = totals.get('solids_placed', placed)
     row = {'result': 'ERROR', 'differences': [], 'left_out': left_out, 'summary': told.get('summary') or '',
-           'bodies': {'reported': placed, 'in_design': count}, 'check': details.get('check') or {}, 'budget': details.get('budget') or {},
+           'bodies': {'reported': shown, 'in_design': count}, 'check': details.get('check') or {}, 'budget': details.get('budget') or {},
            'unchecked': codes[:1] == [UNCHECKED]}
     if UNCHECKED in codes and not row['unchecked']:
         row.update(result='PLUGIN DIFFERS', differences=['the report names %s, but not as its first item' % UNCHECKED]); return row
-    if count != placed:
-        row.update(result='PLUGIN DIFFERS', differences=['%d bodies in the design, the report says %d placed' % (count, placed)]); return row
+    if count != shown:
+        row.update(result='PLUGIN DIFFERS', differences=['%d bodies in the design, the report says %d placed' % (count, shown)]); return row
     if not placed:
         row.update(result=nothing_placed(left_out), differences=['nothing placed'] * bool(left_out) + left_lines(left_out)); return row
     if expected is None:
