@@ -541,6 +541,9 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 - **An option object is checked against `input_schema` one level down**: an option declared
   `{"type": "object"}` without `properties` refuses any key in it ("is not an input of this
   entry"). An option the schema does not declare is refused too. Our options are flat strings.
+- **Button names**: an entry's `label` (`Inventor`, `Fusion`) is its ribbon button's text and its
+  group in the Open dialog; without it the button shows the entry's `name` (`open`). The label
+  is part of the `approval` hash.
 - **Plugin icon**: `"x-solidcraft-icon": "icons/autodesk_import.svg"` at the top of the
   importer entry's `input_schema`, the file shipped in the zip (`tools/package-plugin.sh`
   copies `autodesk-import/icons/`); used for the ribbon button, menu rows and dialog header. A

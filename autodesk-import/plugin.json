@@ -11,6 +11,7 @@
     "entries": [
       {
         "name": "open",
+        "label": "Inventor",
         "kind": "importer",
         "extensions": ["ipt", "iam"],
         "input_schema": {
@@ -49,6 +50,7 @@
       },
       {
         "name": "open-fusion",
+        "label": "Fusion",
         "kind": "importer",
         "extensions": ["f3d", "f3z"],
         "input_schema": {
