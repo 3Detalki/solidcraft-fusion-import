@@ -427,6 +427,8 @@ fn one(
         .as_array_mut()
         .map(std::mem::take)
         .unwrap_or_default();
+    let used = document::used_sketches(&features);
+    let hidden_unused = hidden_sketches.iter().filter(|id| !used.contains(id)).count();
     if features.iter().any(names_bodies) {
         return Err((BODIES, String::new()));
     }
@@ -455,6 +457,7 @@ fn one(
         base: 0,
         hidden_sketches,
         shown_sketches,
+        hidden_unused,
         params,
         text_params,
         prefix: prefix.to_string(),
@@ -714,6 +717,7 @@ mod tests {
                 base: 0,
                 hidden_sketches: vec![1],
                 shown_sketches: Vec::new(),
+                hidden_unused: 0,
                 params: vec![json!({ "name": format!("{name}__d0"), "expr": "5 mm" })],
                 text_params: vec![json!({ "name": format!("{name}__note"), "text": name })],
                 prefix: format!("{name}__"),
@@ -991,7 +995,8 @@ mod tests {
             c.written.json["params"],
             json!([{ "name": "a__d0", "expr": "5 mm" }, { "name": "c__d0", "expr": "5 mm" }])
         );
-        // each part's hidden sketch, by the id it has in the design; said once
+        // each part's hidden sketch, by the id it has in the design; a feature uses each,
+        // so the report says nothing of them
         assert_eq!(
             c.written.json["visibility"],
             json!({ "hidden_sketches": [1, 3] })
@@ -1003,10 +1008,7 @@ mod tests {
             .filter(|l| l.code == "sketches-hidden")
             .map(|l| l.message.as_str())
             .collect();
-        assert_eq!(
-            said,
-            ["in the parts' histories, 2 sketches are hidden, as in Inventor"]
-        );
+        assert!(said.is_empty());
         assert_eq!(
             (
                 c.written.history_features,

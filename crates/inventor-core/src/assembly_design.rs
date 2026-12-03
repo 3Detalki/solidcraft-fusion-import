@@ -113,6 +113,8 @@ pub struct History {
     /// SolidCraft's default (`document::sketch_visibility`), their ids moved with `base`.
     pub hidden_sketches: Vec<u64>,
     pub shown_sketches: Vec<u64>,
+    /// How many of `hidden_sketches` no feature of the part uses (the report says those).
+    pub hidden_unused: usize,
     /// The part's parameters, named with its prefix (`document::parameter_prefix`).
     pub params: Vec<Value>,
     /// Its text parameters, named the same way (the document's `text_params`).
@@ -2686,7 +2688,7 @@ pub fn write(plan: &mut Plan) -> Written {
             kept.iter().filter_map(|p| p.history.as_ref()).map(f).sum()
         };
         if let Some(mut item) = document::visibility_item(
-            of(|h| h.hidden_sketches.len()),
+            of(|h| h.hidden_unused),
             of(|h| h.shown_sketches.len()),
         ) {
             item.subject = top.clone();

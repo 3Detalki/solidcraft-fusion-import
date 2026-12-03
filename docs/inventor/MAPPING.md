@@ -435,11 +435,12 @@ that is no longer there is ignored by SolidCraft. In an assembly with part histo
 move with the features (`History::hidden_sketches`, `shown_sketches`), and the design's one
 `visibility` holds them beside `hidden_origin`.
 
-Report: one info item `sketches-hidden`, subject `sketches`, "N sketches are hidden[ and M
-sketches that a feature uses are shown], as in Inventor", among the document writer's items
-(the plugin, `--as-plugin`, `--emit document`); for an assembly once, "in the parts'
-histories, ...", and not counted among `part-history-items`. No item when the file hides
-none and shows none against the default.
+Report: one info item `sketches-hidden`, subject `sketches`, only for what a user would not
+expect: "N sketches that no feature uses are hidden[ and M sketches that a feature uses are
+shown], as in Inventor", among the document writer's items (the plugin, `--as-plugin`,
+`--emit document`); for an assembly once, "in the parts' histories, ...", and not counted
+among `part-history-items` (`History::hidden_unused`). A hidden sketch that a feature uses
+is the normal state and is not said: a part with only such sketches has no item.
 
 Not done: the command script (`script::write`, the route of the check) does not set
 visibility; a design built from it shows a hidden sketch that no feature uses. The sketches

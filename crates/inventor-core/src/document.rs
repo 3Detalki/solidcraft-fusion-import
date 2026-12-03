@@ -932,7 +932,8 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
             _ => {}
         }
     }
-    if let Some(item) = visibility_item(hidden.len(), shown.len()) {
+    let unused = hidden.iter().filter(|id| !used.contains(id)).count();
+    if let Some(item) = visibility_item(unused, shown.len()) {
         losses.push(item);
     }
     let mut json = json!({ "format": FORMAT, "name": name, "units": "mm", "params": params, "features": features });
@@ -965,7 +966,7 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
 /// the points of its holes): SolidCraft hides such a sketch unless the design's
 /// `visibility.shown_sketches` names it, and shows every other one unless
 /// `visibility.hidden_sketches` does.
-fn used_sketches(features: &[Value]) -> std::collections::HashSet<u64> {
+pub fn used_sketches(features: &[Value]) -> std::collections::HashSet<u64> {
     let mut used = std::collections::HashSet::new();
     for f in features.iter().filter(|f| f["type"] != "sketch") {
         let sections = f["sections"].as_array().into_iter().flatten();
@@ -980,18 +981,19 @@ fn used_sketches(features: &[Value]) -> std::collections::HashSet<u64> {
     used
 }
 
-/// The report item of the sketches whose visibility is written as the file has it (code
-/// `sketches-hidden`, info): `hidden` hidden ones, `shown` ones a feature uses that are
-/// shown all the same. None when there is neither.
+/// The report item of the sketches whose visibility is not what a user expects (code
+/// `sketches-hidden`, info): `hidden` hidden ones that no feature uses, `shown` ones a
+/// feature uses that are shown all the same. None when there is neither: a hidden sketch
+/// that a feature uses is every part's normal state.
 pub fn visibility_item(hidden: usize, shown: usize) -> Option<Loss> {
     let count = |n: usize| format!("{n} sketch{}", if n == 1 { "" } else { "es" });
     let are = |n: usize| if n == 1 { "is" } else { "are" };
     let message = match (hidden, shown) {
         (0, 0) => return None,
-        (h, 0) => format!("{} {} hidden, as in Inventor", count(h), are(h)),
+        (h, 0) => format!("{} that no feature uses {} hidden, as in Inventor", count(h), are(h)),
         (0, s) => format!("{} that a feature uses {} shown, as in Inventor", count(s), are(s)),
         (h, s) => format!(
-            "{} {} hidden and {} that a feature uses {} shown, as in Inventor",
+            "{} that no feature uses {} hidden and {} that a feature uses {} shown, as in Inventor",
             count(h),
             are(h),
             count(s),
@@ -2248,7 +2250,8 @@ pub(crate) mod tests {
     /// A sketch the file hides is in `visibility.hidden_sketches` by its feature id, a sketch
     /// the file shows that a feature uses in `shown_sketches`; a sketch the importer makes
     /// itself and a shown one that no feature uses are in neither (SolidCraft's default
-    /// holds), and a design with neither has no `visibility`. The report item counts both.
+    /// holds), and a design with neither has no `visibility`. The report item counts the
+    /// hidden ones that no feature uses and the shown ones that one uses.
     #[test]
     fn sketches_are_hidden_and_shown_as_the_file_has_them() {
         let part = crate::model::tests::sample();
@@ -2268,11 +2271,8 @@ pub(crate) mod tests {
         let used = plain.json["features"][0]["id"].as_u64().unwrap();
         let hidden = with(Some(false), 0);
         assert_eq!(hidden.json["visibility"], json!({ "hidden_sketches": [used] }));
-        let item = hidden.losses.iter().find(|l| l.code == "sketches-hidden").unwrap();
-        assert_eq!(
-            (item.severity, item.message.as_str()),
-            ("info", "1 sketch is hidden, as in Inventor")
-        );
+        // (hidden and used by a feature: every part's normal state, no item)
+        assert!(hidden.losses.iter().all(|l| l.code != "sketches-hidden"));
         // the ids are the features', also when they start further up (a part in an assembly)
         assert_eq!(
             with(Some(false), 40).json["visibility"],
@@ -2290,14 +2290,29 @@ pub(crate) mod tests {
                 s.shown = Some(true);
             }
         }
-        assert!(write(&alone, "plate").json.get("visibility").is_none());
+        let written = write(&alone, "plate");
+        assert!(written.json.get("visibility").is_none());
+        assert!(written.losses.iter().all(|l| l.code != "sketches-hidden"));
+        // a hidden one that no feature uses is said
+        for step in &mut alone.steps {
+            if let Step::Sketch(s) = step {
+                s.shown = Some(false);
+            }
+        }
+        let written = write(&alone, "plate");
+        assert_eq!(written.json["visibility"], json!({ "hidden_sketches": [used] }));
+        let item = written.losses.iter().find(|l| l.code == "sketches-hidden").unwrap();
+        assert_eq!(
+            (item.severity, item.message.as_str()),
+            ("info", "1 sketch that no feature uses is hidden, as in Inventor")
+        );
         // the exact body's design and the sketches alone keep the lists
         let exact = super::with_exact_body(&hidden.json, "ISO-10303-21;", "plate");
         assert_eq!(exact["visibility"], hidden.json["visibility"]);
         assert_eq!(super::sketches_only(&hidden.json)["visibility"], hidden.json["visibility"]);
         assert_eq!(
             super::visibility_item(3, 2).unwrap().message,
-            "3 sketches are hidden and 2 sketches that a feature uses are shown, as in Inventor"
+            "3 sketches that no feature uses are hidden and 2 sketches that a feature uses are shown, as in Inventor"
         );
     }
 
