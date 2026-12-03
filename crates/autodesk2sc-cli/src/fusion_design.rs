@@ -149,6 +149,7 @@ pub fn as_plugin(args: &Args) -> Result<u8, String> {
             off: "",
             check: Budget::PLUGIN,
             progress: &mut |_, _| true,
+            colors: false,
         },
     )
     .map_err(|e| format!("{shown}: {e}"))?;
@@ -215,7 +216,7 @@ pub fn design(args: &Args) -> Result<u8, String> {
         }
     }
     let confirm_s = started.elapsed().as_secs_f64();
-    let import::Imported { json, mut report } = read.write();
+    let import::Imported { json, mut report, .. } = read.write();
     let input = format!("{name}.document.json");
     for feature in json["features"].as_array().into_iter().flatten() {
         if let (Some(file), Some(step)) = (feature["file"].as_str(), feature["step"].as_str()) {

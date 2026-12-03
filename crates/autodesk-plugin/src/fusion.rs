@@ -55,8 +55,8 @@ fn too_large(name: &str, size: u64, limits: &Limits) -> Option<String> {
 }
 
 /// Imports the Fusion file `file` (the file SolidCraft opened): the design goes to the
-/// host, the loss report is returned.
-pub fn import(file: &FileInfo) -> Result<String, PluginError> {
+/// host, the loss report is returned. `colors`: the option `status_colors`.
+pub fn import(file: &FileInfo, colors: bool) -> Result<String, PluginError> {
     let limits = Limits::PLUGIN;
     if let Some(why) = too_large(&file.name, file.size, &limits) {
         return Err(PluginError::Unsupported(why));
@@ -81,6 +81,7 @@ pub fn import(file: &FileInfo) -> Result<String, PluginError> {
             off: "",
             check: Budget::PLUGIN,
             progress: &mut progress,
+            colors,
         },
     )
     .map_err(|e| match e {

@@ -26,7 +26,7 @@ first the exact solids, then the history checked against them.
 - One command line (`autodesk2sc`) and one plugin (`autodesk-import.zip`) for all systems;
   they choose the system by the file's extension. The plugin's manifest has an importer entry
   for each system that imports (`System::imports`: both), with its extensions and its own
-  options (Fusion: none); a file of another system would be refused by name.
+  options (Fusion: `status_colors` only); a file of another system would be refused by name.
 - What this file says below about parts, assemblies, the stored solid, the check and the
   corpus is Inventor's, in force. Fusion follows the same rules (facts first, the reference,
   no silent loss) and gets its own sections as it is decoded; how the plugin opens a design

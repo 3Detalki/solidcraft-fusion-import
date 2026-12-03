@@ -3,7 +3,7 @@
 //! of the part's component (`appearances.components`, keyed by the component's id: SolidCraft
 //! saves a component's appearance so, WORKING-NOTES), shared by every placement of it.
 
-use serde_json::{json, Map, Value};
+use serde_json::Value;
 
 use crate::model::Loss;
 
@@ -67,27 +67,8 @@ impl Status {
 /// component: the first given wins). An appearance the document holds for such a component
 /// (the part's Inventor appearance) is replaced: the option is a view of the import's result.
 pub fn apply(document: &mut Value, looks: &[(u64, Status)]) {
-    if looks.is_empty() {
-        return;
-    }
-    if !document["appearances"].is_object() {
-        document["appearances"] = json!({});
-    }
-    if !document["appearances"]["components"].is_object() {
-        document["appearances"]["components"] = Value::Object(Map::new());
-    }
-    let components = document["appearances"]["components"]
-        .as_object_mut()
-        .expect("an object, made above");
-    for (i, (id, status)) in looks.iter().enumerate() {
-        if looks[..i].iter().any(|(before, _)| before == id) {
-            continue;
-        }
-        components.insert(
-            id.to_string(),
-            json!({ "color": status.color(), "name": status.name(), "opacity": 1.0 }),
-        );
-    }
+    let looks: Vec<(u64, [u8; 3], &str)> = looks.iter().map(|&(id, s)| (id, s.color(), s.name())).collect();
+    autodesk_core::design::color_components(document, &looks);
 }
 
 /// The report's item that gives the legend: the colours in use first (`count`: with how many
@@ -128,6 +109,7 @@ pub fn item(looks: &[(u64, Status)], subject: &str, count: bool) -> Loss {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn a_component_gets_its_status_as_its_appearance_in_place_of_the_one_it_has() {

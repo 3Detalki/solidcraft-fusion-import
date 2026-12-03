@@ -206,8 +206,20 @@ reasons; and one item, no loss, for what the timeline removed (`removed-by-timel
 left out by name.
 
 **Options.** The manifest has an importer entry for each system; Fusion's (`open-fusion`)
-asks for none, so the form of a Fusion file shows none of Inventor's. `content` does not
-apply: there is no history to choose.
+asks only for `status_colors` ("Colours by import result"), Inventor's field. `content` does
+not apply (there is no history to choose), nor `file_properties` (a design's properties are
+not decoded).
+
+**Colours by import result** (`status_colors`, off by default; `fusion_core::status_colors`):
+each component in the design that holds or lost a solid body gets an appearance, written as
+Inventor's (`autodesk_core::design::color_components`), in Inventor's colours: green
+`Fusion import: solids confirmed` (every solid body of it written, the check confirmed them),
+yellow `Fusion import: solids not checked` (every one written, `solids-unchecked`), red
+`Fusion import: solids left out` (one or more of its solid bodies left out by the reader,
+the limits or the check: `Read::short` and the bodies left out). Surfaces and wires
+(`body-no-solid`) and what the timeline removed do not count. The report's item
+`status-colors` (info, after `exact-solids`) gives the legend with how many components have
+each colour. The command line (`--as-plugin` too) writes no colours.
 
 ## Checking a design
 

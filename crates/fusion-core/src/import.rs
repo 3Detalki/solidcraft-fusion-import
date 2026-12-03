@@ -391,6 +391,9 @@ pub struct Read {
     /// Why bodies and blobs were left out for the plugin's limits: the first few reasons
     /// (their number is the losses' [`OVER_BUDGET`] and [`BLOB_OVER_BUDGET`]).
     pub over_budget: Vec<String>,
+    /// Per component (by its place in the plan), the solid bodies the reader or the limits
+    /// left out of it before the check (`status_colors`).
+    pub short: BTreeMap<usize, usize>,
 }
 
 /// The code of the bodies of components that are not placed, and what it says.
@@ -535,7 +538,10 @@ fn read_designs(
                         let found = blobs.iter().enumerate().filter(|(_, b)| own(b)).find(|(_, b)| b.name == list.name);
                         match found {
                             Some((blob, member)) => tasks.push(Task { component: c, design: d, blob, unpacked: member.unpacked, keys: Some(keys) }),
-                            None => lose(&mut out.plan.losses, "blob-missing", keys.len(), "bodies listed in a blob that is not in the file are left out"),
+                            None => {
+                                lose(&mut out.plan.losses, "blob-missing", keys.len(), "bodies listed in a blob that is not in the file are left out");
+                                *out.short.entry(c).or_insert(0) += keys.len();
+                            }
                         }
                     }
                 }
@@ -574,6 +580,7 @@ fn read_designs(
                     Some(keys) => lose(&mut out.plan.losses, OVER_BUDGET, keys.len(), OVER_BUDGET_MESSAGE),
                     None => lose(&mut out.plan.losses, BLOB_OVER_BUDGET, 1, "the bodies of a solid blob the plugin's limits do not pay for are left out"),
                 }
+                *out.short.entry(task.component).or_insert(0) += task.keys.as_ref().map_or(1, Vec::len);
                 out.over(format!("a solid blob of {:.1} MB: {why}", task.unpacked as f64 / 1e6));
                 continue;
             }
@@ -613,12 +620,14 @@ impl Read {
                 let count = keys.map_or(1, <[u64]>::len);
                 lose(&mut self.plan.losses, "blob-unread", count, &format!("the bodies of a blob that is not read are left out ({why})"));
                 *self.refused.entry(why.to_string()).or_insert(0) += count;
+                *self.short.entry(c).or_insert(0) += count;
                 return;
             }
         };
         lose(&mut self.plan.losses, "body-not-in-blob", open.missing.len(), "a body the design lists is not in its blob");
         if !open.missing.is_empty() {
             *self.refused.entry(crate::NOT_IN_BLOB.to_string()).or_insert(0) += open.missing.len();
+            *self.short.entry(c).or_insert(0) += open.missing.len();
         }
         for &(key, record) in &open.asked {
             if let Some(w) = &mut within {
@@ -640,6 +649,7 @@ impl Read {
                 if let Err(why) = paid {
                     lose(&mut self.plan.losses, OVER_BUDGET, 1, OVER_BUDGET_MESSAGE);
                     self.over(format!("a body of {name}: {why}"));
+                    *self.short.entry(c).or_insert(0) += 1;
                     continue;
                 }
             }
@@ -653,6 +663,7 @@ impl Read {
                     } else {
                         lose(losses, "body-not-read", 1, "solid bodies the reader does not carry over are left out");
                         *self.refused.entry(why).or_insert(0) += 1;
+                        *self.short.entry(c).or_insert(0) += 1;
                     }
                     continue;
                 }
@@ -701,7 +712,8 @@ impl Read {
 
     /// The design document and the report. The STEP texts move into the document.
     pub fn write(self) -> Imported {
-        let Read { root, plan, bodies, refused, over_budget } = self;
+        let Read { root, plan, bodies, refused, over_budget, mut short } = self;
+        let mut kept = vec![0usize; plan.components.len()];
         let mut losses = plan.losses;
         let mut tree = Tree::default();
         for c in &plan.components {
@@ -731,8 +743,10 @@ impl Read {
                 left.push(about);
                 place.push(None);
                 facts.push(None);
+                *short.entry(b.component).or_insert(0) += 1;
                 continue;
             }
+            kept[b.component] += 1;
             let solids = &mut tree.components[b.component].solids;
             place.push(Some(solids.len()));
             step_bytes += b.step.len();
@@ -866,9 +880,17 @@ impl Read {
         if !over_budget.is_empty() {
             report["totals"]["over_budget"] = json!(over_budget);
         }
+        let components = written
+            .component_ids
+            .iter()
+            .enumerate()
+            .filter_map(|(c, id)| id.map(|id| (id, kept[c], short.get(&c).copied().unwrap_or(0))))
+            .filter(|&(_, kept, short)| kept + short > 0)
+            .collect();
         Imported {
             json: written.json,
             report,
+            components,
         }
     }
 }
@@ -889,6 +911,9 @@ pub struct Imported {
     /// `instances` (each body placement: the path of occurrence names, the body, rotation by
     /// rows and translation in mm composed down the tree) and `loss`.
     pub report: Value,
+    /// Each component in the design that holds or lost solid bodies: its id, the bodies
+    /// written into it and those left out of it (`status_colors`).
+    pub components: Vec<(u64, usize, usize)>,
 }
 
 #[cfg(test)]
@@ -1171,6 +1196,10 @@ mod tests {
         assert_eq!((&r["totals"]["solids"], &r["totals"]["solids_placed"]), (&json!(4), &json!(7)));
         assert_eq!(r["totals"]["placed"], 3);
         assert_eq!(r["totals"]["left_out"], json!({ "body-not-confirmed": 1 }));
+        // per component its bodies written and left out (`status_colors`): the frame's
+        // component holds one, the pin's one and lost one
+        let counts: Vec<(usize, usize)> = w.components.iter().map(|&(_, kept, short)| (kept, short)).collect();
+        assert_eq!(counts, [(1, 0), (1, 1)]);
         assert_eq!(
             r["totals"]["bodies_not_confirmed"],
             json!({ "SolidCraft turns faces of the stored solid over": 1 })

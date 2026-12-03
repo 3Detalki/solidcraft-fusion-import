@@ -734,16 +734,16 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
 
 impl Guest for Plugin {
     fn import_file(_entry: String, file: FileInfo, options: String) -> Result<String, PluginError> {
-        // the system by the file's name; a name of no system is read as Inventor's. A
-        // Fusion design has no options (its entry of the manifest asks for none)
-        if autodesk_core::System::of_file_name(&file.name) == Some(fusion_core::SYSTEM) {
-            return fusion::import(&file);
-        }
         let options: Value = if options.trim().is_empty() {
             json!({})
         } else {
             serde_json::from_str(&options).map_err(|e| refuse("options", e.to_string()))?
         };
+        // the system by the file's name; a name of no system is read as Inventor's. A
+        // Fusion design has one option, `status_colors` (its entry of the manifest)
+        if autodesk_core::System::of_file_name(&file.name) == Some(fusion_core::SYSTEM) {
+            return fusion::import(&file, status_colors(&options)?);
+        }
         // the layout of the release the file names (`autodesk2sc --year` reads it as another)
         let year = None;
         let choice = match options.get("content").filter(|v| !v.is_null()) {
@@ -1116,8 +1116,8 @@ mod tests {
         );
         // one entry for each system that imports, in their order, each with its
         // extensions; Inventor's opens parts and assemblies, and an assembly's report names
-        // the option its parts follow by its title. Fusion's asks for no option, so that
-        // its form shows none of Inventor's
+        // the option its parts follow by its title. Fusion's asks only for the one that
+        // applies to exact solids, the same field as Inventor's
         let entries = manifest["runtime"]["entries"].as_array().unwrap();
         let systems: Vec<autodesk_core::System> = autodesk_core::System::ALL
             .into_iter()
@@ -1128,11 +1128,10 @@ mod tests {
             assert_eq!(entry["extensions"], json!(system.extensions()));
             assert_eq!(entry["kind"], "importer");
         }
-        assert_eq!(
-            entries[1]["input_schema"]["properties"],
-            json!({}),
-            "Fusion has no options"
-        );
+        let fusion = entries[1]["input_schema"]["properties"].as_object().unwrap();
+        assert_eq!(fusion.keys().collect::<Vec<_>>(), ["status_colors"], "Fusion's options");
+        assert_eq!(fusion["status_colors"]["type"], "boolean");
+        assert_eq!(fusion["status_colors"]["default"], false);
         let all: Vec<&str> = entries
             .iter()
             .flat_map(|e| e["extensions"].as_array().unwrap())

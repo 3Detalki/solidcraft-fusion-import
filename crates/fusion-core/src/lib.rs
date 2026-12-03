@@ -10,6 +10,7 @@
 pub mod check;
 pub mod import;
 pub mod selfcheck;
+pub mod status_colors;
 pub mod structure;
 pub mod zip;
 

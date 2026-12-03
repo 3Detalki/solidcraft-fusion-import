@@ -15,7 +15,7 @@ use autodesk_core::step;
 use serde_json::{json, Value};
 
 use crate::import::{self, Read, Within};
-use crate::Error;
+use crate::{status_colors, Error};
 
 /// SolidCraft as the check asks it (the plugin: the host's `evaluate`; the command line:
 /// `solidcraft-cli`).
@@ -408,6 +408,8 @@ pub struct Route<'a> {
     pub check: Budget,
     /// Told how far the import is (0 to 1) and what it does; `false`: cancelled.
     pub progress: &'a mut dyn FnMut(f32, &str) -> bool,
+    /// The import option `status_colors`: each component coloured by how its solids came in.
+    pub colors: bool,
 }
 
 /// What [`import`] gives.
@@ -431,6 +433,7 @@ pub fn import(data: Vec<u8>, name: &str, route: Route) -> Result<Given, Error> {
         off,
         check: time,
         progress,
+        colors,
     } = route;
     if !progress(0.05, "Reading the design") {
         return Err(Error::Cancelled);
@@ -460,7 +463,7 @@ pub fn import(data: Vec<u8>, name: &str, route: Route) -> Result<Given, Error> {
     if !progress(0.9, "Writing the design") {
         return Err(Error::Cancelled);
     }
-    let import::Imported { json, mut report } = read.write();
+    let import::Imported { mut json, mut report, components } = read.write();
     report["check"] = match &checked.outcome {
         Outcome::Checked => json!({ "outcome": "bodies confirmed" }),
         Outcome::NothingToCheck => json!({ "outcome": "nothing to check" }),
@@ -472,7 +475,16 @@ pub fn import(data: Vec<u8>, name: &str, route: Route) -> Result<Given, Error> {
     if let Some(spent) = &spent {
         report["budget"] = spent.facts(memory.map(|m| m()));
     }
-    let told = told(&report, &checked);
+    let mut told = told(&report, &checked);
+    if colors {
+        let looks = status_colors::looks(&components, checked.outcome == Outcome::Checked);
+        status_colors::apply(&mut json, &looks);
+        // the legend after the items that say what the design holds
+        if let Some(items) = told["items"].as_array_mut() {
+            let at = items.iter().position(|i| i["code"] == "exact-solids").map_or(0, |k| k + 1);
+            items.insert(at, status_colors::item(&looks));
+        }
+    }
     Ok(Given {
         json,
         report,

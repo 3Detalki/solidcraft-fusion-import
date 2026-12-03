@@ -280,6 +280,35 @@ pub struct Occurrence {
     pub transform: [[f64; 4]; 4],
 }
 
+/// `looks` (component id, colour, the appearance's name) written into `document` as the
+/// appearances of those components (`appearances.components`, keyed by the component's id:
+/// SolidCraft saves a component's appearance so), one per component: the first given wins. An
+/// appearance the document holds for such a component is replaced. The import option
+/// `status_colors` of every system (docs/inventor/MAPPING.md "Colours by import result").
+pub fn color_components(document: &mut Value, looks: &[(u64, [u8; 3], &str)]) {
+    if looks.is_empty() {
+        return;
+    }
+    if !document["appearances"].is_object() {
+        document["appearances"] = json!({});
+    }
+    if !document["appearances"]["components"].is_object() {
+        document["appearances"]["components"] = Value::Object(Map::new());
+    }
+    let components = document["appearances"]["components"]
+        .as_object_mut()
+        .expect("an object, made above");
+    for (i, (id, color, name)) in looks.iter().enumerate() {
+        if looks[..i].iter().any(|(before, _, _)| before == id) {
+            continue;
+        }
+        components.insert(
+            id.to_string(),
+            json!({ "color": color, "name": name, "opacity": 1.0 }),
+        );
+    }
+}
+
 /// A design as plain data: the first component is the design itself (its name is the
 /// design's), every other one is in the design where occurrences place it.
 #[derive(Debug, Clone, PartialEq, Default)]

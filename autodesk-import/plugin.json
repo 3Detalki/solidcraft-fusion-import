@@ -56,7 +56,14 @@
         "input_schema": {
           "type": "object",
           "x-solidcraft-icon": "icons/autodesk_import.svg",
-          "properties": {}
+          "properties": {
+            "status_colors": {
+              "type": "boolean",
+              "title": "Colour by import result",
+              "description": "Green: solids confirmed by SolidCraft. Yellow: solids not checked. Red: solids of the component left out.",
+              "default": false
+            }
+          }
         }
       }
     ],
