@@ -162,20 +162,20 @@
           "state": "done"
         },
         {
-          "text": "Fusion designs open as exact solids through the plugin and autodesk2sc",
-          "state": "done"
-        },
-        {
-          "text": "The timeline as feature history, checked against the stored solid",
-          "state": "not started"
-        },
-        {
           "text": "Where the design has each body: the body's place for bodies stored with a history",
           "state": "done"
         },
         {
           "text": "A design written by autodesk2sc as its exact solids, each body where its occurrences place it, checked as opened",
           "state": "done"
+        },
+        {
+          "text": "Fusion designs open as exact solids through the plugin and autodesk2sc",
+          "state": "in progress"
+        },
+        {
+          "text": "The timeline as feature history, checked against the stored solid",
+          "state": "not started"
         }
       ]
     },
