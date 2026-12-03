@@ -113,6 +113,9 @@ pub fn design(args: &Args) -> Result<u8, String> {
     std::fs::write(args.outdir.join(&input), &bytes).map_err(|e| format!("{input}: {e}"))?;
     report["route"] = json!("command line");
     report["document"] = json!({ "file": input, "bytes": bytes.len() });
+    if let (Some(over), Some(losses)) = (import::over_open_limit(bytes.len()), report["loss"].as_array_mut()) {
+        losses.push(over.json());
+    }
     report["read_s"] = json!(read_s);
     report["check"] = match args.no_run {
         true => json!({ "outcome": "not asked", "why": "--no-run: SolidCraft was not asked whether it reads each body as written" }),

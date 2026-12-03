@@ -30,6 +30,27 @@ pub const MOST_PLACEMENTS: usize = 100_000;
 /// The report's code of the occurrences left out for [`MOST_PLACEMENTS`].
 pub const OVER_PLACEMENTS: &str = "occurrence-over-placements";
 
+/// The largest design file SolidCraft opens by default (0.49.1: "the limit for design files is
+/// 256 MB", Preferences > General > Largest file to open, or `--max-file-size`), bytes: a
+/// design written beyond it is named ([`over_open_limit`]).
+pub const OPEN_LIMIT_BYTES: usize = 256 << 20;
+
+/// The report's code of a design written beyond [`OPEN_LIMIT_BYTES`].
+pub const OVER_OPEN_LIMIT: &str = "design-over-open-limit";
+
+/// What the item of a design of `bytes` says that SolidCraft does not open with its default
+/// limit for design files (the STEP text of its solids is written into it, once each), or
+/// none.
+pub fn over_open_limit(bytes: usize) -> Option<String> {
+    (bytes > OPEN_LIMIT_BYTES).then(|| {
+        format!(
+            "the design is {} MB, mostly the STEP text of its parts' solids; SolidCraft opens design files up to {} MB unless that limit is raised (Preferences > General > Largest file to open, or solidcraft-cli --max-file-size)",
+            bytes >> 20,
+            OPEN_LIMIT_BYTES >> 20
+        )
+    })
+}
+
 /// How far the rotation of an occurrence given to [`write`] may be from unit length and from
 /// square before the occurrence is left out; nearer ones are made exact ([`orthonormal`]).
 pub const RIGID: f64 = 1e-6;

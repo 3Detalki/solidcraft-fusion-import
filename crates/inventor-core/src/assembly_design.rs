@@ -1673,19 +1673,8 @@ pub fn no_document(name: &str) -> Target {
 /// The item of a design of `bytes` that SolidCraft does not open with its default limit for
 /// design files (the STEP text of its parts is written into it, once per part), or none.
 pub fn over_open_limit(subject: &str, bytes: usize) -> Option<Loss> {
-    let limit = crate::budget::DESIGN_OPEN_LIMIT_BYTES;
-    (bytes > limit).then(|| {
-        loss(
-            "degraded",
-            "design-over-open-limit",
-            subject,
-            format!(
-                "the design is {} MB, mostly the STEP text of its parts' solids; SolidCraft opens design files up to {} MB unless that limit is raised (Preferences > General > Largest file to open, or solidcraft-cli --max-file-size)",
-                bytes >> 20,
-                limit >> 20
-            ),
-        )
-    })
+    autodesk_core::design::over_open_limit(bytes)
+        .map(|message| loss("degraded", autodesk_core::design::OVER_OPEN_LIMIT, subject, message))
 }
 
 fn loss(severity: &'static str, code: &'static str, subject: &str, message: String) -> Loss {

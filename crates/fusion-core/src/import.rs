@@ -51,7 +51,11 @@ const REMOVED: &[&str] = &[
     "body-removed",
     "occurrence-removed-with-component",
 ];
-const DEGRADED: &[&str] = &["occurrence-several-components", "root-occurrence-moved"];
+const DEGRADED: &[&str] = &[
+    "occurrence-several-components",
+    "root-occurrence-moved",
+    design::OVER_OPEN_LIMIT,
+];
 
 fn severity(code: &str) -> &'static str {
     if INFO.contains(&code) {
@@ -60,6 +64,27 @@ fn severity(code: &str) -> &'static str {
         "degraded"
     } else {
         "dropped"
+    }
+}
+
+/// The item of a design written as `bytes` that SolidCraft does not open with its default
+/// limit for design files, or none: the design is whole, and no user opens it before raising
+/// that limit.
+pub fn over_open_limit(bytes: usize) -> Option<Loss> {
+    design::over_open_limit(bytes).map(|message| Loss {
+        code: design::OVER_OPEN_LIMIT,
+        severity: severity(design::OVER_OPEN_LIMIT),
+        count: 1,
+        message,
+    })
+}
+
+impl Loss {
+    /// The item as the report's `loss` holds it.
+    pub fn json(&self) -> Value {
+        json!({
+            "code": self.code, "severity": self.severity, "count": self.count, "message": self.message,
+        })
     }
 }
 
@@ -640,9 +665,7 @@ impl Read {
             "parts": parts.into_iter().map(|(_, about)| about).collect::<Vec<Value>>(),
             "bodies_left_out": left,
             "instances": instances,
-            "loss": losses.iter().map(|l| json!({
-                "code": l.code, "severity": l.severity, "count": l.count, "message": l.message,
-            })).collect::<Vec<Value>>(),
+            "loss": losses.iter().map(Loss::json).collect::<Vec<Value>>(),
         });
         Imported {
             json: written.json,
@@ -972,5 +995,14 @@ mod tests {
         assert_eq!(w.report["totals"]["bodies"], 0);
         assert_eq!(w.report["bodies_left_out"][0]["code"], "component-not-placed");
         assert!(w.report["instances"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_design_past_the_default_open_limit_is_named_and_nothing_of_it_is_missing() {
+        assert!(over_open_limit(256 << 20).is_none());
+        let l = over_open_limit(278_574_888).expect("named");
+        assert_eq!((l.code, l.severity, l.count), ("design-over-open-limit", "degraded", 1));
+        assert!(l.message.starts_with("the design is 265 MB,") && l.message.contains("up to 256 MB"), "{}", l.message);
+        assert_eq!(l.json()["code"], "design-over-open-limit");
     }
 }

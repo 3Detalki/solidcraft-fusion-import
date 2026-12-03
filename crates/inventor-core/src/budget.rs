@@ -450,10 +450,9 @@ pub const NESTED_CONSTRAINTS_OPEN_MS: f64 = 50_000.0;
 /// run out of time took 93 to 189 s, so no share leaves out theirs alone.
 pub const CONSTRAINTS_OPEN_MS: f64 = 240_000.0;
 
-/// The largest design file SolidCraft opens by default (0.49.1: "the limit for design files is
-/// 256 MB", Preferences > General > Largest file to open, or `--max-file-size`), bytes: a
-/// design written beyond it is named ([`crate::assembly_design::over_open_limit`]).
-pub const DESIGN_OPEN_LIMIT_BYTES: usize = 256 << 20;
+/// The largest design file SolidCraft opens by default, bytes: a design written beyond it is
+/// named ([`crate::assembly_design::over_open_limit`]).
+pub use autodesk_core::design::OPEN_LIMIT_BYTES as DESIGN_OPEN_LIMIT_BYTES;
 
 /// The time a part's check is taken to need before it is asked, ms ([`HISTORY_MS_PER_FILE_KB`]).
 pub fn history_ms(file: u64, step: usize) -> f64 {

@@ -129,6 +129,7 @@ incomplete, `info` and `degraded` do not):
 | `body-not-read`, `blob-unread`, `body-not-in-blob`, `blob-missing` | solid bodies the reader does not carry over (its reasons: the report's `totals.bodies_refused`), listed bodies a blob does not hold, a blob that is missing |
 | `body-no-solid` | info: surfaces, wires, empty bodies ("Checking a design") |
 | `body-not-confirmed` | SolidCraft does not read the body's STEP as written (`totals.bodies_not_confirmed`) |
+| `design-over-open-limit` | degraded: the design is written whole and is larger than SolidCraft opens by default (256 MiB, `design::OPEN_LIMIT_BYTES`); the item says where the user raises the limit. Named by the command line, which knows the size written |
 | the writer's | `occurrence-not-rigid` (a mirrored or scaled occurrence: SolidCraft refuses the transform), `occurrence-inside-itself`, `occurrence-over-placements`, `occurrence-no-component`, with the components and bodies only they place |
 
 **The report**: `root` (the root design's name in the file), `totals` (`designs` placed,
@@ -144,7 +145,9 @@ down the tree), `loss`, `document` (file, bytes), `check`, `rebuild`.
 Open: the plugin's limits are not reckoned. The import holds the file, every design of a
 `.f3z` unpacked, the blobs of one design and every STEP text at once; the report gives
 `step_bytes` and `document.bytes`, nothing is left out for size (a design over SolidCraft's
-256 MiB open limit is written as it is). The bodies' measures alone run one after the other.
+256 MiB open limit is written as it is and named, `design-over-open-limit`; the command line's
+own opening then ends with SolidCraft's refusal). The bodies' measures alone run one after the
+other.
 
 ## Checking a design
 
