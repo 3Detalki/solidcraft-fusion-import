@@ -32,7 +32,7 @@ Nothing has to be kept up to date for the page: it is built from files that exis
 tools/check.py rewrites the page while it runs, and tools/record_run.py after recording a run, so
 an open tab (it reloads every 30 s) stays current without anyone calling this script. The page is
 one file with inline CSS and SVG and no network; its scripts copy paths, switch the runs
-chart and reload the page. The tabs are #overview, one for each system (#inventor, #fusion), #roadmap and #runs; the page reloads itself (RELOAD_JS) and keeps the open tab."""
+charts (the last runs or all, in every runs card at once) and reload the page. Each system has a tile for each kind of its files on the overview and a chart and table of its runs. The tabs are #overview, one for each system (#inventor, #fusion), #roadmap and #runs; the page reloads itself (RELOAD_JS) and keeps the open tab."""
 import argparse, collections, datetime, html, json, os, re, subprocess, sys, time, webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -688,43 +688,46 @@ WHO['fusion'] = ('fusion/check-fusion.json', ('SOLIDS',), who_fusion, 'Fusion de
 
 
 def fusion_headline(rm, files=FUSION_FILES):
-    """Fusion's one tile: once a recorded run opened the files as designs, the share of the files
-    that open exact, the bar of those verdicts, and the solids read as a fact below; before that,
-    the share of the designs whose solids are all read and read by SolidCraft as written (the
-    latest run of docs/results-fusion.json). Where the roadmap's milestone stands. A dash before
-    the first run."""
+    """Fusion's two tiles, as Inventor's parts and assemblies: the files (the share that opens
+    exact, every body in place, from the latest recorded run that opened them) and the designs
+    (the share whose solids are all read and read by SolidCraft as written, latest run of
+    docs/results-fusion.json). Where the roadmap's milestone stands goes with the files. A dash
+    in each before the first run."""
     runs = record_run.fusion_runs()
-    facts = []
-    if runs:
-        r = runs[-1]
-        facts += [('Run', f'{r["run"]} <span class="dim">· {r["date"]}</span>'), ('Solid bodies', f'{r["bodies"]:,}')]
     ms = next((m for m in rm['milestones'] if m['title'].startswith('Fusion')), None) if isinstance(rm, dict) else None
-    if ms:
-        steps = ms['steps']
-        facts.append(('Roadmap', f'{sum(s["state"] == "done" for s in steps)} <span class="dim">of {len(steps)} steps</span>'))
+    road = [('Roadmap', f'{sum(s["state"] == "done" for s in ms["steps"])} <span class="dim">of {len(ms["steps"])} steps</span>')] if ms else []
+    def empty(title, what, facts):
+        dl = ''.join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in facts)
+        return (f'<section class="kpi empty"><h2>{e(title)}</h2><p class="big">–</p>'
+                f'<p class="what">{what}</p>{f"<dl class=facts>{dl}</dl>" if dl else ""}</section>')
+    files_title = 'Fusion files (.f3d, .f3z)'
     if not runs:
         n = sum(f.lower().endswith(('.f3d', '.f3z')) and not f.startswith('._') for _d, _s, fs in os.walk(files) for f in fs)
-        if n:
-            facts.append(('Corpus', f'{n:,} <span class="dim">files</span>'))
-        dl = ''.join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in facts)
-        return (f'<section class="kpi empty"><h2>{e(FUSION["title"])}</h2><p class="big">–</p>'
-                f'<p class="what">not measured by a recorded run yet</p><dl class="facts">{dl}</dl></section>')
+        corpus = [('Corpus', f'{n:,} <span class="dim">files</span>')] if n else []
+        return (empty(files_title, 'not opened by a recorded run yet', road + corpus)
+                + empty(FUSION['title'], 'not measured by a recorded run yet', []))
     r = runs[-1]; d = r['designs']
-    if r.get('opened'):
-        o = r['opened']; f = o['files']
-        segs = [(label, var, o.get(k, 0)) for k, label, var in OPENED_SEGMENTS if o.get(k, 0)]
-        facts[1:2] = [('Solids read', f'{r["solids"]:,} <span class="dim">of {d:,} designs</span>'),
-                      ('Bodies', f'{o["bodies"]["distinct"]:,} <span class="dim">in {o["bodies"]["places"]:,} places</span>'),
-                      ('Occurrences placed', f'{o["occurrences"]["placed"]:,} <span class="dim">of {o["occurrences"]["read"]:,}</span>')]
+    run = ('Run', f'{r["run"]} <span class="dim">· {r["date"]}</span>')
+    o = next((x for x in reversed(runs) if x.get('opened')), None)
+    if o:
+        f = o['opened']['files']
+        segs = [(label, var, o['opened'].get(k, 0)) for k, label, var in OPENED_SEGMENTS if o['opened'].get(k, 0)]
+        facts = [('Run', f'{o["run"]} <span class="dim">· {o["date"]}</span>'),
+                 ('Occurrences placed', f'{o["opened"]["occurrences"]["placed"]:,} <span class="dim">of {o["opened"]["occurrences"]["read"]:,}</span>')]
         p = next((x for x in reversed(runs) if x.get('plugin')), None)      # the latest run with the plugin stage, counted apart
         if p:
             facts.append(('Plugin exact', f'{share(p["plugin"]["exact"], p["plugin"]["files"])} <span class="dim">· {p["plugin"]["exact"]:,} of {p["plugin"]["files"]:,} files'
-                                          f'{"" if p is r else ", run %d" % p["run"]}</span>'))
-        return kpi(FUSION['title'], share(o['exact'], f), f'open exact, every body in place: {o["exact"]:,} of {f:,} files, run {r["run"]}',
-                   segs, f, 'files', facts)
+                                          f'{"" if p is o else ", run %d" % p["run"]}</span>'))
+        files_tile = kpi(files_title, share(o['opened']['exact'], f), f'open exact, every body in place: {o["opened"]["exact"]:,} of {f:,} files, run {o["run"]}',
+                         segs, f, 'files', facts + road)
+    else:
+        files_tile = empty(files_title, 'not opened by a recorded run yet: the designs\' solids are read, they do not open yet', road)
+    facts = [run, ('Solid bodies', f'{r["bodies"]:,}')]
+    if r.get('opened'):
+        facts.append(('Bodies in the designs', f'{r["opened"]["bodies"]["distinct"]:,} <span class="dim">in {r["opened"]["bodies"]["places"]:,} places</span>'))
     segs = [(label, var, r.get(k, 0)) for k, label, var in FUSION_SEGMENTS if r.get(k, 0)]
-    return kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs, run {r["run"]}; they do not open yet',
-               segs, d, 'designs', facts)
+    return files_tile + kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs, run {r["run"]}',
+                            segs, d, 'designs', facts)
 
 
 OPENED_SEGMENTS = [('exact', 'Exact', '--exact'), ('incomplete', 'Incomplete', '--differs'), ('differs', 'Differs', '--failed'),
@@ -860,8 +863,9 @@ def chart(runs, lines=None, what='Correct and exact share', H=260, size=lambda r
     TOP, BOTTOM = 12, 20
     plot = H - TOP - BOTTOM
     lines = lines or [('correct', 'correct', [pct(count(r, CORRECT), r['parts']) for r in runs]), ('exact', 'exact', [pct(r.get('exact', 0), r['parts']) for r in runs])]
-    values = [v for _, _, vs in lines for v in vs]
+    values = [v for _, _, vs in lines for v in vs if v is not None]
     span = max(values) - min(values)
+    if span < 2: values = values + [max(values) + 1, min(values) - 1]      # one run or a flat line: a scale all the same
     step = next(st for st in (1, 2, 5, 10, 20) if span / st <= 8)
     lo, hi = (min(values) // step) * step, (max(values) // step + 1) * step
     y = lambda p: TOP + plot * (hi - p) / (hi - lo)
@@ -881,12 +885,13 @@ def chart(runs, lines=None, what='Correct and exact share', H=260, size=lambda r
     for i, r in enumerate(runs):
         if (len(runs) - 1 - i) % every == 0:
             out.append(f'<text x="{xs[i]:.2f}%" y="{H - 4}" text-anchor="middle">{r["run"]}</text>')
-    for cls, name, vs in lines:
-        pts = list(zip(xs, [y(v) for v in vs]))           # a polyline takes no %, so the line is drawn from segments
-        out += [f'<line x1="{a:.2f}%" y1="{b:.1f}" x2="{c:.2f}%" y2="{d:.1f}" class="{cls}"/>' for (a, b), (c, d) in zip(pts, pts[1:])]
-        out += [f'<circle cx="{x:.2f}%" cy="{yy:.1f}" r="3" class="{cls}"><title>run {r["run"]}: {name} {v:.1f} %</title></circle>'
-                for (x, yy), r, v in zip(pts, runs, vs)]
-        out.append(f'<text x="{xs[-1] + 1.5:.2f}%" y="{pts[-1][1] + 4:.1f}" class="{cls} end">{vs[-1]:.1f} %</text>')
+    for cls, name, vs in lines:                       # a run that did not measure a line leaves a gap in it
+        pts = [(x, y(v), r, v) for x, r, v in zip(xs, runs, vs) if v is not None]
+        if not pts: continue
+        out += [f'<line x1="{a[0]:.2f}%" y1="{a[1]:.1f}" x2="{b[0]:.2f}%" y2="{b[1]:.1f}" class="{cls}"/>'      # a polyline takes no %: segments
+                for a, b in zip(pts, pts[1:]) if runs.index(b[2]) == runs.index(a[2]) + 1]
+        out += [f'<circle cx="{x:.2f}%" cy="{yy:.1f}" r="3" class="{cls}"><title>run {r["run"]}: {name} {v:.1f} %</title></circle>' for x, yy, r, v in pts]
+        out.append(f'<text x="{pts[-1][0] + 1.5:.2f}%" y="{pts[-1][1] + 4:.1f}" class="{cls} end">{pts[-1][3]:.1f} %</text>')
     out.append('</svg>')
     return '\n'.join(out)
 
@@ -906,15 +911,29 @@ def took(seconds):
     return clock(seconds) if seconds else '<span class="dim">–</span>'
 
 
+def switch(n):
+    """The buttons of a runs card: the last CHART_RUNS runs or all n (RUNS_JS); none for fewer."""
+    return (f'<span class="switch"><button data-show="last">Last {CHART_RUNS}</button><button data-show="all">All {n}</button></span>'
+            if n > CHART_RUNS else '')
+
+
+def old(i):
+    """A table row's class: rows past the last CHART_RUNS runs show only with All."""
+    return '' if i < CHART_RUNS else ' class=old'
+
+
+def charts(runs, *args):
+    """The chart of the last CHART_RUNS runs and the one of all, the switch shows one."""
+    return f'<div class="only-last">{chart(runs[-CHART_RUNS:], *args)}</div><div class="only-all">{chart(runs, *args)}</div>'
+
+
 def runs_card(runs):
     """The chart and the table, of the last CHART_RUNS runs or of all; the buttons switch (RUNS_JS)."""
-    rows = ''.join(f'<tr{"" if i < CHART_RUNS else " class=old"}><td>{r["run"]}</td><td>{when(r)}</td><td>{r["parts"]:,}</td><td>{took(r.get("seconds"))}</td>'
+    rows = ''.join(f'<tr{old(i)}><td>{r["run"]}</td><td>{when(r)}</td><td>{r["parts"]:,}</td><td>{took(r.get("seconds"))}</td>'
                    f'<td class="up">{share(count(r, CORRECT), r["parts"])}</td><td>{share(r.get("exact", 0), r["parts"])}</td>'
                    f'<td class="what">{e(r["change"])}</td></tr>' for i, r in enumerate(reversed(runs)))
-    switch = (f'<span class="switch"><button data-show="last">Last {CHART_RUNS}</button><button data-show="all">All {len(runs)}</button></span>'
-              if len(runs) > CHART_RUNS else '')
-    return (f'<section id="runs-card" class="last"><header><h2>{e(KIND["parts"]["title"])} by run</h2>{key(("correct", "correct"), ("exact", "exact"), ("mark", "files added"))}{switch}</header>'
-            f'<div class="only-last">{chart(runs[-CHART_RUNS:])}</div><div class="only-all">{chart(runs)}</div>'
+    return (f'<section class="runs last"><header><h2>{e(KIND["parts"]["title"])} by run</h2>{key(("correct", "correct"), ("exact", "exact"), ("mark", "files added"))}{switch(len(runs))}</header>'
+            f'{charts(runs)}'
             f'<table><tr><th>Run</th><th>Date</th><th>Parts</th><th>Duration</th><th>Correct</th><th>Exact</th><th class="what">What changed</th></tr>'
             f'{rows}</table></section>{assemblies_card(runs)}')
 
@@ -923,25 +942,26 @@ def assemblies_card(runs):
     """The assemblies by run, apart from the parts: exact % (green) and incomplete % (grey) of the
     runs that measured them, and their table."""
     done = [r for r in runs if 'assemblies' in r]
-    head = f'<header><h2>{e(KIND["assemblies"]["title"])} by run</h2>{key(("correct", "exact"), ("exact", "incomplete"), ("mark", "files added"))}</header>'
+    head = f'<header><h2>{e(KIND["assemblies"]["title"])} by run</h2>{key(("correct", "exact"), ("exact", "incomplete"), ("mark", "files added"))}{switch(len(done))}</header>'
     if not done:
         return f'<section>{head}<p class="dim">No run has measured the assemblies yet: runs 1 to 41 measured parts only.</p></section>'
     b = lambda r: r['assemblies']
     lines = [('correct', 'exact', [pct(b(r)['exact'], b(r)['assemblies']) for r in done]),
              ('exact', 'incomplete', [pct(b(r)['incomplete'], b(r)['assemblies']) for r in done])]
-    rows = ''.join(f'<tr><td>{r["run"]}</td><td>{when(r)}</td><td>{b(r)["assemblies"]:,}</td><td>{took(b(r).get("seconds"))}</td>'
+    rows = ''.join(f'<tr{old(i)}><td>{r["run"]}</td><td>{when(r)}</td><td>{b(r)["assemblies"]:,}</td><td>{took(b(r).get("seconds"))}</td>'
                    f'<td class="up">{share(b(r)["exact"], b(r)["assemblies"])}</td><td>{share(b(r)["incomplete"], b(r)["assemblies"])}</td>'
                    f'<td>{b(r)["occurrences"]["placed"]:,} of {b(r)["occurrences"]["read"]:,}</td>'
-                   f'<td>{share(b(r)["plugin"]["exact"], b(r)["assemblies"]) if "plugin" in b(r) else "–"}</td></tr>' for r in reversed(done))
-    return (f'<section>{head}{chart(done[-CHART_RUNS:], lines, "Assemblies exact and incomplete", 180, lambda r: r["assemblies"]["assemblies"])}'
+                   f'<td>{share(b(r)["plugin"]["exact"], b(r)["assemblies"]) if "plugin" in b(r) else "–"}</td></tr>' for i, r in enumerate(reversed(done)))
+    return (f'<section class="runs last">{head}{charts(done, lines, "Assemblies exact and incomplete", 180, lambda r: r["assemblies"]["assemblies"])}'
             f'<table><tr><th>Run</th><th>Date</th><th>Assemblies</th><th>Duration</th><th>Exact</th><th>Incomplete</th><th>Occurrences placed</th><th>Plugin exact</th></tr>'
             f'{rows}</table><p class="dim">Runs without a row measured parts only. Duration: the check of this kind of file in the full run, without the pass over its timeouts; short when the answers of SolidCraft come from the cache.</p></section>')
 
 
-# The last runs or all of them; the choice is kept across the page's reloads (local storage only).
-RUNS_JS = """(()=>{const c=document.getElementById('runs-card');if(!c)return;
-const set=v=>{c.className=v;c.querySelectorAll('.switch button').forEach(b=>b.classList.toggle('on',b.dataset.show===v));try{localStorage.setItem('progress:runs',v)}catch(_){}};
-c.querySelectorAll('.switch button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.show)));
+# The last runs or all of them, in every runs card at once; the choice is kept across the page's
+# reloads (local storage only).
+RUNS_JS = """(()=>{const cs=document.querySelectorAll('section.runs');
+const set=v=>{cs.forEach(c=>{c.classList.toggle('last',v==='last');c.classList.toggle('all',v==='all')});document.querySelectorAll('.switch button').forEach(b=>b.classList.toggle('on',b.dataset.show===v));try{localStorage.setItem('progress:runs',v)}catch(_){}};
+document.querySelectorAll('.switch button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.show)));
 let v='last';try{v=localStorage.getItem('progress:runs')||'last'}catch(_){}set(v)})();"""
 
 
@@ -1157,7 +1177,7 @@ main:not(:has(.tab:target)) nav a[href="#overview"]{background:var(--raise);colo
 .pill{border-radius:99px;padding:1px 10px;font-weight:600;font-size:.78rem}
 .pill.up{background:rgba(61,220,132,.12)}.pill.down{background:rgba(240,96,90,.12)}.pill.zero{color:var(--faint);background:var(--raise)}
 .moves{list-style:none;margin:8px 0 0;padding:0;font-size:.8rem}
-.moves li{display:grid;grid-template-columns:minmax(0,11em) 1.5em minmax(0,11em) auto;align-items:center;padding:2px 0;color:var(--dim)}
+.moves li{display:grid;grid-template-columns:minmax(0,14em) 1.5em minmax(0,14em) auto;align-items:center;padding:2px 0;color:var(--dim)}
 .moves li span{display:flex;align-items:center}.moves .arrow{color:var(--faint);justify-content:center}
 .moves b{text-align:right;color:var(--ink)}.moves li.up b{color:var(--up)}.moves li.down b{color:var(--down)}
 .whole{margin-top:10px;font-size:.8rem}
@@ -1193,10 +1213,11 @@ section.issues{border-color:var(--note);box-shadow:inset 3px 0 0 var(--note)}sec
 .note{color:var(--note);font-size:.8rem;margin-left:32px!important}
 /* runs */
 .key{display:flex;gap:12px;font-size:.78rem;color:var(--dim)}.key i{display:inline-block;width:12px;height:2px;margin:0 6px 3px 0;vertical-align:middle}
-.key .correct i{background:var(--up)}.key .exact i{background:var(--dim)}.key .mark i{width:0;height:11px;margin-bottom:1px;border-left:1px dashed var(--faint)}
+.key .correct i{background:var(--up)}.key .exact i{background:var(--dim)}.key .plugin i{background:var(--plugin)}.key .mark i{width:0;height:11px;margin-bottom:1px;border-left:1px dashed var(--faint)}
 .chart{display:block;overflow:visible}.chart text{fill:var(--faint);font-size:10px}.chart .grid{stroke:var(--line)}.chart line.mark{stroke:var(--faint);stroke-dasharray:3 3}
 .chart .correct{stroke:var(--up);stroke-width:2;fill:var(--up)}.chart .exact{stroke:var(--dim);stroke-width:1.5;fill:var(--dim)}
-.chart text.end{stroke:none;font-size:11px;font-weight:600}.chart text.correct{fill:var(--up)}.chart text.exact{fill:var(--dim)}
+:root{--plugin:#5aa9f7}.chart .plugin{stroke:var(--plugin);stroke-width:1.5;fill:var(--plugin)}
+.chart text.end{stroke:none;font-size:11px;font-weight:600}.chart text.correct{fill:var(--up)}.chart text.exact{fill:var(--dim)}.chart text.plugin{fill:var(--plugin)}
 .last .only-all,.all .only-last,.last tr.old{display:none}
 .switch{display:inline-flex;background:var(--raise);border-radius:7px;padding:2px}
 .switch button{font:inherit;font-size:.75rem;border:0;background:none;color:var(--dim);padding:1px 10px;border-radius:5px;cursor:pointer}
@@ -1204,7 +1225,7 @@ section.issues{border-color:var(--note);box-shadow:inset 3px 0 0 var(--note)}sec
 table{border-collapse:collapse;width:100%;font-size:.8rem;margin-top:12px}
 th,td{padding:5px 8px;border-top:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}
 th{color:var(--faint);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;border:0}
-tr:hover td{background:var(--raise)}.what{text-align:left;white-space:normal;color:var(--dim)}
+tr:hover td{background:var(--raise)}.what{text-align:left;white-space:normal;color:var(--dim)}td.what{min-width:16em}
 table.who tr.group td{padding-top:14px;border-top:1px solid var(--faint);color:var(--ink)}table.who td.verdict{white-space:nowrap;padding-left:16px}table.who tr.group:hover td{background:none}
 /* parts to look at */
 section>h3{display:flex;align-items:center;margin-top:16px}.count{color:var(--faint);font-weight:500;margin-left:8px}
@@ -1228,17 +1249,24 @@ footer{color:var(--faint);font-size:.74rem;margin-top:24px;line-height:1.6}
 
 
 def fusion_runs_card():
-    """Fusion's runs, newest first: its own numbering, counted in designs."""
+    """Fusion's runs, its own numbering: the chart of the files opened exact (green), the designs
+    with all their solids (grey) and the files exact through the plugin (blue; a run without that
+    stage leaves a gap), and the table, newest first."""
     runs = record_run.fusion_runs()
-    head = f'<header><h2>{e(FUSION["title"])} by run</h2></header>'
+    lines = [('correct', 'opened exact', [pct(r['opened']['exact'], r['opened']['files']) if r.get('opened') else None for r in runs]),
+             ('exact', 'solids', [pct(r['solids'], r['designs']) for r in runs]),
+             ('plugin', 'plugin exact', [pct(r['plugin']['exact'], r['plugin']['files']) if r.get('plugin') else None for r in runs])]
+    head = (f'<header><h2>{e(FUSION["title"])} by run</h2>{key(("correct", "opened exact"), ("exact", "solids"), ("plugin", "plugin exact"), ("mark", "files added"))}'
+            f'{switch(len(runs))}</header>')
     if not runs:
         return f'<section>{head}<p class="dim">No Fusion run recorded yet.</p></section>'
-    rows = ''.join(f'<tr><td>{r["run"]}</td><td>{when(r)}</td><td>{r["designs"]:,}</td><td>{took(r.get("seconds"))}</td><td class="up">{share(r["solids"], r["designs"])}</td>'
-                   f'<td>{share(r.get("incomplete", 0), r["designs"])}</td><td>{share(r.get("no_reference", 0), r["designs"])}</td>'
-                   f'<td>{share(r["opened"]["exact"], r["opened"]["files"]) if r.get("opened") else "–"}</td>'
+    rows = ''.join(f'<tr{old(i)}><td>{r["run"]}</td><td>{when(r)}</td><td>{r.get("files", 0):,}</td><td>{r["designs"]:,}</td><td>{took(r.get("seconds"))}</td>'
+                   f'<td class="up">{share(r["opened"]["exact"], r["opened"]["files"]) if r.get("opened") else "–"}</td>'
+                   f'<td>{share(r["solids"], r["designs"])}</td>'
                    f'<td>{share(r["plugin"]["exact"], r["plugin"]["files"]) if r.get("plugin") else "–"}</td>'
-                   f'<td class="what">{e(r["change"])}</td></tr>' for r in reversed(runs))
-    return (f'<section>{head}<table><tr><th>Run</th><th>Date</th><th>Designs</th><th>Duration</th><th>Solids</th><th>Incomplete</th><th>No reference</th><th>Opened exact</th><th>Plugin exact</th>'
+                   f'<td class="what">{e(r["change"])}</td></tr>' for i, r in enumerate(reversed(runs)))
+    return (f'<section class="runs last">{head}{charts(runs, lines, "Fusion files opened exact, designs with all their solids, files exact through the plugin", 220, lambda r: r.get("files") or r["designs"])}'
+            f'<table><tr><th>Run</th><th>Date</th><th>Files</th><th>Designs</th><th>Duration</th><th>Opened exact</th><th>Solids</th><th>Plugin exact</th>'
             f'<th class="what">What changed</th></tr>{rows}</table></section>')
 
 

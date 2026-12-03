@@ -184,8 +184,9 @@ class Kinds(unittest.TestCase):
         json.dump([{'run': 1, 'date': '2026-11-20', 'commit': 'abc', 'change': 'first', 'designs': 4, 'files': 3, 'solids': 3, 'no_solid': 1, 'bodies': 7}],
                   open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()
-        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">75.0 %</p><p class="what">all solids read: 3 of 4 designs, run 1; they do not open yet</p>', text)
+        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">75.0 %</p><p class="what">all solids read: 3 of 4 designs, run 1</p>', text)
         self.assertIn('<h2>Fusion designs (.f3d, .f3z) by run</h2>', text)
+        self.assertIn('<h2>Fusion files (.f3d, .f3z)</h2><p class="big">–</p><p class="what">not opened by a recorded run yet', text)
         # the second stage: the files written as designs and opened, live and recorded
         with open(os.path.join(folder, 'check-fusion.log'), 'a') as f:
             f.write('# opened as designs: 2 files\nopened: DESIGN EXACT a.f3d\nopened: DESIGN INCOMPLETE b.f3z  (2 left out: body-not-read)\n')
@@ -198,9 +199,10 @@ class Kinds(unittest.TestCase):
                'opened': {'files': 3, 'exact': 2, 'incomplete': 1, 'bodies': {'distinct': 6, 'places': 7}, 'occurrences': {'read': 5, 'placed': 5}}}
         json.dump([run], open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()
-        # one tile: the files opened exact, the solids read below them
-        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">66.7 %</p><p class="what">open exact, every body in place: 2 of 3 files, run 2</p>', text)
-        self.assertIn('<dt>Solids read</dt><dd>3 <span class="dim">of 4 designs</span></dd>', text)
+        # two tiles, as Inventor's: the files opened exact, the designs with all their solids
+        self.assertIn('<h2>Fusion files (.f3d, .f3z)</h2><p class="big">66.7 %</p><p class="what">open exact, every body in place: 2 of 3 files, run 2</p>', text)
+        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">75.0 %</p><p class="what">all solids read: 3 of 4 designs, run 2</p>', text)
+        self.assertIn('<dt>Bodies in the designs</dt><dd>6 <span class="dim">in 7 places</span></dd>', text)
         self.assertNotIn('Fusion files opened as designs</h2>', text)
         self.assertNotIn('Plugin exact</dt>', text)             # no run measured the plugin: nothing said of it
         self.assertNotIn('Not in the plugin yet', text)
@@ -217,9 +219,12 @@ class Kinds(unittest.TestCase):
         json.dump([run, dict(run, run=3, plugin={'files': 3, 'exact': 1, 'incomplete': 1, 'refused': 1})], open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()
         self.assertIn('<dt>Plugin exact</dt><dd>33.3 % <span class="dim">· 1 of 3 files</span></dd>', text)
-        self.assertIn('<th>Opened exact</th><th>Plugin exact</th>', text)
-        self.assertIn('<td>66.7 %</td><td>33.3 %</td>', text)      # run 3: opened exact, plugin exact
-        self.assertIn('<td>66.7 %</td><td>–</td>', text)           # run 2 had no plugin stage
+        self.assertIn('<th>Opened exact</th><th>Solids</th><th>Plugin exact</th>', text)
+        self.assertIn('<td class="up">66.7 %</td><td>75.0 %</td><td>33.3 %</td>', text)      # run 3: opened exact, solids, plugin exact
+        self.assertIn('<td class="up">66.7 %</td><td>75.0 %</td><td>–</td>', text)           # run 2 had no plugin stage
+        self.assertIn('<circle cx="90.00%" cy="', text)             # the runs have a chart, as Inventor's
+        self.assertIn('class="plugin"><title>run 3: plugin exact 33.3 %</title>', text)
+        self.assertNotIn('run 2: plugin exact', text)               # a run without the stage leaves a gap
         with mock.patch.object(progress.record_run, 'fusion_release', return_value=False):
             self.assertIn('no history yet; in the plugin from the next release', self.page())
         with mock.patch.object(progress.record_run, 'fusion_release', return_value='v0.3.0'):
