@@ -3287,6 +3287,55 @@ pub fn read_bodies(parsed: &Parsed, node: &[u8], bodies: &[usize]) -> Result<Sol
     model(parsed.stream(node), bodies, all.len() - bodies.len())
 }
 
+/// The records of a stream kept to read its bodies one at a time ([`Parsed::into_bodies`]):
+/// [`read_bodies`] copies the list of the records for each call, which for a blob of a
+/// Fusion design, hundreds of bodies in one stream, is most of the work.
+pub struct Bodies {
+    version: u32,
+    records: Vec<Record>,
+    definitions: Vec<usize>,
+    /// [`body_records`], in stream order.
+    bodies: Vec<usize>,
+}
+
+impl Parsed {
+    /// The records of the current model, to read its bodies one at a time.
+    pub fn into_bodies(self) -> Bodies {
+        Bodies {
+            version: self.version,
+            bodies: body_records(&self),
+            records: self.records,
+            definitions: self.definitions,
+        }
+    }
+}
+
+impl Bodies {
+    /// As [`read_bodies`] for the one body at the record number `body`; `node` is the
+    /// stream the records were made of.
+    pub fn read(&mut self, node: &[u8], body: usize) -> Result<Solid, Blocked> {
+        if self.bodies.binary_search(&body).is_err() {
+            return Err(Blocked::one("malformed body"));
+        }
+        let mut stream = Stream {
+            data: node,
+            version: self.version,
+            records: std::mem::take(&mut self.records),
+            definitions: std::mem::take(&mut self.definitions),
+        };
+        let read = body_at(&mut stream, body);
+        self.records = stream.records;
+        self.definitions = stream.definitions;
+        match read {
+            Ok(mut solid) => {
+                solid.other_bodies = self.bodies.len() - 1;
+                Ok(solid)
+            }
+            Err(reasons) => Err(Blocked { reasons }),
+        }
+    }
+}
+
 /// The `body` records of the current model with their identifiers, in stream order
 /// ([`body_records`]); `None` where the record has none to read. `node` is the stream
 /// `parsed` was made of.

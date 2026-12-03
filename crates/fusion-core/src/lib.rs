@@ -357,7 +357,7 @@ pub struct BodyRead {
 /// A blob opened to read its bodies one after the other ([`open_blob`]): no more than one
 /// body's model is held at a time.
 pub struct OpenBlob<'a> {
-    parsed: brep::Parsed,
+    bodies: std::cell::RefCell<brep::Bodies>,
     stream: std::borrow::Cow<'a, [u8]>,
     /// The bodies asked for that the blob holds: the key the design lists each by (`None`
     /// when every body was asked for) and its record number.
@@ -370,7 +370,7 @@ impl OpenBlob<'_> {
     /// The body of the record `record` as a model of its own (lengths in mm), or why it
     /// is no solid that is carried over.
     pub fn body(&self, record: usize) -> Result<Solid, Blocked> {
-        brep::read_bodies(&self.parsed, &self.stream, &[record])
+        self.bodies.borrow_mut().read(&self.stream, record)
     }
 }
 
@@ -391,7 +391,7 @@ pub fn open_blob<'a>(blob: &'a Blob, keys: Option<&[u64]>) -> Result<OpenBlob<'a
         }
     };
     Ok(OpenBlob {
-        parsed,
+        bodies: std::cell::RefCell::new(parsed.into_bodies()),
         stream,
         asked,
         missing,
