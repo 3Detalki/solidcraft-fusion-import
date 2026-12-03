@@ -1145,6 +1145,7 @@ section>header{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}sec
 .status.live{color:var(--ink)}.status.live i{background:var(--accent);box-shadow:0 0 0 0 var(--accent);animation:pulse 2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(61,220,132,.6)}70%{box-shadow:0 0 0 7px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
 nav{display:flex;gap:4px;margin:20px 0 4px;padding:3px;background:var(--card);border:1px solid var(--line);border-radius:9px;width:fit-content}
+nav{position:sticky;top:10px;z-index:10;box-shadow:0 6px 18px rgba(0,0,0,.45)}      /* the menu stays in reach while the page scrolls */
 nav a{padding:4px 14px;color:var(--dim);border-radius:6px;font-size:.85rem}nav a:hover{color:var(--ink);text-decoration:none}
 nav a.ext{color:var(--faint)}
 .tab{display:none;scroll-margin-top:100vh}.tab:target,main:not(:has(.tab:target)) #overview{display:block}
