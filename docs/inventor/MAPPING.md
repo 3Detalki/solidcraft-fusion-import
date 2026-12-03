@@ -4464,7 +4464,12 @@ document, its id after the rigid group's (the joints follow it):
   sub-assembly placed in two components (its shared one and a copy) gets the second set
   renamed so.
 - **Hidden** when the file hides it (flag `0x4000` not set): its name in the document's
-  `visibility.hidden_origin`.
+  `visibility.hidden_origin`. The same rule for planes, axes and points, in the opened
+  assembly and in every sub-assembly; the item `assembly-work-geometry` counts the hidden
+  ones. Inventor's switch for a whole document (View > Object Visibility) is not read: it was
+  not found in the files (FORMAT.md), so a plane Inventor hides by it alone comes out shown.
+  A part's own work planes, axes and points are not written at all ("Features": an open
+  decision), so nothing of them shows in an assembly either.
 - Not written: the three planes, three axes and point of a UCS (a coordinate system of its
   own; SolidCraft has none), sketches, welding symbols, finishes, and a work plane, axis or
   point whose numbers do not read (not finite, a plane without two directions, an axis

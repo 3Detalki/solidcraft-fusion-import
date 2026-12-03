@@ -3440,7 +3440,47 @@ more u32; then, in the assembly's own coordinates (cm):
 - **Flag `0x4000`** of header A (presumed: shown): 846 of the 857 work planes, all 298 axes and
   72 points after the origin have it, the origin's nodes do not (3250 of 3311; 61 have it).
   Inventor shows new work geometry and hides the origin unless asked, so the bit is presumed to
-  say "visible"; not checked against a file whose state is known.
+  say "visible"; not checked against a file whose state is known. The one reader (`work_of`)
+  takes it for planes, axes and points alike, in the opened assembly and in every
+  sub-assembly. Hidden user items are rare: 8 of 377 assemblies under 1.5 MB with work
+  geometry have one.
+- **A later u32 of the same node** (after the node's number and, from 2018 on, two more u32;
+  `4-VacuumDust7-Disk38.iam` 2022, `472-4627.iam`, `Balustrade_Assembly.iam`): byte 1 is the
+  kind (`0x80` plane, `0x40` axis, `0x20` point), the upper half `0x0042` or `0x0002` on the
+  origin's items, `0x0080` on every user item with flag `0x4000`, `0x0010` on the two user
+  planes without it (`Work Plane1`, `2` of the first file), and the whole u32 is 0 on a
+  constraint side's copy. It follows the flag where it was looked at; what else it says is
+  open.
+- **The document-wide setting (View > Object Visibility: all work features, or one kind) was
+  not found.** The only state known without Inventor is the file's thumbnail (property 17, a
+  PNG in these files). Of the first 150 assemblies of that survey whose user planes have flag
+  `0x4000`, 121 thumbnails were clear enough to judge by eye: 35 draw work planes, 86 draw
+  none (`Balustrade_Assembly.iam`: six flagged planes, none drawn; `Blower.iam` of the 2019
+  sample set draws them, of the 2017 set not; `4-VacuumDust7-Disk38.iam` draws a plane, one of
+  its three is flagged). The flagged nodes of both groups are alike (flags `0x24200`, the u32
+  above `0x00808000`). So something outside the node decides what is drawn, or the thumbnail
+  is not drawn from the window's state (older than the plane, or made without work features):
+  the pictures cannot tell these apart. Looked for and ruled out as the setting: every node
+  type that a file has once or twice, in `AmAppSegment`, `AmBrowserSegment`, `AmDcSegment`,
+  `DesignViewSegment`, `AmGraphicsSegment`, `AmRxSegment`, `FBAttributeSegment` and
+  `NBNotebookSegment`, each byte at its offset from the node's start and from its end: no
+  byte value splits the two groups better than 78 % (71 % of them draw none). Not looked at:
+  fields whose offset moves within a node type, node types a file has more than twice, the
+  streams outside the segments. Seen on the way:
+  - `AmGraphicsSegment` has one `14533d82` node per origin and user plane, hidden ones too
+    (the plane node's number, two corner points, a packed transform, a tail `01 01 00` for an
+    origin plane and `01 00 00` for a user plane, shown or hidden); the rectangles are
+    `a79eacd2` nodes (four f32 corners). The tail does not follow the flag.
+  - `DesignViewSegment` (not decoded): root `328fc2ea` (name `Master` or `Default`), views
+    `9dc2a241` (name, references to its entries), camera `08823621`, entries `d9980532` (a
+    text `PmDCSegment::<id>:<id>:<node>` for something inside a part, or the header index of
+    an occurrence `90874d61`), value nodes `71c22321` and `47c98a81` (one byte, 0 or 1),
+    `9b043321` (an appearance name), `d4dde1f5` (a view's name). They are overrides of
+    occurrences by view; none refers to the assembly's own work planes.
+  - `AmAppSegment` `d0a64abc` and `d0a64abd` are runs of 0 and 1 bytes, the same in 454 of
+    about 530 files, among the dimension and hole-note style records (`d0a64abb`,
+    `2433abad`, `efb5be1a`): style settings.
+  A file saved twice by Inventor with the setting on and off would settle it.
 - What the node does not hold: how the plane, axis or point was defined (on a face, an edge, an
   offset from another plane). That definition was not looked for; the node holds the result.
 
