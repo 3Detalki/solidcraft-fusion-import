@@ -563,6 +563,12 @@ FUSION = {'key': 'fusion', 'title': 'Fusion designs (.f3d, .f3z)', 'noun': 'desi
 FUSION_OPENED = {'key': 'fusion-opened', 'title': 'Fusion files opened as designs', 'noun': 'files opened as designs', 'ext': '.f3d, .f3z',
                  'report': 'fusion/check-fusion', 'page': 'fusion/check-fusion.md', 'log': 'fusion/check-fusion.log',
                  'verdicts': [v for _k, v in record_run.FUSION_OPENED], 'exact': 'DESIGN EXACT', 'failed': ('TIMEOUT', 'ERROR')}
+# The check's third stage (--plugin): each file imported through the installed plugin, counted in files.
+FUSION_PLUGIN = {'key': 'fusion-plugin', 'title': 'Fusion files through the plugin', 'noun': 'files through the plugin', 'ext': '.f3d, .f3z',
+                 'report': 'fusion/check-fusion', 'page': 'fusion/check-fusion.md', 'log': 'fusion/check-fusion.log',
+                 'verdicts': [v for _k, v in record_run.FUSION_PLUGIN], 'exact': 'PLUGIN EXACT', 'failed': ('TIMEOUT', 'ERROR')}
+COLOUR.update({'PLUGIN EXACT': '--exact', 'PLUGIN INCOMPLETE': '--differs', 'PLUGIN UNCHECKED': '--tol', 'PLUGIN DIFFERS': '--failed', 'REFUSED': '--noref'})
+RANKS['fusion-plugin'] = {'PLUGIN EXACT': 0, 'NO SOLID': 1, 'PLUGIN INCOMPLETE': 2, 'PLUGIN UNCHECKED': 3, 'NO REFERENCE': 4, 'REFUSED': 4, 'PLUGIN DIFFERS': 5, 'TIMEOUT': 6, 'ERROR': 6}
 COLOUR.update({'SOLIDS': '--exact', 'INCOMPLETE': '--differs', 'DESIGN EXACT': '--exact', 'DESIGN INCOMPLETE': '--differs', 'DESIGN DIFFERS': '--failed'})
 RANKS['fusion-opened'] = {'DESIGN EXACT': 0, 'NO SOLID': 1, 'DESIGN INCOMPLETE': 2, 'NO REFERENCE': 3, 'DESIGN DIFFERS': 4, 'TIMEOUT': 5, 'ERROR': 5}
 RANKS['fusion'] = {'SOLIDS': 0, 'NO SOLID': 1, 'INCOMPLETE': 2, 'NO REFERENCE': 3, 'TIMEOUT': 4, 'ERROR': 4}
@@ -577,7 +583,7 @@ def fusion_state(out=OUT, now=None, files=FUSION_FILES):
     try: lines = open(log, encoding='utf-8', errors='replace').read().splitlines()
     except OSError: return None
     now = now or datetime.datetime.now()
-    total = start = known = stage = None; new = {}; opened = {}; finished = False
+    total = start = known = stage = None; new = {}; opened = {}; through = None; finished = False
     verdicts = sorted(FUSION['verdicts'], key=len, reverse=True)      # NO SOLID is not a SOLIDS
     for line in lines:
         if line.startswith('# fusion check: '):
@@ -588,6 +594,11 @@ def fusion_state(out=OUT, now=None, files=FUSION_FILES):
             known = int(line.split()[2])
         elif line.startswith('# opened as designs: '):
             stage = [int(line.split()[4]), datetime.datetime.fromtimestamp(os.path.getmtime(log))]
+        elif line.startswith('# through the plugin: '):
+            through = {}
+        elif line.startswith('plugin: '):
+            v = next((v for v in sorted(FUSION_PLUGIN['verdicts'], key=len, reverse=True) if line[8:].startswith(v + ' ') or line[8:] == v), None)
+            if v: through = dict(through or {}, **{line[8 + len(v):].split('  (')[0].strip(): v})
         elif line.startswith('opened: '):
             v = next((v for v in sorted(FUSION_OPENED['verdicts'], key=len, reverse=True) if line[8:].startswith(v + ' ')), None)
             if v: opened[line[8 + len(v):].split('  (')[0].strip()] = v
@@ -622,6 +633,9 @@ def fusion_state(out=OUT, now=None, files=FUSION_FILES):
                        'ended': s['ended'], 'left': None, 'moves': collections.Counter(), 'gained': 0, 'lost': 0, 'before': None, 'forecast': None,
                        'new': opened, 'out': out, 'kind': FUSION_OPENED, 'start': start, 'waiting': False, 'changed': [],
                        'paths': {k: os.path.join(files, k) for k in opened}}
+        if through is not None:               # the run has the third stage: each file through the plugin, counted apart
+            s['plugin'] = dict(s['opened'], done=len(through), counts=collections.Counter(through.values()), new=through, kind=FUSION_PLUGIN,
+                               moves=collections.Counter(), paths={k: os.path.join(files, k) for k in through})
     both = [k for k in new if k in old]
     if both:
         s['moves'] = collections.Counter((a, b) for _, a, b in s['changed'])
@@ -647,6 +661,10 @@ def fusion_text(s):
     if o:
         lines.append('  opened as designs: %d of %d files%s: %s' % (o['done'], o['total'], '' if o['finished'] else ' (running)',
                      ', '.join('%s %d' % (v.lower(), o['counts'][v]) for v in FUSION_OPENED['verdicts'] if o['counts'][v]) or 'none yet'))
+    p = s.get('plugin')
+    if p:
+        lines.append('  through the plugin: %d of %d files%s: %s' % (p['done'], p['total'], '' if p['finished'] else ' (running)',
+                     ', '.join('%s %d' % (v.lower(), p['counts'][v]) for v in FUSION_PLUGIN['verdicts'] if p['counts'][v]) or 'none yet'))
     return '\n'.join(lines)
 
 
@@ -695,6 +713,10 @@ def fusion_headline(rm, files=FUSION_FILES):
         facts[1:2] = [('Solids read', f'{r["solids"]:,} <span class="dim">of {d:,} designs</span>'),
                       ('Bodies', f'{o["bodies"]["distinct"]:,} <span class="dim">in {o["bodies"]["places"]:,} places</span>'),
                       ('Occurrences placed', f'{o["occurrences"]["placed"]:,} <span class="dim">of {o["occurrences"]["read"]:,}</span>')]
+        p = next((x for x in reversed(runs) if x.get('plugin')), None)      # the latest run with the plugin stage, counted apart
+        if p:
+            facts.append(('Plugin exact', f'{share(p["plugin"]["exact"], p["plugin"]["files"])} <span class="dim">· {p["plugin"]["exact"]:,} of {p["plugin"]["files"]:,} files'
+                                          f'{"" if p is r else ", run %d" % p["run"]}</span>'))
         return kpi(FUSION['title'], share(o['exact'], f), f'open exact, every body in place: {o["exact"]:,} of {f:,} files, run {r["run"]}',
                    segs, f, 'files', facts)
     segs = [(label, var, r.get(k, 0)) for k, label, var in FUSION_SEGMENTS if r.get(k, 0)]
@@ -1084,8 +1106,9 @@ def fusion_runs_card():
     rows = ''.join(f'<tr><td>{r["run"]}</td><td>{when(r)}</td><td>{r["designs"]:,}</td><td>{took(r.get("seconds"))}</td><td class="up">{share(r["solids"], r["designs"])}</td>'
                    f'<td>{share(r.get("incomplete", 0), r["designs"])}</td><td>{share(r.get("no_reference", 0), r["designs"])}</td>'
                    f'<td>{share(r["opened"]["exact"], r["opened"]["files"]) if r.get("opened") else "–"}</td>'
+                   f'<td>{share(r["plugin"]["exact"], r["plugin"]["files"]) if r.get("plugin") else "–"}</td>'
                    f'<td class="what">{e(r["change"])}</td></tr>' for r in reversed(runs))
-    return (f'<section>{head}<table><tr><th>Run</th><th>Date</th><th>Designs</th><th>Duration</th><th>Solids</th><th>Incomplete</th><th>No reference</th><th>Opened exact</th>'
+    return (f'<section>{head}<table><tr><th>Run</th><th>Date</th><th>Designs</th><th>Duration</th><th>Solids</th><th>Incomplete</th><th>No reference</th><th>Opened exact</th><th>Plugin exact</th>'
             f'<th class="what">What changed</th></tr>{rows}</table></section>')
 
 
@@ -1106,7 +1129,8 @@ def page(runs, rm, run, commits, now, out=OUT):
     fusion = fusion_state(out, now)
     # the badge: Inventor's run when one is going, else Fusion's
     opened = (fusion or {}).get('opened')
-    badge = run if any(not s['finished'] for s in run.values()) or not fusion else dict(run, fusion=fusion, **({'fusion-opened': opened} if opened else {}))
+    through = (fusion or {}).get('plugin')
+    badge = run if any(not s['finished'] for s in run.values()) or not fusion else dict(run, fusion=fusion, **({'fusion-opened': opened} if opened else {}), **({'fusion-plugin': through} if through else {}))
     who_out = next(iter(run.values()))['out'] if run else out
     log = ''.join(commit_row(c) for c in commits) or '<li class="dim">none yet</li>'
     none = '<section><p class="dim">No corpus check yet.</p></section>'
@@ -1120,7 +1144,7 @@ def page(runs, rm, run, commits, now, out=OUT):
                 + (''.join(parts_card(s) for s in run.values()) or none)
                 + '<p class="dim reports">Every part: <a href="check-report.html">check-report.html</a> · every assembly: '
                   '<a href="check-assemblies.html">check-assemblies.html</a></p>')
-    fusion_tab = (who_card(who_out, 'fusion') + run_card(fusion, now) + run_card(opened, now) + (parts_card(fusion) or none) + parts_card(opened)
+    fusion_tab = (who_card(who_out, 'fusion') + run_card(fusion, now) + run_card(opened, now) + run_card(through, now) + (parts_card(fusion) or none) + parts_card(opened) + parts_card(through)
                   + '<p class="dim reports">Every design that is not solids, and what blocks the most designs: '
                     '<a href="fusion/check-fusion.md">fusion/check-fusion.md</a></p>')
     return f"""<!doctype html>
@@ -1132,7 +1156,7 @@ def page(runs, rm, run, commits, now, out=OUT):
 <nav><a href="#overview">Overview</a><a href="#inventor">Inventor</a><a href="#fusion">Fusion</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a></nav>
 <div class="tab" id="overview">
 {overview}
-{inventor_cards}{run_card(fusion, now)}{run_card(opened, now)}
+{inventor_cards}{run_card(fusion, now)}{run_card(opened, now)}{run_card(through, now)}
 <section><header><h2>Commits today</h2><span class="dim">the last 10</span></header><ul class="commits">{log}</ul></section>
 </div>
 <div class="tab" id="inventor">{inventor}</div>
@@ -1142,7 +1166,8 @@ def page(runs, rm, run, commits, now, out=OUT):
 <footer>Each system has its own files, checks and numbers; none are added together. Inventor: correct = exact + within
 tolerance + import only + no solid in the file, measured against the solid stored in each file; assemblies exact = every
 occurrence placed, each body where its part and placement put it. Fusion: solids = every solid body of the design read, and
-read by SolidCraft as written; opened exact = the file written as one design, every body and occurrence in it and in place. Not in the plugin yet.
+read by SolidCraft as written; opened exact = the file written as one design, every body and occurrence in it and in place;
+plugin exact = the file imported through the installed plugin, every body the command line places and nothing left out, counted apart.
 Written {now:%Y-%m-%d %H:%M:%S} by tools/progress.py; reloads every {REFRESH} s, keeping the open tab.</footer>
 </main><script>{COPY_JS}{RUNS_JS}{FOLD_JS}{RELOAD_JS.replace('REFRESH', str(REFRESH))}</script></body></html>
 """

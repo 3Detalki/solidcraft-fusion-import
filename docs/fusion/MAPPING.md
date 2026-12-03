@@ -308,7 +308,9 @@ the report does not name, another number of bodies than the report says (its
 REFERENCE: nothing placed though something is left out, or the command line gave no body to
 compare with. The report puts the verdicts beside the command line's, says what the import
 costs (memory, time, designs staged, where the limits bite) and lists each file where the
-plugin gives less than the command line, with the loss codes that make the difference.
+plugin gives less than the command line, with the loss codes that make the difference. A
+recorded run keeps the stage's counts (`plugin` of its row in `docs/results-fusion.json`);
+`docs/RESULTS.md` and the progress page show them beside the opened designs', never added.
 
 What it proves: the opened design holds each body the importer read, unchanged, where the
 occurrences the reader read place it. It does not prove the reader's transforms or its

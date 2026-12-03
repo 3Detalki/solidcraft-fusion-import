@@ -269,7 +269,7 @@ Runs 1 to 41 measured parts only.
 
 ## Fusion designs (.f3d, .f3z)
 
-Not in the plugin yet. A run measures the solids the importer reads from each design, as SolidCraft reads them, and then each file written as a design on the command line and opened. Latest: run 4, 3 December 2026, 2383 designs in 691 files.
+A run measures the solids the importer reads from each design, as SolidCraft reads them, then each file written as a design on the command line and opened, and, when the run has that stage, what the plugin gives for each file. Latest: run 4, 3 December 2026, 2383 designs in 691 files.
 
 | Result | Designs | Share |
 |---|---:|---:|
@@ -301,6 +301,23 @@ Each file written as one design (a `.f3z` with its member designs) and opened in
 - **Exact**: every body and occurrence of the file is in the design, each body where its chain of occurrences has it (volume, area and centre of mass of its stored solid).
 - **Incomplete**: what is placed is right; bodies or occurrences are left out, each named.
 - **Differs**: a body is not where the file has it, or SolidCraft did not open the design.
+
+### Through the plugin
+
+Each file imported by the installed plugin and its bodies compared with those the command line places, counted apart from the files opened as designs: 507 of 691 files exact in run 4, 150 incomplete, 11 no reference, 7 no solid, 16 refused.
+
+| Run | Date | Files | Exact | Incomplete | Unchecked | Differs | No reference | No solid | Refused | Timeout | Error |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 2026-12-03 | 691 | **73.4 %** | 21.7 % | 0.0 % | 0.0 % | 1.6 % | 1.0 % | 2.3 % | 0.0 % | 0.0 % |
+| 3 | 2026-12-03 | – | – | – | – | – | – | – | – | – | – |
+| 2 | 2026-12-02 | – | – | – | – | – | – | – | – | – | – |
+| 1 | 2026-12-02 | – | – | – | – | – | – | – | – | – | – |
+
+- **Exact**: every body the command line places is in the plugin's design, nothing else, nothing left out.
+- **Incomplete**: what is in the design is right; bodies are left out, each named.
+- **Unchecked**: as exact or incomplete, but SolidCraft confirmed no body inside the plugin; the import report says so first.
+- **Differs**: a body that is not the command line's, or one missing that the report does not name.
+- **Refused**: the import ended with a message and no design.
 
 - **Fusion run 4** (`ea584cb`): Through the plugin on every file: no file differs. The report counts the bodies SolidCraft shows, a torus sliver at the axis point is written as itself, thread surfaces cost less fuel, a design whose streams do not fit is refused by the plugin (EnderWire's ERROR is the run's memory cap: alone it is DESIGN INCOMPLETE)
 - **Fusion run 3** (`4337918`): each file written as one design and opened; an occurrence the timeline removed is no loss

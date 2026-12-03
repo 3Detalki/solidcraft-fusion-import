@@ -150,6 +150,11 @@ FUSION_OPENED = [("exact", "DESIGN EXACT"), ("incomplete", "DESIGN INCOMPLETE"),
                  ("no_reference", "NO REFERENCE"), ("no_solid", "NO SOLID"), ("timeout", "TIMEOUT"), ("error", "ERROR")]
 
 
+# The third stage (check_fusion.py --plugin): each file imported through the installed plugin, counted in files.
+FUSION_PLUGIN = [("exact", "PLUGIN EXACT"), ("incomplete", "PLUGIN INCOMPLETE"), ("unchecked", "PLUGIN UNCHECKED"), ("differs", "PLUGIN DIFFERS"),
+                 ("no_reference", "NO REFERENCE"), ("no_solid", "NO SOLID"), ("refused", "REFUSED"), ("timeout", "TIMEOUT"), ("error", "ERROR")]
+
+
 def measure_fusion(report):
     """The counts of a report of tools/check_fusion.py, and why it is not to be recorded (a
     sample) or None."""
@@ -170,8 +175,15 @@ def measure_fusion(report):
         o["bodies"] = {"distinct": t("bodies"), "places": t("bodies_placed")}      # a body of a component placed n times is in n places
         o["occurrences"] = {"read": t("occurrences"), "placed": t("placed")}
         run["opened"] = o
+    through = [x["plugin"] for x in opened if x.get("plugin")]
+    if through:                               # the run imported each file through the plugin (--plugin)
+        run["plugin"] = dict({"files": len(through)}, **{key: sum(1 for x in through if x["result"] == verdict) for key, verdict in FUSION_PLUGIN})
     if got.get("seconds") is not None: run["seconds"] = got["seconds"]      # the run, without the pass over its timeouts
     return run, got.get("sample")
+
+
+# The plugin stage's verdicts as RESULTS.md names them.
+FUSION_PLUGIN_NAMES = [(k, v.replace("PLUGIN ", "").capitalize()) for k, v in FUSION_PLUGIN]
 
 
 def fusion_runs():
@@ -185,8 +197,8 @@ def fusion_section(runs):
         return ["\n## Fusion designs (.f3d, .f3z)\n\nNo run yet: their solids are read, and nothing opens.\n"]
     r = runs[-1]; n = r["designs"]
     date = datetime.date.fromisoformat(r["date"]).strftime("%-d %B %Y")
-    out = [f"\n## Fusion designs (.f3d, .f3z)\n\nNot in the plugin yet. A run measures the solids the importer reads from each design, as "
-           f"SolidCraft reads them, and then each file written as a design on the command line and opened. "
+    out = [f"\n## Fusion designs (.f3d, .f3z)\n\nA run measures the solids the importer reads from each design, as SolidCraft reads them, then each file "
+           f"written as a design on the command line and opened, and, when the run has that stage, what the plugin gives for each file. "
            f"Latest: run {r['run']}, {date}, {n} designs in {r['files']} files.\n\n",
            "| Result | Designs | Share |\n|---|---:|---:|\n"]
     out += [f"| {'**' if k == 'solids' else ''}{v.capitalize()}{'**' if k == 'solids' else ''} | {r.get(k, 0)} | {share(r.get(k, 0), n)} |\n" for k, v in FUSION_VERDICTS]
@@ -209,6 +221,22 @@ def fusion_section(runs):
                    "(volume, area and centre of mass of its stored solid).\n"
                    "- **Incomplete**: what is placed is right; bodies or occurrences are left out, each named.\n"
                    "- **Differs**: a body is not where the file has it, or SolidCraft did not open the design.\n")
+    done = [r for r in runs if r.get("plugin")]
+    if done:
+        p = done[-1]["plugin"]; f = p["files"]
+        out.append(f"\n### Through the plugin\n\nEach file imported by the installed plugin and its bodies compared with those the command line places, "
+                   f"counted apart from the files opened as designs: {p['exact']:,} of {f:,} files exact in run {done[-1]['run']}"
+                   + "".join(f", {p.get(k, 0):,} {v.lower()}" for k, v in FUSION_PLUGIN_NAMES[1:] if p.get(k, 0)) + ".\n\n"
+                   "| Run | Date | Files | " + " | ".join(v for _, v in FUSION_PLUGIN_NAMES) + " |\n|---:|---|---:|" + "---:|" * len(FUSION_PLUGIN_NAMES) + "\n")
+        for r in reversed(runs):
+            p = r.get("plugin"); f = p["files"] if p else 0
+            cells = [f"**{share(p['exact'], f)}**"] + [share(p.get(k, 0), f) for k, _ in FUSION_PLUGIN_NAMES[1:]] if p else ["–"] * len(FUSION_PLUGIN_NAMES)
+            out.append(f"| {r['run']} | {r['date']} | {f if p else '–'} | " + " | ".join(cells) + " |\n")
+        out.append("\n- **Exact**: every body the command line places is in the plugin's design, nothing else, nothing left out.\n"
+                   "- **Incomplete**: what is in the design is right; bodies are left out, each named.\n"
+                   "- **Unchecked**: as exact or incomplete, but SolidCraft confirmed no body inside the plugin; the import report says so first.\n"
+                   "- **Differs**: a body that is not the command line's, or one missing that the report does not name.\n"
+                   "- **Refused**: the import ended with a message and no design.\n")
     out.append("\n")
     out += [f"- **Fusion run {r['run']}** (`{r['commit']}`): {r['change']}\n" for r in reversed(runs)]
     out.append("\n- **Solids**: every solid body of the design is carried over, and SolidCraft reads each as it was written "

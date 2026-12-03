@@ -109,6 +109,18 @@
     "placed": 38102
    }
   },
+  "plugin": {
+   "files": 691,
+   "exact": 507,
+   "incomplete": 150,
+   "unchecked": 0,
+   "differs": 0,
+   "no_reference": 11,
+   "no_solid": 7,
+   "refused": 16,
+   "timeout": 0,
+   "error": 0
+  },
   "seconds": 2990
  }
 ]

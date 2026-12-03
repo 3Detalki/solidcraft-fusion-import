@@ -39,6 +39,24 @@ class Fusion(unittest.TestCase):
             text = ''.join(record_run.fusion_section([dict(run, run=1, date='2026-12-02', commit='abc', change='x', opened=o)]))
             self.assertIn('### Opened as designs', text)
             self.assertIn('| 1 | 2026-12-02 | 2 | **50.0 %** | 50.0 % |', text)
+            self.assertNotIn('plugin', record_run.measure_fusion(report)[0])       # a run without the third stage records none
+            self.assertNotIn('### Through the plugin', text)
+            self.assertNotIn('Not in the plugin', text)
+            # the third stage (--plugin): what the plugin gives for each file, counted apart
+            through = [dict(both[0], opened=dict(both[0]['opened'], plugin={'result': 'PLUGIN EXACT'})), both[1],
+                       dict(both[2], opened=dict(both[2]['opened'], plugin={'result': 'REFUSED'})), both[3]]
+            json.dump({'files': 3, 'sample': None, 'designs': through}, open(report, 'w'))
+            got = record_run.measure_fusion(report)[0]
+            self.assertEqual(got['opened'], o)
+            self.assertEqual(got['plugin'], {'files': 2, 'exact': 1, 'incomplete': 0, 'unchecked': 0, 'differs': 0, 'no_reference': 0, 'no_solid': 0,
+                                             'refused': 1, 'timeout': 0, 'error': 0})
+            text = ''.join(record_run.fusion_section([dict(run, run=1, date='2026-12-02', commit='abc', change='x', opened=o),
+                                                      dict(run, run=2, date='2026-12-03', commit='abd', change='y', opened=o, plugin=got['plugin'])]))
+            self.assertIn('### Through the plugin', text)
+            self.assertIn('1 of 2 files exact in run 2, 1 refused.', text)
+            self.assertIn('| Run | Date | Files | Exact | Incomplete | Unchecked | Differs | No reference | No solid | Refused | Timeout | Error |', text)
+            self.assertIn('| 2 | 2026-12-03 | 2 | **50.0 %** | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 50.0 % | 0.0 % | 0.0 % |', text)
+            self.assertIn('| 1 | 2026-12-02 | – | – | – | – | – | – | – | – | – | – |', text)      # a run without the stage: dashes
             self.assertIn('No run yet', ''.join(record_run.fusion_section([])))
             self.assertEqual(record_run.not_open(), record_run.NOT_MEASURED)
             recorded = dict(run, run=1, date='2026-12-02', commit='abc', change='the first run')

@@ -202,6 +202,24 @@ class Kinds(unittest.TestCase):
         self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">66.7 %</p><p class="what">open exact, every body in place: 2 of 3 files, run 2</p>', text)
         self.assertIn('<dt>Solids read</dt><dd>3 <span class="dim">of 4 designs</span></dd>', text)
         self.assertNotIn('Fusion files opened as designs</h2>', text)
+        self.assertNotIn('Plugin exact</dt>', text)             # no run measured the plugin: nothing said of it
+        self.assertNotIn('Not in the plugin yet', text)
+        # the third stage: each file through the installed plugin, live and recorded, counted apart
+        self.assertNotIn('plugin', s)
+        with open(os.path.join(folder, 'check-fusion.log'), 'a') as f:
+            f.write('# through the plugin: /x/autodesk-import.zip installed in /x/plugins\nplugin: PLUGIN EXACT      a.f3d\n'
+                    'plugin: REFUSED           b.f3z  (the design is beyond the plugin\'s limits)\n')
+        s = progress.fusion_state(self.tmp.name, NOW)
+        self.assertEqual((s['plugin']['done'], s['plugin']['total'], dict(s['plugin']['counts'])), (2, 2, {'PLUGIN EXACT': 1, 'REFUSED': 1}))
+        self.assertEqual(dict(s['opened']['counts']), {'DESIGN EXACT': 1, 'DESIGN INCOMPLETE': 1})
+        self.assertIn('through the plugin: 2 of 2 files (running): plugin exact 1, refused 1', progress.fusion_text(s))
+        self.assertIn('Fusion check running: 2 of 2 files through the plugin', self.page())
+        json.dump([run, dict(run, run=3, plugin={'files': 3, 'exact': 1, 'incomplete': 1, 'refused': 1})], open(progress.record_run.FUSION_DATA, 'w'))
+        text = self.page()
+        self.assertIn('<dt>Plugin exact</dt><dd>33.3 % <span class="dim">· 1 of 3 files</span></dd>', text)
+        self.assertIn('<th>Opened exact</th><th>Plugin exact</th>', text)
+        self.assertIn('<td>66.7 %</td><td>33.3 %</td>', text)      # run 3: opened exact, plugin exact
+        self.assertIn('<td>66.7 %</td><td>–</td>', text)           # run 2 had no plugin stage
         with mock.patch.object(progress.record_run, 'fusion_release', return_value=False):
             self.assertIn('no history yet; in the plugin from the next release', self.page())
         with mock.patch.object(progress.record_run, 'fusion_release', return_value='v0.3.0'):
