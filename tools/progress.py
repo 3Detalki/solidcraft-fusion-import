@@ -1282,9 +1282,9 @@ opacity:0;transform:translateY(8px);transition:opacity .35s ease,transform .35s 
 @media (prefers-reduced-motion:reduce){#tick{animation:none;display:none}#toast{transition:none}}
 footer{color:var(--faint);font-size:.74rem;margin-top:24px;line-height:1.6}
 /* the sober look: neutral figures, muted status colours, groups told apart by structure, not by colour */
-:root{--bg:#0f1012;--card:#16181b;--raise:#1d2024;--line:#26292e;--ink:#e6e6e3;--dim:#8f939a;--faint:#5c6067;
---accent:#7aa2f7;--up:#4fae7f;--down:#d9625c;--note:#c99a4b;
---exact:#4fae7f;--tol:#a9b85a;--import:#4b9fb5;--nosolid:#5f646c;--differs:#c48a3e;--noref:#8c80cf;--failed:#cf5450;--wrong:#cc6c45}
+:root{--bg:#0a0b0d;--card:#1a1d21;--raise:#252930;--line:#2e333a;--ink:#f4f4f1;--dim:#b3b7be;--faint:#868b93;
+--accent:#8fb2ff;--up:#5cc795;--down:#ef726b;--note:#dcaa55;
+--exact:#5cc795;--tol:#bccb63;--import:#56b4cc;--nosolid:#7a8089;--differs:#dc9a45;--noref:#9d92e0;--failed:#e7605b;--wrong:#e27a4f}
 section{border-radius:8px}
 .kpi .big{color:var(--ink);font-size:2.3rem;font-weight:600;letter-spacing:-.02em;margin:10px 0 2px}
 h2,.run h2{text-transform:none;letter-spacing:0;font-size:.88rem;color:var(--ink)}
@@ -1307,11 +1307,12 @@ main:not(:has(.tab:target)) nav a[href="#overview"],main:has(.tab:target) nav a{
 .type{background:none;padding:0;text-align:left;font-weight:500;color:var(--faint)}.type.feat,.type.fix,.type.docs,.type.test,.type.perf{color:var(--dim)}
 .pill.up{background:color-mix(in srgb,var(--up) 14%,transparent)}.pill.down{background:color-mix(in srgb,var(--down) 14%,transparent)}
 .milestone.done .num{color:#0f1012}
-.aside{margin-left:.9em}.aside:first-child{margin-left:0}.moves .arrow{display:flex;justify-content:center;color:var(--faint)}
+.aside{margin-left:.7em}.issue-list .aside:first-child{margin-left:0}.moves .arrow{display:flex;justify-content:center;color:var(--faint)}
 /* each system's product colour, as a mark only: its initial, its tab's underline, the top edge of its panel */
 :root{--inv:#f2b51b;--fus:#f26b1d}.sys-inventor{--sys:var(--inv)}.sys-fusion{--sys:var(--fus)}
 .logo{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:4px;margin-right:9px;background:var(--sys);color:#1b1306;font-size:.7rem;font-weight:800;line-height:1;vertical-align:-3px}
-.system>header h2,.activity>header h2{display:flex;align-items:center}
+.system>header h2,.activity>header h2,.run h2{display:flex;align-items:center}
+.logo{vertical-align:middle;font-family:Inter,system-ui,sans-serif;padding-top:1px}
 section.issues{border-color:var(--line);box-shadow:none}
 /* flat: no outlines and square corners; areas told apart by their shade and the space between them */
 section,.system .kpis,section.issues,.run.live{border:0;border-radius:0}
