@@ -667,10 +667,11 @@ WHO['fusion'] = ('fusion/check-fusion.json', ('SOLIDS',), who_fusion, 'Fusion de
 
 
 def fusion_headline(rm, files=FUSION_FILES):
-    """Fusion's tile, as the tiles of Inventor's kinds: the share of the designs whose solids are
-    all read and read by SolidCraft as written (the latest recorded run of
-    docs/results-fusion.json; its designs do not open yet, and the tile says so), the bar of
-    every verdict, and where the roadmap's milestone stands. A dash before the first run."""
+    """Fusion's one tile: once a recorded run opened the files as designs, the share of the files
+    that open exact, the bar of those verdicts, and the solids read as a fact below; before that,
+    the share of the designs whose solids are all read and read by SolidCraft as written (the
+    latest run of docs/results-fusion.json). Where the roadmap's milestone stands. A dash before
+    the first run."""
     runs = record_run.fusion_runs()
     facts = []
     if runs:
@@ -688,29 +689,21 @@ def fusion_headline(rm, files=FUSION_FILES):
         return (f'<section class="kpi empty"><h2>{e(FUSION["title"])}</h2><p class="big">–</p>'
                 f'<p class="what">not measured by a recorded run yet</p><dl class="facts">{dl}</dl></section>')
     r = runs[-1]; d = r['designs']
+    if r.get('opened'):
+        o = r['opened']; f = o['files']
+        segs = [(label, var, o.get(k, 0)) for k, label, var in OPENED_SEGMENTS if o.get(k, 0)]
+        facts[1:2] = [('Solids read', f'{r["solids"]:,} <span class="dim">of {d:,} designs</span>'),
+                      ('Bodies', f'{o["bodies"]["distinct"]:,} <span class="dim">in {o["bodies"]["places"]:,} places</span>'),
+                      ('Occurrences placed', f'{o["occurrences"]["placed"]:,} <span class="dim">of {o["occurrences"]["read"]:,}</span>')]
+        return kpi(FUSION['title'], share(o['exact'], f), f'open exact, every body in place: {o["exact"]:,} of {f:,} files, run {r["run"]}',
+                   segs, f, 'files', facts)
     segs = [(label, var, r.get(k, 0)) for k, label, var in FUSION_SEGMENTS if r.get(k, 0)]
-    where = 'not in the plugin yet' if r.get('opened') else 'they do not open yet'
-    return kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs, run {r["run"]}; {where}',
-               segs, d, 'designs', facts) + fusion_opened_headline(runs)
+    return kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs, run {r["run"]}; they do not open yet',
+               segs, d, 'designs', facts)
 
 
 OPENED_SEGMENTS = [('exact', 'Exact', '--exact'), ('incomplete', 'Incomplete', '--differs'), ('differs', 'Differs', '--failed'),
                    ('no_reference', 'No reference', '--noref'), ('no_solid', 'No solid', '--nosolid'), ('timeout', 'Timeout', '--failed'), ('error', 'Error', '--failed')]
-
-
-def fusion_opened_headline(runs):
-    """The tile of the files written as designs and opened (the check's second stage), as the
-    assemblies' tile is: '' until a run measured it."""
-    done = [r for r in runs if r.get('opened')]
-    if not done:
-        return ''
-    r = done[-1]; o = r['opened']; f = o['files']
-    segs = [(label, var, o.get(k, 0)) for k, label, var in OPENED_SEGMENTS if o.get(k, 0)]
-    facts = [('Run', f'{r["run"]} <span class="dim">· {r["date"]}</span>'),
-             ('Bodies', f'{o["bodies"]["distinct"]:,} <span class="dim">in {o["bodies"]["places"]:,} places</span>'),
-             ('Occurrences placed', f'{o["occurrences"]["placed"]:,} <span class="dim">of {o["occurrences"]["read"]:,}</span>')]
-    return kpi('Fusion files opened as designs', share(o['exact'], f),
-               f'exact, every body in place: {o["exact"]:,} of {f:,} files, run {r["run"]}; on the command line', segs, f, 'files', facts)
 
 
 def status(run, now):
@@ -1121,7 +1114,8 @@ def page(runs, rm, run, commits, now, out=OUT):
     inventor_tiles = (headline(runs) + assemblies_headline(runs) if runs
                       else '<section class="kpi empty"><p class="dim">No corpus run recorded yet.</p></section>')
     overview = (system_block('Inventor', 'parts and assemblies open in the plugin', 'inventor', inventor_tiles)
-                + system_block('Fusion', 'not in the plugin yet; the solids read and the designs written on the command line are measured', 'fusion', fusion_headline(rm)))
+                + system_block('Fusion', f'files open as their exact solids, no history yet; {record_run.fusion_plugin_words(record_run.fusion_release())}',
+                               'fusion', fusion_headline(rm)))
     inventor = (''.join(who_card(who_out, k) for k in ('parts', 'assemblies')) + inventor_cards
                 + (''.join(parts_card(s) for s in run.values()) or none)
                 + '<p class="dim reports">Every part: <a href="check-report.html">check-report.html</a> · every assembly: '

@@ -1,5 +1,6 @@
 """tools/progress.py reads the check log, edits the roadmap and writes the page (no SolidCraft, no git)."""
 import contextlib, datetime, io, json, os, re, sys, tempfile, unittest
+from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 import progress
 
@@ -197,8 +198,14 @@ class Kinds(unittest.TestCase):
                'opened': {'files': 3, 'exact': 2, 'incomplete': 1, 'bodies': {'distinct': 6, 'places': 7}, 'occurrences': {'read': 5, 'placed': 5}}}
         json.dump([run], open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()
-        self.assertIn('<h2>Fusion files opened as designs</h2><p class="big">66.7 %</p>', text)
-        self.assertIn('not in the plugin yet', text)
+        # one tile: the files opened exact, the solids read below them
+        self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">66.7 %</p><p class="what">open exact, every body in place: 2 of 3 files, run 2</p>', text)
+        self.assertIn('<dt>Solids read</dt><dd>3 <span class="dim">of 4 designs</span></dd>', text)
+        self.assertNotIn('Fusion files opened as designs</h2>', text)
+        with mock.patch.object(progress.record_run, 'fusion_release', return_value=False):
+            self.assertIn('no history yet; in the plugin from the next release', self.page())
+        with mock.patch.object(progress.record_run, 'fusion_release', return_value='v0.3.0'):
+            self.assertIn('no history yet; in the plugin since v0.3.0', self.page())
 
     def test_page_without_an_assembly_run(self):
         text = self.page()

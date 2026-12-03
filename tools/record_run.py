@@ -377,6 +377,29 @@ LEGEND_WITH_ASSEMBLIES = {"solid": "Exact solid without history, or parts left o
 NOT_MEASURED = [("Fusion designs", ".f3d and .f3z files", "In work: the solids are read, designs do not open yet")]
 
 
+def fusion_release():
+    """Where the plugin stands for Fusion: the newest release tag when its plugin.json names the
+    Fusion importer (f3d), False when that release does not, None when git cannot say."""
+    try:
+        tag = subprocess.run(["git", "-C", ROOT, "describe", "--tags", "--abbrev=0", "--match", "v*"],
+                             capture_output=True, text=True, timeout=10)
+        if tag.returncode != 0:
+            return None
+        tag = tag.stdout.strip()
+        manifest = subprocess.run(["git", "-C", ROOT, "show", f"{tag}:autodesk-import/plugin.json"],
+                                  capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return tag if manifest.returncode == 0 and '"f3d"' in manifest.stdout else False
+
+
+def fusion_plugin_words(release):
+    """fusion_release() in words: whether a user gets Fusion files from the plugin today."""
+    if release:
+        return f"in the plugin since {release}"
+    return "in the plugin from the next release" if release is False else "the plugin's release not known"
+
+
 def not_open():
     """NOT_MEASURED with what Fusion's latest run says: the share of designs whose solids are
     all read, since that is measured although nothing opens."""
@@ -387,7 +410,7 @@ def not_open():
     if r.get("opened"):
         o = r["opened"]
         return [("Fusion designs", f"{o['files']:,} files",
-                 f"In work: {100 * o['exact'] / o['files']:.0f} % open exact on the command line; not in the plugin yet")]
+                 f"In work: {100 * o['exact'] / o['files']:.0f} % open exact as designs; {fusion_plugin_words(fusion_release())}")]
     return [("Fusion designs", f"{r['designs']:,} designs",
              f"In work: all solids read in {100 * r['solids'] / r['designs']:.0f} % of the designs; they do not open yet")]
 
