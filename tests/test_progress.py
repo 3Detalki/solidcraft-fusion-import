@@ -276,6 +276,73 @@ class Kinds(unittest.TestCase):
         self.assertIn('<button class="copy" data-path="/x/a.iam">Copy path</button>', page)
         self.assertIn('assembly incomplete → assembly exact', page)
 
+    # the open issues on the overview: GitHub's answer is a stub, kept in issues.json of the test's folder
+    ISSUES = [{'number': 5, 'title': 'Loft <b>fails</b> & "more"', 'url': 'https://github.com/o/r/issues/5', 'author': {'login': 'ann<i>'},
+               'createdAt': '2026-11-18T09:30:00Z', 'updatedAt': '2026-11-19T09:30:00Z', 'comments': [{}, {}], 'labels': [{'name': 'bug<'}]},
+              {'number': 6, 'title': 'Elsewhere', 'url': 'javascript:alert(1)', 'author': None, 'createdAt': None, 'comments': 1, 'labels': None}]
+
+    def shown(self, fetch, minutes=0):
+        now = NOW + datetime.timedelta(minutes=minutes)
+        progress.write(self.tmp.name, self.data, self.roadmap, git=False, now=now, issues=fetch)
+        text = open(os.path.join(self.tmp.name, 'progress.html')).read()
+        return text[text.index('<div class="tab" id="overview">'):text.index('<div class="system">')]     # above the systems
+
+    def test_shown_and_escaped(self):
+        text = self.shown(lambda: self.ISSUES)
+        self.assertIn('<section class="issues"><header><h2>2 open issues</h2>', text)
+        self.assertIn('<a href="https://github.com/o/r/issues/5" target="_blank" rel="noopener noreferrer">Loft &lt;b&gt;fails&lt;/b&gt; &amp; &quot;more&quot;</a>', text)
+        self.assertIn('<span class="tag">bug&lt;</span>', text)
+        self.assertRegex(text, r'ann&lt;i&gt; · 2d ago · 2 comments')
+        self.assertIn('<b>#6</b><span class="msg">Elsewhere</span><span class="dim">1 comment</span>', text)     # not GitHub's address: no link
+        self.assertNotIn('javascript', text)
+        self.assertNotIn('<b>fails', text)
+        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(progress, 'gh_issues', lambda: self.fail('asked again')), \
+                mock.patch.object(progress, 'commits_today', lambda: []), mock.patch.object(progress.datetime, 'datetime', mock.Mock(wraps=datetime.datetime, now=lambda: NOW)):
+            progress.main(['--out', self.tmp.name, '--data', self.data, '--roadmap', self.roadmap])
+        self.assertIn('open issues: 2 (#5 Loft <b>fails</b> & "more", #6 Elsewhere)\n', out.getvalue())
+
+    def test_none(self):
+        text = self.shown(lambda: [])
+        self.assertIn('<p class="dim reports issues-line">No open issues</p>', text)
+        self.assertNotIn('<section class="issues">', text)
+        self.assertEqual(progress.issues_text(progress.open_issues(self.tmp.name, NOW, None)), 'open issues: 0')
+        self.assertNotIn('issues', self.page().split('<div class="system">')[0].split('id="overview">')[1])    # nothing asked: nothing shown
+
+    def test_cache_and_failure(self):
+        asked = []
+        def fetch(answer):
+            return lambda: (asked.append(1), answer)[1]
+        self.assertIn('could not be read from GitHub', self.shown(fetch(None)))        # no answer and nothing kept
+        self.assertIn('could not be read', progress.issues_text(progress.open_issues(self.tmp.name, NOW, None)))
+        self.shown(fetch(self.ISSUES))                                                     # a failure is not asked again within the minute
+        self.assertEqual(len(asked), 1)
+        self.assertIn('2 open issues', self.shown(fetch(self.ISSUES), 2))
+        self.assertIn('2 open issues', self.shown(fetch([]), 2.5))                    # fresh: the kept answer
+        self.assertEqual(len(asked), 2)
+        text = self.shown(fetch(None), 4)                                             # GitHub fails: the kept list
+        self.assertIn('2 open issues', text)
+        self.assertNotIn('could not be asked', text)
+        text = self.shown(fetch(None), 20)                                            # and its age once it is old
+        self.assertIn('2 open issues</h2><span class="dim">as of 18m ago, GitHub could not be asked</span>', text)
+        self.assertEqual(len(asked), 4)
+        def broken(): raise RuntimeError('gh')
+        self.assertIn('2 open issues', self.shown(broken, 30))                        # nothing escapes
+        open(os.path.join(self.tmp.name, 'issues.json'), 'w').write('{"fetched": "x"')
+        self.assertIn('No open issues', self.shown(fetch([]), 31))                    # a broken file is asked again
+
+    def test_gh(self):
+        ok = mock.Mock(returncode=0, stdout=json.dumps(self.ISSUES))
+        with mock.patch.object(progress.subprocess, 'run', return_value=ok) as run:
+            self.assertEqual(progress.gh_issues(), self.ISSUES)
+        self.assertEqual(run.call_args[0][0][:3], ['gh', 'issue', 'list'])
+        self.assertEqual(run.call_args[1]['timeout'], 10)
+        for bad in (mock.Mock(returncode=1, stdout=''), mock.Mock(returncode=0, stdout='not json')):
+            with mock.patch.object(progress.subprocess, 'run', return_value=bad):
+                self.assertIsNone(progress.gh_issues())
+        for x in (FileNotFoundError('gh'), progress.subprocess.TimeoutExpired('gh', 10)):
+            with mock.patch.object(progress.subprocess, 'run', side_effect=x):
+                self.assertIsNone(progress.gh_issues())
+
 
 if __name__ == '__main__':
     unittest.main()

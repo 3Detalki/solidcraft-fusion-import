@@ -20,7 +20,7 @@ python3 tools/run_tests.py                # the Python tests, six at a time; the
 python3 tools/corpus.py fetch             # download the test corpus (not part of this repository)
 python3 tools/corpus.py run               # check all of it: out/check-report.md
 python3 tools/record_run.py "what changed"  # record the run: docs/RESULTS.md and the README chart
-python3 tools/progress.py --open          # how far a run is; the page out/progress.html
+python3 tools/progress.py --open          # how far a run is and the open GitHub issues; the page out/progress.html
 python3 tools/check_fusion.py --plugin --percent 10   # Fusion files through the built plugin, beside the command line
 ```
 

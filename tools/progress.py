@@ -26,6 +26,9 @@ Nothing has to be kept up to date for the page: it is built from files that exis
 - out/check-report.html (tools/check.py): every part of the last check; the page lists the parts
   that failed, got worse or became exact, each linked to its entry there.
 - git log: today's last 10 commits.
+- GitHub (`gh issue list` in this checkout): the open issues, at the top of the overview. The
+  answer is kept in out/issues.json and asked again when it is older than a minute; when GitHub
+  cannot be asked the kept list is shown with its age.
 tools/check.py rewrites the page while it runs, and tools/record_run.py after recording a run, so
 an open tab (it reloads every 30 s) stays current without anyone calling this script. The page is
 one file with inline CSS and SVG and no network; its scripts copy paths, switch the runs
@@ -969,6 +972,127 @@ def commits_today():
     return out.stdout.splitlines() if out.returncode == 0 else []
 
 
+# --- the open issues -------------------------------------------------------------------------
+
+ISSUES_MAX_AGE = 60                         # seconds an answer of GitHub is used before it is asked again
+ISSUES_STALE = 300                          # an older list is marked with its age
+ISSUES_CMD = ['gh', 'issue', 'list', '--state', 'open', '--json', 'number,title,url,author,createdAt,updatedAt,comments,labels', '--limit', '50']
+
+
+def gh_issues():
+    """The open issues of this checkout's repository as `gh` gives them, None when it cannot
+    (no gh, no network, not signed in, no answer in 10 s)."""
+    try:
+        got = subprocess.run(ISSUES_CMD, cwd=ROOT, capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+        return json.loads(got.stdout) if got.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def open_issues(out=OUT, now=None, fetch=gh_issues):
+    """{'issues': the list or None (never read), 'age': seconds since GitHub gave it}. GitHub is
+    asked (`fetch`; None: never) when out/issues.json is older than ISSUES_MAX_AGE, and after a
+    failure not before that time has passed again; a failure keeps the list of before."""
+    try:
+        t = (now or datetime.datetime.now()).timestamp()
+        path = os.path.join(out, 'issues.json')
+        try:
+            kept = json.load(open(path, encoding='utf-8'))
+            kept = {'fetched': float(kept['fetched']), 'tried': float(kept.get('tried') or 0),
+                    'issues': [i for i in kept['issues'] if isinstance(i, dict)] if isinstance(kept['issues'], list) else None}
+        except (OSError, ValueError, KeyError, TypeError):
+            kept = {'fetched': 0.0, 'tried': 0.0, 'issues': None}
+        last = max(kept['fetched'], kept['tried'])
+        if fetch and not 0 <= t - last < ISSUES_MAX_AGE:
+            try:
+                got = fetch()
+            except Exception:
+                got = None
+            if isinstance(got, list):
+                kept = {'fetched': t, 'tried': t, 'issues': [i for i in got if isinstance(i, dict)]}
+            else:
+                kept['tried'] = t
+            try:
+                os.makedirs(out, exist_ok=True)
+                tmp = f'{path}.{os.getpid()}.tmp'
+                with open(tmp, 'w', encoding='utf-8') as f:
+                    json.dump(kept, f)
+                os.replace(tmp, path)
+            except OSError:
+                pass
+        return {'issues': kept['issues'], 'age': max(0.0, t - kept['fetched']) if kept['issues'] is not None else None}
+    except Exception:                          # the issues never cost the page
+        return {'issues': None, 'age': None}
+
+
+def text_of(value, key=None):
+    """A field of GitHub's answer as text, whatever it holds."""
+    if key is not None:
+        value = value.get(key) if isinstance(value, dict) else None
+    return value if isinstance(value, str) else '' if value is None else str(value)
+
+
+def issue_age(created, now):
+    """'5m', '3h', '12d' since an ISO time of GitHub; '' when it is none."""
+    try:
+        s = now.timestamp() - datetime.datetime.fromisoformat(created.replace('Z', '+00:00')).timestamp()
+    except (AttributeError, ValueError, TypeError):
+        return ''
+    s = max(0, s)
+    return f'{int(s // 60)}m' if s < 3600 else f'{int(s // 3600)}h' if s < 86400 else f'{int(s // 86400)}d'
+
+
+def issue_comments(i):
+    c = i.get('comments')
+    return len(c) if isinstance(c, list) else c if isinstance(c, int) else 0
+
+
+def issue_row(i, now):
+    """An issue as a row: number, title (a link when the address is GitHub's), labels, who, age, comments."""
+    url, title = text_of(i, 'url'), e(text_of(i, 'title')) or '<span class="dim">no title</span>'
+    name = f'<a href="{e(url)}" target="_blank" rel="noopener noreferrer">{title}</a>' if url.startswith('https://github.com/') else title
+    labels = ''.join(f' <span class="tag">{e(text_of(l, "name"))}</span>' for l in (i.get('labels') if isinstance(i.get('labels'), list) else []) if text_of(l, 'name'))
+    n = issue_comments(i)
+    age = issue_age(i.get('createdAt'), now)
+    facts = ' · '.join(x for x in (e(text_of(i.get('author'), 'login')), f'{age} ago' if age else '', f'{n} comment{"" if n == 1 else "s"}') if x)
+    return f'<li><b>#{e(text_of(i, "number"))}</b><span class="msg">{name}{labels}</span><span class="dim">{facts}</span></li>'
+
+
+def issues_card(state, now):
+    """The open issues at the top of the overview: a card that draws the eye when there are any,
+    one quiet line when there are none or they could not be read. `state`: open_issues(), None: nothing."""
+    try:
+        if state is None:
+            return ''
+        issues, age = state['issues'], state['age']
+        if issues is None:
+            return '<p class="dim reports issues-line">Open issues: could not be read from GitHub (<code>gh issue list</code>).</p>'
+        old = f'as of {clock(age)} ago, GitHub could not be asked' if age >= ISSUES_STALE else ''
+        if not issues:
+            return f'<p class="dim reports issues-line">No open issues{f" ({old})" if old else ""}</p>'
+        rows = ''.join(issue_row(i, now) for i in issues)
+        return (f'<section class="issues"><header><h2>{len(issues)} open issue{"" if len(issues) == 1 else "s"}</h2>'
+                f'<span class="dim">{old or "GitHub"}</span></header><ul class="issue-list">{rows}</ul></section>')
+    except Exception:
+        return '<p class="dim reports issues-line">Open issues: could not be shown.</p>'
+
+
+def issues_text(state):
+    """The terminal's line: 'open issues: 2 (#5 title…, #6 title…)'."""
+    try:
+        issues = state['issues']
+        if issues is None:
+            return 'open issues: could not be read from GitHub'
+        def short(i):
+            t = text_of(i, 'title')
+            return f'#{text_of(i, "number")} {t[:40].rstrip() + "…" if len(t) > 40 else t}'
+        more = f', and {len(issues) - 3} more' if len(issues) > 3 else ''
+        old = f', as of {clock(state["age"])} ago' if state['age'] >= ISSUES_STALE else ''
+        return f'open issues: {len(issues)}' + (f' ({", ".join(short(i) for i in issues[:3])}{more})' if issues else '') + old
+    except Exception:
+        return 'open issues: could not be shown'
+
+
 COMMIT_TYPES = ('feat', 'fix', 'docs', 'test', 'refactor', 'chore', 'perf')
 
 
@@ -1046,6 +1170,12 @@ main:not(:has(.tab:target)) nav a[href="#overview"]{background:var(--raise);colo
 .type{font-size:.7rem;font-weight:600;text-align:center;border-radius:4px;padding:0 6px;color:var(--c,var(--dim));background:color-mix(in srgb,var(--c,var(--dim)) 14%,transparent)}
 .type.feat{--c:var(--exact)}.type.fix{--c:var(--differs)}.type.docs{--c:var(--import)}.type.test{--c:var(--noref)}.type.perf{--c:var(--tol)}
 .scope{color:var(--dim)}.msg{overflow-wrap:anywhere}
+/* open issues */
+section.issues{border-color:var(--note);box-shadow:inset 3px 0 0 var(--note)}section.issues h2{color:var(--note);font-size:.9rem}
+.issue-list{list-style:none;margin:0;padding:0;font-size:.88rem}
+.issue-list li{display:grid;grid-template-columns:3.2em 1fr auto;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)}
+.issue-list li:first-child{border-top:0}.issue-list b{color:var(--note)}.issue-list a{color:var(--ink);font-weight:600}
+.issue-list .dim{font-size:.78rem;white-space:nowrap}.issues-line{margin-top:14px}
 /* roadmap */
 .milestones{list-style:none;margin:0;padding:0}
 .milestone{padding:14px 0;border-top:1px solid var(--line)}.milestone:first-child{border-top:0;padding-top:0}
@@ -1118,7 +1248,7 @@ def system_block(name, state, link, tiles):
             f'<div class="kpis">{tiles}</div></div>')
 
 
-def page(runs, rm, run, commits, now, out=OUT):
+def page(runs, rm, run, commits, now, out=OUT, issues=None):
     """The page, one for every system: the overview has a block for each system with a tile for
     each kind of its files, then the checks that run; each system has a tab of its own (what to
     improve and where, its check, the files to look at); the roadmap and the runs are shared
@@ -1155,6 +1285,7 @@ def page(runs, rm, run, commits, now, out=OUT):
 <div class="top"><div><h1>Autodesk import</h1><p class="sub">progress · written {now:%H:%M:%S} · reloads every {REFRESH} s</p></div>{status(badge, now)}</div>
 <nav><a href="#overview">Overview</a><a href="#inventor">Inventor</a><a href="#fusion">Fusion</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a></nav>
 <div class="tab" id="overview">
+{issues_card(issues, now)}
 {overview}
 {inventor_cards}{run_card(fusion, now)}{run_card(opened, now)}{run_card(through, now)}
 <section><header><h2>Commits today</h2><span class="dim">the last 10</span></header><ul class="commits">{log}</ul></section>
@@ -1173,8 +1304,9 @@ Written {now:%Y-%m-%d %H:%M:%S} by tools/progress.py; reloads every {REFRESH} s,
 """
 
 
-def write(out=OUT, data=DATA, roadmap=ROADMAP, git=True, now=None):
-    """Write the page; the state of the last check it shows (states())."""
+def write(out=OUT, data=DATA, roadmap=ROADMAP, git=True, now=None, issues=None):
+    """Write the page; the state of the last check it shows (states()). `issues`: what gives the
+    open issues (gh_issues with `git`, else none are shown)."""
     now = now or datetime.datetime.now()
     try:
         runs = json.load(open(data, encoding='utf-8'))
@@ -1185,11 +1317,13 @@ def write(out=OUT, data=DATA, roadmap=ROADMAP, git=True, now=None):
     except RoadmapError as x:
         rm = x
     run = states(out, now)
+    issues = issues or (gh_issues if git else None)
     path = os.path.join(out, 'progress.html')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = f'{path}.{os.getpid()}.tmp'          # its own: check.py and record_run.py write the page too, at the same time
     with open(tmp, 'w', encoding='utf-8') as f:
-        f.write(page(runs, rm, run, commits_today() if git else [], now, out))
+        f.write(page(runs, rm, run, commits_today() if git else [], now, out,
+                     open_issues(out, now, issues) if issues else None))
     os.replace(tmp, path)                      # a reloading tab never sees half a page
     return run
 
@@ -1220,6 +1354,7 @@ def main(argv=None):
     out = os.path.abspath(a.out)
     print(runs_text(write(out, a.data, a.roadmap)))      # the state read once: the report of the run before is large
     if fusion_text(fusion_state(out)): print(fusion_text(fusion_state(out)))
+    print(issues_text(open_issues(out, fetch=None)))       # what the page shows: the kept answer
     print(os.path.join(out, 'progress.html'))
     if a.open:
         webbrowser.open('file://' + os.path.join(out, 'progress.html'))
