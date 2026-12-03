@@ -18,6 +18,17 @@ const BLOB_HISTORY: &str = "74CA4562-59F8-4C97-8AD1-F8297C21F9AA";
 const BLOB_MODEL: &str = "40DCC3F41D-E94F-B3B1-3E95-9B6ABE572C";
 /// What the design keeps for the display of a body: a box and a motion.
 const BODY_BOX: &str = "702B9CD2-537C-429E-8CC4-22BEEEB98C37";
+/// A timeline: the items of the history, in order (docs/fusion/FORMAT.md "The timeline").
+const TIMELINE: &str = "B65B5682-9355-44C7-8AFC-823058C4A36B";
+/// The timeline item that says a feature made an occurrence.
+const CREATION: &str = "2D6E13A1-BBEF-4FB3-9277-00D99F634136";
+/// The feature Remove (`RemoveInstance`).
+const REMOVE: &str = "D3DC9613-9714-4DBE-99C4-0A76DB3327F1";
+/// The feature that brings a removed occurrence back, in another component or its old one.
+const PUT_BACK: &str = "D57B1A22-9D5A-4D7D-A909-E08C579612CA";
+/// What a timeline item keeps of its state; the item's flags stand in front of its
+/// reference to it.
+const ITEM_STATE: &str = "6CCF41D5-40BE-48ED-A834-18F3EAED6C57";
 
 /// In this stream version every reference names the class of its target.
 const CLASS_IN_REFERENCE: u32 = 3;
@@ -118,6 +129,9 @@ pub struct Occurrence {
     pub parent: Option<u64>,
     /// Whether the parent's list of occurrences names it (the root occurrence: true).
     pub listed: bool,
+    /// Not listed, and the timeline says why: none of the features that made it is in
+    /// effect, or each was followed by a Remove. It is not in the design.
+    pub removed: bool,
     /// The placement in the parent, by rows, lengths in mm.
     pub transform: [[f64; 4]; 4],
 }
@@ -532,22 +546,116 @@ fn blob_object(d: &[u8], id: u64, model: bool, version: u32) -> Option<(String, 
     (c.p == d.len()).then_some((name, bodies, container))
 }
 
-/// The ids of the objects of `ids` that `d` holds a reference to.
-fn references_to(d: &[u8], ids: &BTreeSet<u64>, version: u32) -> BTreeSet<u64> {
-    let mut out = BTreeSet::new();
+/// The references of `d` to objects of `ids`, in order: the id and where the reference starts.
+fn references_at(d: &[u8], ids: &BTreeSet<u64>, version: u32) -> Vec<(u64, usize)> {
+    let mut out = Vec::new();
     let mut p = HEADER.min(d.len());
     while let Some(step) = d[p..].iter().position(|&b| b == 1) {
         p += step;
         let mut c = Cursor { d, p };
         match reference(&mut c, version).and_then(Ref::id) {
             Some(id) if ids.contains(&id) => {
-                out.insert(id);
+                out.push((id, p));
                 p = c.p;
             }
             _ => p += 1,
         }
     }
     out
+}
+
+/// The ids of the objects of `ids` that `d` holds a reference to.
+fn references_to(d: &[u8], ids: &BTreeSet<u64>, version: u32) -> BTreeSet<u64> {
+    references_at(d, ids, version).into_iter().map(|(id, _)| id).collect()
+}
+
+/// The items of the timeline `d`: two bytes, its owner, a byte, a count and the references.
+fn timeline_items(d: &[u8], id: u64, version: u32) -> Option<Vec<u64>> {
+    let (_, at) = header(d, id)?;
+    let mut c = Cursor { d, p: at + 2 };
+    reference(&mut c, version)?;
+    c.u8()?;
+    let count = c.count(1)?;
+    let mut out = Vec::with_capacity(count.min(1 << 16));
+    for _ in 0..count {
+        out.extend(reference(&mut c, version)?.id());
+    }
+    Some(out)
+}
+
+/// Whether the flags of the timeline item `d` are clear: the two bytes in front of its
+/// reference to its state object (`00 00`, since stream version 5 also `01 00 00`; a
+/// suppressed item has `01` there).
+fn flags_clear(d: &[u8], states: &BTreeSet<u64>, version: u32) -> bool {
+    let at = references_at(d, states, version).last().map(|&(_, p)| p);
+    at.is_some_and(|p| p >= HEADER + 2 && d[p - 2..p] == [0, 0])
+}
+
+/// What a Remove feature removes: the reference that ends where its first text of 36 GUID
+/// characters starts (the creation item of an occurrence).
+fn removes(d: &[u8], version: u32) -> Option<u64> {
+    const TEXT: usize = 4 + 2 * 36;
+    let guid = |p: usize| {
+        d[p..p + 4] == [36, 0, 0, 0]
+            && d[p + 4..p + TEXT].chunks(2).all(|c| c[1] == 0 && (c[0].is_ascii_hexdigit() || c[0] == b'-'))
+    };
+    (HEADER..d.len().saturating_sub(TEXT)).filter(|&p| guid(p)).find_map(|p| {
+        REFERENCE_LENGTHS.iter().find_map(|&back| {
+            let mut c = Cursor { d, p: p.checked_sub(back)? };
+            let target = reference(&mut c, version)?;
+            (c.p == p).then_some(target.id()).flatten()
+        })
+    })
+}
+
+/// For each occurrence a feature of the timeline made: whether the timeline leaves it in
+/// the design (docs/fusion/FORMAT.md "The timeline"). An occurrence is there by a creation
+/// item that is an item of a timeline with clear flags, brought back at least as often as
+/// removed; Remove and put-back features count when they are such items too. `None` when a
+/// timeline is not read: nothing is then known to be removed.
+fn left_by_timeline<'a>(
+    of: &dyn Fn(&str) -> Vec<(u64, &'a [u8])>,
+    occurrences: &BTreeSet<u64>,
+    version: u32,
+) -> Option<HashMap<u64, bool>> {
+    let mut items = BTreeSet::new();
+    for (id, d) in of(TIMELINE) {
+        items.extend(timeline_items(d, id, version)?);
+    }
+    let states: BTreeSet<u64> = of(ITEM_STATE).into_iter().map(|(id, _)| id).collect();
+    let counts = |id: u64, d: &[u8]| items.contains(&id) && flags_clear(d, &states, version);
+    let creations = of(CREATION);
+    let records: BTreeSet<u64> = creations.iter().map(|&(id, _)| id).collect();
+    let put_back = of(PUT_BACK);
+    let backs: BTreeSet<u64> = put_back.iter().map(|&(id, _)| id).collect();
+    // for each creation item: put back (by a feature other than the one that made it)
+    // less removed
+    let mut balance: HashMap<u64, i64> = HashMap::new();
+    for (id, d) in of(REMOVE) {
+        if let Some(target) = removes(d, version).filter(|_| counts(id, d)) {
+            *balance.entry(target).or_insert(0) -= 1;
+        }
+    }
+    let made_by: HashMap<u64, BTreeSet<u64>> = creations
+        .iter()
+        .map(|&(id, d)| (id, references_to(d, &backs, version)))
+        .collect();
+    for &(id, d) in put_back.iter().filter(|&&(id, d)| counts(id, d)) {
+        for record in references_to(d, &records, version) {
+            if !made_by[&record].contains(&id) {
+                *balance.entry(record).or_insert(0) += 1;
+            }
+        }
+    }
+    let mut left: HashMap<u64, bool> = HashMap::new();
+    for &(id, d) in &creations {
+        let Some(&(occurrence, _)) = references_at(d, occurrences, version).first() else {
+            continue;
+        };
+        let stays = counts(id, d) && 1 + balance.get(&id).copied().unwrap_or(0) > 0;
+        *left.entry(occurrence).or_insert(false) |= stays;
+    }
+    Some(left)
 }
 
 impl Structure {
@@ -652,6 +760,7 @@ impl Structure {
             .map(|(id, d)| (id, (owner(d), references_to(d, &ids, version))))
             .collect();
         let known: BTreeSet<u64> = out.components.iter().map(|c| c.id).collect();
+        let left = left_by_timeline(&of, &ids, version);
         let mut roots = 0;
         for (id, d) in occurrences {
             let Some((placed, count, tail)) = occurrence(d, id, version) else {
@@ -709,11 +818,18 @@ impl Structure {
                     }
                 },
             };
-            if !listed {
+            let removed = !listed && left.as_ref().and_then(|l| l.get(&id)) == Some(&false);
+            if removed {
+                lose(
+                    losses,
+                    "occurrence-removed",
+                    "an occurrence the timeline removed is not in the design",
+                );
+            } else if !listed {
                 lose(
                     losses,
                     "occurrence-unlisted",
-                    "an occurrence is not in the list of the component it is placed in",
+                    "an occurrence is not in the list of the component it is placed in, and the timeline does not say that it was removed",
                 );
             }
             out.occurrences.push(Occurrence {
@@ -722,6 +838,7 @@ impl Structure {
                 placed,
                 parent,
                 listed,
+                removed,
                 transform: tail.transform,
             });
         }
@@ -1359,6 +1476,113 @@ pub(crate) mod tests {
         }
         resolve(&mut s, &none, std::iter::empty());
         assert_eq!(codes(&s).last(), Some(&("other-design-unresolved", 1)));
+    }
+
+    /// A timeline item's end: its flags in front of the reference to its state object 100.
+    fn item_end(flags: &[u8], v: u32) -> Vec<u8> {
+        [flags.to_vec(), plain(100, v), vec![0]].concat()
+    }
+
+    /// The creation item of `occurrence`, made by `feature`.
+    fn creation(occurrence: u64, feature: u64, flags: &[u8], v: u32) -> Vec<u8> {
+        [vec![0, 0], plain(occurrence, v), item_end(flags, v), plain(feature, v), plain(900, v)].concat()
+    }
+
+    /// A Remove feature of the creation item `target`.
+    fn remove(target: u64, flags: &[u8], v: u32) -> Vec<u8> {
+        let mut out = vec![0; 14];
+        out.extend(plain(target, v));
+        out.extend(s16("00000000-0000-0000-0000-000000000000"));
+        out.extend([0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]);
+        out.extend(s16("RemoveInstance"));
+        out.extend(plain(901, v));
+        out.extend(item_end(flags, v));
+        out
+    }
+
+    /// The feature that brings the occurrence of the creation item `record` back after `remove`.
+    fn put_back(remove: u64, record: u64, v: u32) -> Vec<u8> {
+        [vec![0, 0], plain(remove, v), plain(record, v), plain(record, v), item_end(&[0, 0], v)].concat()
+    }
+
+    fn timeline(items: &[u64], v: u32) -> Vec<u8> {
+        let mut out = [vec![0, 0], plain(902, v), vec![1]].concat();
+        out.extend((items.len() as u32).to_le_bytes());
+        items.iter().for_each(|&i| out.extend(plain(i, v)));
+        out
+    }
+
+    #[test]
+    fn the_timeline_says_which_unlisted_occurrences_were_removed() {
+        for v in [3, 4, 8] {
+            // since stream version 5 an item has three flag bytes
+            let (clear, set): (&[u8], &[u8]) = if v >= 5 { (&[1, 0, 0], &[1, 1, 0]) } else { (&[0, 0], &[1, 1]) };
+            let part = plain(20, v);
+            let placed = |id: u64| (OCCURRENCE, id, "", occurrence_fields(&part, None, "", "", Some(4), v));
+            let objects = vec![
+                (COMPONENT, 3, "", component("Root", Some(10), v)),
+                (COMPONENT, 20, "", component("Part", None, v)),
+                (OCCURRENCES_OF, 4, "", list(&[11], 3, v)),
+                (OCCURRENCE, 10, "rootInstance", occurrence_fields(&plain(3, v), None, "", "", None, v)),
+                placed(11),
+                placed(12),
+                placed(13),
+                placed(14),
+                placed(15),
+                placed(16),
+                placed(17),
+                placed(18),
+                (ITEM_STATE, 100, "", vec![0; 8]),
+                (CREATION, 61, "", creation(11, 90, clear, v)),
+                // removed
+                (CREATION, 62, "", creation(12, 90, clear, v)),
+                // removed and put back
+                (CREATION, 63, "", creation(13, 90, clear, v)),
+                // made by a suppressed feature
+                (CREATION, 64, "", creation(14, 90, set, v)),
+                // no item of the timeline any more
+                (CREATION, 65, "", creation(15, 90, clear, v)),
+                // removed by a suppressed Remove
+                (CREATION, 66, "", creation(16, 90, clear, v)),
+                // made by a put-back, then removed
+                (CREATION, 67, "", creation(18, 81, clear, v)),
+                (REMOVE, 70, "", remove(62, clear, v)),
+                (REMOVE, 71, "", remove(63, clear, v)),
+                (REMOVE, 72, "", remove(66, set, v)),
+                (REMOVE, 73, "", remove(67, clear, v)),
+                (PUT_BACK, 80, "", put_back(71, 63, v)),
+                (PUT_BACK, 81, "", put_back(70, 67, v)),
+                (TIMELINE, 30, "", timeline(&[61, 62, 63, 64, 66, 67, 70, 71, 72, 73, 80, 81], v)),
+                (TIMELINE, 31, "", timeline(&[], v)),
+            ];
+            let (meta, bulk) = streams(v, &objects, &[]);
+            let s = Structure::of(&meta, &bulk).unwrap();
+            let state: Vec<(u64, bool, bool)> = s.occurrences.iter().map(|o| (o.id, o.listed, o.removed)).collect();
+            assert_eq!(
+                state,
+                [
+                    (10, true, false),
+                    (11, true, false),
+                    (12, false, true),
+                    (13, false, false),
+                    (14, false, true),
+                    (15, false, true),
+                    (16, false, false),
+                    // no feature made it: nothing says that it was removed
+                    (17, false, false),
+                    (18, false, true),
+                ],
+                "stream version {v}"
+            );
+            let codes: Vec<(&str, usize)> = s.losses.iter().map(|l| (l.code, l.count)).collect();
+            assert_eq!(codes, [("occurrence-removed", 4), ("occurrence-unlisted", 3)]);
+            // a timeline that is not read proves nothing
+            let mut cut = objects.clone();
+            cut[26].3.truncate(20);
+            let (meta, bulk) = streams(v, &cut, &[]);
+            let s = Structure::of(&meta, &bulk).unwrap();
+            assert!(s.occurrences.iter().all(|o| !o.removed));
+        }
     }
 
     #[test]

@@ -39,6 +39,17 @@ const INFO: &[&str] = &[
     "component-without-body-not-placed",
     "body-no-solid",
     "design-not-placed",
+    "occurrence-removed",
+    "component-removed",
+    "body-removed",
+    "occurrence-removed-with-component",
+];
+/// The codes of what the timeline removed: not in the design, so no loss.
+const REMOVED: &[&str] = &[
+    "occurrence-removed",
+    "component-removed",
+    "body-removed",
+    "occurrence-removed-with-component",
 ];
 const DEGRADED: &[&str] = &["occurrence-several-components", "root-occurrence-moved"];
 
@@ -112,9 +123,10 @@ fn listed_bodies(component: &structure::Component) -> usize {
 /// solids, where their blobs have them (a loss: its occurrences are not placed); an
 /// occurrence of another design that is not usable is left out. Left out as well, each
 /// counted: an occurrence that is not read, whose component or parent is not found, that the
-/// list of its parent does not name (whether it is in the design the user sees is not known:
-/// docs/fusion/FORMAT.md "Occurrences"), or whose design is not found in the file; and every
-/// component that no placed occurrence places.
+/// list of its parent does not name, or whose design is not found in the file; and every
+/// component that no placed occurrence places. An occurrence the timeline removed
+/// (docs/fusion/FORMAT.md "The timeline") is not in the design and no loss, and so are the
+/// components, bodies and occurrences that only removed occurrences would place.
 pub fn plan(designs: &[(String, Result<Structure, String>)], root: usize, name: &str) -> Plan {
     let mut p = Plan::default();
     let usable = |d: usize| match designs.get(d).map(|x| &x.1) {
@@ -178,6 +190,8 @@ pub fn plan(designs: &[(String, Result<Structure, String>)], root: usize, name: 
         p.components[0].name = name.to_string();
     }
     let mut numbers: HashMap<usize, usize> = HashMap::new();
+    // what each removed occurrence would place, and where
+    let mut gone: Vec<(usize, usize)> = Vec::new();
     while let Some(d) = queue.pop_front() {
         let Some(s) = usable(d) else { continue };
         for o in &s.occurrences {
@@ -189,7 +203,12 @@ pub fn plan(designs: &[(String, Result<Structure, String>)], root: usize, name: 
             };
             p.occurrences_in_file += 1;
             if !o.listed {
-                // counted by the structure (`occurrence-unlisted`)
+                // counted by the structure (`occurrence-removed`, `occurrence-unlisted`)
+                if let (true, Placed::Component(id)) = (o.removed, &o.placed) {
+                    if let (Some(&c), Some(&within)) = (index.get(&(d, *id)), index.get(&(d, parent))) {
+                        gone.push((c, within));
+                    }
+                }
                 continue;
             }
             let Some(&within) = index.get(&(d, parent)) else {
@@ -245,21 +264,41 @@ pub fn plan(designs: &[(String, Result<Structure, String>)], root: usize, name: 
             }
         }
     }
-    let (mut with, mut bodies, mut without) = (0, 0, 0);
-    for (_, x) in p.components.iter().enumerate().filter(|(c, _)| !reached[*c]) {
+    // what the removed occurrences would have placed went with them
+    let mut with_removed = reached.clone();
+    let mut stack: Vec<usize> = (0..reached.len()).filter(|&c| reached[c]).collect();
+    while let Some(c) = stack.pop() {
+        let placed = p.occurrences.iter().map(|o| (o.component, o.within));
+        for (component, _) in placed.chain(gone.iter().copied()).filter(|&(_, within)| within == c) {
+            if !std::mem::replace(&mut with_removed[component], true) {
+                stack.push(component);
+            }
+        }
+    }
+    // [not placed, removed]: components with bodies, their bodies
+    let (mut with, mut bodies, mut without) = ([0; 2], [0; 2], 0);
+    for (c, x) in p.components.iter().enumerate().filter(|(c, _)| !reached[*c]) {
         let listed = usable(x.design)
             .and_then(|s| s.components.iter().find(|y| Some(y.id) == x.id))
             .map_or(0, listed_bodies);
+        let removed = with_removed[c] as usize;
         match listed {
             0 => without += 1,
-            n => (with, bodies) = (with + 1, bodies + n),
+            n => (with[removed], bodies[removed]) = (with[removed] + 1, bodies[removed] + n),
         }
     }
-    lose(&mut p.losses, "component-not-placed", with, "components that hold bodies and that no placed occurrence places are not in the design");
-    lose(&mut p.losses, NOT_PLACED, bodies, NOT_PLACED_MESSAGE);
+    lose(&mut p.losses, "component-not-placed", with[0], "components that hold bodies and that no placed occurrence places are not in the design");
+    lose(&mut p.losses, NOT_PLACED, bodies[0], NOT_PLACED_MESSAGE);
+    lose(&mut p.losses, "component-removed", with[1], "components with bodies that only occurrences the timeline removed place are not in the design");
+    lose(&mut p.losses, "body-removed", bodies[1], "the bodies of components the timeline removed are not in the design");
     lose(&mut p.losses, "component-without-body-not-placed", without, "components without a body that no placed occurrence places are not in the design");
-    let inside = p.occurrences.iter().filter(|o| !reached[o.within]).count();
-    lose(&mut p.losses, "occurrence-not-reached", inside, "occurrences inside components that are not placed are left out with them");
+    let inside = |removed: bool| {
+        let lost = p.occurrences.iter().filter(|o| !reached[o.within]);
+        lost.filter(|o| with_removed[o.within] == removed).count()
+    };
+    let (lost, went) = (inside(false), inside(true));
+    lose(&mut p.losses, "occurrence-not-reached", lost, "occurrences inside components that are not placed are left out with them");
+    lose(&mut p.losses, "occurrence-removed-with-component", went, "occurrences inside components the timeline removed are not in the design");
     let mut new = vec![usize::MAX; reached.len()];
     let mut next = 0;
     for (c, r) in reached.iter().enumerate() {
@@ -575,6 +614,11 @@ impl Read {
             *left_out.entry(l.code).or_insert(0) += l.count;
         }
         let count = |code: &str| losses.iter().filter(|l| l.code == code).map(|l| l.count).sum::<usize>();
+        let removed: BTreeMap<&str, usize> = REMOVED
+            .iter()
+            .map(|&code| (code, count(code)))
+            .filter(|&(_, n)| n > 0)
+            .collect();
         let report = json!({
             "system": crate::SYSTEM.name(),
             "name": top,
@@ -588,6 +632,7 @@ impl Read {
                 "bodies_placed": instances.len(),
                 "not_solids": count("body-no-solid"),
                 "left_out": left_out,
+                "removed": removed,
                 "bodies_refused": refused,
                 "bodies_not_confirmed": unconfirmed,
                 "step_bytes": step_bytes,
@@ -613,6 +658,7 @@ pub struct Imported {
     pub json: Value,
     /// What was written and what was not: `totals` (designs, components, occurrences read
     /// and `placed`, `bodies` written and `bodies_placed`, `not_solids`, `left_out` by code,
+    /// `removed` by code (what the timeline removed: no loss),
     /// `bodies_refused` and `bodies_not_confirmed` by reason, `step_bytes`), `parts` (each
     /// body written: component, blob, key, feature, STEP file, solids, faces, tolerance),
     /// `bodies_left_out` (each body the caller left out or the writer could not place),
@@ -647,6 +693,7 @@ mod tests {
             placed,
             parent,
             listed: true,
+            removed: false,
             transform,
         }
     }
@@ -775,6 +822,43 @@ mod tests {
         );
         assert_eq!(p.losses[0].severity, "dropped");
         assert_eq!(p.losses[3].severity, "info");
+    }
+
+    #[test]
+    fn what_the_timeline_removed_is_not_in_the_design_and_no_loss() {
+        // the frame is removed with its two pins; a cover that nothing places stays a loss
+        let mut s = machine();
+        s.occurrences[1].listed = false;
+        s.occurrences[1].removed = true;
+        s.losses.push(structure::Loss {
+            code: "occurrence-removed",
+            count: 1,
+            message: String::new(),
+        });
+        s.components.push(component(9, "cover", 1));
+        let p = plan(&[("a.f3d".into(), Ok(s))], 0, "file");
+        assert_eq!(p.components.len(), 1);
+        assert!(p.occurrences.is_empty());
+        assert_eq!(
+            codes(&p.losses),
+            [
+                ("occurrence-removed", 1),
+                ("component-not-placed", 1),
+                ("body-not-placed", 1),
+                ("component-removed", 2),
+                ("body-removed", 2),
+                ("occurrence-removed-with-component", 2)
+            ]
+        );
+        let dropped: Vec<&str> = p.losses.iter().filter(|l| l.severity == "dropped").map(|l| l.code).collect();
+        assert_eq!(dropped, ["component-not-placed", "body-not-placed"]);
+        let read = Read { plan: p, ..Read::default() };
+        let r = read.write().report;
+        assert_eq!(r["totals"]["left_out"], json!({ "component-not-placed": 1, "body-not-placed": 1 }));
+        assert_eq!(
+            r["totals"]["removed"],
+            json!({ "occurrence-removed": 1, "component-removed": 2, "body-removed": 2, "occurrence-removed-with-component": 2 })
+        );
     }
 
     #[test]

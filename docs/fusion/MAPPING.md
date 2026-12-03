@@ -29,6 +29,12 @@ it, a line for each component, occurrence, other design and loss (`structure.jso
   when it has one of its own, and its transform as a 4x4 matrix by rows in mm (the file's
   translation times 10; the identity when the file flags it). The tree follows from the
   components: an occurrence is stored once, not for each path.
+- **Which occurrences are in the design**: those the list of their parent component names.
+  One it does not name was removed by the timeline and is not in the design; the reader
+  says so (`removed`) when the timeline's items prove it ([FORMAT.md](FORMAT.md) "The
+  timeline": no creation item of the occurrence that a timeline lists with clear flags is
+  left after the Removes and put-backs that count). Unlisted and not proven so, it is
+  `listed` false alone: 4 of 874 in the corpus.
 - **Other designs** (a `.f3z`): the design an occurrence places is looked up among the
   members of the archive by its URN ([FORMAT.md](FORMAT.md) "Other designs"); the archive's
   root design is the one `Manifest.json` names.
@@ -55,7 +61,8 @@ Losses, each with a count (`structure::Loss`); nothing of them is left out in si
 | `component-unnamed` | the name is not found; the component is kept |
 | `occurrence-unread` | the occurrence is left out (most: the older forms of a reference into another design) |
 | `occurrence-parent-unknown` | the component it is placed in is not found: left out |
-| `occurrence-unlisted` | kept and marked: the list of the component it is placed in does not name it, so whether it is in the design the user sees is open |
+| `occurrence-removed` | no loss: the list of the component it is placed in does not name it and the timeline removed it; kept and marked |
+| `occurrence-unlisted` | kept and marked: its parent's list does not name it and the timeline does not say that it was removed (or a timeline is not read) |
 | `occurrence-several-components` | it refers to several components: the last is taken |
 | `other-design-unknown`, `other-design-unresolved` | the design an occurrence places is not in the stream's list, or not found in the file (every such occurrence of a lone `.f3d`) |
 | `root-occurrence` | the design has not exactly one root occurrence |
@@ -81,6 +88,13 @@ SolidCraft opens the design.
   and one import feature of its component, named after the component (a body's own name is
   not read; SolidCraft numbers equal names: `Cube`, `Cube (2)`). A body is where its blob
   has it.
+- **What the timeline removed is not in the design and is no loss** (owner's rule: nothing
+  lost in silence, so it is counted, as `info`, and the report's `totals.removed` has it by
+  code): an occurrence the reader marks `removed`; and what only such occurrences would
+  place from the design's own component: components that hold bodies
+  (`component-removed`), their bodies (`body-removed`) and the listed occurrences inside
+  them (`occurrence-removed-with-component`). A component that would not be reached even
+  with the removed occurrences placed stays a loss.
 - **Occurrences**: one for each occurrence of a placed design that its parent's list names,
   in the component it is placed in, with its transform (by rows in the file, mm; the
   shared writer turns it into SolidCraft's and makes the rotation exactly orthonormal).
@@ -107,10 +121,10 @@ incomplete, `info` and `degraded` do not):
 
 | Code | What |
 |---|---|
-| the structure's codes | "A design's structure"; `occurrence-unlisted` occurrences are **not placed**: whether the user sees them is open ([FORMAT.md](FORMAT.md) "Occurrences"), and a body too many is a wrong model. `blob-unnamed`, `component-unnamed`: info |
+| the structure's codes | "A design's structure"; an `occurrence-unlisted` occurrence is **not placed** and a loss: nothing proves that it was removed, and a body too many is a wrong model. `occurrence-removed`, `blob-unnamed`, `component-unnamed`: info |
 | `occurrence-no-component`, `occurrence-parent-unknown` | the component an occurrence places or stands in is not found |
 | `other-design-unread` | an occurrence of a member design whose components and bodies are not read |
-| `component-not-placed`, `body-not-placed`, `occurrence-not-reached` | components that hold bodies and that no placed occurrence reaches, their bodies and the occurrences inside them; `component-without-body-not-placed`: info |
+| `component-not-placed`, `body-not-placed`, `occurrence-not-reached` | components that hold bodies and that no placed occurrence reaches, their bodies and the occurrences inside them, unless the timeline removed them (`component-removed`, `body-removed`, `occurrence-removed-with-component`: info); `component-without-body-not-placed`: info |
 | `root-occurrence-moved` | degraded: a root occurrence with a transform of its own, not applied |
 | `body-not-read`, `blob-unread`, `body-not-in-blob`, `blob-missing` | solid bodies the reader does not carry over (its reasons: the report's `totals.bodies_refused`), listed bodies a blob does not hold, a blob that is missing |
 | `body-no-solid` | info: surfaces, wires, empty bodies ("Checking a design") |
@@ -119,7 +133,8 @@ incomplete, `info` and `degraded` do not):
 
 **The report**: `root` (the root design's name in the file), `totals` (`designs` placed,
 `components`, `occurrences` in the placed designs and `placed`, `bodies` written and
-`bodies_placed`, `not_solids`, `left_out` by code for the dropped items, `bodies_refused` and
+`bodies_placed`, `not_solids`, `left_out` by code for the dropped items, `removed` by code
+for what the timeline removed, `bodies_refused` and
 `bodies_not_confirmed` by reason, `step_bytes`), `parts` (each body written: component,
 blob, key, record, feature, `step`, solids, faces, tolerance, `alone`: SolidCraft's measure
 of it alone), `bodies_left_out`, `instances` (each body placement as Inventor's report has
@@ -156,7 +171,7 @@ The losses of the choice are in the design's row of `fusion.report.json` (`losse
 in the run's report ("What the choice of the bodies lost"); they do not change the verdict.
 
 SOLIDS says the exact solids are there to import. It does not say they are the bodies the user
-sees (hidden bodies, components no occurrence places: [FORMAT.md](FORMAT.md) "Open questions"),
+sees (hidden bodies, components the timeline removed: [FORMAT.md](FORMAT.md) "Open questions"),
 and no volume from Fusion itself stands behind them: the reader is the one validated on
 Inventor's parts, and SolidCraft's reading is the second look.
 

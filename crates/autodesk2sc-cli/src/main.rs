@@ -2634,13 +2634,14 @@ fn fusion_structure(args: &Args, data: &[u8]) -> Result<u8, String> {
                     Some(parent) => format!("in component {parent}"),
                     None => "root".into(),
                 },
-                if o.listed { "" } else { " (not in its list)" },
+                if o.listed { "" } else if o.removed { " (removed by the timeline)" } else { " (not in its list)" },
                 if identity { "identity".into() } else { rows.join(" / ") }
             );
             let mut entry = json!({ "id": o.id, "name": o.name });
             entry.as_object_mut().expect("an object").extend(placed.as_object().expect("an object").clone());
             entry["parent"] = json!(o.parent);
             entry["listed"] = json!(o.listed);
+            entry["removed"] = json!(o.removed);
             entry["transform"] = json!(o.transform);
             occurrences.push(entry);
         }

@@ -464,6 +464,12 @@ of its timeline, so where a rolled-back timeline keeps its marker is not known.
 Of the 797 occurrences that are not read, a list names 700 and none names 97; these 97
 are not told apart yet.
 
+**A component with bodies that nothing places** is one the timeline removed with its
+occurrences: in the 73 files of the corpus that left such components out (317, with 1392
+bodies), 271 are placed by removed occurrences alone, directly or through removed
+components, and the other 46 by mirrored occurrences, which the importer does not write;
+none is left that no occurrence places.
+
 ### Other designs (a `.f3z`)
 
 - `Manifest.json` of the `.f3z` is `{"root":"<guid>.f3d"}`: the design to open.
@@ -637,7 +643,7 @@ The chain is body object, blob object, container, component:
   lists, or without a `.smbh` those its `.smb` blob object lists, each where the blob has
   it; placed by the chain of occurrences from the root. 15 designs have components of both
   kinds (41 bodies that a choice by design leaves out). `fusion_core::design_blobs` is this
-  rule; whether every component is placed by an occurrence the design shows is not asked yet.
+  rule; a component that only removed occurrences place is not in the design ("The timeline").
 
 ### The display scene
 
@@ -703,16 +709,15 @@ were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
    whether a box is M times the body, the inverse or neither; the 1332 boxes apart with no
    matrix and the 310 with one that fits no way (derived and pasted bodies first); the 134
    bodies the scene has twice. Open beside it: blobs outside `FusionAssetName[Active]`,
-   hidden bodies (`VisibilityAttribute` of the display scene is a lead), components no
-   shown occurrence places, what the first f64 of a `.smbh` counts (section 2).
+   hidden bodies (`VisibilityAttribute` of the display scene is a lead), what the first f64
+   of a `.smbh` counts (section 2).
 1a. Whether a `t_spl_sur` face is carried over (the tag `09` is read).
 2. A reference to compare with: a design whose volume is known (a hand-calculated one, as
    Inventor's `seitenteil`).
 3. The design streams, what is left of the structure (section 3 has each with its
    numbers): which occurrences and bodies are in the design as the user sees it
    (visibility; a rolled-back timeline, of which no sample is known; the two exceptions of
-   "The timeline"; components with bodies that no occurrence at all places; the 97
-   unread occurrences no list names); the fields of a component's
+   "The timeline"; the 97 unread occurrences no list names); the fields of a component's
    list of occurrences; a `.smb` with several bodies beyond its keys; a reader for a body's
    name and for a component's name where the backward search fails (447); the occurrences
    of another design in stream versions 2 to 4 (797 occurrences not read); the 36 designs
