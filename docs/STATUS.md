@@ -6,8 +6,7 @@ for Fusion, `docs/results-fusion.json` (tables: [RESULTS.md](RESULTS.md)), the p
 
 Last update: 2026-12-02, run 66 on SolidCraft 0.52.0, after its timeout retries. Run 66 measured
 the move to one Autodesk import and a change of the STEP writer: no part and no assembly changed
-between exact and not exact against run 65. Fusion: run 3 of its own, 2026-12-03, after its timeout
-retries. An Inventor run after the shared reader's tag `09` and the move of `measure`
+between exact and not exact against run 65. Fusion: run 4 of its own, 2026-12-03, with the plugin stage. An Inventor run after the shared reader's tag `09` and the move of `measure`
 gave the same numbers but for the four parts with that tag (no reference 494 to 490) and is
 not recorded as a run (owner, 2026-12-02).
 
@@ -20,21 +19,18 @@ not recorded as a run (owner, 2026-12-02).
 | Inventor assemblies (`.iam`) | 8304 | 5844 exact, 1371 incomplete, 5 differ, 1034 no reference, 7 timeout, 43 error |
 
 | Fusion designs (`.f3d`, `.f3z`) | 2383 in 691 files | 2141 solids, 38 incomplete, 106 no reference, 97 no solid, 1 error |
-| Fusion files opened as designs | 691 | 516 exact, 148 incomplete, 8 differ, 8 no reference, 7 no solid, 3 timeout, 1 error |
+| Fusion files opened as designs | 691 | 516 exact, 153 incomplete, 0 differ, 12 no reference, 7 no solid, 1 timeout, 2 error |
+| Fusion files through the plugin | 691 | 507 exact, 150 incomplete, 0 differ, 11 no reference, 7 no solid, 16 refused |
 
-The plugin opens Fusion files as the same design within its limits (`docs/fusion/MAPPING.md`
-"The plugin's loop"; measured on 10 percent of the files with `tools/check_fusion.py --plugin`:
-`docs/WORKING-NOTES.md` "Fusion in the plugin"; not yet on the whole corpus, not released).
-Its run measures the solids the importer reads from each
-design as SolidCraft reads them, then each file written as one design on the command line
-(`autodesk2sc FILE.f3d -o DIR`: each component with its exact solids, each occurrence in
-place, a `.f3z` with its member designs) and opened (`docs/fusion/MAPPING.md` "Writing a
-design", "Checking a design"). A body lies where its blob has it; an occurrence the timeline
-removed is not in the design and no loss. Open: the eight files that
-differ (four by 0.004 mm in SolidCraft's box of one moved body, two with expected bodies not
-in the opened design, two not looked at); in the plugin, the bodies large designs lose to
-its fuel and memory (a work count for every face, a blob read in parts), and a full run with
-`--plugin`.
+Fusion run 4 measures the solids the importer reads from each design as SolidCraft reads
+them, then each file written as one design on the command line (`autodesk2sc FILE.f3d -o DIR`)
+and opened, then what the installed plugin gives for it (`docs/fusion/MAPPING.md` "Writing a
+design", "Checking a design", "Checking the plugin"). No file differs on either route. The
+plugin refuses 16 files: 9 by the file's size, 6 by the size of the unpacked streams, one
+broken archive. One of the two errors is the run's memory cap (`EnderWire-Open-Initial.f3z`
+alone is DESIGN INCOMPLETE). Open: the bodies large designs lose to the plugin's fuel (the
+estimate is loose: `docs/WORKING-NOTES.md` "Fusion in the plugin"); the plugin stage is not
+yet in `docs/results-fusion.json`. Not released yet.
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the
@@ -50,8 +46,7 @@ the solids that assembly features changed, the weld beads, the assembly's own wo
 ## Now
 
 The milestone "Fusion designs (.f3d, .f3z)" of `docs/roadmap.json` comes first (owner,
-2026-12-02): the files that differ, then Fusion in the plugin as exact solids and its
-release; beside it the top of "What blocks the most designs (opened)".
+2026-12-02): the release of Fusion in the plugin as exact solids; beside it the top of "What blocks the most designs (opened)".
 
 After it the milestone "Inventor parts: history that matches": the histories that differ.
 Of the parts that differ where a hole is the first feature to depart from the stored history

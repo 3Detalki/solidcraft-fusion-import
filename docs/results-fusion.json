@@ -73,5 +73,42 @@
    }
   },
   "seconds": 582
+ },
+ {
+  "run": 4,
+  "date": "2026-12-03",
+  "time": "07:29",
+  "commit": "ea584cb",
+  "change": "Through the plugin on every file: no file differs. The report counts the bodies SolidCraft shows, a torus sliver at the axis point is written as itself, thread surfaces cost less fuel, a design whose streams do not fit is refused by the plugin (EnderWire's ERROR is the run's memory cap: alone it is DESIGN INCOMPLETE)",
+  "designs": 2383,
+  "files": 691,
+  "solids": 2141,
+  "incomplete": 38,
+  "no_reference": 106,
+  "no_solid": 97,
+  "timeout": 0,
+  "error": 1,
+  "bodies": 58733,
+  "not_solids": 2992,
+  "solidcraft": "0.52.0-288797552-1795921396",
+  "opened": {
+   "files": 691,
+   "exact": 516,
+   "incomplete": 153,
+   "differs": 0,
+   "no_reference": 12,
+   "no_solid": 7,
+   "timeout": 1,
+   "error": 2,
+   "bodies": {
+    "distinct": 48608,
+    "places": 77565
+   },
+   "occurrences": {
+    "read": 43262,
+    "placed": 38102
+   }
+  },
+  "seconds": 2990
  }
 ]
