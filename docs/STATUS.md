@@ -22,15 +22,19 @@ not recorded as a run (owner, 2026-12-02).
 | Fusion designs (`.f3d`, `.f3z`) | 2383 in 691 files | 2141 solids, 38 incomplete, 106 no reference, 97 no solid, 1 error |
 | Fusion files opened as designs | 691 | 516 exact, 148 incomplete, 8 differ, 8 no reference, 7 no solid, 3 timeout, 1 error |
 
-Fusion is not in the plugin yet. Its run measures the solids the importer reads from each
+The plugin opens Fusion files as the same design within its limits (`docs/fusion/MAPPING.md`
+"The plugin's loop"; measured on 10 percent of the files with `tools/check_fusion.py --plugin`:
+`docs/WORKING-NOTES.md` "Fusion in the plugin"; not yet on the whole corpus, not released).
+Its run measures the solids the importer reads from each
 design as SolidCraft reads them, then each file written as one design on the command line
 (`autodesk2sc FILE.f3d -o DIR`: each component with its exact solids, each occurrence in
 place, a `.f3z` with its member designs) and opened (`docs/fusion/MAPPING.md` "Writing a
 design", "Checking a design"). A body lies where its blob has it; an occurrence the timeline
-removed is not in the design and no loss. Open before the plugin: the eight files that
+removed is not in the design and no loss. Open: the eight files that
 differ (four by 0.004 mm in SolidCraft's box of one moved body, two with expected bodies not
-in the opened design, two not looked at), the plugin's limits for a Fusion design, the
-self-check in the plugin.
+in the opened design, two not looked at); in the plugin, the bodies large designs lose to
+its fuel and memory (a work count for every face, a blob read in parts), and a full run with
+`--plugin`.
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the

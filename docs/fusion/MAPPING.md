@@ -3,10 +3,9 @@
 The conversion rules for Fusion designs. The goal is Inventor's: the timeline as editable
 history when it gives exactly the solids the file stores, otherwise those solids; first the
 solids alone. In force: the command line writes a file as a design of its exact solids
-("Writing a design"), and the check opens that design ("Checking the opened design"). The
-plugin refuses a `.f3d` or `.f3z` by name (`fusion_core::NOT_YET`) and its manifest does not
-list the two extensions (`autodesk_core::System::imports`), until a design opened through it
-is checked the same way. No history is read: a rule is written here once
+("Writing a design"), the plugin opens a `.f3d` or `.f3z` as the same design within its
+limits ("The plugin's loop"), and the check opens both ("Checking the opened design",
+"Checking the plugin"). No history is read: a rule is written here once
 [FORMAT.md](FORMAT.md) holds the bytes it needs.
 
 For measuring only: `autodesk2sc FILE --emit step -o DIR` writes, for each design of the file
@@ -142,12 +141,65 @@ of it alone), `bodies_left_out`, `instances` (each body placement as Inventor's 
 it: the path of occurrence names, the body, rotation by rows and translation in mm composed
 down the tree), `loss`, `document` (file, bytes), `check`, `rebuild`.
 
-Open: the plugin's limits are not reckoned. The import holds the file, every design of a
-`.f3z` unpacked, the blobs of one design and every STEP text at once; the report gives
-`step_bytes` and `document.bytes`, nothing is left out for size (a design over SolidCraft's
-256 MiB open limit is written as it is and named, `design-over-open-limit`; the command line's
-own opening then ends with SolidCraft's refusal). The bodies' measures alone run one after the
+Nothing is left out for size on the command line (a design over SolidCraft's 256 MiB open
+limit is written as it is and named, `design-over-open-limit`; the command line's own
+opening then ends with SolidCraft's refusal). The bodies' measures alone run one after the
 other.
+
+## The plugin's loop
+
+`fusion_core::selfcheck::import`, the same code in the plugin
+(`crates/autodesk-plugin/src/fusion.rs`: SolidCraft is the host's `evaluate`) and in
+`autodesk2sc FILE.f3d|.f3z --as-plugin` (`solidcraft-cli` in its place, the memory
+estimated; `NAME.plugin.json` is the loss report the user would see). The design is the one
+"Writing a design" describes, with the same losses; what differs is the limits (100 billion
+fuel, 128 MiB, 600 s) and how SolidCraft is asked.
+
+1. **The file.** One read; nothing beside it (a `.f3z` holds its member designs, so no
+   `input_folder` call is made). A file that leaves no memory to work in (its size and
+   16 MiB over the limit) is refused by name with the numbers. A design that refers to
+   designs outside the file loses them by name, as on the command line.
+2. **Reading within the limits** (`import::read_within`, `autodesk_core::budget::Design`).
+   The file's bytes are given up to the reader: a `.f3z` is freed once its member designs
+   are unpacked, a design once its bodies are read. The solid blobs are unpacked one at a
+   time, the smallest first, and one body's model is held at a time; only the STEP texts
+   stay. Before a blob is unpacked and after each body the budget is asked: the fuel is
+   estimated (the plugin cannot read it) from the bytes read, unpacked and written and the
+   reader's counted work, the memory is read. A blob the limits do not pay for is not
+   unpacked and a body they do not pay for is given up; each such body is left out as
+   `body-over-budget`, with the limit and the numbers in `totals.over_budget`. Since the
+   small blobs go first, what is left out is the largest.
+3. **The check** (`selfcheck::check`). SolidCraft is asked once for many bodies: they are
+   staged together as a flat design of import features, each body's STEP under a product
+   name of its own (`body-K`, set in the text's header; SolidCraft names an imported body
+   after the product and nothing else ties a body to its feature), and the design's features
+   (`document.inspect`: the import's warning) and bodies (`inspect.measure`) are read. Each
+   body is judged as on the command line (`selfcheck::confirmed`: `measure::unusable` and a
+   volume); one that fails is left out as `body-not-confirmed`. A staged design holds at
+   most 32 MiB of STEP and 500 bodies; a larger design is checked in several. The time is
+   budgeted, 400 s of the 600: 3 ms a kilobyte until SolidCraft has answered once, then by
+   the rate of its answers. Bodies the time does not pay for are left out as
+   `body-over-budget`.
+4. **When SolidCraft does not answer.** A staged design that fails is staged again in
+   halves; before the first answer the smallest body goes alone first. A body whose design
+   fails alone while others answer is left out as `body-not-confirmed`. When no design was
+   answered at all (two bodies alone, or `evaluate` not there), nothing is left out for it:
+   the design is handed over with every body read, and the report's first item says that
+   they are unchecked (`solids-unchecked`).
+5. **The design** is written as on the command line and handed to the host in pieces.
+
+**The loss report** (`selfcheck::told`), in Inventor's style: the summary (bodies, places,
+components, occurrences placed; whether SolidCraft confirmed them; how much is left out);
+then the items: `solids-unchecked` first when it holds; `exact-solids` (what was imported,
+and that the timeline's features are not); one item for each loss code with its count and
+reasons; and one item, no loss, for what the timeline removed (`removed-by-timeline`).
+`details` holds the totals, every loss, `check` (designs staged, bytes, the outcome),
+`budget` (estimated fuel, memory read, what was left out for them) and the first 200 bodies
+left out by name.
+
+**Options.** The manifest has an importer entry for each system; Fusion's (`open-fusion`)
+asks for none, so the form of a Fusion file shows none of Inventor's. `content` does not
+apply: there is no history to choose.
 
 ## Checking a design
 
@@ -214,6 +266,28 @@ body compared: also a design over the open limit), **NO SOLID** (nothing placed,
 clock; the bodies' measures alone are kept, so a second run gets further), **ERROR**. The
 report's "What blocks the most designs (opened)" counts files by loss code and by the
 bodies' reasons.
+
+### Checking the plugin
+
+`tools/check_fusion.py --plugin` (`--plugin-zip FILE`, default `out/autodesk-import.zip`), a
+third stage counted apart (`opened.plugin` in the row): the plugin is installed headless in a
+plugins folder of the run's own, each file is imported through it (`file.import`), and every
+body of the design SolidCraft then holds is measured where it stands. The bodies are
+compared with those the command line places (the second stage's expectations), each used
+once, by what a body is and where it stands (`check_assembly.judge`: volume, area, centre of
+mass, the box as "bbox only"), never by name: the plugin's design names its bodies as the
+command line's only while it places the same ones.
+
+PLUGIN EXACT: every body the command line places, nothing else, and the report names nothing
+left out. PLUGIN INCOMPLETE: every body in the design is one the command line places; bodies
+are left out and named. PLUGIN UNCHECKED: the same, with `solids-unchecked` as the report's
+first item. PLUGIN DIFFERS: a body that is none of the command line's, a body missing that
+the report does not name, another number of bodies than the report says, or
+`solids-unchecked` not first. REFUSED: the import ended with a message and no design. NO
+REFERENCE: nothing placed though something is left out, or the command line gave no body to
+compare with. The report puts the verdicts beside the command line's, says what the import
+costs (memory, time, designs staged, where the limits bite) and lists each file where the
+plugin gives less than the command line, with the loss codes that make the difference.
 
 What it proves: the opened design holds each body the importer read, unchanged, where the
 occurrences the reader read place it. It does not prove the reader's transforms or its

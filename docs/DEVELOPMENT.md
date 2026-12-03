@@ -21,7 +21,12 @@ python3 tools/corpus.py fetch             # download the test corpus (not part o
 python3 tools/corpus.py run               # check all of it: out/check-report.md
 python3 tools/record_run.py "what changed"  # record the run: docs/RESULTS.md and the README chart
 python3 tools/progress.py --open          # how far a run is; the page out/progress.html
+python3 tools/check_fusion.py --plugin --percent 10   # Fusion files through the built plugin, beside the command line
 ```
+
+`AUTODESK2SC` names another built `autodesk2sc` for the tools and tests, `PLUGIN_ZIP` another
+plugin for `tests/test_fusion_plugin.py`; `tools/package-plugin.sh` builds from
+`CARGO_TARGET_DIR` into `PLUGIN_OUT` (default `target`, `out`).
 
 ## Repository layout
 
@@ -29,7 +34,7 @@ python3 tools/progress.py --open          # how far a run is; the page out/progr
 |---|---|
 | `crates/autodesk-core` | what the systems share: the list of systems, the stored-solid reader, the STEP writer and their geometry, the writer of a design of components, exact solids and placed occurrences (`design`) |
 | `crates/inventor-core` | Inventor: file reader, converter, where the stored solid lies, the check |
-| `crates/fusion-core` | Fusion: the archive, the designs in it, a design's structure (components, occurrences, which bodies of which blob are whose: `structure`), their solid blobs, the check of their solids, and a file written as a design of its exact solids (`import`; the command line only, not the plugin) |
+| `crates/fusion-core` | Fusion: the archive, the designs in it, a design's structure (components, occurrences, which bodies of which blob are whose: `structure`), their solid blobs, the check of their solids, a file written as a design of its exact solids (`import`), and the plugin's route for it (`selfcheck`: read within the limits, the bodies confirmed staged together) |
 | `crates/autodesk-plugin` | the SolidCraft plugin (WebAssembly component), all systems |
 | `crates/autodesk2sc-cli` | the `autodesk2sc` command-line tool, all systems |
 | `batch/` | the batch import scripts for users |

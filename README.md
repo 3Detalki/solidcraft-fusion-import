@@ -7,15 +7,16 @@
 <p align="center">
   A <a href="https://github.com/tangency-labs/solidcraft">SolidCraft</a> plugin that opens Autodesk Inventor parts and assemblies<br>
   with their editable feature history, verified against the solid each file stores.<br>
-  Autodesk Fusion designs are the next system; they do not open yet.
+  Autodesk Fusion designs open as their exact solids; their history is in work.
 </p>
 
 ## What it does
 
 - **Inventor parts (`.ipt`)** open with their parameters, sketches and features, ready to edit.
 - **Inventor assemblies (`.iam`)** open with every part in its place.
-- **Fusion designs (`.f3d`, `.f3z`)** are in work: their solids are read, and they do not open
-  yet.
+- **Fusion designs (`.f3d`, `.f3z`)** open as their exact solids, every component and body in
+  its place. Their timeline is not imported yet, so the bodies are not editable features; a
+  very large design can lose its largest bodies to the plugin's limits, and says so.
 - **Never a wrong model.** Every Inventor file stores its finished solid (a Fusion design does
   too). The plugin checks its
   rebuilt history against that solid; when the two differ, you get the exact solid (with the
@@ -34,8 +35,8 @@ supported: [user guide](docs/GUIDE.md).
 
 ## How well it works
 
-Every change is measured on more than 25,000 real Inventor files. Fusion designs get a
-measurement of their own, on real designs, before they open. The latest run
+Every change is measured on more than 25,000 real Inventor files. Fusion designs have a
+measurement of their own, on real designs. The latest run
 ([all runs](docs/RESULTS.md)):
 
 <p align="center">
@@ -53,7 +54,7 @@ best, and 99.5 % with the exact shape. Fusion designs get the same comparison on
 
 <!-- roadmap: written by tools/progress.py from docs/roadmap.json -->
 <p align="center">
-  <a href="docs/ROADMAP.md"><img src="docs/img/roadmap.svg" alt="Roadmap: 1 Inventor parts: done; 2 Inventor assemblies: done; 3 Release pipeline: done; 4 Fusion designs: 6 of 8 steps; 5 Inventor parts: more exact history: 2 of 7 steps; 6 Inventor parts: more features: next; 7 Inventor assemblies: linked parts: later; 8 Inventor drawings: later" width="760"></a>
+  <a href="docs/ROADMAP.md"><img src="docs/img/roadmap.svg" alt="Roadmap: 1 Inventor parts: done; 2 Inventor assemblies: done; 3 Release pipeline: done; 4 Fusion designs: 7 of 8 steps; 5 Inventor parts: more exact history: 2 of 7 steps; 6 Inventor parts: more features: next; 7 Inventor assemblies: linked parts: later; 8 Inventor drawings: later" width="760"></a>
 </p>
 
 Every milestone with its steps: [detailed roadmap](docs/ROADMAP.md).

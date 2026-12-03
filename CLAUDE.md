@@ -1,8 +1,8 @@
 # solidcraft-autodesk-import
 
 Imports the files of Autodesk's CAD systems into SolidCraft: Inventor (parts `.ipt`, assemblies
-`.iam`: imports) and Fusion (designs `.f3d`, `.f3z`: the command line writes a design of its
-exact solids; the plugin does not open them yet).
+`.iam`: with their history) and Fusion (designs `.f3d`, `.f3z`: as their exact solids, no
+history yet).
 
 Goal, the same for every system: a design opens in SolidCraft with its feature history, editable,
 when that history gives exactly the solid the file stores; when it does not, or is not decoded
@@ -24,11 +24,13 @@ first the exact solids, then the history checked against them.
   on another. The shared reader's tests use Inventor fixtures (a dev-dependency on
   `inventor-core`): only bytes cross, the types of the two builds differ.
 - One command line (`autodesk2sc`) and one plugin (`autodesk-import.zip`) for all systems;
-  they choose the system by the file's extension. The plugin's manifest lists the extensions
-  of the systems that import (`System::imports`); a file of another is refused by name.
+  they choose the system by the file's extension. The plugin's manifest has an importer entry
+  for each system that imports (`System::imports`: both), with its extensions and its own
+  options (Fusion: none); a file of another system would be refused by name.
 - What this file says below about parts, assemblies, the stored solid, the check and the
   corpus is Inventor's, in force. Fusion follows the same rules (facts first, the reference,
-  no silent loss) and gets its own sections as it is decoded. The corpus has one folder for each
+  no silent loss) and gets its own sections as it is decoded; how the plugin opens a design
+  within its limits is `docs/fusion/MAPPING.md` "The plugin's loop". The corpus has one folder for each
   system (`corpus/inventor/`, `corpus/fusion/`: its lists, and `files/`, never committed);
   `tools/corpus.py fetch [--system fusion]` fetches either, `run [--system fusion]` checks either.
 
@@ -261,10 +263,13 @@ top entry of "What blocks the most designs", or of "What blocks the most designs
 and the smallest file it names; work out the bytes (`tools/fusion_solids.py`,
 `autodesk2sc FILE --emit step | --check`), write the finding into `docs/fusion/FORMAT.md` and
 the rule into `docs/fusion/MAPPING.md`, then the code; run the check again and report designs
-SOLIDS and files DESIGN EXACT before and after. A reason the shared reader gives is Inventor's too: its run follows.
+SOLIDS and files DESIGN EXACT before and after. `--plugin` adds, counted apart again, what the
+installed plugin gives for each file (`out/autodesk-import.zip` imported headless: PLUGIN EXACT,
+INCOMPLETE, UNCHECKED, DIFFERS or REFUSED beside the command line's verdict, and each file
+where the plugin gives less, with its reason; "Checking the plugin"): run it after a change to
+the plugin's route or its limits. A reason the shared reader gives is Inventor's too: its run follows.
 While no blocker is the next step, take the first open step of the roadmap's Fusion milestone
-or the first of `docs/fusion/FORMAT.md` "Open questions". Fusion's extensions go into the
-plugin's manifest only when a design opened through the plugin is its exact solids, checked.
+or the first of `docs/fusion/FORMAT.md` "Open questions".
 
 ## Stages
 
@@ -282,7 +287,9 @@ The plan in force is `docs/roadmap.json`. The docs and the code name work by the
 6. Parts, more history: sheet metal, surface features, emboss, coil, sweep kinds, face draft,
    rib, the rest of loft and Split, the features made in an assembly as editable features, the
    smaller gaps of the stored-solid reader. Until then such parts import as the exact solid.
-7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. Its solid blobs go
-   through the shared reader to STEP, and `autodesk2sc FILE.f3d -o DIR` writes the design of
-   its exact solids (`fusion_core::import`); its corpus is `corpus/fusion/`; next is the same
-   design through the plugin, then the first of `docs/fusion/FORMAT.md` "Open questions".
+7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. A design opens as its
+   exact solids through the plugin and `autodesk2sc FILE.f3d -o DIR` (`fusion_core::import`,
+   `selfcheck`), each body confirmed by SolidCraft; its corpus is `corpus/fusion/`; next is
+   the first of `docs/fusion/FORMAT.md` "Open questions" (the timeline as history) and what
+   the plugin's limits leave out of large designs (`docs/WORKING-NOTES.md` "Fusion in the
+   plugin").

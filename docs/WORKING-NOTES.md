@@ -1396,6 +1396,67 @@ MAPPING.md "Assemblies: the plugin".
   for the opened assembly**: the opened assembly's constraints are asked by their own refusals
   alone.
 
+## Fusion in the plugin
+
+Measured with the real plugin installed headless (`tools/check_fusion.py --plugin`, and single
+imports with `file.import` in a script); the rules are `docs/fusion/MAPPING.md` "The plugin's
+loop".
+
+- **A manifest may hold several importer entries**, each with its extensions and its own
+  `input_schema`: `plugin check` and Install accept it, File > Open chooses the entry by the
+  extension, and an entry with empty `properties` shows no options. The one exported `import`
+  gets every file, so the code chooses by the name again.
+- **`file.import` in a `solidcraft-cli run` script** answers `{bodies, errors, features, format,
+  loss_report: {summary, items, details}}`: the plugin's report can be read without the app.
+  A plugin that runs out of fuel ends the step with "This plugin used all N fuel allowed";
+  nothing is imported.
+- **Nothing ties a measured body to its import feature.** `inspect.measure` gives bodies with
+  `name` and `definition` only, and a body is named after the STEP's product name (equal
+  names get ` (2)`, ` (3)`). So the check writes each body's text under a product name of its
+  own (`step::renamed`) and finds its bodies by that name; the warning of the import is
+  found by the feature's name in `document.inspect`.
+- **One staged design for many bodies**: SolidCraft's time to open it and answer is 0.25 to
+  1.8 ms for a kilobyte of STEP text (`solidcraft-cli` on eight designs of 12 to 54 MB staged
+  whole). 32 MiB and 500 bodies a design keep the answer small (about 700 bytes a body).
+- **`brep::read_bodies` copies the stream's list of records for each call.** For a blob with
+  thousands of bodies that was most of the reading (3163 bodies in one blob of 36 MB: 7.6 s
+  native, 3.6 s without the copies). A blob's bodies are read through `Parsed::into_bodies`.
+- **Fuel is the limit that bites, and it cannot be told well.** The plugin's real fuel, by
+  bisection over copies of the zip with other `runtime.limits.fuel` (billion; with what the
+  estimate is made from: MB of blobs unpacked, MB of STEP written, million units of counted
+  work):
+
+  | Design | Blobs | STEP | Work | Fuel |
+  |---|---:|---:|---:|---|
+  | `quadruped-v1-urdf-source.f3d` | 12 | 14 | 30 | 25 to 37 |
+  | `MGB_3.f3z` | 40 | 28 | 59 | 37 to 50 |
+  | `Jumbo Laser v11.f3d` | 23 | 29 | 38 | 50 to 62 |
+  | `RCM_f360_archive.f3z` | 59 | 54 | 27 | 50 to 62 |
+  | `Halo Controller v137.f3d` | 34 | 18 | 144 | 62 to 75 |
+  | `Full Field.f3d` | 46 | 30 | 83 | 87 to 100 |
+  | `Afterburner_Assembly.f3d` | 35 | 32 | 140 | 87 to 100 |
+
+  No weights of these three explain the table (a kilobyte of STEP costs between 1 and 3.7
+  million fuel in all): the counted work is spline work, and the bodies of a design are
+  mostly planes and cylinders. With 150 a byte of blob, 1000 a byte of STEP and 500 a unit
+  the real fuel is 0.57 to 1.29 times the estimate, so the estimate may fill 70 % of the
+  limit (`budget::DESIGN_FILL`); all seven then import with 80 billion. The price: a design
+  near the limit loses bodies it would have had fuel for (the Halo controller 679 bodies of
+  its largest blobs). What would give them back is a count of the reader's work on every
+  face, not only on splines, or a higher fuel limit (an approval step: the owner's decision).
+- **Memory** follows the largest blob: a blob is unpacked whole, a wide one copied narrow,
+  and its records listed (4 bytes for each byte of blob reckoned, `ASSEMBLY_MEMORY_PER_SOLID_BYTE`).
+  Refused for it: two blobs of 14.6 MB when 56 MB were left (`Jumbo Laser v11.f3d`), and the
+  blob of 36 MB that holds 3139 of the 3163 bodies of `5036 RGB Matrix.f3d` (all left out,
+  named). The memory read at the end was at most 110 of 128 MiB.
+- **Time**: an import takes SolidCraft's opening twice (the check, then the design handed
+  over) and the reading; the 10 percent sample's median is 4 s for import and measure
+  together, its most 114 s; nothing came near the 600 s.
+- **The 10 percent sample** (67 files, 2026-12-03): the plugin's verdict is the command
+  line's for every file (54 exact, 11 incomplete, 2 with nothing placed), every body of every
+  design equal to the command line's; 3 files lose bodies to the fuel estimate (88, 3 and
+  1), none is refused, none unchecked.
+
 ## Process traps
 
 ### Tools, cache and reports
