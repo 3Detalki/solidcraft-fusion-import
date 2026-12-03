@@ -3,6 +3,7 @@
 
 usage: python3 tools/check_fusion.py [DIR_OR_FILE ...] [--sample N | --percent P [--seed S]] [--jobs J]
                                      [--timeout SECONDS] [--out DIR] [--no-cache] [--keep] [--no-design]
+                                     [--plugin [--plugin-zip FILE]]
        python3 tools/check_fusion.py --only-timeouts [--jobs J] [--timeout SECONDS]
        (--only-timeouts measures the designs again that the report holds as TIMEOUT, on a machine
         that does nothing else, and writes the report with their new rows)
@@ -48,6 +49,25 @@ volume, area, centre of mass at R·c + t, the number of bodies, and the box as "
 
 The two stages are counted apart; the row of a file's root design carries the second as `opened`.
 No history is compared. Fusion's numbers are its own, never added to Inventor's.
+
+--plugin adds a third stage, counted apart again (`opened.plugin` of the row): the plugin
+(out/autodesk-import.zip, or --plugin-zip FILE) is installed headless in a plugins folder of
+the run's own (DIR/plugins), each file is imported through it (`file.import`), and every body of
+the design SolidCraft then holds is measured where it stands and compared with the bodies the
+command line places, by what it is and where it stands (docs/fusion/MAPPING.md "Checking the
+plugin"):
+
+  PLUGIN EXACT       every body the command line places, nothing else, nothing left out
+  PLUGIN INCOMPLETE  what is in the design is right; bodies are left out and named
+  PLUGIN UNCHECKED   as PLUGIN INCOMPLETE or EXACT, but SolidCraft confirmed no body inside the
+                     plugin; the report's first item says so
+  PLUGIN DIFFERS     a body that is not the command line's, a body missing that the report does
+                     not name, or another number of bodies than the report says
+  REFUSED            the import ended with a message and no design
+  NO REFERENCE, NO SOLID, TIMEOUT, ERROR   as above
+
+The report lists the plugin's verdicts beside the command line's, what the import costs, and
+each file where the plugin gives less than the command line with the reason.
 
 The report is DIR/check-fusion.md (summary, what blocks the most designs, every design that is
 not SOLIDS) and DIR/check-fusion.json (every design); the report of the run before is kept as
@@ -251,6 +271,7 @@ def _open_design(row, path, folder, checker, clock):
     for q in rep['parts']:
         memo['part-' + hashlib.sha256(ca.read(os.path.join(folder, q['step']))).hexdigest()] = q.get('alone') or {'error': 'the importer gave no measure of the body alone'}
     placed, by_ids, parts, defs, known, no_ref, _ = ca.expect(rep, folder, doc, checker, clock, memo)
+    row['_known'] = known                                # what the plugin's design is compared with (--plugin)
     diffs = []
     # placement only, for every placement: the document's transforms composed against the report
     for ins in rep['instances']:
@@ -423,6 +444,200 @@ def opened_markdown(rows):
     return out
 
 
+# --- the third stage (--plugin): the file imported through the installed plugin ---
+
+PLUGIN = ['PLUGIN EXACT', 'PLUGIN INCOMPLETE', 'PLUGIN UNCHECKED', 'PLUGIN DIFFERS', 'NO REFERENCE', 'NO SOLID', 'REFUSED', 'TIMEOUT', 'ERROR']
+# The report's first item when SolidCraft confirmed no body (fusion_core::selfcheck).
+UNCHECKED = 'solids-unchecked'
+# What the plugin leaves out for its limits (fusion_core::import).
+OVER_BUDGET = ('body-over-budget', 'blob-over-budget')
+
+
+def install_plugin(archive, folder):
+    """Installs the plugin `archive` headless into the plugins folder `folder`, made new (never
+    the user's); the start of every solidcraft-cli command that uses it."""
+    import subprocess
+    shutil.rmtree(folder, ignore_errors=True); os.makedirs(folder)
+    base = [autodesk2sc.CLI, '--plugins-dir', folder, '--keep-plugin-approvals']
+    def call(params):
+        r = subprocess.run(base + ['exec', 'plugin.install', json.dumps(params)], capture_output=True, text=True)
+        if r.returncode: raise RuntimeError('plugin.install: ' + (r.stderr or r.stdout).strip()[:300])
+        return json.loads(r.stdout)
+    dry = call({'path': archive, 'dry_run': True})
+    call({'path': archive, 'approval': dry['approval'], 'archive': dry['archive'], 'approve': {'input_folder': True}})
+    return base
+
+
+def matched(expected, measured):
+    """Which bodies of a design (`measured`: check_assembly.slim) are bodies the command line
+    expects (`expected`: its placed bodies, each used once): (the pairs found, the measured
+    bodies that are none of them, those SolidCraft gives no volume for, the expected not found,
+    the pairs equal only within the solid's tolerance). A body is told by what it is and where
+    it stands (check_assembly.judge), never by its name: the plugin's design names its bodies
+    as the command line's does only while it places the same ones."""
+    import bisect
+    ca = check_assembly
+    order = sorted(range(len(expected)), key=lambda i: expected[i]['volume'])
+    volumes = [expected[i]['volume'] for i in order]
+    window = max([max(ca.exact_limits(e)['volume'], (e.get('wide') or {}).get('volume', 0.0)) for e in expected] or [0.0])
+    used, pairs, within, blind = set(), [], 0, []
+    left = [g for g in measured if g.get('volume') is not None]
+    blind = [g for g in measured if g.get('volume') is None]
+    for want in ('exact', 'within tolerance'):
+        rest = []
+        for g in left:
+            lo, hi = bisect.bisect_left(volumes, g['volume'] - window), bisect.bisect_right(volumes, g['volume'] + window)
+            near = sorted((i for i in order[lo:hi] if i not in used), key=lambda i: abs(expected[i]['volume'] - g['volume']))
+            hit = next((i for i in near if ca.judge(expected[i], g)[0] == want), None)
+            if hit is None: rest.append(g); continue
+            used.add(hit); pairs.append((expected[hit], g)); within += want != 'exact'
+        left = rest
+    return pairs, left, blind, [e for i, e in enumerate(expected) if i not in used], within
+
+
+def plugin_judged(told, count, measured, expected, line_left_out=None):
+    """The plugin's row of a file it imported: `told` its loss report, `count` the bodies of the
+    design SolidCraft opened, `measured` those bodies where they stand, `expected` the bodies the
+    command line places (None when it gave none to compare with), `line_left_out` what the
+    command line left out by loss code. `less`: what the user gets less of than from the command
+    line (bodies, and the plugin's own reasons)."""
+    details = told.get('details') or {}
+    totals = details.get('totals') or {}
+    codes = [i.get('code') for i in told.get('items') or []]
+    left_out = dict(totals.get('left_out') or {})
+    placed = totals.get('bodies_placed') or 0
+    row = {'result': 'ERROR', 'differences': [], 'left_out': left_out, 'summary': told.get('summary') or '',
+           'bodies': {'reported': placed, 'in_design': count}, 'check': details.get('check') or {}, 'budget': details.get('budget') or {},
+           'unchecked': codes[:1] == [UNCHECKED]}
+    if UNCHECKED in codes and not row['unchecked']:
+        row.update(result='PLUGIN DIFFERS', differences=['the report names %s, but not as its first item' % UNCHECKED]); return row
+    if count != placed:
+        row.update(result='PLUGIN DIFFERS', differences=['%d bodies in the design, the report says %d placed' % (count, placed)]); return row
+    if not placed:
+        row.update(result=nothing_placed(left_out), differences=['nothing placed'] * bool(left_out) + left_lines(left_out)); return row
+    if expected is None:
+        row.update(result='NO REFERENCE', differences=['no body compared: the command line gave none to compare with'] + left_lines(left_out)); return row
+    pairs, strange, blind, missing, within = matched(expected, measured)
+    row['bodies'].update(expected=len(expected), equal=len(pairs), not_compared=len(blind))
+    if within: row['bodies']['within_tolerance'] = within
+    more = {k: v - (line_left_out or {}).get(k, 0) for k, v in left_out.items() if v > (line_left_out or {}).get(k, 0)}
+    # a body SolidCraft gives no volume for where it stands may be any of the missing ones
+    fewer = max(0, len(missing) - len(blind))
+    if fewer: row['less'] = {'bodies': fewer, 'why': more or {'not named': fewer}}
+    if strange:
+        g = strange[0]
+        row.update(result='PLUGIN DIFFERS', differences=['%d bodies of the design are no body the command line places, e.g. %s (volume %s, centre %s)'
+                                                         % (len(strange), g.get('name'), g.get('volume'), g.get('center'))])
+    elif fewer and not left_out:
+        row.update(result='PLUGIN DIFFERS', differences=['%d bodies the command line places are not in the design, and the report names nothing left out, e.g. %s of %s'
+                                                         % (fewer, missing[0]['definition'], missing[0]['path'])])
+    elif row['unchecked']: row.update(result='PLUGIN UNCHECKED', differences=['SolidCraft confirmed no body in the plugin (%s)' % UNCHECKED] + left_lines(left_out))
+    elif left_out or blind:
+        row.update(result='PLUGIN INCOMPLETE', differences=left_lines(left_out) + ['%d placed bodies not compared: SolidCraft could not measure them where they stand' % len(blind)] * bool(blind))
+    else: row['result'] = 'PLUGIN EXACT'
+    return row
+
+
+def plugin_design(n, path, out, checker, base, archive_hash, expected, line_left_out):
+    """What the installed plugin gives for the file `path` (the `plugin` of its row): the file
+    is imported headless with the plugin (`file.import`), every body of the design SolidCraft
+    then holds is measured where it stands, and compared with the bodies the command line
+    places (plugin_judged). `seconds`: the import and the measure together."""
+    ca = check_assembly
+    clock = ca.Clock(checker.timeout)
+    folder = os.path.join(out, 'plugin', '%05d' % n)
+    shutil.rmtree(folder, ignore_errors=True); os.makedirs(folder)
+    row = {'result': 'ERROR', 'differences': [], 'left_out': {}, 'bodies': {}}
+    try:
+        try:
+            local = os.path.join(folder, 'in' + os.path.splitext(path)[1].lower())
+            try: os.link(path, local)
+            except OSError: shutil.copyfile(path, local)
+            script = [{'command': 'file.import', 'params': {'path': local}}, {'command': 'inspect.measure', 'params': {}}]
+            h = hashlib.sha256(('%s %s ' % (archive_hash, json.dumps(script[1:]))).encode())
+            with open(path, 'rb') as f:
+                for chunk in iter(lambda: f.read(1 << 20), b''): h.update(chunk)
+            key = 'plugin-' + h.hexdigest()
+            got = checker._get(key)
+            if got is None:
+                if checker._stuck(key): raise ca.OutOfTime('the plugin\'s import did not finish in an earlier run (not tried again)')
+                sfile, reply = os.path.join(folder, 's.json'), os.path.join(folder, 'o.json')
+                with open(sfile, 'w', encoding='utf-8') as f: json.dump(script, f)
+                ran, seconds = checker.run(base + ['run', sfile, '--results', '--json-out', reply, '--quiet'], clock, kind='open')
+                if ran is None:
+                    checker._mark(key, seconds)
+                    raise ca.OutOfTime('the file was not imported and measured within the time (killed)')
+                try: replies = ca.load(reply)
+                except (OSError, ValueError): replies = None
+                if ran[0] == 0 and isinstance(replies, list) and len(replies) == 2:
+                    got = {'told': replies[0].get('loss_report') or {}, 'errors': replies[0].get('errors'),
+                           'bodies': [ca.slim(b) for b in replies[1].get('bodies') or []], 'seconds': round(seconds, 1)}
+                else:
+                    got = {'error': autodesk2sc._last_line(ran[2], ran[1]).replace(folder + os.sep, '')[:400] or 'no reply', 'seconds': round(seconds, 1)}
+                checker._put(key, got)
+            if 'error' in got:
+                row.update(result='REFUSED', differences=[got['error']])
+            else:
+                row = plugin_judged(got['told'], len(got['bodies']), got['bodies'], expected, line_left_out)
+            row['seconds'] = got.get('seconds')
+        except ca.OutOfTime as e: row.update(result='TIMEOUT', differences=[ca.timed_out(checker.timeout, e)])
+        except Exception as x: row.update(result='ERROR', differences=['%s: %s' % (type(x).__name__, x)])
+    finally:
+        if not checker.keep: shutil.rmtree(folder, ignore_errors=True)
+    return row
+
+
+def plugin_summary(rows):
+    these = [r['opened']['plugin'] for r in rows if (r.get('opened') or {}).get('plugin')]
+    counts = collections.Counter(p['result'] for p in these)
+    return 'Fusion files through the plugin: %d files: %s' % (len(these), ', '.join('%d %s' % (counts[v], v) for v in PLUGIN if counts[v]) or 'none')
+
+
+def plugin_markdown(rows):
+    """The report's part on the plugin; empty when no file went through it."""
+    these = sorted((r for r in rows if (r.get('opened') or {}).get('plugin')), key=key)
+    if not these: return []
+    out = ['## Through the plugin', '', plugin_summary(rows), '']
+    out += ['Each file imported headless by the installed plugin (`file.import`), every body of the design measured where it stands and compared with the bodies '
+            'the command line places. PLUGIN EXACT: every body the command line places, nothing else, nothing left out. PLUGIN INCOMPLETE: what is in the '
+            'design is right, bodies are left out and named. PLUGIN UNCHECKED: as before, but SolidCraft confirmed no body in the plugin and the report says so first. '
+            'PLUGIN DIFFERS: a body that is not the command line\'s, a body missing without a name, or a count that is not the report\'s. '
+            'REFUSED: the import ended with a message and no design.', '']
+    cross = collections.Counter((r['opened']['result'], r['opened']['plugin']['result']) for r in these)
+    out += ['### Beside the command line', '', '| Command line | Plugin | Files |', '|---|---|---:|']
+    out += ['| %s | %s | %d |' % (a, b, n) for (a, b), n in sorted(cross.items(), key=lambda x: (OPENED.index(x[0][0]), PLUGIN.index(x[0][1])))] + ['']
+    ps = [r['opened']['plugin'] for r in these]
+    mid = lambda xs: sorted(xs)[len(xs) // 2] if xs else 0
+    memory = [p['budget']['memory_mib'] for p in ps if (p.get('budget') or {}).get('memory_mib') is not None]
+    seconds = [p['seconds'] for p in ps if p.get('seconds') is not None]
+    staged = [p['check'].get('designs_staged') or 0 for p in ps if p.get('check')]
+    out += ['### What it costs', '',
+            'Memory of the plugin at its end (of 128 MiB): median %.0f MiB, most %.0f MiB. Import and measure together: median %.0f s, most %.0f s. '
+            'Designs staged to confirm the bodies: %d files with one, %d with more (most %d).'
+            % (mid(memory), max(memory or [0]), mid(seconds), max(seconds or [0]), sum(1 for x in staged if x == 1), sum(1 for x in staged if x > 1), max(staged or [0])), '']
+    bites = [(r, p) for r, p in zip(these, ps) if any(p['left_out'].get(c) for c in OVER_BUDGET)]
+    out += ['The limits bite in %d of %d files (%d bodies left out as %s).' % (len(bites), len(these), sum(p['left_out'].get(c, 0) for _, p in bites for c in OVER_BUDGET), ' or '.join(OVER_BUDGET)), '']
+    less = [(r, p) for r, p in zip(these, ps) if p.get('less') or p['result'] in ('REFUSED', 'TIMEOUT', 'ERROR', 'PLUGIN UNCHECKED')
+            or (p['result'] == 'PLUGIN DIFFERS' and r['opened']['result'] != 'DESIGN DIFFERS')]
+    out += ['### Files where the plugin gives less than the command line (%d)' % len(less), '']
+    for r, p in less:
+        if p.get('less'):
+            why = '%d bodies fewer: %s' % (p['less']['bodies'], ', '.join('%d %s' % (v, k) for k, v in sorted(p['less']['why'].items())))
+        else: why = '%s: %s' % (p['result'], '; '.join(p['differences'][:2]))
+        size = '%.0f MB file' % ((r['opened'].get('file_bytes') or 0) / 1e6)
+        step = (p.get('budget') or {}).get('step_bytes')
+        out += ['- `%s` (%s%s): %s' % (r['file'], size, ', %.0f MB of STEP placed' % (step / 1e6) if step else '', why)]
+    out += [''] * bool(less)
+    out += ['### Files that are not PLUGIN EXACT', '']
+    for v in PLUGIN[1:]:
+        if v == 'NO SOLID': continue
+        of = [(r, p) for r, p in zip(these, ps) if p['result'] == v]
+        if of:
+            out += ['#### %s (%d)' % (v, len(of)), '']
+            out += ['- `%s`%s' % (r['file'], ': ' + '; '.join(p['differences'][:6]) if p['differences'] else '') for r, p in of] + ['']
+    return out
+
+
 def attach(rows, file, opened, size):
     """Puts the second stage's result of `file` into the row of its root design (the file's own
     row for a .f3d, or when the root is not among the rows: the file's first)."""
@@ -512,19 +727,23 @@ def markdown(rows, nfiles, before, note):
             out += ['- `%s`%s' % (key(r), ': ' + '; '.join(r['reasons']) if r['reasons'] else '') for r in these]
             out += ['']
     out += opened_markdown(rows)
+    out += plugin_markdown(rows)
     return '\n'.join(out)
 
 
 def main(argv):
     args, opt = list(argv), {'sample': 0, 'jobs': 6, 'timeout': TIMEOUT, 'percent': 0.0, 'seed': '1', 'out': os.path.join(ROOT, 'out', 'fusion')}
-    for flag, kind in (('--sample', int), ('--jobs', int), ('--timeout', float), ('--percent', float), ('--seed', str), ('--out', str)):
+    opt['plugin-zip'] = os.path.join(ROOT, 'out', 'autodesk-import.zip')
+    for flag, kind in (('--sample', int), ('--jobs', int), ('--timeout', float), ('--percent', float), ('--seed', str), ('--out', str), ('--plugin-zip', str)):
         if flag in args:
             i = args.index(flag)
             if i + 1 >= len(args): sys.exit(__doc__)
             opt[flag[2:]] = kind(args[i + 1])
             del args[i:i + 2]
     no_cache, keep, again, opening = '--no-cache' in args, '--keep' in args, '--only-timeouts' in args, '--no-design' not in args
-    args = [a for a in args if a not in ('--no-cache', '--keep', '--only-timeouts', '--no-design')]
+    plugin = '--plugin' in args
+    if plugin and (again or not opening): sys.exit('--plugin goes with a run that opens the designs, not with --only-timeouts or --no-design')
+    args = [a for a in args if a not in ('--no-cache', '--keep', '--only-timeouts', '--no-design', '--plugin')]
     if any(a.startswith('--') for a in args): sys.exit(__doc__)
     tops = [os.path.abspath(a) for a in args] or [FILES]
     out = os.path.abspath(opt['out'])
@@ -598,9 +817,19 @@ def main(argv):
             checker = check_assembly.Checker(opt['jobs'], opt['timeout'], os.path.join(cache, 'fusion-designs') if cache else None, keep, retry=again, confirm=again)
             checker.answers = cache
             say('# opened as designs: %d files' % len(files_now))
+            if plugin:
+                archive = os.path.abspath(opt['plugin-zip'])
+                if not os.path.isfile(archive): sys.exit('--plugin needs the built plugin: %s is missing (sh tools/package-plugin.sh, or --plugin-zip FILE)' % archive)
+                archive_hash = hashlib.sha256(check_assembly.read(archive)).hexdigest()
+                with_plugin = install_plugin(archive, os.path.join(out, 'plugins'))
+                say('# through the plugin: %s installed in %s' % (archive, os.path.join(out, 'plugins')))
             def two(item):
                 n, path = item
                 o = open_design(n, path, out, checker)
+                known = o.pop('_known', None)
+                if plugin:
+                    p = o['plugin'] = plugin_design(n, path, out, checker, with_plugin, archive_hash, known, o.get('left_out'))
+                    say('plugin: %-17s %s%s' % (p['result'], label(path, tops), '  (%s)' % '; '.join(p['differences'][:3]) if p['differences'] else ''))
                 # no line of this stage starts with a verdict word: tools/progress.py counts those as designs of the first
                 say('opened: %-17s %s%s' % (o['result'], label(path, tops), '  (%s)' % '; '.join(o['differences'][:3]) if o['differences'] else ''))
                 return path, o
@@ -620,6 +849,7 @@ def main(argv):
     say('')
     say(summary(rows, nfiles))
     if any(r.get('opened') for r in rows): say(opened_summary(rows))
+    if plugin: say(plugin_summary(rows))
     if before is not None:
         gained, lost, _ = changes(rows, before)
         say('against the run before: %d became SOLIDS, %d no longer SOLIDS' % (len(gained), len(lost)))
