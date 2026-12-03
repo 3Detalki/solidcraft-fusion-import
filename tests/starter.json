@@ -128,7 +128,7 @@
    "expect": {
     "release": 2019,
     "rebuild": true,
-    "reference": "exact",
+    "reference": "within tolerance",
     "shape": "differs",
     "features_built": 3,
     "max_losses": 10
@@ -385,17 +385,6 @@
     "shape": "contains",
     "features_built": 7,
     "max_losses": 7
-   }
-  },
-  {
-   "file": "corpus/inventor/files/github/harsh77-sorcerer__Windmill-Inventor-Assembly-with-parts/Low speed shaft.ipt",
-   "expect": {
-    "release": 2024,
-    "rebuild": true,
-    "reference": "exact",
-    "shape": "contains",
-    "features_built": 4,
-    "max_losses": 1
    }
   },
   {

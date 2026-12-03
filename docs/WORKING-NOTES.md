@@ -67,7 +67,7 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 
 - **A text parameter** is `parameters.add {name, expression: TEXT, unit: "text"}`; in a
   document it is not in `params` but in a list of its own:
-  `{"format": "solidcraft/75", "name": "d", "units": "mm", "params": [], "features": [],
+  `{"format": "solidcraft/77", "name": "d", "units": "mm", "params": [], "features": [],
   "text_params": [{"name": "JOBNUM", "text": "F-6802"}]}`. An empty text is taken. Names are
   one set with the number parameters' (a second `A` is refused; so are unit and function
   names).
@@ -627,6 +627,25 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   the line ends "no installed, enabled importer plugin reads this file".
 - No PowerShell on this machine: `batch-import.cmd` is first run by the `windows-latest` job of
   `.github/workflows/plugin.yml`.
+
+## SolidCraft 0.54.1 against 0.52.0
+
+- Design document `solidcraft/77` (0.53 and 0.54 moved it from 75). The plugin interface, the
+  capabilities and what `plugin check` says of the zip are unchanged.
+- The release notes say a file opened with an importer plugin has no size, fuel or time limit
+  any more (0.54.0). Not measured here yet: the plugin's own limits and its refusals of large
+  Fusion designs still stand as written.
+- `document.certify_geometry {on}` is a new design setting, off by default: blends, corner
+  patches and offset sheets are sampled, not proved. On or off made no difference to the two
+  parts below.
+- **A fillet that built in 0.52.0 is refused**: `Low speed shaft.ipt` (windmill set), Fillet2:
+  "SMLib fillet: ... Fillet Corner Error: Unable to Compute Geometry". The part opens as its
+  exact solid; it left `tests/starter.json`.
+- `VE-151 LiftingLug.ipt` (2019 samples) measures an area 0.0010 % off its stored solid and is
+  WITHIN TOLERANCE where it was exact.
+- On the 5 percent sample the parts' verdicts are otherwise as on 0.52.0 (3 became EXACT, 1
+  DIFFERS); every cached answer is asked again, so the first run is slow and its TIMEOUT count
+  is read only after `--only-timeouts`.
 
 ## SolidCraft 0.52.0 against 0.50.0
 

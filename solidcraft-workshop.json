@@ -5,7 +5,7 @@
   "kind": "plugin",
   "version": "0.2.4",
   "licence": "Apache-2.0",
-  "min_app_version": "0.52.0",
+  "min_app_version": "0.54.1",
   "summary": "Opens Autodesk Inventor parts (.ipt) and assemblies (.iam) with their feature history, or as the exact solid.",
   "description": "README.md",
   "category": "importers",

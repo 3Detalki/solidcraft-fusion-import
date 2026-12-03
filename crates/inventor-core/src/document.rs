@@ -1,4 +1,4 @@
-//! Writer 2: a SolidCraft design document (`solidcraft/75`), the plain JSON SolidCraft opens as
+//! Writer 2: a SolidCraft design document (`solidcraft/77`), the plain JSON SolidCraft opens as
 //! a design. Only what the model says is written: names of edges and faces, parameter names of
 //! feature inputs, body names and id counters are SolidCraft's to derive when it opens the file.
 
@@ -1604,7 +1604,7 @@ pub(crate) mod tests {
         let document = write(&part, "plate");
         assert!(document.losses.is_empty());
         let d = &document.json;
-        assert_eq!(d["format"], "solidcraft/75");
+        assert_eq!(d["format"], "solidcraft/77");
         assert_eq!(d["name"], "plate");
         // a parameter that is another one's value has that one's unit
         assert_eq!(

@@ -11,7 +11,7 @@
 use serde_json::{json, Map, Value};
 
 /// The format of the design document written.
-pub const FORMAT: &str = "solidcraft/75";
+pub const FORMAT: &str = "solidcraft/77";
 
 /// The `transform` of an occurrence placed where its component was drawn.
 pub const IDENTITY: [[f64; 4]; 4] = [
@@ -741,7 +741,7 @@ mod tests {
         assert_eq!(w.solids[1], [Some((1, "frame.step".to_string()))]);
         // the keys in the order SolidCraft's own files have them
         let text = serde_json::to_string(&w.json).unwrap();
-        assert!(text.starts_with(r#"{"format":"solidcraft/75","name":"machine","units":"mm","params":[],"features":[{"type":"import","id":1,"name":"frame","file":"frame.step","step":"#), "{text}");
+        assert!(text.starts_with(r#"{"format":"solidcraft/77","name":"machine","units":"mm","params":[],"features":[{"type":"import","id":1,"name":"frame","file":"frame.step","step":"#), "{text}");
     }
 
     #[test]
