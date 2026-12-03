@@ -194,7 +194,7 @@ class Kinds(unittest.TestCase):
         self.assertIn('opened as designs: 2 of 2 files (running): design exact 1, design incomplete 1', progress.fusion_text(s))
         self.assertIn('Fusion check running: 2 of 2 files opened as designs', self.page())
         run = {'run': 2, 'date': '2026-11-21', 'commit': 'abc', 'change': 'opened', 'designs': 4, 'files': 3, 'solids': 3, 'no_solid': 1, 'bodies': 7,
-               'opened': {'files': 3, 'exact': 2, 'incomplete': 1, 'bodies': {'read': 7, 'placed': 6}, 'occurrences': {'read': 5, 'placed': 5}}}
+               'opened': {'files': 3, 'exact': 2, 'incomplete': 1, 'bodies': {'distinct': 6, 'places': 7}, 'occurrences': {'read': 5, 'placed': 5}}}
         json.dump([run], open(progress.record_run.FUSION_DATA, 'w'))
         text = self.page()
         self.assertIn('<h2>Fusion files opened as designs</h2><p class="big">66.7 %</p>', text)

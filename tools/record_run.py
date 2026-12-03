@@ -167,7 +167,7 @@ def measure_fusion(report):
         for key, verdict in FUSION_OPENED:
             o[key] = sum(1 for x in opened if x["result"] == verdict)
         t = lambda name: sum((x.get("totals") or {}).get(name, 0) for x in opened)
-        o["bodies"] = {"read": t("bodies"), "placed": t("bodies_placed")}
+        o["bodies"] = {"distinct": t("bodies"), "places": t("bodies_placed")}      # a body of a component placed n times is in n places
         o["occurrences"] = {"read": t("occurrences"), "placed": t("placed")}
         run["opened"] = o
     if got.get("seconds") is not None: run["seconds"] = got["seconds"]      # the run, without the pass over its timeouts
@@ -199,7 +199,7 @@ def fusion_section(runs):
     if done:
         o = done[-1]["opened"]; f = o["files"]
         out.append(f"\n### Opened as designs\n\nEach file written as one design (a `.f3z` with its member designs) and opened in SolidCraft: "
-                   f"{o['bodies']['placed']:,} of {o['bodies']['read']:,} solid bodies and {o['occurrences']['placed']:,} of "
+                   f"{o['bodies']['distinct']:,} solid bodies in {o['bodies']['places']:,} places, {o['occurrences']['placed']:,} of "
                    f"{o['occurrences']['read']:,} occurrences placed in run {done[-1]['run']}.\n\n"
                    "| Run | Date | Files | Exact | Incomplete | Differs | No reference | No solid | Timeout | Error |\n|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|\n")
         for r in reversed(done):

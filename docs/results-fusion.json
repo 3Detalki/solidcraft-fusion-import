@@ -64,8 +64,8 @@
    "timeout": 3,
    "error": 1,
    "bodies": {
-    "read": 45248,
-    "placed": 73619
+    "distinct": 45248,
+    "places": 73619
    },
    "occurrences": {
     "read": 42866,

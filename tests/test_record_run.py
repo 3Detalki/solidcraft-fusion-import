@@ -35,7 +35,7 @@ class Fusion(unittest.TestCase):
             json.dump({'files': 3, 'sample': None, 'designs': both}, open(report, 'w'))
             o = record_run.measure_fusion(report)[0]['opened']
             self.assertEqual((o['files'], o['exact'], o['incomplete'], o['bodies'], o['occurrences']),
-                             (2, 1, 1, {'read': 4, 'placed': 3}, {'read': 6, 'placed': 6}))
+                             (2, 1, 1, {'distinct': 4, 'places': 3}, {'read': 6, 'placed': 6}))
             text = ''.join(record_run.fusion_section([dict(run, run=1, date='2026-12-02', commit='abc', change='x', opened=o)]))
             self.assertIn('### Opened as designs', text)
             self.assertIn('| 1 | 2026-12-02 | 2 | **50.0 %** | 50.0 % |', text)

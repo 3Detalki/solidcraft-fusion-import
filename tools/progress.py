@@ -707,7 +707,7 @@ def fusion_opened_headline(runs):
     r = done[-1]; o = r['opened']; f = o['files']
     segs = [(label, var, o.get(k, 0)) for k, label, var in OPENED_SEGMENTS if o.get(k, 0)]
     facts = [('Run', f'{r["run"]} <span class="dim">· {r["date"]}</span>'),
-             ('Bodies placed', f'{o["bodies"]["placed"]:,} <span class="dim">of {o["bodies"]["read"]:,}</span>'),
+             ('Bodies', f'{o["bodies"]["distinct"]:,} <span class="dim">in {o["bodies"]["places"]:,} places</span>'),
              ('Occurrences placed', f'{o["occurrences"]["placed"]:,} <span class="dim">of {o["occurrences"]["read"]:,}</span>')]
     return kpi('Fusion files opened as designs', share(o['exact'], f),
                f'exact, every body in place: {o["exact"]:,} of {f:,} files, run {r["run"]}; on the command line', segs, f, 'files', facts)

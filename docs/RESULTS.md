@@ -290,7 +290,7 @@ Not in the plugin yet. A run measures the solids the importer reads from each de
 
 ### Opened as designs
 
-Each file written as one design (a `.f3z` with its member designs) and opened in SolidCraft: 73,619 of 45,248 solid bodies and 37,783 of 42,866 occurrences placed in run 3.
+Each file written as one design (a `.f3z` with its member designs) and opened in SolidCraft: 45,248 solid bodies in 73,619 places, 37,783 of 42,866 occurrences placed in run 3.
 
 | Run | Date | Files | Exact | Incomplete | Differs | No reference | No solid | Timeout | Error |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
