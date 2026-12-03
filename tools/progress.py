@@ -1137,21 +1137,20 @@ section{background:var(--card);border:1px solid var(--line);border-radius:10px;p
 details.fold>summary{display:flex;align-items:baseline;gap:12px;cursor:pointer;list-style:none}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary h2{flex:1}details.fold>summary h2::before{content:'▸';display:inline-block;width:1.1em;color:var(--faint)}details.fold[open]>summary h2::before{content:'▾'}
 section>header{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}section>header h2{flex:1}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:7px;flex:none}
-/* head and tabs */
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.top .sub{color:var(--faint);font-size:.78rem;margin:2px 0 0}
-.status{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;color:var(--dim);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px}
+/* the head: one bar that stays at the top, the title, the tabs and the state of the checks */
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:28px;margin:-28px 0 6px;padding:14px 0 0;background:var(--bg);border-bottom:1px solid var(--line)}
+.top h1{font-size:1rem;padding-bottom:12px}
+nav{display:flex;gap:22px;flex:1}
+nav a{padding:0 0 11px;color:var(--dim);font-size:.88rem;border-bottom:2px solid transparent}nav a:hover{color:var(--ink);text-decoration:none}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:.8rem;color:var(--dim);padding-bottom:12px;white-space:nowrap}
 .status i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
 .status.live{color:var(--ink)}.status.live i{background:var(--accent);box-shadow:0 0 0 0 var(--accent);animation:pulse 2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(61,220,132,.6)}70%{box-shadow:0 0 0 7px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
-nav{display:flex;gap:4px;margin:20px 0 4px;padding:3px;background:var(--card);border:1px solid var(--line);border-radius:9px;width:fit-content}
-nav{position:sticky;top:10px;z-index:10;box-shadow:0 6px 18px rgba(0,0,0,.45)}      /* the menu stays in reach while the page scrolls */
-nav a{padding:4px 14px;color:var(--dim);border-radius:6px;font-size:.85rem}nav a:hover{color:var(--ink);text-decoration:none}
-nav a.ext{color:var(--faint)}
+@media (max-width:700px){.top{flex-wrap:wrap;row-gap:4px}nav{order:3;flex-basis:100%}}
 .tab{display:none;scroll-margin-top:100vh}.tab:target,main:not(:has(.tab:target)) #overview{display:block}
 main:has(#overview:target) nav a[href="#overview"],main:has(#inventor:target) nav a[href="#inventor"],main:has(#fusion:target) nav a[href="#fusion"],
 main:has(#roadmap:target) nav a[href="#roadmap"],main:has(#runs:target) nav a[href="#runs"],
-main:not(:has(.tab:target)) nav a[href="#overview"]{background:var(--raise);color:var(--ink);font-weight:600}
+main:not(:has(.tab:target)) nav a[href="#overview"]{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
 /* the two kinds side by side */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
 .system{margin-top:22px}.system>header{display:flex;align-items:baseline;gap:12px}.system>header h2{font-size:1.05rem;letter-spacing:0;text-transform:none;color:var(--ink)}
@@ -1311,8 +1310,9 @@ def page(runs, rm, run, commits, now, out=OUT, issues=None):
 <meta name="color-scheme" content="dark"><noscript><meta http-equiv="refresh" content="{REFRESH}"></noscript>
 {FAVICON}<title>Autodesk import progress</title><style>{CSS}{COPY_CSS}</style></head>
 <body><div id="tick" style="--t:{REFRESH}s"></div><div id="toast" role="status"><i></i>Updated {now:%H:%M:%S}</div><main>
-<div class="top"><div><h1>Autodesk import</h1><p class="sub">progress · written {now:%H:%M:%S} · reloads every {REFRESH} s</p></div>{status(badge, now)}</div>
+<header class="top"><h1>Autodesk import</h1>
 <nav><a href="#overview">Overview</a><a href="#inventor">Inventor</a><a href="#fusion">Fusion</a><a href="#roadmap">Roadmap</a><a href="#runs">Runs</a></nav>
+{status(badge, now)}</header>
 <div class="tab" id="overview">
 {issues_card(issues, now)}
 {overview}
