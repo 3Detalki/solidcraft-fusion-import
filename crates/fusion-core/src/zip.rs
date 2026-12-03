@@ -114,11 +114,11 @@ pub fn read(data: &[u8], member: &Member) -> Result<Vec<u8>, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// An archive of stored members, as a ZIP writer lays it out.
-    fn archive(files: &[(&str, &[u8])]) -> Vec<u8> {
+    pub(crate) fn archive(files: &[(&str, &[u8])]) -> Vec<u8> {
         let mut out = Vec::new();
         let mut directory = Vec::new();
         for (name, bytes) in files {

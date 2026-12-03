@@ -467,6 +467,17 @@ fn read_designs(
     name: &str,
     mut within: Option<&mut Within>,
 ) -> Result<Read, Error> {
+    // a design's streams are unpacked whole to read its structure, beside the file
+    if let Some(w) = &mut within {
+        let held: usize = designs.iter().map(|(_, d)| d.len()).sum();
+        for (_, design) in &designs {
+            let streams = structure::streams_unpacked(design);
+            let memory = w.memory_now();
+            w.budget.hold_briefly(streams, memory).map_err(|why| {
+                Error::Unsupported(format!("the file is too large for the plugin: the streams that hold a design's components and occurrences unpack to {:.0} MB beside the {:.0} MB of the file's designs ({why}). The command line (autodesk2sc) has no such limit", streams as f64 / 1e6, held as f64 / 1e6))
+            })?;
+        }
+    }
     let file = structure::of_members(root, &designs);
     let root = match (&file.root, designs.len()) {
         (_, 1) => 0,
@@ -1084,6 +1095,32 @@ mod tests {
             codes(&p.losses),
             [("occurrence-not-placed", 3), ("bodies-not-chosen", 1)]
         );
+    }
+
+    #[test]
+    fn a_design_whose_streams_do_not_fit_unpacked_is_refused_with_the_numbers() {
+        // (`Panther.f3d`: a stream of 0.5 MB in a file of 95 MB unpacks to 75 MB, and
+        // SolidCraft ended the import for the plugin's memory)
+        let bulk = vec![0u8; 6 << 20];
+        let file = crate::zip::tests::archive(&[
+            ("FusionAssetName[Active]/Design1/MetaStream.dat", b"meta"),
+            ("FusionAssetName[Active]/Design1/BulkStream.dat", &bulk),
+        ]);
+        assert_eq!(structure::streams_unpacked(&file), (6 << 20) + 4);
+        let size = file.len();
+        let within = |memory: f64| Within {
+            budget: budget::Design::new(&budget::Limits { memory, ..budget::Limits::PLUGIN }, size),
+            memory: None,
+            progress: Box::leak(Box::new(|_: usize, _: usize| true)),
+        };
+        let small = 16.0 * 1048576.0;
+        let Err(Error::Unsupported(why)) = read_within(file.clone(), "big", &mut within(small)) else {
+            panic!("read");
+        };
+        assert!(why.starts_with("the file is too large for the plugin: the streams that hold a design's components and occurrences unpack to 6 MB beside the 6 MB of the file's designs (it is estimated to take 6 MB of memory, and the plugin has 0 MB left of the 17 MB SolidCraft gives it)"), "{why}");
+        // with room for them the design is read (here: streams that say nothing)
+        let read = read_within(file, "big", &mut within(budget::Limits::PLUGIN.memory)).unwrap();
+        assert_eq!(codes(&read.plan.losses), [("structure-unread", 1)]);
     }
 
     fn body(component: usize, name: &str) -> Body {

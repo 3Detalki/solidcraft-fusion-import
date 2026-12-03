@@ -341,6 +341,20 @@ impl Design {
         Ok(())
     }
 
+    /// Before `bytes` are unpacked and held for a moment beside what is in use (the streams
+    /// of a design while its structure is read): `Err` says why the memory does not hold
+    /// them. No fuel is counted for them: the reading of a design's structure is in the
+    /// file's own share.
+    pub fn hold_briefly(&mut self, bytes: usize, memory_now: Option<f64>) -> Result<(), String> {
+        self.see(memory_now);
+        let room = self.room_at(self.memory_at(memory_now));
+        if bytes as f64 > room {
+            return Err(self.memory_words(bytes as f64, room));
+        }
+        self.estimated_memory = self.estimated_memory.max(self.live() + bytes as f64);
+        Ok(())
+    }
+
     fn fuel_words(&self) -> String {
         format!(
             "the work done so far is estimated at {:.0} of the {:.0} billion units of work SolidCraft gives the plugin",
@@ -500,6 +514,23 @@ mod tests {
         assert_eq!(d.bodies_over + d.blobs_over, 1);
         // a small one still fits when a large one did not
         assert!(d.admit(1000, None).is_ok() && d.read(1000, 0, 5000, 10, None).is_ok());
+    }
+
+    #[test]
+    fn bytes_held_for_a_moment_must_fit_beside_the_file() {
+        // a file of 90 MiB leaves no room for a stream that unpacks to 70 MiB
+        let mut d = Design::new(&Limits::PLUGIN, 90 << 20);
+        let why = d.hold_briefly(70 << 20, None).unwrap_err();
+        assert!(why.contains("it is estimated to take 73 MB of memory, and the plugin has"), "{why}");
+        assert!(d.hold_briefly(1 << 20, None).is_ok());
+        // beside a small file it fits, costs no fuel and is counted in the memory's peak
+        let mut d = Design::new(&Limits::PLUGIN, 1 << 20);
+        let fuel = d.fuel;
+        assert!(d.hold_briefly(70 << 20, None).is_ok());
+        assert_eq!(d.fuel, fuel);
+        assert!(d.estimated_memory >= (71 << 20) as f64);
+        // the plugin's memory as read counts: nearly full, nothing more is unpacked
+        assert!(d.hold_briefly(70 << 20, Some(100.0 * MIB)).is_err());
     }
 
     #[test]
