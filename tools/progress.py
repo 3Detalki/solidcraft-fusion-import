@@ -1311,8 +1311,17 @@ main:not(:has(.tab:target)) nav a[href="#overview"],main:has(.tab:target) nav a{
 :root{--inv:#f2b51b;--fus:#f26b1d}.sys-inventor{--sys:var(--inv)}.sys-fusion{--sys:var(--fus)}
 .logo{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:4px;margin-right:9px;background:var(--sys);color:#1b1306;font-size:.7rem;font-weight:800;line-height:1;vertical-align:-3px}
 .system>header h2,.activity>header h2{display:flex;align-items:center}
-.system .kpis{border-top:2px solid var(--sys)}
-section.issues{border-color:var(--line);box-shadow:none}section.issues h2{color:var(--ink)}.issue-list b{color:var(--dim)}
+section.issues{border-color:var(--line);box-shadow:none}
+/* flat: no outlines and square corners; areas told apart by their shade and the space between them */
+section,.system .kpis,section.issues,.run.live{border:0;border-radius:0}
+section{background:var(--card)}
+.system .kpis{gap:3px;background:var(--bg);border-top:0}
+.system .kpis section{background:var(--card);border:0!important}
+.system>header,.activity>header{border-bottom:0;padding-bottom:0}
+.facts,.against{border-top:0;padding-top:4px}
+.bar,.meter,.bar span,.meter span{border-radius:0}
+.logo,.pill,.switch,.switch button,.tag,.copy,button{border-radius:2px!important}
+.commits li,.issue-list li{border-top-color:var(--raise)}section.issues h2{color:var(--ink)}.issue-list b{color:var(--dim)}
 main:has(#inventor:target) nav a[href="#inventor"],main:has(#fusion:target) nav a[href="#fusion"]{border-bottom-color:var(--sys)}
 
 """
