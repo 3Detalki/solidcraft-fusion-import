@@ -1246,7 +1246,7 @@ section.issues{border-color:var(--note);box-shadow:inset 3px 0 0 var(--note)}sec
 table{border-collapse:collapse;width:100%;font-size:.8rem;margin-top:12px}
 th,td{padding:5px 8px;border-top:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}
 th{color:var(--faint);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;border:0}
-.scroll{max-height:420px;overflow-y:auto;margin-top:8px}.scroll th{position:sticky;top:0;z-index:1;background:var(--card)}
+.scroll{max-height:260px;overflow-y:auto;margin-top:8px}.scroll th{position:sticky;top:0;z-index:1;background:var(--card)}
 tr:hover td{background:var(--raise)}.what{text-align:left;white-space:normal;color:var(--dim)}td.what{min-width:16em}
 table.who tr.group td{padding-top:14px;border-top:1px solid var(--faint);color:var(--ink)}table.who td.verdict{white-space:nowrap;padding-left:16px}table.who tr.group:hover td{background:none}
 /* parts to look at */
