@@ -32,6 +32,7 @@ const USAGE: &str =
        autodesk2sc assembly.iam --as-plugin [--exact-only | --keep-history] [-o OUTDIR] [--cache DIR]
        autodesk2sc plan.json --plan [-o OUTDIR] [--no-run | --check-only | --as-plugin [--exact-only | --keep-history]]
        autodesk2sc design.f3d|.f3z [-o OUTDIR] [--no-run | --check-only] [--cache DIR]
+       autodesk2sc design.f3d|.f3z --as-plugin [-o OUTDIR] [--cache DIR]
        autodesk2sc design.f3d|.f3z --emit step | --check [-o OUTDIR] [--cache DIR]
        autodesk2sc designs.f3z --designs [-o OUTDIR]
        autodesk2sc design.f3d|.f3z --structure [-o OUTDIR]
@@ -43,8 +44,10 @@ const USAGE: &str =
               written, what was left out and why, where each body stands) and NAME.sc.
               SolidCraft measures each body's STEP alone first, and a body it does not read
               as written is left out and named; --check-only stops before NAME.sc, --no-run
-              asks SolidCraft nothing (docs/fusion/MAPPING.md \"Writing a design\"). The
-              plugin does not open Fusion files yet. --emit step writes, for each
+              asks SolidCraft nothing (docs/fusion/MAPPING.md \"Writing a design\").
+              --as-plugin imports the file as the plugin does it: within the plugin's
+              limits, the bodies confirmed by SolidCraft staged together; the plugin's loss
+              report is NAME.plugin.json (\"The plugin's loop\"). --emit step writes, for each
               design in it, the closed bodies of each solid blob that holds the design's
               bodies as NAME.step (N.NAME.step for design N of a file of several) and says
               what was left out. --check has SolidCraft measure each of them too and writes
@@ -2349,6 +2352,9 @@ fn properties(args: &Args) -> Result<inventor_core::iprops::Options, String> {
 fn fusion(args: &Args) -> Result<u8, String> {
     use fusion_core::check::{self, BlobCheck, Carried};
     let shown = args.part.display();
+    if args.as_plugin {
+        return fusion_design::as_plugin(args);
+    }
     if args.emit != Emit::Step && !args.check && !args.designs && !args.structure {
         return fusion_design::design(args);
     }

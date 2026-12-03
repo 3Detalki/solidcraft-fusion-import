@@ -1,11 +1,16 @@
 //! A Fusion file written as a SolidCraft design of its exact solids
 //! (`fusion_core::import`, docs/fusion/MAPPING.md "Writing a design"): `autodesk2sc FILE.f3d
-//! -o DIR [--no-run | --check-only]`.
+//! -o DIR [--no-run | --check-only]`; and as the plugin does it (`--as-plugin`,
+//! `fusion_core::selfcheck`, "The plugin's loop").
 
+use std::io::Write;
+use std::path::Path;
+use std::process::Command;
 use std::time::Instant;
 
 use fusion_core::import;
-use inventor_core::oracle::{self, Measure};
+use fusion_core::selfcheck::{self, Budget, Route};
+use inventor_core::oracle::Measure;
 use serde_json::{json, Value};
 
 use crate::{asked, eval_once, pretty, rebuild_once, Args, Emit};
@@ -40,34 +45,143 @@ fn alone(args: &Args, step: &str) -> Result<(Value, f64), String> {
     }
 }
 
-/// Whether SolidCraft reads the body as it was written (`reply`: its measure of the STEP
-/// alone): what the check compares of each of its bodies (the report's `alone`), or why not
-/// (`measure::unusable`, and a body it gives no volume for).
+/// Whether SolidCraft reads the body as it was written (`selfcheck::confirmed`), with the
+/// seconds its measure took.
 fn confirmed(reply: &Value, solids: usize, faces: usize, seconds: f64) -> Result<Value, String> {
-    let Some(measure) = Measure::from_reply(reply) else {
-        return Err("SolidCraft finds no body in the stored solid".into());
+    let mut alone = selfcheck::confirmed(reply, solids, faces)?;
+    alone["seconds"] = json!((seconds * 100.0).round() / 100.0);
+    Ok(alone)
+}
+
+/// `solidcraft-cli` as the check's host on the command line, in place of the plugin's
+/// `evaluate`: the design of the bodies is written into `folder` and opened once.
+struct CliHost<'a> {
+    folder: &'a Path,
+    cache: Option<&'a Path>,
+    seconds: f64,
+}
+
+/// The file the bodies' design is staged in.
+const STAGED: &str = "bodies.check.json";
+
+/// The features and the bodies of the design `input` in `folder`, as the plugin asks them.
+fn look_once(folder: &Path, input: &str) -> (Value, bool) {
+    let (script, out) = (format!("{input}.look.json"), format!("{input}.look.out.json"));
+    let commands = json!([
+        { "command": "document.inspect", "params": { "bodies": false, "sketches": false } },
+        { "command": "inspect.measure", "params": {} },
+    ]);
+    if let Err(e) = std::fs::write(folder.join(&script), commands.to_string()) {
+        return (json!({ "error": format!("{script}: {e}") }), false);
+    }
+    let _ = std::fs::remove_file(folder.join(&out));
+    let run = Command::new(crate::CLI)
+        .current_dir(folder)
+        .args(["run", &script, "--in", input, "--results", "--json-out", &out, "--quiet"])
+        .output();
+    let replies = std::fs::read(folder.join(&out))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+    let _ = std::fs::remove_file(folder.join(&script));
+    let _ = std::fs::remove_file(folder.join(&out));
+    let run = match run {
+        Ok(run) => run,
+        Err(e) => return (json!({ "error": format!("{}: {e}", crate::CLI) }), false),
     };
-    let why = oracle::unusable(&measure, solids, faces);
-    if !why.is_empty() {
-        return Err(why.join("; "));
+    let ran = run.status.code().is_some();
+    match replies {
+        Some(Value::Array(mut r)) if r.len() == 2 && r[0].get("timeline").is_some() => (
+            json!({ "reply": { "timeline": r[0]["timeline"].take(), "bodies": r[1]["bodies"].take() } }),
+            ran,
+        ),
+        _ => (json!({ "error": crate::failure(&run.stderr, &run.stdout) }), ran),
     }
-    let mut bodies = Vec::new();
-    for b in reply["bodies"].as_array().into_iter().flatten() {
-        if !b["volume_mm3"].is_number() {
-            let error = b["error"].as_str().unwrap_or("not closed or not consistently oriented");
-            return Err(format!("SolidCraft measures no volume of the stored solid: {error}"));
+}
+
+impl selfcheck::Host for CliHost<'_> {
+    fn look(
+        &mut self,
+        design: &mut dyn FnMut(&mut dyn Write) -> std::io::Result<()>,
+    ) -> Result<Value, String> {
+        let mut bytes = Vec::new();
+        design(&mut bytes).map_err(|e| e.to_string())?;
+        std::fs::write(self.folder.join(STAGED), &bytes).map_err(|e| format!("{STAGED}: {e}"))?;
+        let folder = self.folder;
+        let started = Instant::now();
+        let mut answer = asked(self.cache, folder, "fusion bodies look", &bytes, || {
+            look_once(folder, STAGED)
+        });
+        self.seconds += started.elapsed().as_secs_f64();
+        let _ = std::fs::remove_file(folder.join(STAGED));
+        match answer["error"].as_str() {
+            Some(e) => Err(e.to_string()),
+            None => Ok(answer["reply"].take()),
         }
-        bodies.push(json!({
-            "name": b["name"], "volume": b["volume_mm3"], "area": b["area_mm2"],
-            "center": b["center_of_mass"],
-            "bbox": match b["bbox"].is_object() {
-                true => json!([b["bbox"]["min"], b["bbox"]["max"]]),
-                false => Value::Null,
-            },
-            "error": b["error"],
-        }));
     }
-    Ok(json!({ "bodies": bodies, "seconds": (seconds * 100.0).round() / 100.0 }))
+}
+
+/// `--as-plugin`: the file imported as the plugin does it (`fusion_core::selfcheck::import`
+/// within the plugin's limits, its memory estimated, `solidcraft-cli` in place of
+/// `evaluate`). Written: `NAME.document.json`, each body's STEP, `NAME.report.json` and the
+/// loss report the user would see as `NAME.plugin.json`.
+pub fn as_plugin(args: &Args) -> Result<u8, String> {
+    let shown = args.part.display();
+    let name = args
+        .part
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let data = std::fs::read(&args.part).map_err(|e| format!("{shown}: cannot be read ({e})"))?;
+    std::fs::create_dir_all(&args.outdir).map_err(|e| format!("{}: {e}", args.outdir.display()))?;
+    let mut host = CliHost {
+        folder: &args.outdir,
+        cache: args.cache.as_deref(),
+        seconds: 0.0,
+    };
+    let started = Instant::now();
+    let given = selfcheck::import(
+        data,
+        &name,
+        Route {
+            limits: Some(inventor_core::budget::Limits::PLUGIN),
+            memory: None,
+            host: Some(&mut host),
+            off: "",
+            check: Budget::PLUGIN,
+            progress: &mut |_, _| true,
+        },
+    )
+    .map_err(|e| format!("{shown}: {e}"))?;
+    let seconds = started.elapsed().as_secs_f64();
+    let selfcheck::Given { json, mut report, told, .. } = given;
+    let input = format!("{name}.document.json");
+    for feature in json["features"].as_array().into_iter().flatten() {
+        if let (Some(file), Some(step)) = (feature["file"].as_str(), feature["step"].as_str()) {
+            std::fs::write(args.outdir.join(file), step).map_err(|e| format!("{file}: {e}"))?;
+        }
+    }
+    let bytes = pretty(&json);
+    drop(json);
+    std::fs::write(args.outdir.join(&input), &bytes).map_err(|e| format!("{input}: {e}"))?;
+    report["route"] = json!("plugin");
+    report["document"] = json!({ "file": input, "bytes": bytes.len() });
+    report["check"]["seconds"] = json!(host.seconds);
+    report["read_s"] = json!(seconds - host.seconds);
+    for (file, value) in [("report", &report), ("plugin", &told)] {
+        let file = args.outdir.join(format!("{name}.{file}.json"));
+        std::fs::write(&file, pretty(value)).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    println!("{name}: {}", told["summary"].as_str().unwrap_or_default());
+    for item in told["items"].as_array().into_iter().flatten() {
+        println!(
+            "{} {}: {} ({})",
+            item["severity"].as_str().unwrap_or_default(),
+            item["code"].as_str().unwrap_or_default(),
+            item["subject"].as_str().unwrap_or_default(),
+            item["message"].as_str().unwrap_or_default()
+        );
+    }
+    Ok(0)
 }
 
 /// Writes the design of the Fusion file: `NAME.document.json`, each body's STEP beside it
