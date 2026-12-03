@@ -133,7 +133,10 @@ incomplete, `info` and `degraded` do not):
 
 **The report**: `root` (the root design's name in the file), `totals` (`designs` placed,
 `components`, `occurrences` in the placed designs and `placed`, `bodies` written and
-`bodies_placed`, `not_solids`, `left_out` by code for the dropped items, `removed` by code
+`bodies_placed`, their `solids` and `solids_placed` (a body of several separate pieces is one
+body in Fusion and a body for each piece in SolidCraft: `solids_placed` is the number of
+bodies the opened design shows; `Schematic practice v1.f3d`: a copper layer of 8 pieces),
+`not_solids`, `left_out` by code for the dropped items, `removed` by code
 for what the timeline removed, `bodies_refused` and
 `bodies_not_confirmed` by reason, `step_bytes`), `parts` (each body written: component,
 blob, key, record, feature, `step`, solids, faces, tolerance, `alone`: SolidCraft's measure
@@ -157,7 +160,11 @@ fuel, 128 MiB, 600 s) and how SolidCraft is asked.
 
 1. **The file.** One read; nothing beside it (a `.f3z` holds its member designs, so no
    `input_folder` call is made). A file that leaves no memory to work in (its size and
-   16 MiB over the limit) is refused by name with the numbers. A design that refers to
+   16 MiB over the limit) is refused by name with the numbers, and so is one whose
+   designs do not fit unpacked, or whose design's two streams do not fit unpacked beside
+   it (`structure::streams_unpacked`, `budget::Design::hold_briefly`: they are unpacked
+   whole to read the structure; `Panther.f3d`, 95 MB, has a `BulkStream.dat` of 0.5 MB that
+   unpacks to 75 MB). A design that refers to
    designs outside the file loses them by name, as on the command line.
 2. **Reading within the limits** (`import::read_within`, `autodesk_core::budget::Design`).
    The file's bytes are given up to the reader: a `.f3z` is freed once its member designs
@@ -189,7 +196,8 @@ fuel, 128 MiB, 600 s) and how SolidCraft is asked.
 5. **The design** is written as on the command line and handed to the host in pieces.
 
 **The loss report** (`selfcheck::told`), in Inventor's style: the summary (bodies, places,
-components, occurrences placed; whether SolidCraft confirmed them; how much is left out);
+and in brackets the solids when bodies of several pieces make them more: the number of
+bodies SolidCraft shows; components, occurrences placed; whether SolidCraft confirmed them; how much is left out);
 then the items: `solids-unchecked` first when it holds; `exact-solids` (what was imported,
 and that the timeline's features are not); one item for each loss code with its count and
 reasons; and one item, no loss, for what the timeline removed (`removed-by-timeline`).
@@ -282,7 +290,8 @@ PLUGIN EXACT: every body the command line places, nothing else, and the report n
 left out. PLUGIN INCOMPLETE: every body in the design is one the command line places; bodies
 are left out and named. PLUGIN UNCHECKED: the same, with `solids-unchecked` as the report's
 first item. PLUGIN DIFFERS: a body that is none of the command line's, a body missing that
-the report does not name, another number of bodies than the report says, or
+the report does not name, another number of bodies than the report says (its
+`solids_placed`), or
 `solids-unchecked` not first. REFUSED: the import ended with a message and no design. NO
 REFERENCE: nothing placed though something is left out, or the command line gave no body to
 compare with. The report puts the verdicts beside the command line's, says what the import

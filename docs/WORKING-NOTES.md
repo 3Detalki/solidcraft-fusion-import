@@ -1421,29 +1421,40 @@ loop".
 - **`brep::read_bodies` copies the stream's list of records for each call.** For a blob with
   thousands of bodies that was most of the reading (3163 bodies in one blob of 36 MB: 7.6 s
   native, 3.6 s without the copies). A blob's bodies are read through `Parsed::into_bodies`.
-- **Fuel is the limit that bites, and it cannot be told well.** The plugin's real fuel, by
-  bisection over copies of the zip with other `runtime.limits.fuel` (billion; with what the
-  estimate is made from: MB of blobs unpacked, MB of STEP written, million units of counted
-  work):
-
-  | Design | Blobs | STEP | Work | Fuel |
-  |---|---:|---:|---:|---|
-  | `quadruped-v1-urdf-source.f3d` | 12 | 14 | 30 | 25 to 37 |
-  | `MGB_3.f3z` | 40 | 28 | 59 | 37 to 50 |
-  | `Jumbo Laser v11.f3d` | 23 | 29 | 38 | 50 to 62 |
-  | `RCM_f360_archive.f3z` | 59 | 54 | 27 | 50 to 62 |
-  | `Halo Controller v137.f3d` | 34 | 18 | 144 | 62 to 75 |
-  | `Full Field.f3d` | 46 | 30 | 83 | 87 to 100 |
-  | `Afterburner_Assembly.f3d` | 35 | 32 | 140 | 87 to 100 |
-
-  No weights of these three explain the table (a kilobyte of STEP costs between 1 and 3.7
-  million fuel in all): the counted work is spline work, and the bodies of a design are
-  mostly planes and cylinders. With 150 a byte of blob, 1000 a byte of STEP and 500 a unit
-  the real fuel is 0.57 to 1.29 times the estimate, so the estimate may fill 70 % of the
-  limit (`budget::DESIGN_FILL`); all seven then import with 80 billion. The price: a design
-  near the limit loses bodies it would have had fuel for (the Halo controller 679 bodies of
-  its largest blobs). What would give them back is a count of the reader's work on every
-  face, not only on splines, or a higher fuel limit (an approval step: the owner's decision).
+- **A plugin that traps is told its fuel**: the step's error then holds `fuel_consumed=N,
+  fuel_remaining=..., fuel_limit=...` (a `panic!` is a trap; its message is lost). So the
+  fuel of any part of the import is read exactly from a build that panics at that point (a
+  temporary `option_env!` switch, never committed), in a copy of the zip with
+  `runtime.limits.fuel` raised and `--plugin-limits FILE` (`{"max_fuel": N}`) so that the
+  limit does not end it first. No bisection.
+- **Fuel is the limit that bites, and it is estimated** (`budget::Design`: 150 a byte of
+  blob, 800 a byte of STEP text written and 200 more at the end, 500 a unit of counted
+  spline work; the estimate may fill 70 %, `DESIGN_FILL`). Measured exactly on 88 designs
+  (every one the limits bite in, the 25 with the highest estimates, 20 others; the whole
+  import on the 51 heaviest): the reading takes 0.5 to 1.31 times its estimate (the highest
+  `z_carriage_front.f3d`, `Rover_Full.f3d`, `OOM-B03_Main_Assembly.f3d`: bodies with
+  threads), the check and the handing over 46 to 91 a byte of STEP; the whole import at most
+  83 billion (`OOM-B03_Main_Assembly.f3d`, estimated 69). The spread is the work the count
+  does not see (the writer's on spline curves, `winding`); a design near the limit therefore
+  loses bodies it would have had fuel for (`VORON_Legacy_Assembly.f3d`: one thread counts
+  124 million units, the import takes 44 billion and 77 blobs are left out). What would give
+  them back: counting that work, then weights fitted to these numbers.
+- **A thread's spline surface has thousands of knots.** Work that looks at each of them
+  for every point (a linear search for the knot span in `brep::basis`, a sample's distance
+  taken twice in `winding::spline_parameter`, a search grid built only to evaluate points
+  in `measure::net_area`) is not seen by the count and was most of the fuel of such a body:
+  with it the reading of `z_carriage_front.f3d` took 130 to 170 billion at an estimate of
+  48, without it 57. `tools`: none; sample the reader under `gdb` (a build with
+  `CARGO_PROFILE_RELEASE_DEBUG=1`, `SIGINT` every few ms, `bt`): `perf` is not allowed here.
+- **The plugin's numbers are not the command line's to the last bit** (WebAssembly's
+  rounding of the same code): a decision that hangs on rounding noise can fall the other way
+  there. `Life Fitness IC7.f3d`: the angle of a point on a torus's axis
+  (docs/inventor/MAPPING.md "Torus faces that keep the handle"); SolidCraft read both
+  bodies as closed, and only `check_fusion.py --plugin` (the plugin's bodies against the
+  command line's) showed it.
+- **A design's `BulkStream.dat` can unpack to 150 times its size in the file**
+  (`Panther.f3d`: 0.5 MB to 75 MB, in a file of 95 MB): the structure's reader holds it
+  whole, so the plugin asks its memory first and refuses the file by name.
 - **Memory** follows the largest blob: a blob is unpacked whole, a wide one copied narrow,
   and its records listed (4 bytes for each byte of blob reckoned, `ASSEMBLY_MEMORY_PER_SOLID_BYTE`).
   Refused for it: two blobs of 14.6 MB when 56 MB were left (`Jumbo Laser v11.f3d`), and the
