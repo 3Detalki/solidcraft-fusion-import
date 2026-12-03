@@ -528,7 +528,7 @@ FAVICON = '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64
 THEME = """
 :root{color-scheme:dark;--bg:#0d0e10;--card:#15171a;--raise:#1c1f23;--line:#25282d;--ink:#e7e5e1;--dim:#8a8e95;--faint:#565a61;
 --up:#3ddc84;--down:#f0605a;--note:#e9a23b;--accent:#3ddc84;
---exact:#3ddc84;--tol:#8fe9b6;--import:#2fbfa4;--nosolid:#6b7078;--differs:#e9a23b;--noref:#a78bfa;--failed:#ef4f4f;--wrong:#f07a45}
+--exact:#3ddc84;--tol:#c5e45a;--import:#3cc2d8;--nosolid:#6b7078;--differs:#e9a23b;--noref:#a78bfa;--failed:#ef4f4f;--wrong:#f07a45}
 *{box-sizing:border-box}html{scrollbar-gutter:stable;overflow-y:scroll}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;font-feature-settings:"tnum"}
 a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}

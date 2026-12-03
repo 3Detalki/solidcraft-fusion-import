@@ -67,7 +67,8 @@ class Progress(unittest.TestCase):
         self.assertIn('<h2>Fusion designs (.f3d, .f3z)</h2><p class="big">–</p>', text)
         for tab in ('overview', 'inventor', 'fusion', 'roadmap', 'runs'):      # a tab for each system
             self.assertIn(f'<div class="tab" id="{tab}">', text)
-        self.assertIn('14 of 20 parts', text)
+        self.assertIn('8 of 20 parts', text)                   # exact: the big number
+        self.assertIn('70.0 % <span class="dim">· 14 parts</span>', text)   # open correctly: a fact
         self.assertIn('45.0 %', text)                          # the plugin gives the history
         self.assertIn('holes &amp; &lt;slots&gt;', text)
         self.assertIn('needs &lt;input_folder&gt;', text)
@@ -234,7 +235,7 @@ class Kinds(unittest.TestCase):
         text = self.page()
         self.assertIn('No run has measured the assemblies yet', text)
         self.assertNotIn('exact, every part in place', text)
-        self.assertIn('<h2>Inventor parts (.ipt)</h2><p class="big">70.0 %</p><p class="what">open correctly: 14 of 20 parts', text)
+        self.assertIn('<h2>Inventor parts (.ipt)</h2><p class="big">40.0 %</p><p class="what">exact, the history equals the stored solid: 8 of 20 parts', text)
 
     def test_a_first_check_in_a_folder_of_its_own(self):
         os.remove(os.path.join(self.tmp.name, 'check-report.prev.json'))      # no run before to compare with

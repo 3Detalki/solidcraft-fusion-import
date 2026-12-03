@@ -421,9 +421,20 @@ COLOUR = {'EXACT': '--exact', 'WITHIN TOLERANCE': '--tol', 'IMPORT ONLY': '--imp
 SEGMENTS = [('exact', 'Exact', '--exact'), ('within_tolerance', 'Within tolerance', '--tol'),
             ('import_only', 'Import only', '--import'),             # greens: done (a part without history is done as its solid)
             ('differs', 'Differs', '--differs'), ('no_reference', 'No reference', '--noref'),      # to improve
-            ('no_solid', 'No solid', '--nosolid'), ('other', 'Failed', '--failed')]               # grey: nothing to import
+            ('no_solid', 'No solid', '--nosolid'), ('other', 'Failed', '--failed')]               # grey: nothing to import; failed: timeout, error, rebuild failed
 ASSEMBLY_SEGMENTS = [('exact', 'Exact', '--exact'), ('incomplete', 'Incomplete', '--differs'), ('differs', 'Differs', '--wrong'),
-                     ('no_reference', 'No reference', '--noref'), ('timeout', 'Timeout', '--failed'), ('error', 'Error', '--failed')]
+                     ('no_reference', 'No reference', '--noref'), (('timeout', 'error'), 'Failed', '--failed')]
+
+
+def segments(src, table):
+    """A tile's bar: (label, colour, count) of each entry of the table that counts; an entry of
+    several keys (timeout and error: 'Failed') adds them up."""
+    out = []
+    for k, label, var in table:
+        v = sum(src.get(x, 0) for x in (k if isinstance(k, tuple) else (k,)))
+        if v:
+            out.append((label, var, v))
+    return out
 
 
 def dot(var):
@@ -527,11 +538,13 @@ def who_card(out=OUT, kind='parts'):
 
 def headline(runs):
     last = runs[-1]; n = last['parts']; c = count(last, CORRECT)
-    segs = [(label, var, last.get(k, 0)) for k, label, var in SEGMENTS if last.get(k, 0)]
-    facts = [('Run', f'{last["run"]} <span class="dim">· {last["date"]}</span>'), ('Exact', share(last.get('exact', 0), n))]
+    segs = segments(last, SEGMENTS)
+    x = last.get('exact', 0)
+    facts = [('Run', f'{last["run"]} <span class="dim">· {last["date"]}</span>'),
+             ('Open correctly', f'{share(c, n)} <span class="dim">· {c:,} parts</span>')]
     if 'plugin' in last:
         facts.append(('Plugin gives the history', share(last['plugin']['history'], n)))
-    return kpi('Inventor ' + KIND['parts']['title'].lower(), share(c, n), f'open correctly: {c:,} of {n:,} parts', segs, n, 'parts', facts)
+    return kpi('Inventor ' + KIND['parts']['title'].lower(), share(x, n), f'exact, the history equals the stored solid: {x:,} of {n:,} parts', segs, n, 'parts', facts)
 
 
 def assemblies_headline(runs):
@@ -542,7 +555,7 @@ def assemblies_headline(runs):
         return (f'<section class="kpi empty"><h2>{e("Inventor " + KIND["assemblies"]["title"].lower())}</h2><p class="big">–</p>'
                 '<p class="what">not measured by a recorded run yet</p></section>')
     b = last['assemblies']; n = b['assemblies']
-    segs = [(label, var, b.get(k, 0)) for k, label, var in ASSEMBLY_SEGMENTS if b.get(k, 0)]
+    segs = segments(b, ASSEMBLY_SEGMENTS)
     o = b['occurrences']
     facts = [('Run', f'{last["run"]} <span class="dim">· {last["date"]}</span>'),
              ('Occurrences placed', f'{o["placed"]:,} <span class="dim">of {o["read"]:,}</span>')]
@@ -556,7 +569,7 @@ FUSION_FILES = os.path.join(ROOT, 'corpus', 'fusion', 'files')
 
 
 FUSION_SEGMENTS = [('solids', 'Solids', '--exact'), ('incomplete', 'Incomplete', '--differs'), ('no_reference', 'No reference', '--noref'),
-                   ('no_solid', 'No solid', '--nosolid'), ('timeout', 'Timeout', '--failed'), ('error', 'Error', '--failed')]
+                   ('no_solid', 'No solid', '--nosolid'), (('timeout', 'error'), 'Failed', '--failed')]
 # Fusion as a kind of file of the page, beside check.KINDS: its check is tools/check_fusion.py,
 # counted in designs, with a log and a report of its own below OUT/fusion.
 FUSION = {'key': 'fusion', 'title': 'Fusion designs (.f3d, .f3z)', 'noun': 'designs', 'ext': '.f3d, .f3z', 'report': 'fusion/check-fusion',
@@ -711,7 +724,7 @@ def fusion_headline(rm, files=FUSION_FILES):
     o = next((x for x in reversed(runs) if x.get('opened')), None)
     if o:
         f = o['opened']['files']
-        segs = [(label, var, o['opened'].get(k, 0)) for k, label, var in OPENED_SEGMENTS if o['opened'].get(k, 0)]
+        segs = segments(o['opened'], OPENED_SEGMENTS)
         facts = [('Run', f'{o["run"]} <span class="dim">· {o["date"]}</span>'),
                  ('Occurrences placed', f'{o["opened"]["occurrences"]["placed"]:,} <span class="dim">of {o["opened"]["occurrences"]["read"]:,}</span>')]
         p = next((x for x in reversed(runs) if x.get('plugin')), None)      # the latest run with the plugin stage, counted apart
@@ -725,13 +738,13 @@ def fusion_headline(rm, files=FUSION_FILES):
     facts = [run, ('Solid bodies', f'{r["bodies"]:,}')]
     if r.get('opened'):
         facts.append(('Bodies in the designs', f'{r["opened"]["bodies"]["distinct"]:,} <span class="dim">in {r["opened"]["bodies"]["places"]:,} places</span>'))
-    segs = [(label, var, r.get(k, 0)) for k, label, var in FUSION_SEGMENTS if r.get(k, 0)]
+    segs = segments(r, FUSION_SEGMENTS)
     return files_tile + kpi(FUSION['title'], share(r['solids'], d), f'all solids read: {r["solids"]:,} of {d:,} designs',
                             segs, d, 'designs', facts)
 
 
 OPENED_SEGMENTS = [('exact', 'Exact', '--exact'), ('incomplete', 'Incomplete', '--differs'), ('differs', 'Differs', '--failed'),
-                   ('no_reference', 'No reference', '--noref'), ('no_solid', 'No solid', '--nosolid'), ('timeout', 'Timeout', '--failed'), ('error', 'Error', '--failed')]
+                   ('no_reference', 'No reference', '--noref'), ('no_solid', 'No solid', '--nosolid'), (('timeout', 'error'), 'Failed', '--failed')]
 
 
 def status(run, now):
