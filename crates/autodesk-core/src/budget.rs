@@ -179,8 +179,11 @@ impl Limits {
 // A design of exact solids in the plugin (Fusion; docs/fusion/MAPPING.md "The plugin's
 // limits"). Measured through the real plugin (docs/WORKING-NOTES.md "Fusion in the plugin").
 
-/// The share of the fuel limit the estimates of a design may fill.
-const DESIGN_FILL: f64 = 0.9;
+/// The share of the fuel limit the estimates of a design may fill. The estimate is rough:
+/// the real fuel of eight large designs, found by bisection over copies of the plugin with
+/// other fuel limits, was 0.57 to 1.29 times it (docs/WORKING-NOTES.md "Fusion in the
+/// plugin"), and a design that runs out of fuel is not imported at all.
+const DESIGN_FILL: f64 = 0.7;
 /// Fuel of an import whatever the file holds.
 const DESIGN_FUEL_BASE: f64 = 0.1e9;
 /// Fuel for each byte of the file read from the host.
@@ -190,6 +193,10 @@ const DESIGN_FUEL_PER_FILE_BYTE: f64 = 15.0;
 const DESIGN_FUEL_PER_UNPACKED_BYTE: f64 = 60.0;
 /// Fuel for each byte of STEP text staged for the check (written through once more).
 const DESIGN_FUEL_PER_STAGED_BYTE: f64 = 100.0;
+/// Fuel for each byte of STEP text of a design's body beyond a part's
+/// ([`ASSEMBLY_FUEL_PER_STEP_BYTE`]): the bodies of a design are mostly planes and
+/// cylinders, whose reading counts no work, so their fuel follows their text.
+const DESIGN_FUEL_PER_STEP_BYTE_MORE: f64 = 550.0;
 /// The plugin's memory in use besides the file, the designs unpacked and the STEP texts.
 const DESIGN_LIVE_BASE: f64 = 3.0 * MIB;
 /// How far the plugin's memory grows while a blob is read beyond what the blob takes
@@ -235,6 +242,11 @@ pub struct Design {
     /// The bodies left out, and the blobs whose bodies were not read at all.
     pub bodies_over: usize,
     pub blobs_over: usize,
+    /// What the fuel was estimated from, for the report: the bytes unpacked beside the
+    /// blobs, the bytes of the blobs admitted, the bodies read.
+    pub unpacked: usize,
+    pub blob_bytes: usize,
+    pub bodies: usize,
 }
 
 impl Design {
@@ -251,6 +263,9 @@ impl Design {
             room: f64::MAX,
             bodies_over: 0,
             blobs_over: 0,
+            unpacked: 0,
+            blob_bytes: 0,
+            bodies: 0,
         };
         design.estimated_memory = design.live();
         design
@@ -316,6 +331,7 @@ impl Design {
             return Err(self.memory_words(unpacked as f64, room));
         }
         self.fuel += fuel;
+        self.unpacked += unpacked;
         if kept {
             self.fixed += unpacked;
         }
@@ -358,6 +374,7 @@ impl Design {
             return Err(self.memory_words(takes, room));
         }
         self.fuel += opening;
+        self.blob_bytes += unpacked;
         self.room = room;
         Ok(())
     }
@@ -385,8 +402,10 @@ impl Design {
         work: u64,
         stopped: Option<bool>,
     ) -> Result<(), String> {
-        self.fuel += ASSEMBLY_FUEL_PER_STEP_BYTE * text as f64 + ASSEMBLY_FUEL_PER_UNIT * work as f64;
+        self.fuel += (ASSEMBLY_FUEL_PER_STEP_BYTE + DESIGN_FUEL_PER_STEP_BYTE_MORE) * text as f64
+            + ASSEMBLY_FUEL_PER_UNIT * work as f64;
         self.work += work;
+        self.bodies += 1;
         let took = part_memory(unpacked, grids, text).min(self.room);
         self.estimated_memory = self
             .estimated_memory
@@ -440,6 +459,9 @@ impl Design {
             "memory_limit_mib": self.limits.memory / MIB,
             "step_bytes": self.held,
             "work": self.work,
+            "unpacked_bytes": self.unpacked,
+            "blob_bytes": self.blob_bytes,
+            "bodies_read": self.bodies,
             "bodies_over": self.bodies_over,
             "blobs_over": self.blobs_over,
         })
@@ -452,7 +474,12 @@ mod tests {
 
     #[test]
     fn a_design_reads_its_blobs_until_the_memory_is_used() {
-        let mut d = Design::new(&Limits::PLUGIN, 10 << 20);
+        // (fuel for more than the memory holds)
+        let limits = Limits {
+            fuel: 1e12,
+            ..Limits::PLUGIN
+        };
+        let mut d = Design::new(&limits, 10 << 20);
         // a blob of 2 MiB whose bodies give 6 MiB of text each
         let mut read = 0;
         for _ in 0..40 {
@@ -478,16 +505,16 @@ mod tests {
     #[test]
     fn a_design_stops_where_the_fuel_is_used() {
         let limits = Limits {
-            fuel: 2e9,
+            fuel: 4e9,
             ..Limits::PLUGIN
         };
         let mut d = Design::new(&limits, 1 << 20);
         assert!(d.admit(1 << 20, None).is_ok());
-        // 1 MiB of text: 250 a byte written, 200 a byte at the end
+        // 1 MiB of text: 800 a byte written, 200 a byte at the end
         assert!(d.read(1 << 20, 0, 1 << 20, 0, None).is_ok());
         assert!(d.admit(1 << 20, None).is_ok());
         let why = d.read(1 << 20, 0, 3 << 20, 0, None).unwrap_err();
-        assert!(why.contains("of the 2 billion units of work"), "{why}");
+        assert!(why.contains("of the 4 billion units of work"), "{why}");
         // a reading the shared reader ended says which limit
         let mut d = Design::new(&Limits::PLUGIN, 1 << 20);
         d.admit(1 << 20, None).unwrap();
