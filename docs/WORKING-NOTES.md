@@ -733,7 +733,9 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   `BASE`, `BASE (2)`, `BASE (3)`, ... over the design (BASE the product name), so the second file
   of a part of several bodies continues the numbers (`X (3)`, `X (4)`), never `X (2) (2)`; a part
   not measured alone still takes its names. The first placement of a component is plain, the
-  others `NAME (top:1/sub:2/pin:1)` or, in some designs, `"NAME"@occ[10/15]`.
+  others `NAME (top:1/sub:2/pin:1)` or, in some designs, `"NAME"@occ[10/15]`, NAME there with
+  a backslash before each `"` (`"1/2\" Hex"@occ[285/727]`; before a backslash too, assumed:
+  `check_assembly.placement_named`).
 - **`solidcraft-cli eval SCRIPT --in DESIGN` measures every body after the script**, so a cheap
   question to a large design is no cheaper: `run SCRIPT --in DESIGN --results --json-out F`
   gives the commands' replies alone.

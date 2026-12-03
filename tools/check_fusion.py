@@ -263,9 +263,7 @@ def _open_design(row, path, folder, checker, clock):
     for b in world:
         d, n = b.get('definition'), b['name']
         if not d: continue
-        if n.startswith(d + ' (') and n.endswith(')'): k = (d, n[len(d) + 2:-1])
-        elif n.startswith('"%s"@occ[' % d) and n.endswith(']'): k = (d, by_ids.get(n[len(d) + 7:-1]))
-        else: continue
+        k = (d, ca.placement_named(n, d, by_ids))
         if k in paths: named.setdefault(k, []).append(n)
     plain = collections.Counter(b['name'] for b in world if b['name'] == b.get('definition'))
     for e in known:

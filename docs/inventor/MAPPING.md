@@ -3177,7 +3177,7 @@ own, so the reference is put together per placed body:
    volume): its bodies' names are kept with that answer (`names`) and take their place in the
    order, though they are never compared; the first placement of a component, walking the
    document's tree in its order, by that plain name, every other one `NAME (top:1/sub:2/pin:1)`
-   or `"NAME"@occ[10/15]` (occurrence ids). When the names were not foreseen the design is asked
+   or `"NAME"@occ[10/15]` (occurrence ids; a `"` in NAME after a backslash). When the names were not foreseen the design is asked
    once more with the names it gave.
 5. **Which bodies are measured**: SolidCraft's measure is a mass integration per placed body,
    as long as the part's own, so a whole large design cannot be measured within the limit. The

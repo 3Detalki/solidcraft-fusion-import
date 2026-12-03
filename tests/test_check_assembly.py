@@ -299,6 +299,19 @@ class AssemblyCheck(unittest.TestCase):
         # a body SolidCraft cannot measure where it stands is not compared, with its words
         self.assertEqual(check_assembly.judge(exp, got(volume=None, area=None, center=None, error='step control')), ('not measurable', ['step control']))
 
+    def test_a_placement_is_found_by_the_name_solidcraft_gives_its_body(self):
+        ids = {'285/727': 'top:1/hex:2'}
+        self.assertEqual(check_assembly.placement_named('pin (top:1/pin:2)', 'pin', ids), 'top:1/pin:2')
+        self.assertEqual(check_assembly.placement_named('"pin"@occ[285/727]', 'pin', ids), 'top:1/hex:2')
+        self.assertIsNone(check_assembly.placement_named('pin', 'pin', ids))
+        self.assertIsNone(check_assembly.placement_named('pin (2)x', 'pin', ids))
+        self.assertIsNone(check_assembly.placement_named('"pin"@occ[1/2]', 'pin', ids))      # no such occurrence
+        # a name with quotes is written with a backslash before each (`Kitbot 2026 with Bumpers.f3d`)
+        hexnut = '1/2" Hex x 1-1/8" OD (Flanged)'
+        self.assertEqual(check_assembly.placement_named('"1/2\\" Hex x 1-1/8\\" OD (Flanged)"@occ[285/727]', hexnut, ids), 'top:1/hex:2')
+        self.assertEqual(check_assembly.placement_named(hexnut + ' (top:1/1/2" Hex x 1-1/8" OD (Flanged):2)', hexnut, ids), 'top:1/1/2" Hex x 1-1/8" OD (Flanged):2')
+        self.assertIsNone(check_assembly.placement_named('"1/2" Hex x 1-1/8" OD (Flanged)"@occ[285/727]', hexnut, ids))
+
     def test_body_names_are_made_unique_as_solidcraft_does(self):
         # measured on SolidCraft 0.46.2 (WORKING-NOTES): six imports named P, P (5), P, P (5), P
         # (8 bodies), P (2) (8 bodies); a part alone names its bodies P, P (2), ...

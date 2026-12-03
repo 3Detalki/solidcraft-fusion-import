@@ -594,6 +594,18 @@ def check(n, path, tops, out, checker, plan=False, after_write=None):
     return row
 
 
+def placement_named(name, definition, by_ids):
+    """The path of occurrence names of the placement that the body `name` of the design is, as
+    SolidCraft names the placements of the body `definition` after the first: `BODY (top:1/pin:2)`
+    with the path, or `"BODY"@occ[10/15]` with the path of occurrence ids (`by_ids`: that path ->
+    the path of names), BODY there with `\\` before each `"` (seen) and each `\\` of its own
+    (assumed). None for the plain name and for a name of another body."""
+    if name.startswith(definition + ' (') and name.endswith(')'): return name[len(definition) + 2:-1]
+    quoted = '"%s"@occ[' % definition.replace('\\', '\\\\').replace('"', '\\"')
+    if name.startswith(quoted) and name.endswith(']'): return by_ids.get(name[len(quoted):-1])
+    return None
+
+
 NAMES_ONLY = {'command': 'inspect.measure', 'params': {'names_only': True}}
 JOINT_LIST = {'command': 'joint.list', 'params': {'quiet': True}}
 
@@ -890,9 +902,7 @@ def _check(row, path, root, folder, checker, clock, plan, after_write, as_plugin
     for b in world:
         d, n = b.get('definition'), b['name']
         if not d: continue
-        if n.startswith(d + ' (') and n.endswith(')'): key = (d, n[len(d) + 2:-1])
-        elif n.startswith('"%s"@occ[' % d) and n.endswith(']'): key = (d, by_ids.get(n[len(d) + 7:-1]))
-        else: continue
+        key = (d, placement_named(n, d, by_ids))
         if key in paths: named.setdefault(key, []).append(n)
     plain = collections.Counter(b['name'] for b in world if b['name'] == b.get('definition'))
     for e in known:
