@@ -213,7 +213,19 @@ impl Spline {
         let k = (d + full[d..n].partition_point(|&x| x <= t))
             .saturating_sub(1)
             .max(d);
-        let mut work: Vec<[f64; 4]> = self.net[k - d..=k].to_vec();
+        // (no allocation for the usual degrees: this is called for every sample of a curve)
+        let mut few = [[0.0; 4]; 8];
+        let mut many;
+        let work: &mut [[f64; 4]] = match d < few.len() {
+            true => {
+                few[..=d].copy_from_slice(&self.net[k - d..=k]);
+                &mut few[..=d]
+            }
+            false => {
+                many = self.net[k - d..=k].to_vec();
+                &mut many
+            }
+        };
         for r in 1..=d {
             for j in (r..=d).rev() {
                 let (lo, hi) = (full[j + k - d], full[j + 1 + k - r]);
@@ -284,7 +296,10 @@ fn spline_parameter(curve: &Curve, p: V3) -> Option<(f64, f64)> {
         }
     }
     ts.push(*knots.last()?);
-    let best = (0..ts.len()).min_by(|&a, &b| distance(ts[a]).total_cmp(&distance(ts[b])))?;
+    // (each sample's distance once: the curve of a thread has thousands of spans, and
+    // this search was a third of the reading of such a body)
+    let far: Vec<f64> = ts.iter().map(|&t| distance(t)).collect();
+    let best = (0..ts.len()).min_by(|&a, &b| far[a].total_cmp(&far[b]))?;
     // golden section between the neighbouring samples
     let (mut lo, mut hi) = (ts[best.saturating_sub(1)], ts[(best + 1).min(ts.len() - 1)]);
     let g = (5f64.sqrt() - 1.0) / 2.0;

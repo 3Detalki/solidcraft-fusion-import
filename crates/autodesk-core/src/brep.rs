@@ -402,8 +402,10 @@ pub struct SplineSurface {
 /// index of the first one, values, derivatives. `full` is the whole knot vector for `n` points.
 pub(crate) fn basis(full: &[f64], p: usize, n: usize, t: f64) -> (usize, Vec<f64>, Vec<f64>) {
     let t = t.clamp(full[p], full[n]);
-    // the span with full[k] <= t < full[k + 1]
-    let k = (p..n).rev().find(|&k| full[k] <= t).unwrap_or(p);
+    // the span with full[k] <= t < full[k + 1]: the last knot of p..n that is not above t,
+    // found by halving (the knots rise; a thread's surface has thousands, and looking at
+    // each of them for every point was most of the reading of such a body)
+    let k = p + full[p..n].partition_point(|&knot| knot <= t).saturating_sub(1);
     let mut values = vec![0.0; p + 1];
     values[0] = 1.0;
     let mut lower = vec![1.0];
@@ -497,8 +499,8 @@ impl SplineSurface {
         [point, derivative(sums[1]), derivative(sums[2])]
     }
 
-    /// `None` when the net does not fit its knots.
-    pub fn grid(&self) -> Option<SurfaceGrid> {
+    /// The whole knot vectors, or `None` when the net does not fit its knots.
+    fn fitting(&self) -> Option<[Vec<f64>; 2]> {
         let full = [self.full(0), self.full(1)];
         for d in 0..2 {
             let n = self.count[d];
@@ -509,6 +511,26 @@ impl SplineSurface {
         if self.points.len() != self.count[0] * self.count[1] {
             return None;
         }
+        Some(full)
+    }
+
+    /// What [`SplineSurface::point`] needs and no more: a grid without points, which finds
+    /// no nearest point. `None` as [`SplineSurface::grid`] gives it.
+    pub fn knots_alone(&self) -> Option<SurfaceGrid> {
+        let full = self.fitting()?;
+        if crate::budget::stopped() {
+            return None;
+        }
+        Some(SurfaceGrid {
+            full,
+            parameters: [Vec::new(), Vec::new()],
+            points: Vec::new(),
+        })
+    }
+
+    /// `None` when the net does not fit its knots.
+    pub fn grid(&self) -> Option<SurfaceGrid> {
+        let full = self.fitting()?;
         let parameters = [0, 1].map(|d| {
             let spans = self.knots[d].len() - 1;
             let per_span = match self.search[d] {

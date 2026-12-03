@@ -206,7 +206,9 @@ pub struct Tolerance {
 /// Area of a whole spline net (mm²), by 3-point Gauss rules on every knot span; 0 when the
 /// net does not fit its knots.
 pub fn net_area(net: &SplineSurface) -> f64 {
-    let Some(grid) = net.grid() else {
+    // (the knots alone: a grid of the net's points, built to be thrown away, was a quarter
+    // of the work on a body with a thread)
+    let Some(grid) = net.knots_alone() else {
         return 0.0;
     };
     // the knot range of each direction: from the knot after the first `degree` to the one
