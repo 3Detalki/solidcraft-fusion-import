@@ -353,12 +353,10 @@ Why `0x4000` is "shown":
   `00400200`; NIST CTC 05 `Sketch12` (unused) `00004200`, `Sketch9` and `Sketch10` (shared)
   `00400240`.
 
-Not found: a second place that could overrule the bit (a view of `DesignViewSegment` naming a
-sketch was not looked for in parts), and what the 70 used and shown 2D sketches have in
-common beyond the bit. The document-wide switches of Inventor's Object Visibility ("all
-sketches") were looked for in assemblies and not found ("The assembly's own work planes,
-axes and points").
-
+Not found: a second place that could overrule the bit in a part, and what the 70 used and
+shown 2D sketches have in common beyond the bit. In an assembly the active design view
+overrules a work node's flag, by item and by kind ("What a design view hides"); a part's
+`DesignViewSegment` was looked at there and its active view not found.
 **A part's own work planes, axes and points** are the same node types as the assembly's
 (`ce52df42`, `8ef06c89`, `ce52df3e`), in the same places of the history: the user's are
 children of the root's label, the origin's three planes, three axes and point children of
@@ -3507,13 +3505,11 @@ more u32; then, in the assembly's own coordinates (cm):
   nodes proved so: **489 of the 857 work planes, 234 of the 298 axes (168 on the axis of a
   round face) and 50 of the 72 points, in 369 assemblies of 70 sets**, every release from
   2012 to 2026 among them. The others are not used by a constraint whose other side is placed.
-- **Flag `0x4000`** of header A (presumed: shown): 846 of the 857 work planes, all 298 axes and
-  72 points after the origin have it, the origin's nodes do not (3250 of 3311; 61 have it).
-  Inventor shows new work geometry and hides the origin unless asked, so the bit is presumed to
-  say "visible"; not checked against a file whose state is known. The one reader (`work_of`)
-  takes it for planes, axes and points alike, in the opened assembly and in every
-  sub-assembly. Hidden user items are rare: 8 of 377 assemblies under 1.5 MB with work
-  geometry have one.
+- **Flag `0x4000`** of header A: 846 of the 857 work planes, all 298 axes and 72 points after
+  the origin have it, the origin's nodes do not (3250 of 3311; 61 have it). An item without
+  it is not drawn; an item with it is drawn unless the active design view hides it ("What a
+  design view hides" below). The flag alone does not say "shown": in the owner's pair the
+  plane switched off in the browser has the flag like the three shown items.
 - **A later u32 of the same node** (after the node's number and, from 2018 on, two more u32;
   `4-VacuumDust7-Disk38.iam` 2022, `472-4627.iam`, `Balustrade_Assembly.iam`): byte 1 is the
   kind (`0x80` plane, `0x40` axis, `0x20` point), the upper half `0x0042` or `0x0002` on the
@@ -3521,38 +3517,76 @@ more u32; then, in the assembly's own coordinates (cm):
   planes without it (`Work Plane1`, `2` of the first file), and the whole u32 is 0 on a
   constraint side's copy. It follows the flag where it was looked at; what else it says is
   open.
-- **The document-wide setting (View > Object Visibility: all work features, or one kind) was
-  not found.** The only state known without Inventor is the file's thumbnail (property 17, a
-  PNG in these files). Of the first 150 assemblies of that survey whose user planes have flag
-  `0x4000`, 121 thumbnails were clear enough to judge by eye: 35 draw work planes, 86 draw
-  none (`Balustrade_Assembly.iam`: six flagged planes, none drawn; `Blower.iam` of the 2019
-  sample set draws them, of the 2017 set not; `4-VacuumDust7-Disk38.iam` draws a plane, one of
-  its three is flagged). The flagged nodes of both groups are alike (flags `0x24200`, the u32
-  above `0x00808000`). So something outside the node decides what is drawn, or the thumbnail
-  is not drawn from the window's state (older than the plane, or made without work features):
-  the pictures cannot tell these apart. Looked for and ruled out as the setting: every node
-  type that a file has once or twice, in `AmAppSegment`, `AmBrowserSegment`, `AmDcSegment`,
-  `DesignViewSegment`, `AmGraphicsSegment`, `AmRxSegment`, `FBAttributeSegment` and
-  `NBNotebookSegment`, each byte at its offset from the node's start and from its end: no
-  byte value splits the two groups better than 78 % (71 % of them draw none). Not looked at:
-  fields whose offset moves within a node type, node types a file has more than twice, the
-  streams outside the segments. Seen on the way:
-  - `AmGraphicsSegment` has one `14533d82` node per origin and user plane, hidden ones too
-    (the plane node's number, two corner points, a packed transform, a tail `01 01 00` for an
-    origin plane and `01 00 00` for a user plane, shown or hidden); the rectangles are
-    `a79eacd2` nodes (four f32 corners). The tail does not follow the flag.
-  - `DesignViewSegment` (not decoded): root `328fc2ea` (name `Master` or `Default`), views
-    `9dc2a241` (name, references to its entries), camera `08823621`, entries `d9980532` (a
-    text `PmDCSegment::<id>:<id>:<node>` for something inside a part, or the header index of
-    an occurrence `90874d61`), value nodes `71c22321` and `47c98a81` (one byte, 0 or 1),
-    `9b043321` (an appearance name), `d4dde1f5` (a view's name). They are overrides of
-    occurrences by view; none refers to the assembly's own work planes.
-  - `AmAppSegment` `d0a64abc` and `d0a64abd` are runs of 0 and 1 bytes, the same in 454 of
-    about 530 files, among the dimension and hole-note style records (`d0a64abb`,
-    `2433abad`, `efb5be1a`): style settings.
-  A file saved twice by Inventor with the setting on and off would settle it.
+- Seen while looking for the visibility: `AmGraphicsSegment` has one `14533d82` node per
+  origin and user plane, hidden ones too (the plane node's number, two corner points, a packed
+  transform, a tail `01 01 00` for an origin plane and `01 00 00` for a user plane, shown or
+  hidden); the rectangles are `a79eacd2` nodes (four f32 corners). The tail does not follow
+  the flag. `AmAppSegment` `d0a64abc` and `d0a64abd` are runs of 0 and 1 bytes, the same in
+  454 of about 530 files, among the dimension and hole-note style records (`d0a64abb`,
+  `2433abad`, `efb5be1a`): style settings.
 - What the node does not hold: how the plane, axis or point was defined (on a face, an edge, an
   offset from another plane). That definition was not looked for; the node holds the result.
+
+**What a design view hides** (2026-12-04; the owner's pair `visible.iam` / `hidden.iam`, not
+kept: one assembly of release 2024 with two work planes, an axis and a point, the first plane
+switched off in the browser, saved once as it was and once with View > Object Visibility >
+"All Workfeatures" off; then the 8048 `.iam` of the corpus under 3 MB, 7978 of them with a
+`DesignViewSegment`, releases 2012 to 2027.)
+
+The pair differs in the thumbnail, the save times and metadata streams, a camera node and
+`DesignViewSegment`. `AmDcSegment` is the same but for the node of the save time: all four
+work nodes have flags `0x24200` in both files, the origin's `0x20200`. What is shown is in
+the view segment:
+
+| Node | Holds |
+|---|---|
+| root `328fc2ea` | at 6 a list (kind 2) of the views, then a text16: the name of the **active** view |
+| view `9dc2a241` | at 6 a text16 (its name), a list of its member nodes, a tail (first byte `0x35`, `0x31`, `0x15`, `0x11` or `0x01`, not decoded) |
+| kind `8902b593` | 10 bytes: 4 zero, u16 the node's index, at 6 a u32 with one bit: **a kind of object the view hides** |
+| entry `d9980532` | header (6 bytes), a reference (4 bytes; 8 from release 2024, `content_pad`), a zero byte, at 11 (+ pad) the u16 form, a u32 (1 to 33 seen, open), then by form: `0x0501` the u32 header `index` of a node of `AmDcSegment` (and a u32 0 from release 2018): **that node is hidden in the view**; other forms a text `PmDCSegment::<id>:<id>:<node>` for something inside a part, or an occurrence `90874d61` |
+| others | camera `08823621`, value nodes `71c22321` and `47c98a81` (one byte, 0 or 1), `9b043321` (an appearance name), `d4dde1f5` (a view's name): overrides of occurrences |
+
+- **An item switched off** is an entry of form `0x0501` with its index, in each view that
+  hides it. Both files of the pair have one such entry in their one view, naming the first
+  plane; its flag `0x4000` stays. The thumbnail of `visible.iam` draws the second plane, the
+  axis and the point and not the first plane, as Inventor's browser had them.
+- **The document's Object Visibility** is the kind nodes of the active view: one node per
+  kind that is off, none for a kind that is on. There is no flag for "all work features":
+  `hidden.iam` has ten kind nodes that `visible.iam` has not (`0x1`, `0x2`, `0x4`, `0x8`,
+  `0x10`, `0x20`, `0x200`, `0x400`, `0x800`, `0x1000`), and its thumbnail draws no work
+  geometry. Nothing else of the segment differs. By the nodes' indices they were made in the
+  order `0x8`, `0x1`, `0x1000`, `0x200`, `0x10`, `0x2`, `0x400`, `0x20`, `0x4`, `0x800`:
+  planes, then axes, then points.
+- **Which bit is which kind** (presumed from that order and the counts, three bits
+  supported): `0x1`, `0x2`, `0x4` the origin's planes, axes and points; **`0x8`, `0x10`,
+  `0x20` the user's work planes, axes and points**; `0x200`, `0x400`, `0x800` the planes,
+  axes and points of a UCS, `0x1000` its triad. `0x40`, `0x80`, `0x100`, `0x2000` and
+  `0x4000` occur in the corpus and are other kinds (sketches and 3D sketches are among
+  Inventor's list; not assigned). Support: `Elbow.iam` (4ndreas BetaBots) has `0x8` and not
+  `0x10`, and its thumbnail draws its work axes and no plane; where a file has a single kind
+  node it is `0x8` (8 files), `0x20` (7) or `0x10` (4), and `0x8` with `0x10` in 11, the
+  kinds a user switches off first; `0x8`, `0x10` and `0x20` come together in 71 of the 88
+  assemblies that hide a user kind.
+- **Corpus.** `8902b593` is always 10 bytes with one bit, only in `DesignViewSegment`, in
+  releases 2013 to 2027 (none in the 99 files of 2012). The root lists every view in 7978 of
+  7978 files; its name is the name of one of its views in 7479 (the first, or another such
+  as `Close-Up`: the active one), 311 files have no view and in about 188 the name (`Master`)
+  is no view's: there nothing but the flag is known. Every entry of form `0x0501` that names
+  a work node names one with flag `0x4000` (806 named; 353 flagged ones are not named, no
+  node without the flag is named), and each entry belongs to one view. With the importer's
+  reader over the 418 assemblies of that scan with user work geometry: 203 planes, axes and
+  points shown, 673 switched off one by one (entry or no flag), 123 hidden by their kind.
+- **The thumbnails that the flag could not explain** fit: `Balustrade_Assembly.iam` has an
+  entry for each of its six flagged planes (none drawn); `Blower.iam` of the 2016 to 2018
+  sample sets has entries for its three planes (not drawn), of 2019 and 2022 none (drawn);
+  `4-VacuumDust7-Disk38.iam` draws its one plane with the flag and without an entry.
+- **Open.** The exact kind of each bit beyond the three supported ones; the entry's small
+  u32 and the view's tail; which view of a sub-assembly its parent shows (an occurrence
+  names a view of its file; not decoded: the reader takes each file's own active view);
+  the files whose root names no view. In parts the segment exists, but its root has the
+  model state's name (`Master`, `[Primary]`) and its views are `Isometric`, `Front`, `Top`,
+  `Right` or none; kind nodes in 1 of 2595 parts looked at. A part's active view was not
+  found that way.
 
 ### Surveys of the corpus
 
