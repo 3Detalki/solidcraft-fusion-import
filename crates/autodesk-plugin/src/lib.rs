@@ -11,7 +11,7 @@
 //! parameters and sketches (docs/inventor/MAPPING.md "Checking a rebuild"). The report says which.
 //! A feature SolidCraft cannot build in the staged history is left out and named, a fillet
 //! it refuses is asked another way, a feature that leaves a body it cannot measure is found
-//! and left out: the check and its budget are `inventor_core::selfcheck`, shared with
+//! and left out: the check is `inventor_core::selfcheck`, shared with
 //! `autodesk2sc --as-plugin`; this file gives it the host and words the report.
 //! The option `content` (one choice, `Choice`) changes that rule: `history` gives the user
 //! the history in that case too, and the report says that it does not match; `exact` stages
@@ -24,7 +24,7 @@
 //! says that nothing could be compared, or that the history builds a solid all the same.
 
 use inventor_core::assembly_design::Content;
-use inventor_core::budget::{self, Level, Plan};
+use inventor_core::budget;
 use inventor_core::model::{Loss, Part, Step};
 use inventor_core::oracle::{self, Measure};
 use inventor_core::selfcheck::{self, Checked, Compared};
@@ -106,6 +106,22 @@ fn plain(text: &str, max: usize) -> String {
     cut
 }
 
+/// The memory SolidCraft gives a plugin: 4096 MiB, all that the addresses of its 32 bits
+/// reach.
+const HOST_MEMORY: u64 = 4096 << 20;
+
+/// Why a file of `size` bytes is not read at all: the plugin holds a file whole, and one as
+/// large as all its memory cannot be held. Nothing else is refused for its size.
+pub(crate) fn beyond_memory(name: &str, size: u64) -> Option<String> {
+    (size >= HOST_MEMORY).then(|| {
+        format!(
+            "{name} is {:.0} MB: a plugin reads the file into its memory, and its memory in SolidCraft ends at {} MB (all that a 32-bit address reaches). The command line (autodesk2sc) has no such limit",
+            size as f64 / 1e6,
+            HOST_MEMORY >> 20
+        )
+    })
+}
+
 fn read_file(size: u64, what: &str) -> Result<Vec<u8>, PluginError> {
     let mut data = Vec::with_capacity(size.min(256 << 20) as usize);
     loop {
@@ -158,14 +174,12 @@ fn mapping_file() -> Option<Result<Vec<u8>, String>> {
     }
 }
 
-fn report(checked: &Checked, outcome: &Outcome, plan: &Plan) -> Value {
+fn report(checked: &Checked, outcome: &Outcome) -> Value {
     let (part, extra) = (&checked.part, &checked.losses);
     let stopped = selfcheck::stopped_loss(checked);
-    let too_large = selfcheck::too_large_loss(plan);
     let all: Vec<&Loss> = outcome
         .loss
         .iter()
-        .chain(&too_large)
         .chain(&stopped)
         .chain(&part.losses)
         .chain(extra)
@@ -205,10 +219,6 @@ fn report(checked: &Checked, outcome: &Outcome, plan: &Plan) -> Value {
             "Inventor {} part: the exact body with its parameters and sketches, not the feature history; {}",
             part.release.year, outcome.words
         ),
-        Design::SketchesOnly => format!(
-            "Inventor {} part: the parameters and sketches only, no body; {}",
-            part.release.year, outcome.words
-        ),
     };
     let features: Vec<Value> = part
         .features
@@ -244,11 +254,9 @@ fn report(checked: &Checked, outcome: &Outcome, plan: &Plan) -> Value {
                 Design::History => "feature history",
                 Design::HistoryKept => "feature history, kept on request",
                 Design::ExactBody => "exact body",
-                Design::SketchesOnly => "parameters and sketches only",
             },
             "check": outcome.check,
             "helps": selfcheck::facts(checked),
-            "over_budget": plan.facts(),
         },
     })
 }
@@ -268,7 +276,6 @@ fn part_status(outcome: &Outcome) -> Option<Status> {
     match outcome.design {
         Design::ExactBody => Some(Status::ExactSolid),
         Design::HistoryKept => Some(Status::Differs),
-        Design::SketchesOnly => None,
         Design::History => match outcome.loss.first().map(|l| (l.code, l.severity)) {
             Some(("history-exact" | "history-within-tolerance", _)) => Some(Status::Verified),
             // the part's own history is a body brought in whole
@@ -288,8 +295,6 @@ enum Design {
     /// (`Choice::History`).
     HistoryKept,
     ExactBody,
-    /// The parameters and sketches only: the stored solid is too large to be read.
-    SketchesOnly,
 }
 
 /// Which design the user gets, why, and the check it rests on.
@@ -371,12 +376,6 @@ impl selfcheck::Host for Evaluate<'_> {
 
     fn cancelled(&mut self) -> bool {
         control::cancelled()
-    }
-
-    /// For a part of an assembly: the features' times of the staged design, nothing measured.
-    fn timeline(&mut self) -> Result<Value, String> {
-        let mut design = run("document.inspect", r#"{"bodies":false}"#)?;
-        Ok(json!({ "timeline": design["timeline"].take() }))
     }
 }
 
@@ -524,7 +523,7 @@ fn exact_body_unavailable_item(what: &str, given: &str) -> Loss {
 /// Words the design the check gives (`checked.given()`): the history or the exact body, why,
 /// and the first report items, by what the user chose (`choice`): `History` wants the history
 /// also when it does not match, `Exact` the exact body without the check (nothing was staged,
-/// `budget::exact_only`).
+/// `selfcheck::unchecked`).
 fn decide(checked: &Checked, choice: Choice) -> Outcome {
     let keep_history = choice == Choice::History;
     let exact_only = choice == Choice::Exact;
@@ -584,20 +583,6 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
             loss: vec![item],
         }
     };
-    if checked.level == Level::SketchesOnly {
-        let item = Loss {
-            severity: "dropped",
-            subject: "feature history".into(),
-            message: "The design holds the parameters and sketches of the part only, no body and no features: the solid stored in the part is too large to be read within the memory and the work SolidCraft allows the plugin, so there is neither an exact body to give nor anything to check a rebuilt history against".into(),
-            code: "sketches-only",
-        };
-        return Outcome {
-            design: Design::SketchesOnly,
-            words: "the stored solid is too large to be read".into(),
-            check: json!({ "status": "not checked", "reason": "the stored solid is too large to be read" }),
-            loss: vec![item],
-        };
-    }
     if exact_only {
         let not_checked = |reason: &str| json!({ "status": "not checked", "reason": reason });
         let chosen = "the import option for the exact solid only is on";
@@ -632,13 +617,8 @@ fn decide(checked: &Checked, choice: Choice) -> Outcome {
         };
     }
     match &checked.compared {
-        // nothing was opened: the part is too large for the check, so the exact body it is
-        Compared::Skipped => {
-            let why = "the part is too large for the rebuilt history to be checked against the stored solid within the limits SolidCraft sets the plugin".to_string();
-            let check =
-                json!({ "status": "not checked", "reason": "the part is too large for the check" });
-            mismatch(why, check, keep_history)
-        }
+        // nothing is left unchecked without the option
+        Compared::Skipped => unreachable!("nothing was checked although the option is off"),
         Compared::NoReference(why) => no_reference(why),
         // the file holds no solid body: nothing to compare with, but whether the history
         // builds one was measured (it then differs; there is no exact body to give instead)
@@ -768,6 +748,9 @@ impl Guest for Plugin {
             }
         }
         // an assembly: its parts placed, each as the option `content` says for a part
+        if let Some(why) = beyond_memory(&file.name, file.size) {
+            return Err(PluginError::Unsupported(why));
+        }
         if assembly::is_assembly(&file.name) {
             let (content, said) = match choice {
                 Choice::Checked => (Content::Checked, String::new()),
@@ -782,30 +765,18 @@ impl Guest for Plugin {
             };
             return assembly::import(&file, properties, &options, content, &said);
         }
-        let limits = budget::Limits::PLUGIN;
         let data = read_file(file.size, "Reading the part")?;
         control::progress(0.35, "Decoding the part");
         // opened once: the conversion, the reference and the bodies of the history all ask it
         let opened = inventor_core::container::PartFile::open(&data, year)
             .map_err(|e| refuse("file", e.to_string()))?;
-        let size = data.len();
         drop(data);
-        let mut source = inventor_core::Source::of(opened, budget::solid_limit(size, &limits));
+        let mut source = inventor_core::Source::of(opened);
         source.set_properties(properties);
-        // what is left out of a part that is too large for the plugin's limits: SolidCraft
-        // would stop the import and the user would get nothing
-        let plan = budget::plan(&source.sizes(size), source.solid_left_out(), &limits);
-        if plan.level >= Level::NoProofs {
-            source.without_proofs(budget::NO_PROOFS);
-        } else if exact_only {
+        if exact_only {
             // what a lost feature did to the solid decides nothing when nothing is checked
             source.without_proofs(budget::NO_PROOFS_CHOSEN);
         }
-        if plan.level == Level::SketchesOnly && !source.solid_left_out() {
-            source.leave_out_solid();
-        }
-        // work that does not follow the size is counted, and stops at what the fuel pays for
-        budget::allow(Some(plan.work));
         let part = source.import().map_err(|e| refuse("file", e.to_string()))?;
         let name = match file.name.rsplit_once('.') {
             Some((stem, _)) if !stem.is_empty() => stem,
@@ -814,18 +785,6 @@ impl Guest for Plugin {
         control::progress(0.6, "Reading the stored solid");
         let reference = source.reference(name);
         source.forget_solid();
-        let step = reference.as_ref().map_or(0, |r| r.step.len());
-        let unread = reference
-            .as_ref()
-            .is_err_and(|why| why.iter().any(|r| r == budget::TOO_MUCH_WORK));
-        let plan = budget::after_solid(
-            plan,
-            &source.sizes(size),
-            step,
-            unread,
-            budget::over(),
-            &limits,
-        );
         // the file is asked again only for the body after a fillet SolidCraft refuses
         let source = Some(source).filter(|_| {
             !exact_only
@@ -838,20 +797,14 @@ impl Guest for Plugin {
             return Err(PluginError::Cancelled);
         }
         control::progress(0.75, "Writing the design");
-        let mut document = inventor_core::document::write(&part, name);
-        if plan.level == Level::SketchesOnly {
-            document.json = inventor_core::document::sketches_only(&document.json);
-        }
+        let document = inventor_core::document::write(&part, name);
         let exact = |history: &Value| {
             reference
                 .as_ref()
                 .ok()
                 .map(|r| inventor_core::document::exact_body_bytes(history, &r.step, name))
         };
-        // (no exact body for a part whose stored solid is left out or does not fit)
-        let mut exact_bytes = Some(())
-            .filter(|()| plan.level != Level::SketchesOnly)
-            .and_then(|()| exact(&document.json));
+        let mut exact_bytes = exact(&document.json);
         control::progress(
             0.85,
             if exact_only {
@@ -869,15 +822,11 @@ impl Guest for Plugin {
             Some(source) => source.body_after(feature, name),
             None => Err(vec!["the file is no longer at hand".to_string()]),
         };
-        // with the option nothing is staged and `evaluate` is not called (`budget::exact_only`)
-        let planned = if exact_only {
-            budget::exact_only(&plan)
-        } else {
-            plan.clone()
+        // with the option nothing is staged and `evaluate` is not called
+        let mut checked = match exact_only {
+            true => selfcheck::unchecked(part, document, &reference),
+            false => selfcheck::check(part, document, name, &reference, &mut host, &mut after),
         };
-        let mut checked = selfcheck::planned(
-            &planned, part, document, name, &reference, &mut host, &mut after,
-        );
         if !exact_only {
             evaluate::reset();
         }
@@ -935,7 +884,7 @@ impl Guest for Plugin {
             ),
         );
         control::progress(1.0, "Done");
-        Ok(report(&checked, &outcome, &plan).to_string())
+        Ok(report(&checked, &outcome).to_string())
     }
 }
 
@@ -954,85 +903,10 @@ mod tests {
     }
 
     #[test]
-    fn the_limits_are_the_manifests() {
-        let manifest: Value =
-            serde_json::from_str(include_str!("../../../autodesk-import/plugin.json")).unwrap();
-        let asked = &manifest["runtime"]["limits"];
-        let limits = budget::Limits::PLUGIN;
-        assert_eq!(asked["fuel"].as_f64(), Some(limits.fuel));
-        assert_eq!(
-            asked["memory_mib"].as_f64(),
-            Some(limits.memory / 1048576.0)
-        );
-        assert_eq!(asked["deadline_ms"].as_f64(), Some(limits.deadline_ms));
-    }
-
-    #[test]
-    fn a_part_too_large_for_the_check_gets_the_exact_body_or_the_sketches() {
-        let part = part();
-        let plan = |level| Plan {
-            level,
-            fuel: 0.0,
-            ms: 0.0,
-            work: 0,
-            why: Some("it is large".into()),
-        };
-        let reference = Ok(inventor_core::Reference {
-            step: String::new(),
-            solids: 1,
-            faces: 6,
-            pieces: 1,
-            tolerance: oracle::Tolerance::default(),
-        });
-        struct NoHost;
-        impl selfcheck::Host for NoHost {
-            fn open(&mut self, _: &Value, _: &[u8]) -> Result<(), String> {
-                panic!("nothing is opened")
-            }
-            fn look(&mut self, _: Option<u64>) -> Result<Value, String> {
-                panic!("nothing is looked at")
-            }
-            fn solid(&mut self, _: &str, _: bool) -> Result<Value, String> {
-                panic!("nothing is measured")
-            }
-        }
-        let run = |level| {
-            let document = inventor_core::document::write(&part, "verbinder");
-            selfcheck::planned(
-                &plan(level),
-                part.clone(),
-                document,
-                "verbinder",
-                &reference,
-                &mut NoHost,
-                &mut |_| Err(Vec::new()),
-            )
-        };
-        let exact = run(Level::ExactBody);
-        let outcome = decide(&exact, Choice::Checked);
-        assert!(outcome.design == Design::ExactBody);
-        assert_eq!(outcome.loss[0].code, "exact-body");
-        assert!(
-            outcome.loss[0]
-                .message
-                .contains("too large for the rebuilt history to be checked"),
-            "{}",
-            outcome.loss[0].message
-        );
-        // the user who asks for the history gets it, said to be unchecked
-        assert!(decide(&exact, Choice::History).design == Design::HistoryKept);
-        let sketches = run(Level::SketchesOnly);
-        let outcome = decide(&sketches, Choice::Checked);
-        assert!(outcome.design == Design::SketchesOnly);
-        assert_eq!(
-            (outcome.loss[0].severity, outcome.loss[0].code),
-            ("dropped", "sketches-only")
-        );
-        let told = report(&sketches, &outcome, &plan(Level::SketchesOnly));
-        assert_eq!(told["details"]["design"], "parameters and sketches only");
-        assert_eq!(told["details"]["over_budget"]["level"], "sketches only");
-        assert_eq!(told["items"][1]["code"], "too-large");
-        assert!(told["items"][1]["message"].as_str().unwrap().starts_with("The part is too large for everything an import does: it is large. Left out: the proofs"), "{}", told["items"][1]["message"]);
+    fn only_a_file_as_large_as_the_plugins_memory_is_refused() {
+        assert!(beyond_memory("a.f3z", 4095 << 20).is_none());
+        let why = beyond_memory("big.f3z", 4096 << 20).unwrap();
+        assert_eq!(why, "big.f3z is 4295 MB: a plugin reads the file into its memory, and its memory in SolidCraft ends at 4096 MB (all that a 32-bit address reaches). The command line (autodesk2sc) has no such limit");
     }
 
     #[test]
@@ -1205,7 +1079,6 @@ mod tests {
                 with(Design::ExactBody, "exact-body", "dropped"),
                 Some(Status::ExactSolid),
             ),
-            (with(Design::SketchesOnly, "sketches-only", "dropped"), None),
         ];
         for (outcome, want) in &cases {
             assert_eq!(part_status(outcome), *want, "{}", outcome.loss[0].code);
@@ -1215,36 +1088,9 @@ mod tests {
     #[test]
     fn the_exact_solid_only_is_given_without_the_check() {
         let part = part();
-        let plan = budget::exact_only(&Plan {
-            level: Level::Full,
-            fuel: 0.0,
-            ms: 0.0,
-            work: 0,
-            why: None,
-        });
-        struct NoHost;
-        impl selfcheck::Host for NoHost {
-            fn open(&mut self, _: &Value, _: &[u8]) -> Result<(), String> {
-                panic!("nothing is opened")
-            }
-            fn look(&mut self, _: Option<u64>) -> Result<Value, String> {
-                panic!("nothing is looked at")
-            }
-            fn solid(&mut self, _: &str, _: bool) -> Result<Value, String> {
-                panic!("nothing is measured")
-            }
-        }
         let run = |reference: &Result<inventor_core::Reference, Vec<String>>| {
             let document = inventor_core::document::write(&part, "verbinder");
-            selfcheck::planned(
-                &plan,
-                part.clone(),
-                document,
-                "verbinder",
-                reference,
-                &mut NoHost,
-                &mut |_| panic!("no body is asked"),
-            )
+            selfcheck::unchecked(part.clone(), document, reference)
         };
         let solid = Ok(inventor_core::Reference {
             step: String::new(),
@@ -1263,25 +1109,8 @@ mod tests {
             );
             assert!(outcome.loss[0].message.contains("neither built nor checked against it, because the import option \"Feature history\" is \"Leave out (faster)\""), "{}", outcome.loss[0].message);
             assert_eq!(outcome.check["status"], "not checked");
-            let told = report(
-                &checked,
-                &outcome,
-                &Plan {
-                    level: Level::Full,
-                    fuel: 0.0,
-                    ms: 0.0,
-                    work: 0,
-                    why: None,
-                },
-            );
-            // a choice, not a part too large
-            assert!(told["details"]["over_budget"].is_null());
+            let told = report(&checked, &outcome);
             assert_eq!(told["items"][0]["code"], "exact-body-chosen");
-            assert!(told["items"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .all(|i| i["code"] != "too-large"));
         }
         // no stored solid to give: the history as the import gives it without the check
         let none = run(&Err(vec!["malformed stream".into()]));

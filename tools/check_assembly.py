@@ -33,8 +33,8 @@ What is not imported yet (constraints, assembly features, the parts' history) is
 the report, not a verdict.
 
 With `plugin` (tools/check.py --plugin) each assembly is also imported as the plugin does it
-(`autodesk2sc X.iam --as-plugin`: only the files below the assembly's folder, within the plugin's
-limits, checked by the plugin's own code) and that design is checked the same way: the row's
+(`autodesk2sc X.iam --as-plugin`: only the files below the assembly's folder,
+checked by the plugin's own code) and that design is checked the same way: the row's
 `plugin` holds what the plugin would give (the same verdicts, the occurrences left out by
 reason). It changes no verdict of the first route. The parts are their stored solids there
 (`--exact-only`, the plugin's option `content` set to `exact`), as on the first route. With
@@ -1062,7 +1062,7 @@ def plugin_markdown(rows):
     if not subs: return []
     lines = ['', '### What the plugin would give', '', plugin_summary(rows) + '.', '',
              'The same check on the design of `autodesk2sc X.iam --as-plugin`: only the files below the opened assembly\'s folder (at the stored path or '
-             'beside the assembly), within the plugin\'s limits, opened once by the plugin\'s own check. Rows: the command line\'s verdict; columns: the plugin\'s.', '',
+             'beside the assembly), opened once by the plugin\'s own check. Rows: the command line\'s verdict; columns: the plugin\'s.', '',
              '| Command line | ' + ' | '.join(VERDICTS) + ' |', '|---' * (len(VERDICTS) + 1) + '|']
     cross = collections.Counter((r['result'], s['result']) for r, s in subs)
     lines += ['| %s | ' % v + ' | '.join(str(cross[(v, w)]) for w in VERDICTS) + ' |' for v in VERDICTS if any(cross[(v, w)] for w in VERDICTS)]

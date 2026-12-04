@@ -66,13 +66,7 @@ impl Writer {
     fn add(&mut self, body: &str) -> usize {
         let id = self.next;
         self.next += 1;
-        // within an assembly's limits (`budget::allow_at_most`) the text counts with the
-        // part's memory and fuel, and no more is written once they are used up
-        if crate::budget::stopped() {
-            return id;
-        }
         let _ = writeln!(self.text, "#{id}={body};");
-        crate::budget::text(self.text.len());
         id
     }
 

@@ -4,7 +4,7 @@
 //! ([`solid_blobs`]), which of them hold its bodies ([`design_blobs`]) and their closed
 //! bodies ([`solid_of`], [`bodies_of`]) with the reader Inventor's stored solid shares
 //! (`autodesk_core::brep`). [`import`] writes a file as a SolidCraft design of its exact
-//! solids; [`selfcheck`] is the plugin's route: the same within the plugin's limits, each
+//! solids; [`selfcheck`] is the plugin's route: the same, each
 //! body confirmed by SolidCraft before it is handed over.
 
 pub mod check;
@@ -73,21 +73,13 @@ pub fn root_name(data: &[u8]) -> Option<String> {
     Some(json.get("root")?.as_str()?.to_string())
 }
 
-/// As [`designs`] with [`root_name`], for a caller short of memory (the plugin): the file
-/// is given up, so a `.f3d` is not copied and a `.f3z` is freed once its member designs
-/// are unpacked. `allow` is asked first with the bytes those members unpack to; its `Err`
-/// (why) ends the reading.
-pub fn designs_of(
-    data: Vec<u8>,
-    allow: &mut dyn FnMut(usize) -> Result<(), String>,
-) -> Result<(Option<String>, Vec<(String, Vec<u8>)>), Error> {
+/// As [`designs`] with [`root_name`] for a caller that gives the file up (the plugin): a
+/// `.f3d` is not copied and a `.f3z` is freed once its member designs are unpacked.
+pub fn designs_of(data: Vec<u8>) -> Result<(Option<String>, Vec<(String, Vec<u8>)>), Error> {
     let members = zip::members(&data).map_err(Error::Unreadable)?;
-    let inside = |m: &&zip::Member| m.name.to_ascii_lowercase().ends_with(".f3d");
-    let unpacked: usize = members.iter().filter(inside).map(zip::Member::unpacked).sum();
-    if unpacked == 0 {
+    if !members.iter().any(|m| m.name.to_ascii_lowercase().ends_with(".f3d")) {
         return Ok((None, vec![(String::new(), data)]));
     }
-    allow(unpacked).map_err(Error::Unsupported)?;
     let mut out = Vec::new();
     nested(&data, "", NESTED, &mut out)?;
     Ok((root_name(&data), out))

@@ -30,7 +30,7 @@ first the exact solids, then the history checked against them.
 - What this file says below about parts, assemblies, the stored solid, the check and the
   corpus is Inventor's, in force. Fusion follows the same rules (facts first, the reference,
   no silent loss) and gets its own sections as it is decoded; how the plugin opens a design
-  within its limits is `docs/fusion/MAPPING.md` "The plugin's loop". The corpus has one folder for each
+  is `docs/fusion/MAPPING.md` "The plugin's loop". The corpus has one folder for each
   system (`corpus/inventor/`, `corpus/fusion/`: its lists, and `files/`, never committed);
   `tools/corpus.py fetch [--system fusion]` fetches either, `run [--system fusion]` checks either.
 
@@ -72,9 +72,14 @@ first the exact solids, then the history checked against them.
 ## Installing must stay easy
 
 Users install one file: `autodesk-import.zip` through Preferences > Plugins > Install plugin…, then
-File > Open. One zip, no build tools, no folder grants, no network, memory within SolidCraft's
-default ceiling (128 MiB). Anything that would add an approval step for the user is decided with
-the owner first. Decided so far:
+File > Open. One zip, no build tools, no folder grants, no network. Anything that would add an
+approval step for the user is decided with the owner first. Decided so far:
+
+- The plugin sets itself no limit of fuel, time or memory (owner, 2026-12-04): SolidCraft sets
+  an importer none but 4096 MiB, and nothing is left out or refused for a file's size or its
+  work, except a file as large as that memory. A very large design can take many minutes and
+  SolidCraft several GB; only Cancel ends it. The manifest's `runtime.limits` stay as they
+  are (other values add an approval step or fail `plugin check`).
 
 - The plugin asks for the `input_folder` permission (one approval at Install): assemblies,
   drawings and the mapping file need it. An importer cannot find out whether it has the approval
@@ -116,8 +121,8 @@ the owner first. Decided so far:
     through sub-assemblies. Every occurrence is held by one rigid group (owner: all parts stay
     fixed); constraints and joints sit beside it and act once the user releases a part.
   - In the plugin a part keeps its feature history by the option `content` (`checked` the
-    default; owner: users generally want the history) when a part opened alone would keep it
-    and `budget::Assembly` pays for it; otherwise it is its stored solid, named. The command
+    default; owner: users generally want the history) when a part opened alone would keep
+    it; otherwise it is its stored solid, named. The command
     line without `--as-plugin` and the corpus run keep the parts as solids.
   - Constraints and joints are written only when they hold where the file places the parts,
     proved by opening the design. Joints on both routes; constraints on the command line only
@@ -125,7 +130,7 @@ the owner first. Decided so far:
   - Features made in an assembly are not imported as features; an occurrence they changed is
     placed with the solid the assembly stores for it, weld beads as the one solid stored for
     them. The assembly's own work planes, axes and points are construction geometry.
-  - What cannot be read, reached, paid for or measured is left out as a named loss.
+  - What cannot be read, reached or measured is left out as a named loss.
 
 ## The reference is the solid stored in the file
 
@@ -148,7 +153,7 @@ which of them hold the design's bodies is `fusion_core::design_blobs`,
   counts; otherwise the exact body. A lost feature counts unless the stored solid's own history
   proves that it left every solid of the part as it was; such a feature is named
   (`features-left-out`) and the history is kept. A feature SolidCraft cannot build is left out
-  and named, within a budget of time and fuel; the helps never cost the user the design. When
+  and named; the helps never cost the user the design. When
   `evaluate` fails: a lost feature that counts → exact body, none → history. With no reference
   the history is given unchecked and the report's first item (`history-unchecked`) says so.
 
@@ -268,7 +273,7 @@ SOLIDS and files DESIGN EXACT before and after. `--plugin` adds, counted apart a
 installed plugin gives for each file (`out/autodesk-import.zip` imported headless: PLUGIN EXACT,
 INCOMPLETE, UNCHECKED, DIFFERS or REFUSED beside the command line's verdict, and each file
 where the plugin gives less, with its reason; "Checking the plugin"): run it after a change to
-the plugin's route or its limits. A reason the shared reader gives is Inventor's too: its run follows.
+the plugin's route. A reason the shared reader gives is Inventor's too: its run follows.
 While no blocker is the next step, take the first open step of the roadmap's Fusion milestone
 or the first of `docs/fusion/FORMAT.md` "Open questions".
 
@@ -291,6 +296,4 @@ The plan in force is `docs/roadmap.json`. The docs and the code name work by the
 7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. A design opens as its
    exact solids through the plugin and `autodesk2sc FILE.f3d -o DIR` (`fusion_core::import`,
    `selfcheck`), each body confirmed by SolidCraft; its corpus is `corpus/fusion/`; next is
-   the first of `docs/fusion/FORMAT.md` "Open questions" (the timeline as history) and what
-   the plugin's limits leave out of large designs (`docs/WORKING-NOTES.md` "Fusion in the
-   plugin").
+   the first of `docs/fusion/FORMAT.md` "Open questions" (the timeline as history).

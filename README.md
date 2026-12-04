@@ -15,8 +15,9 @@
 - **Inventor parts (`.ipt`)** open with their parameters, sketches and features, ready to edit.
 - **Inventor assemblies (`.iam`)** open with every part in its place.
 - **Fusion designs (`.f3d`, `.f3z`)** open as their exact solids, every component and body in
-  its place. Their timeline is not imported yet, so the bodies are not editable features; a
-  very large design can lose its largest bodies to the plugin's limits, and says so.
+  its place. Their timeline is not imported yet, so the bodies are not editable features.
+  Nothing is left out of a large design for its size; a very large one can take many
+  minutes and several GB of memory, and Cancel ends it.
 - **Never a wrong model.** Every Inventor file stores its finished solid (a Fusion design does
   too). The plugin checks its
   rebuilt history against that solid; when the two differ, you get the exact solid (with the

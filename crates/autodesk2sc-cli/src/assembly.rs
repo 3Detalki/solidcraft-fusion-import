@@ -713,7 +713,7 @@ pub fn design(args: &Args) -> Result<u8, String> {
         if args.no_run { None } else { Some(&mut host) };
     let unreadable = |why: String| format!("{name}: cannot be read ({why})");
     let mut every = |_: usize, _: usize| true;
-    // as the plugin: its reach, its limits, its check and its report
+    // as the plugin: its reach, its check and its report
     let mut plugin = None;
     let mut solids = Vec::new();
     // the solids the assembly files store for the occurrences their features changed, as STEP
@@ -739,13 +739,11 @@ pub fn design(args: &Args) -> Result<u8, String> {
     };
     let (checked, parts, read_s) = if args.as_plugin {
         let imported = if args.plan {
-            let (mut plan, files, ms) = from_plan(&args.part)?;
+            let (mut plan, files) = from_plan(&args.part)?;
             plan.solids_why = solids_why;
             let mut asking = assembly_history::Asking {
                 content,
                 hosts: &mut part_hosts,
-                ms: ms.unwrap_or(assembly_check::Budget::PLUGIN.ms),
-                memory: None,
                 progress: &mut every,
             };
             let mut read = |i: usize| match &files[i] {
@@ -757,15 +755,8 @@ pub fn design(args: &Args) -> Result<u8, String> {
                     "a part given as STEP text has no history".to_string(),
                 )),
             };
-            assembly_history::read(&mut plan, &mut read, &mut asking, None);
-            assembly_import::hand_over(
-                plan,
-                0,
-                Vec::new(),
-                host,
-                NOT_ASKED,
-                &assembly_check::Budget::PLUGIN,
-            )
+            assembly_history::read(&mut plan, &mut read, &mut asking);
+            assembly_import::hand_over(plan, 0, Vec::new(), host, NOT_ASKED)
         } else {
             use inventor_core::finder::{DiskSource, PluginReach};
             let file = std::fs::canonicalize(&args.part)
@@ -781,14 +772,12 @@ pub fn design(args: &Args) -> Result<u8, String> {
             };
             let mut reading = Reading {
                 properties: crate::properties(args)?,
-                limits: Some(inventor_core::budget::Limits::PLUGIN),
+                placed_only: true,
                 progress: &mut every,
-                memory: None,
                 constraints: assembly_check::Constraints::ByHand,
                 content,
                 solids_why,
                 hosts: Some(&mut part_hosts),
-                ms: assembly_check::Budget::PLUGIN.ms,
             };
             assembly_import::import(
                 &at,
@@ -797,7 +786,6 @@ pub fn design(args: &Args) -> Result<u8, String> {
                 &mut reading,
                 host,
                 NOT_ASKED,
-                &assembly_check::Budget::PLUGIN,
                 &mut Vec::new,
             )
             .map_err(unreadable)?
@@ -835,7 +823,6 @@ pub fn design(args: &Args) -> Result<u8, String> {
             &mut plan,
             host,
             "--no-run",
-            &assembly_check::Budget::NONE,
             assembly_check::Constraints::Made,
         );
         checked.refused.splice(0..0, known);
@@ -1058,9 +1045,7 @@ pub fn design(args: &Args) -> Result<u8, String> {
 /// the assembly route reads them, paths relative to the plan's folder; `assemblies[0]` is the
 /// top. A part file that is not there stands for a part whose stored solid cannot be read; a
 /// `.step` file stands for a part with that text as its stored solid (a text SolidCraft
-/// refuses tests the check). `"history_ms"`: the time SolidCraft has for the import with
-/// `--as-plugin` in place of the plugin's (a small one tests parts whose history the time
-/// does not pay for). Also given: each part's file for its history (none for a `.step`).
+/// refuses tests the check). Also given: each part's file for its history (none for a `.step`).
 /// For the features made in an assembly: an assembly's `"features": [{"kind": the browser's
 /// word ("Hole", "Fillet Weld"), "number", "name" (when renamed), "group": "preparations" |
 /// "welds" | "machining", "participants": [[occurrence ids from this assembly down]]}]`
@@ -1072,7 +1057,7 @@ pub fn design(args: &Args) -> Result<u8, String> {
 /// weldment stores for them (in the weldment's coordinates; the occurrence's placement is
 /// given as any other's); `"weld_beads": true` is that occurrence in a weldment without beads,
 /// and an assembly's `"weldment": true` makes it a weldment without any feature.
-fn from_plan(file: &Path) -> Result<(Plan, Vec<Option<std::path::PathBuf>>, Option<f64>), String> {
+fn from_plan(file: &Path) -> Result<(Plan, Vec<Option<std::path::PathBuf>>), String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
     let dir = file.parent().unwrap_or(Path::new("."));
@@ -1100,7 +1085,7 @@ fn from_plan(file: &Path) -> Result<(Plan, Vec<Option<std::path::PathBuf>>, Opti
                 None,
             ),
             Ok(data) => {
-                assembly_design::read_part_look(data, &name, &Default::default(), usize::MAX)
+                assembly_design::read_part_look(data, &name, &Default::default())
             }
             Err(e) => (
                 Err(vec![e.to_string()]),
@@ -1161,7 +1146,7 @@ fn from_plan(file: &Path) -> Result<(Plan, Vec<Option<std::path::PathBuf>>, Opti
                 pieces: 1,
                 tolerance: Default::default(),
             }),
-            Ok(data) => assembly_design::read_part(data, name, &Default::default(), usize::MAX).0,
+            Ok(data) => assembly_design::read_part(data, name, &Default::default()).0,
             Err(e) => Err(vec![e.to_string()]),
         };
         for (k, o) in a["occurrences"]
@@ -1295,7 +1280,7 @@ fn from_plan(file: &Path) -> Result<(Plan, Vec<Option<std::path::PathBuf>>, Opti
                     tolerance: Default::default(),
                 }),
                 Ok(data) => {
-                    assembly_design::read_part(data, &last, &Default::default(), usize::MAX).0
+                    assembly_design::read_part(data, &last, &Default::default()).0
                 }
                 Err(e) => Err(vec![e.to_string()]),
             };
@@ -1344,7 +1329,7 @@ fn from_plan(file: &Path) -> Result<(Plan, Vec<Option<std::path::PathBuf>>, Opti
     if !plan.nested.is_empty() && plan.constraints.is_none() {
         plan.constraints = Some(plan_constraints(&plan, &json!([]), 0)?);
     }
-    Ok((plan, files, v["history_ms"].as_f64()))
+    Ok((plan, files))
 }
 
 /// The features of a plan's assembly ([`from_plan`]).

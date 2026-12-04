@@ -62,30 +62,6 @@ pub trait Host {
     }
 }
 
-/// How much the check may cost. The plugin cannot read a clock, so the time is estimated
-/// from the size before a design is opened and from SolidCraft's own times after.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Budget {
-    /// Estimated time in SolidCraft (ms) for everything the check opens.
-    pub ms: f64,
-    /// The most designs opened.
-    pub rounds: usize,
-}
-
-impl Budget {
-    /// The plugin's, and so `autodesk2sc --as-plugin`'s: SolidCraft stops the plugin after 600 s,
-    /// its time inside `evaluate` counted, and the plugin's own work takes up to a minute.
-    pub const PLUGIN: Budget = Budget {
-        ms: 400_000.0,
-        rounds: 3,
-    };
-    /// No limit (the command line, tests).
-    pub const NONE: Budget = Budget {
-        ms: f64::INFINITY,
-        rounds: usize::MAX,
-    };
-}
-
 /// What becomes of the assembly's constraints and joints in the check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Constraints {
@@ -122,7 +98,7 @@ pub enum Outcome {
     /// SolidCraft opened the design that is handed over and no feature of it failed.
     Opened,
     /// Parts SolidCraft refuses are left out; the design without them was not opened again
-    /// (why: the budget, or the host could not be asked again).
+    /// (why: the user ended the import, or the host could not be asked again).
     LeftOutUnopened(String),
     /// No part is placed: there is nothing SolidCraft could refuse.
     NothingPlaced,
@@ -260,7 +236,7 @@ fn taken_before(
         return None;
     }
     let open_ms =
-        selfcheck::Budget::time_of_solid(out.written.step_bytes()).max(out.refused_open_ms);
+        selfcheck::solid_open_ms(out.written.step_bytes()).max(out.refused_open_ms);
     let next = next_ms.max(out.refused_open_ms);
     let asking = out.refused_constraints.is_empty()
         || (out.refused_constraints.len() < assembly_constraints::MOST_REFUSED
@@ -307,7 +283,7 @@ fn nested_off_by_size(plan: &Plan, written: &Written) -> Option<assembly_constra
         true => None,
         false => assembly_constraints::inner_off(
             written,
-            selfcheck::Budget::time_of_solid(written.step_bytes()),
+            selfcheck::solid_open_ms(written.step_bytes()),
             true,
         ),
     }
@@ -323,7 +299,7 @@ pub fn refused_leave(name: &str, file: &str, reason: &str) -> Leave {
     }
 }
 
-/// Writes the design of `plan` and checks it with `host` within `budget`: while SolidCraft
+/// Writes the design of `plan` and checks it with `host`: while SolidCraft
 /// names import features that fail, their parts are left out (`PartDef::left_out`, code
 /// [`SOLID_REFUSED`]) and the design is written and opened again. `host`: none when
 /// SolidCraft is not asked at all (`why_no_host` says why). The check never costs the
@@ -339,11 +315,10 @@ pub fn check(
     plan: &mut Plan,
     mut host: Option<&mut dyn Host>,
     why_no_host: &str,
-    budget: &Budget,
     mode: Constraints,
 ) -> Checked {
     let constraints = mode == Constraints::Made;
-    let mut out = run(plan, host.as_deref_mut(), why_no_host, budget, mode);
+    let mut out = run(plan, host.as_deref_mut(), why_no_host, mode);
     if out.written.history_features > 0 && !out.histories_proved && plan.content == Content::Checked
     {
         // histories that were not seen to hold beside each other are not handed over: the
@@ -450,17 +425,6 @@ pub fn check(
     out
 }
 
-/// The STEP texts held for the parts that come in with their history: what the design of the
-/// solids holds beside the one written.
-fn held_for_histories(plan: &Plan) -> usize {
-    plan.parts
-        .iter()
-        .filter(|p| p.history.is_some())
-        .filter_map(|p| p.body.as_ref().ok())
-        .map(|b| b.step.len())
-        .sum()
-}
-
 /// Which of the parts' histories hold beside each other, found on the design of the
 /// histories alone (the written design without its import features: a body brought in whole
 /// neither changes a history nor is changed by one, and the histories stand before them, so
@@ -469,22 +433,14 @@ fn held_for_histories(plan: &Plan) -> usize {
 /// its history built alone ([`assembly_history::not_as_alone`]), goes back to its solid and
 /// the rest is opened again, [`MOST_HISTORY_PROOFS`] times at most; no answer: every history
 /// goes. The whole design is still proved when it is opened. Asked only for two parts with
-/// a history or more, with [`Content::Checked`], and while the time pays for this design,
-/// the whole one and the one of the solids after it.
-fn histories_alone(plan: &mut Plan, host: &mut dyn Host, out: &mut Checked, budget: &Budget) {
+/// a history or more, with [`Content::Checked`].
+fn histories_alone(plan: &mut Plan, host: &mut dyn Host, out: &mut Checked) {
     if plan.content != Content::Checked {
         return;
     }
     loop {
         let histories = out.written.history_features;
         if out.written.history_parts.len() < 2 || host.cancelled() {
-            return;
-        }
-        let whole =
-            selfcheck::Budget::time_of_solid(out.written.step_bytes()) + out.written.history_ms;
-        let after =
-            selfcheck::Budget::time_of_solid(out.written.step_bytes() + held_for_histories(plan));
-        if plan.checks_ms + out.estimated_ms + out.written.history_ms + whole + after > budget.ms {
             return;
         }
         // the design without the import features (their texts are not copied)
@@ -508,7 +464,7 @@ fn histories_alone(plan: &mut Plan, host: &mut dyn Host, out: &mut Checked, budg
         let mut back: Vec<(usize, String)> = Vec::new();
         match reply {
             Ok(reply) => {
-                out.estimated_ms += selfcheck::Budget::time(timeline_ms(&reply), 0);
+                out.estimated_ms += selfcheck::open_ms(timeline_ms(&reply), 0);
                 for (id, name, error) in selfcheck::failed_features(&reply) {
                     let part = ids
                         .iter()
@@ -578,7 +534,6 @@ fn run<'h>(
     plan: &mut Plan,
     mut host: Option<&mut (dyn Host + 'h)>,
     why_no_host: &str,
-    budget: &Budget,
     mode: Constraints,
 ) -> Checked {
     let constraints = mode == Constraints::Made;
@@ -613,13 +568,11 @@ fn run<'h>(
         answer: None,
     };
     if let Some(host) = host.as_deref_mut() {
-        histories_alone(plan, host, &mut out, budget);
+        histories_alone(plan, host, &mut out);
     }
     // the time the next open is taken to cost: before anything is known, from the size
     let mut next_ms =
-        selfcheck::Budget::time_of_solid(out.written.step_bytes()) + out.written.history_ms;
-    // the checks of the parts' histories took of the same time
-    let before_ms = plan.checks_ms;
+        selfcheck::solid_open_ms(out.written.step_bytes()) + out.written.history_ms;
     loop {
         if out.written.feature_parts.is_empty()
             && out.written.changed_features.is_empty()
@@ -642,46 +595,6 @@ fn run<'h>(
             out.outcome = stop("the import was cancelled".into(), &out.refused);
             return out;
         }
-        // a design with histories is opened only when the time pays for it and for the design
-        // of the solids after it, should the histories not hold beside each other: so the
-        // histories never cost the user the opened design
-        if out.written.history_features > 0 && plan.content == Content::Checked {
-            let after = selfcheck::Budget::time_of_solid(
-                out.written.step_bytes() + held_for_histories(plan),
-            );
-            let spent = before_ms + out.estimated_ms;
-            if spent + next_ms + after > budget.ms {
-                let why = format!(
-                    "opening the assembled design with the parts' histories and, should they not hold there, once more with the solids is estimated to take SolidCraft {:.0} s, and {:.0} s are left of the {:.0} s the import has for everything it asks of SolidCraft",
-                    (next_ms + after) / 1000.0,
-                    (budget.ms - spent).max(0.0) / 1000.0,
-                    budget.ms / 1000.0
-                );
-                let written = std::mem::replace(&mut out.written, Written::empty());
-                written.give_back(plan);
-                for p in plan.parts.iter_mut().filter(|p| p.history.is_some()) {
-                    p.back_to_solid(assembly_history::OVER_BUDGET, why.clone());
-                }
-                out.written = assembly_design::write(plan);
-                next_ms = selfcheck::Budget::time_of_solid(out.written.step_bytes());
-            }
-        }
-        // (a design opened for the histories does not count among the designs opened for refused solids)
-        if out.opened.saturating_sub(out.history_rounds) >= budget.rounds
-            || before_ms + out.estimated_ms + next_ms > budget.ms
-        {
-            let why = format!(
-                "opening a design of {:.1} MB is estimated to take SolidCraft {:.0} s, after {:.0} s for {} opened before{}, and the import has {:.0} s for it",
-                out.written.step_bytes() as f64 / 1e6,
-                next_ms / 1000.0,
-                out.estimated_ms / 1000.0,
-                out.opened,
-                if before_ms > 0.0 { format!(" and {:.0} s for the checks of the parts' histories", before_ms / 1000.0) } else { String::new() },
-                budget.ms / 1000.0
-            );
-            out.outcome = stop(why, &out.refused);
-            return out;
-        }
         let prepared =
             match constraints && out.constraints_failed.is_none() && out.slow_open.is_none() {
                 true => {
@@ -698,7 +611,7 @@ fn run<'h>(
                     let asking = within(out.top_refusals, out.top_refusals_ms, next_ms);
                     out.stopped_asking |= !asking;
                     if out.inner_off.is_none() && !plan.nested.is_empty() {
-                        let open_ms = selfcheck::Budget::time_of_solid(out.written.step_bytes())
+                        let open_ms = selfcheck::solid_open_ms(out.written.step_bytes())
                             .max(out.refused_open_ms);
                         out.inner_off = assembly_constraints::inner_off(
                             &out.written,
@@ -887,7 +800,7 @@ fn run<'h>(
                 }
             }
         }
-        out.estimated_ms += selfcheck::Budget::time(timeline_ms(&reply), bytes);
+        out.estimated_ms += selfcheck::open_ms(timeline_ms(&reply), bytes);
         let Some(timeline) = reply.get("timeline").and_then(Value::as_array) else {
             out.outcome = stop("SolidCraft's answer names no features".into(), &out.refused);
             return out;
@@ -1115,8 +1028,8 @@ fn run<'h>(
             }
         }
         out.written = assembly_design::write(plan);
-        next_ms = selfcheck::Budget::time(kept_ms, out.written.step_bytes()).max(
-            selfcheck::Budget::time_of_solid(out.written.step_bytes()) + out.written.history_ms,
+        next_ms = selfcheck::open_ms(kept_ms, out.written.step_bytes()).max(
+            selfcheck::solid_open_ms(out.written.step_bytes()) + out.written.history_ms,
         );
     }
 }
@@ -1171,7 +1084,6 @@ mod tests {
             }],
             parts: vec![part("good"), part("bad"), part("worse"), part("odd")],
             losses: Vec::new(),
-            costs: None,
             constraints: None,
             nested: Vec::new(),
             content: Content::Solids,
@@ -1230,7 +1142,6 @@ mod tests {
             &mut plan,
             Some(&mut host),
             "",
-            &Budget::NONE,
             Constraints::Off,
         );
         // opened whole once, then once without the two parts SolidCraft named together
@@ -1314,7 +1225,6 @@ mod tests {
             &mut plan,
             Some(&mut host),
             "",
-            &Budget::NONE,
             Constraints::Off,
         );
         // the changed solid (named after good:1) and bad refused; then good placed whole
@@ -1374,7 +1284,6 @@ mod tests {
             &mut plan,
             Some(&mut host),
             "",
-            &Budget::NONE,
             Constraints::Off,
         );
         assert_eq!(
@@ -1407,7 +1316,6 @@ mod tests {
             &mut plan,
             Some(&mut host),
             "",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert_eq!(
@@ -1427,7 +1335,6 @@ mod tests {
             &mut p,
             None,
             "the check is switched off",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert_eq!(
@@ -1446,7 +1353,6 @@ mod tests {
             &mut p,
             Some(&mut host),
             "",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert!(
@@ -1466,7 +1372,6 @@ mod tests {
             &mut p,
             Some(&mut host),
             "",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert!(
@@ -1476,47 +1381,6 @@ mod tests {
         );
         assert_eq!(c.written.totals["placed"], 4);
         assert_eq!(c.refused.len(), 1);
-    }
-
-    #[test]
-    fn a_used_up_budget_ends_the_check_with_a_design() {
-        // no time for a first design
-        let mut p = plan();
-        let mut host = StandIn {
-            refuses: vec!["bad"],
-            opened: Vec::new(),
-            fails_at: None,
-        };
-        let c = check(
-            &mut p,
-            Some(&mut host),
-            "",
-            &Budget { ms: 0.0, rounds: 3 },
-            Constraints::Off,
-        );
-        assert!(
-            matches!(&c.outcome, Outcome::Unchecked(why) if why.contains("is estimated to take SolidCraft")),
-            "{:?}",
-            c.outcome
-        );
-        assert!(host.opened.is_empty());
-        // one design only: the refused part is left out, the rest not opened again
-        let mut p = plan();
-        let c = check(
-            &mut p,
-            Some(&mut host),
-            "",
-            &Budget {
-                ms: f64::INFINITY,
-                rounds: 1,
-            },
-            Constraints::Off,
-        );
-        assert!(matches!(c.outcome, Outcome::LeftOutUnopened(_)));
-        assert_eq!(
-            (host.opened.len(), c.written.totals["placed"].as_u64()),
-            (1, Some(4))
-        );
     }
 
     #[test]
@@ -1556,7 +1420,6 @@ mod tests {
             &mut p,
             Some(&mut host),
             "",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert_eq!(c.outcome, Outcome::NothingPlaced);

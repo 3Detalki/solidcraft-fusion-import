@@ -463,11 +463,6 @@ impl SplineSurface {
 
     /// The point at (u, v), clamped to the knot ranges, and the derivatives along u and v.
     fn at(&self, full: &[Vec<f64>; 2], u: f64, v: f64) -> [V3; 3] {
-        // the work was ended (`budget::allow_at_most`): nothing is answered, the caller
-        // gives the part up
-        if crate::budget::stopped() {
-            return [[0.0; 3]; 3];
-        }
         let (i0, nu, du) = basis(&full[0], self.degree[0], self.count[0], u);
         let (j0, nv, dv) = basis(&full[1], self.degree[1], self.count[1], v);
         crate::budget::spend(nu.len() * nv.len());
@@ -518,9 +513,6 @@ impl SplineSurface {
     /// no nearest point. `None` as [`SplineSurface::grid`] gives it.
     pub fn knots_alone(&self) -> Option<SurfaceGrid> {
         let full = self.fitting()?;
-        if crate::budget::stopped() {
-            return None;
-        }
         Some(SurfaceGrid {
             full,
             parameters: [Vec::new(), Vec::new()],
@@ -546,11 +538,6 @@ impl SplineSurface {
             out.extend(self.knots[d].last());
             out
         });
-        // within an assembly's limits (`budget::allow_at_most`): no grid beyond them
-        crate::budget::hold(parameters[0].len() * parameters[1].len() * std::mem::size_of::<V3>());
-        if crate::budget::stopped() {
-            return None;
-        }
         let mut points = Vec::with_capacity(parameters[0].len() * parameters[1].len());
         for &u in &parameters[0] {
             for &v in &parameters[1] {
@@ -576,9 +563,6 @@ impl SplineSurface {
             let d = sub(p, q);
             dot(d, d).sqrt()
         };
-        if crate::budget::stopped() {
-            return (0.0, [0.0; 2]);
-        }
         let columns = grid.parameters[1].len();
         crate::budget::spend(grid.points.len());
         let mut starts: Vec<(f64, [f64; 2])> = Vec::new();
@@ -2747,9 +2731,6 @@ impl<'a> Reader<'a> {
         // the vertices and edges of a face on a spline surface must lie on its net
         if let Some(index) = surface {
             if let Surface::Spline(net) = &self.out.surfaces[index] {
-                if crate::budget::over() {
-                    return self.stop(crate::budget::TOO_MUCH_WORK);
-                }
                 let mut vertices = Vec::new();
                 let mut along = Vec::new();
                 for l in &loops {

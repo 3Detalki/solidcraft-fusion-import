@@ -50,11 +50,6 @@ pub const SYSTEM: autodesk_core::System = autodesk_core::System::Inventor;
 
 pub const DESIGN_SEGMENT: &str = "PmDCSegment";
 pub const SOLID_SEGMENT: &str = "PmBRepSegment";
-/// Why a part has no stored solid when its solid segment is larger than the memory allows
-/// ([`Source::of`]).
-pub const SOLID_TOO_LARGE: &str =
-    "the solid stored in the part is larger than the memory an import may use";
-
 /// The file is not what this crate can read.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
@@ -112,7 +107,6 @@ pub struct Source {
     stored: Result<Option<Vec<container::RawNode>>, Error>,
     /// The bounding box of the stored vertices ([`oracle::bounding_box`]).
     file_bbox: Option<[geom::V3; 2]>,
-    solid_left_out: bool,
     /// Whether lost features are looked up in the stored solid's history; if not, why.
     proofs: bool,
     no_proofs: String,
@@ -129,41 +123,40 @@ impl Source {
     /// Opens the part held in `data`; nothing of `data` is kept. `year` overrides the
     /// release the layout is chosen for.
     pub fn open(data: &[u8], year: Option<u32>) -> Result<Source, Error> {
-        Ok(Source::of(
-            container::PartFile::open(data, year)?,
-            usize::MAX,
-        ))
+        Ok(Source::of(container::PartFile::open(data, year)?))
     }
 
-    /// As [`Source::open`], of a file that is opened already. A solid segment that unpacks
-    /// to more than `solid_limit` bytes is left alone: the part then has no stored solid
-    /// that can be read ([`Source::solid_left_out`]).
-    pub fn of(mut file: container::PartFile, solid_limit: usize) -> Source {
+    /// As [`Source::open`], of a file that is opened already.
+    pub fn of(file: container::PartFile) -> Source {
+        Source::with(file, true)
+    }
+
+    /// As [`Source::of`] for what the styles and the property sets alone say
+    /// ([`Source::appearance`]): the solid segment is not unpacked, the part is as if it
+    /// had none.
+    pub fn styles_of(file: container::PartFile) -> Source {
+        Source::with(file, false)
+    }
+
+    fn with(mut file: container::PartFile, solid: bool) -> Source {
         let property_streams = file.take_property_streams();
         let active_appearance = appearance::active(&property_streams);
         let properties = iprops::Properties::of(&property_streams);
         drop(property_streams);
-        let mut solid_left_out = false;
         let mut file_bbox = None;
-        let stored = match file.inflated_within(SOLID_SEGMENT, solid_limit) {
-            Ok(container::Unpacked::Data(brep)) => {
-                // within an assembly's limits its memory counts with the grids' (no effect on a part alone)
-                budget::hold_solid(brep.len());
+        let stored = match file.inflated(SOLID_SEGMENT) {
+            _ if !solid => Ok(None),
+            Ok(Some(brep)) => {
                 file_bbox = oracle::bounding_box(&brep);
                 file.segment_of(SOLID_SEGMENT, brep)
             }
-            Ok(container::Unpacked::None) => Ok(None),
-            Ok(container::Unpacked::TooLarge) => {
-                solid_left_out = true;
-                Err(Error::Format(SOLID_TOO_LARGE.into()))
-            }
+            Ok(None) => Ok(None),
             Err(e) => Err(e),
         };
         Source {
             file,
             stored,
             file_bbox,
-            solid_left_out,
             proofs: true,
             no_proofs: String::new(),
             parsed: OnceCell::new(),
@@ -191,26 +184,12 @@ impl Source {
         self.properties_options = options;
     }
 
-    /// Whether the solid segment was left alone because it is larger than the limit given
-    /// to [`Source::of`].
-    pub fn solid_left_out(&self) -> bool {
-        self.solid_left_out
-    }
-
     /// From now on a lost feature is not looked up in the history kept with the stored
     /// solid ([`brep::effects_on_solids`]): what it did to the solid is then not known
     /// (`why`), which counts as a change.
     pub fn without_proofs(&mut self, why: &str) {
         self.proofs = false;
         self.no_proofs = why.to_string();
-    }
-
-    /// What the work on the part grows with ([`budget::Sizes`]).
-    pub fn sizes(&self, file_bytes: usize) -> budget::Sizes {
-        budget::Sizes {
-            file: file_bytes,
-            solid: self.solid_node().map_or(0, |n| n.data.len()),
-        }
     }
 
     /// The nodes of the solid segment; none when the part has none or it cannot be read.
@@ -259,15 +238,6 @@ impl Source {
             )
         };
         self.solid.get_or_init(read).as_ref()
-    }
-
-    /// Lets go of the solid segment unread, as [`Source::of`] does with one that is too
-    /// large: the part then has no stored solid that can be read.
-    pub fn leave_out_solid(&mut self) {
-        self.stored = Err(Error::Format(SOLID_TOO_LARGE.into()));
-        self.solid_left_out = true;
-        self.parsed.take();
-        self.solid.take();
     }
 
     /// Lets go of the final solid ([`Source::stored_solid`]) once the conversion and the

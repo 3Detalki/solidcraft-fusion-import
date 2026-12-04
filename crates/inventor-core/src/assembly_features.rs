@@ -712,23 +712,12 @@ pub fn stored(data: &[u8]) -> Result<Vec<Stored>, String> {
     Ok(stored_in(&nodes))
 }
 
-/// As [`stored`], of the bodies whose node index is in `indices` only, the segment unpacked
-/// only when it is at most `limit` bytes ([`crate::SOLID_TOO_LARGE`] else); within an
-/// assembly's limits its bytes count as a part's solid does (`budget::hold_solid`).
-pub fn stored_within(data: &[u8], limit: usize, indices: &[u32]) -> Result<Vec<Stored>, String> {
+/// As [`stored`], of the bodies whose node index is in `indices` only.
+pub fn stored_among(data: &[u8], indices: &[u32]) -> Result<Vec<Stored>, String> {
     let file = PartFile::open_segments(data, None, &[SOLID_SEGMENT]).map_err(|e| e.to_string())?;
-    let nodes = match file
-        .inflated_within(SOLID_SEGMENT, limit)
-        .map_err(|e| e.to_string())?
-    {
-        crate::container::Unpacked::None => return Ok(Vec::new()),
-        crate::container::Unpacked::TooLarge => return Err(crate::SOLID_TOO_LARGE.to_string()),
-        crate::container::Unpacked::Data(brep) => {
-            crate::budget::hold_solid(brep.len());
-            file.segment_of(SOLID_SEGMENT, brep)
-                .map_err(|e| format!("{SOLID_SEGMENT} does not read ({e})"))?
-        }
-    };
+    let nodes = file
+        .segment(SOLID_SEGMENT)
+        .map_err(|e| format!("{SOLID_SEGMENT} does not read ({e})"))?;
     let Some(nodes) = nodes else {
         return Ok(Vec::new());
     };

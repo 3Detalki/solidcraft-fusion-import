@@ -162,7 +162,6 @@ impl Loss {
             "occurrence-grounded-presumed" => "Occurrence grounded by a presumed flag",
             "part-no-solid" => "Part without a stored solid that can be carried over",
             "part-solid-refused" => "Part whose solid SolidCraft does not import",
-            "part-over-budget" => "Part left out: the assembly is too large for the plugin",
             "part-as-surfaces" => "Part whose solid SolidCraft brings in as surfaces",
             "assembly-unchecked" => "Design not opened in SolidCraft before it was handed over",
             "assembly-checked" => "Design opened in SolidCraft before it was handed over",
@@ -183,9 +182,6 @@ impl Loss {
             "part-history-lost-features" => "Part as its stored solid: a feature was lost",
             "part-history-combined" => {
                 "Part as its stored solid: the history fails beside the other parts"
-            }
-            "part-history-over-budget" => {
-                "Part as its stored solid: no time or memory left for its history"
             }
             "part-history-unchecked" => {
                 "Part as its stored solid: the history could not be checked"

@@ -9,11 +9,11 @@
 
 use std::io::Write;
 
-use inventor_core::assembly_check::{self, Budget};
+use inventor_core::assembly_check;
 use inventor_core::assembly_design::{Content, Reading};
 use inventor_core::finder::{HostFiles, HostSource, PluginReach};
 use inventor_core::model::Loss;
-use inventor_core::{assembly_history, assembly_import, budget, iprops};
+use inventor_core::{assembly_history, assembly_import, iprops};
 use serde_json::{json, Value};
 
 use crate::craft::plugin::types::PluginError;
@@ -266,35 +266,13 @@ pub fn import(
     let mut parts = Parts;
     let mut reading = Reading {
         properties,
-        limits: Some(budget::Limits::PLUGIN),
+        placed_only: true,
         progress: &mut progress,
-        memory: Some(memory_now),
         constraints: assembly_check::Constraints::ByHand,
         content,
         solids_why: said.to_string(),
         hosts: Some(&mut parts),
-        ms: Budget::PLUGIN.ms,
     };
-    #[cfg(feature = "probe")]
-    if _options["probe_budget"] == "off" {
-        reading.limits = None;
-    }
-    // other limits than the released ones (the copy of the manifest must ask for the same)
-    #[cfg(feature = "probe")]
-    if let (Some(fuel), Some(mib)) = (
-        _options["probe_fuel"]
-            .as_str()
-            .and_then(|f| f.parse::<f64>().ok()),
-        _options["probe_memory_mib"]
-            .as_str()
-            .and_then(|m| m.parse::<f64>().ok()),
-    ) {
-        reading.limits = Some(budget::Limits {
-            fuel,
-            memory: mib * 1048576.0,
-            ..budget::Limits::PLUGIN
-        });
-    }
     // files the host did not give although it named them
     let mut said = || {
         #[cfg(all(feature = "probe", target_arch = "wasm32"))]
@@ -339,7 +317,6 @@ pub fn import(
         &mut reading,
         host,
         "the check is switched off",
-        &Budget::PLUGIN,
         &mut said,
     )
     .map_err(|why| {
@@ -362,7 +339,7 @@ pub fn import(
     #[cfg(all(feature = "probe", target_arch = "wasm32"))]
     if _options["probe_stop"] == "on" {
         let facts = json!({ "memory_mib": core::arch::wasm32::memory_size(0) as f64 / 16.0, "grew": *grew.borrow(), "bytes_read": reach.source.bytes_read(),
-            "design_step_bytes": imported.checked.written.step_bytes(), "budget": imported.report["details"]["budget"], "check": imported.report["details"]["check"]["outcome"], "why": imported.report["details"]["check"]["why"],
+            "design_step_bytes": imported.checked.written.step_bytes(), "check": imported.report["details"]["check"]["outcome"], "why": imported.report["details"]["check"]["why"],
             "totals": imported.report["details"]["totals"], "summary": imported.report["summary"], "parts": imported.parts, "counted": counted_facts(&counted) });
         return Err(refuse("probe", format!("PROBE{facts}")));
     }
@@ -387,7 +364,7 @@ pub fn import(
         // the plugin's memory never shrinks: its size now is its peak
         let mut imported = imported;
         let end = json!({ "memory_mib": core::arch::wasm32::memory_size(0) as f64 / 16.0, "design_bytes": bytes, "bytes_read": reach.source.bytes_read(), "grew": *grew.borrow(),
-            "parts": imported.parts, "counted": counted_facts(&counted), "budget": imported.report["details"]["budget"] });
+            "parts": imported.parts, "counted": counted_facts(&counted) });
         imported.report["details"]["probe"] = end;
         imported
     };

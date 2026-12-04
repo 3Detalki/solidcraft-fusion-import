@@ -2,8 +2,8 @@
 //! history"). Once every part's stored solid is read (`assembly_design::read`), each placed
 //! part is read once more, the smallest file first: its history is converted and checked
 //! alone against its stored solid by `selfcheck`, as for a part opened alone, and kept when
-//! that rule keeps it. Whatever the limits do not pay for, and whatever the rule does not
-//! keep, comes in as the stored solid read before and is named. That the histories kept also
+//! that rule keeps it. Whatever the rule does not keep comes in as the stored solid read
+//! before and is named. That the histories kept also
 //! hold beside each other in one design is proved by `assembly_check`
 //! ([`not_as_alone`]).
 
@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::assembly_design::{Built, Content, History, Kept, Plan, Target, Written};
 use crate::oracle::Given;
-use crate::{budget, document, selfcheck, Reference};
+use crate::{document, selfcheck, Reference};
 
 /// What opens and measures the design of one part alone.
 pub trait Hosts {
@@ -29,16 +29,10 @@ pub struct Asking<'a> {
     /// `Checked` or `History` (with `Solids` nothing is read).
     pub content: Content,
     pub hosts: &'a mut dyn Hosts,
-    /// The time SolidCraft has for everything the import asks of it, ms
-    /// (`assembly_check::Budget::ms`); infinite: no limit.
-    pub ms: f64,
-    /// The plugin's memory now in bytes, where it can read it.
-    pub memory: Option<fn() -> f64>,
     /// Told before each part is read again: how many are done, of how many. `false` ends it.
     pub progress: &'a mut dyn FnMut(usize, usize) -> bool,
 }
 
-pub const OVER_BUDGET: &str = "part-history-over-budget";
 pub const DIFFERS: &str = "part-history-differs";
 pub const LOST: &str = "part-history-lost-features";
 pub const UNCHECKED: &str = "part-history-unchecked";
@@ -64,9 +58,8 @@ fn placed(plan: &Plan) -> Vec<bool> {
 /// A host that remembers what SolidCraft said of each design as it was opened.
 struct Recording<'a> {
     inner: &'a mut dyn selfcheck::Host,
-    /// The design that is open (a number made of its bytes), and its bytes staged in all.
+    /// The design that is open (a number made of its bytes).
     open: u64,
-    staged: usize,
     /// Per design looked at to its end: its number, its bodies, its features' time (ms).
     looks: Vec<(u64, Vec<Built>, f64)>,
 }
@@ -113,7 +106,6 @@ fn timeline_ms(reply: &Value) -> f64 {
 impl selfcheck::Host for Recording<'_> {
     fn open(&mut self, document: &Value, bytes: &[u8]) -> Result<(), String> {
         self.open = number(bytes);
-        self.staged += bytes.len();
         self.inner.open(document, bytes)
     }
 
@@ -130,117 +122,12 @@ impl selfcheck::Host for Recording<'_> {
 
     fn solid(&mut self, step: &str, stored: bool) -> Result<Value, String> {
         self.open = 0;
-        self.staged += step.len();
         self.inner.solid(step, stored)
     }
 
     fn cancelled(&mut self) -> bool {
         self.inner.cancelled()
     }
-
-    fn timeline(&mut self) -> Result<Value, String> {
-        self.inner.timeline()
-    }
-}
-
-/// The most shorter designs a part's history is first built as ([`in_prefixes`]), the fuel
-/// taken for each feature named in an answer (150 bytes, read at 60 units a byte), and the
-/// kinds of feature after which such a design ends: those that take SolidCraft long on a
-/// body that has grown complex.
-const MOST_PREFIXES: usize = 3;
-const STEP_FUEL: f64 = 9000.0;
-const HEAVY: [&str; 7] = [
-    "fillet", "chamfer", "shell", "mirror", "pattern", "sweep", "loft",
-];
-
-/// Builds the beginnings of a part's `document` before the whole of it. SolidCraft cannot be
-/// stopped inside a command, a design is built whole when it is opened (also one saved
-/// rolled back: WORKING-NOTES "A design cannot be opened unbuilt"), and one history can take
-/// it minutes. What follows a slow feature is rarely faster, so the design is first opened
-/// without its end: cut off after a feature of a kind of [`HEAVY`] in the second half of its
-/// features that are no sketches, the last [`MOST_PREFIXES`] such places, the shortest
-/// first. The part is given up (`OVER_BUDGET`) when the features of one of these designs took
-/// more than `most_ms`, or those it adds to the one before more than a third of that. `Ok`:
-/// none did (the whole design is then the check's to open). `spent`: the time they took, as
-/// [`selfcheck::Budget::time`] estimates it; `replies`: the features named in SolidCraft's
-/// answers, for the fuel of reading them.
-fn in_prefixes(
-    host: &mut dyn selfcheck::Host,
-    document: &mut Value,
-    most_ms: f64,
-    spent: &mut f64,
-    replies: &mut usize,
-) -> Result<(), (&'static str, String)> {
-    // (place in the features, name) of the features that are no sketches
-    let built: Vec<(usize, String, bool)> = document["features"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .enumerate()
-        .filter(|(_, f)| f["type"] != "sketch")
-        .map(|(at, f)| {
-            (
-                at,
-                f["name"].as_str().unwrap_or("").to_string(),
-                f["type"].as_str().is_some_and(|t| HEAVY.contains(&t)),
-            )
-        })
-        .collect();
-    let n = built.len();
-    let ends: Vec<usize> = (1..n).filter(|k| built[k - 1].2 && 2 * k >= n).collect();
-    let ends = &ends[ends.len().saturating_sub(MOST_PREFIXES)..];
-    let mut before = 0.0;
-    for &k in ends {
-        let (at, name, _) = &built[k - 1];
-        // the document without the features after this one, and whole again afterwards
-        let Some(features) = document["features"].as_array_mut() else {
-            return Ok(());
-        };
-        let rest = features.split_off(at + 1);
-        let bytes = serde_json::to_vec(document);
-        let asked = bytes
-            .map_err(|e| e.to_string())
-            .and_then(|b| host.open(document, &b))
-            .and_then(|()| host.timeline());
-        if let Some(features) = document["features"].as_array_mut() {
-            features.extend(rest);
-        }
-        let reply = asked.map_err(|e| {
-            (
-                UNCHECKED,
-                format!(
-                    "SolidCraft gave no answer while the beginning of its history was built ({})",
-                    e.lines().next().unwrap_or("")
-                ),
-            )
-        })?;
-        *replies += at + 1;
-        let ms = timeline_ms(&reply);
-        *spent += selfcheck::Budget::time(ms, 0);
-        if host.cancelled() {
-            return Err((CANCELLED, String::new()));
-        }
-        if ms > most_ms || ms - before > most_ms / 3.0 {
-            let why = format!(
-                "its history takes SolidCraft too long to build: {:.0} s up to its feature {name} ({k} of {n} features, the last of them {:.0} s), and a part's history may take {:.0} s, a stretch of it {:.0} s; open the part alone to get its history",
-                ms / 1000.0,
-                (ms - before) / 1000.0,
-                most_ms / 1000.0,
-                most_ms / 3000.0
-            );
-            return Err((OVER_BUDGET, why));
-        }
-        before = ms;
-    }
-    Ok(())
-}
-
-/// What one part's check used.
-#[derive(Default)]
-struct Used {
-    ms: f64,
-    helps: f64,
-    staged: usize,
 }
 
 /// The history of the part `i` of `plan` from its file's bytes, checked alone, or why the
@@ -251,19 +138,15 @@ fn one(
     data: Vec<u8>,
     prefix: &str,
     asking: &mut Asking,
-    check: selfcheck::Budget,
-    used: &mut Used,
+    used_ms: &mut f64,
 ) -> Result<(History, Kept), (&'static str, String)> {
     let opened = crate::container::PartFile::open(&data, None)
         .map_err(|e| (UNREAD, format!("the file cannot be read again ({e})")))?;
     drop(data);
-    let source = crate::Source::of(opened, usize::MAX);
+    let source = crate::Source::of(opened);
     let part = source
         .import_named(&[], &[], prefix)
         .map_err(|e| (UNREAD, format!("its history cannot be converted ({e})")))?;
-    if budget::stopped() {
-        return Err((OVER_BUDGET, "converting its history takes more work or memory than the plugin has left for one part".into()));
-    }
     if part.import_only() {
         return Err((NONE, String::new()));
     }
@@ -292,31 +175,15 @@ fn one(
     });
     let mut asked = Some((part, written));
     let mut found = None;
-    let mut given_up = None;
     asking.hosts.with(&name, &mut |host| {
-        let Some((part, mut written)) = asked.take() else {
+        let Some((part, written)) = asked.take() else {
             return;
         };
         let mut recording = Recording {
             inner: host,
             open: 0,
-            staged: 0,
             looks: Vec::new(),
         };
-        // the beginnings of the history first: a part whose history takes SolidCraft too
-        // long is given up before the whole of it is asked for
-        let (mut spent, mut replies) = (0.0, 0);
-        if let Err(why) = in_prefixes(
-            &mut recording,
-            &mut written.json,
-            check.ms / 2.0,
-            &mut spent,
-            &mut replies,
-        ) {
-            given_up = Some((why, spent, replies, recording.staged));
-            return;
-        }
-        let stepped = (spent, replies);
         let mut after = |feature: u32| source.body_after(feature, &name);
         let checked = selfcheck::check(
             part,
@@ -325,7 +192,6 @@ fn one(
             &reference,
             &mut recording,
             &mut after,
-            check,
         );
         // the bodies of the design as it is kept, as SolidCraft built them alone
         let bytes = serde_json::to_vec(&checked.document).unwrap_or_default();
@@ -347,38 +213,19 @@ fn one(
                 .open(&checked.document, &bytes)
                 .and_then(|()| recording.look(None))
             {
-                again = selfcheck::Budget::time(timeline_ms(&reply), bytes.len());
+                again = selfcheck::open_ms(timeline_ms(&reply), bytes.len());
                 built = bodies(&reply).map(|b| (b, timeline_ms(&reply)));
             }
         }
-        found = Some((
-            checked,
-            built,
-            bytes.len(),
-            recording.staged,
-            again,
-            stepped,
-        ));
+        found = Some((checked, built, bytes.len(), again));
     });
     if let (Ok(r), Ok(body)) = (reference, plan.parts[i].body.as_mut()) {
         body.step = r.step;
     }
-    if let Some((why, spent, replies, staged)) = given_up {
-        *used = Used {
-            ms: spent,
-            helps: STEP_FUEL * replies as f64,
-            staged,
-        };
-        return Err(why);
-    }
-    let Some((mut checked, built, bytes, staged, again, stepped)) = found else {
+    let Some((mut checked, built, bytes, again)) = found else {
         return Err((UNCHECKED, "SolidCraft was not asked".into()));
     };
-    *used = Used {
-        ms: checked.spent.ms + stepped.0 + again,
-        helps: checked.spent.fuel + STEP_FUEL * stepped.1 as f64,
-        staged,
-    };
+    *used_ms = checked.spent.ms + again;
     let given = checked.given();
     let differences = || match &checked.compared {
         selfcheck::Compared::Solid { differences, .. } => differences.join(", "),
@@ -462,7 +309,7 @@ fn one(
         text_params,
         prefix: prefix.to_string(),
         built: bodies,
-        ms: selfcheck::Budget::time(ms, bytes),
+        ms: selfcheck::open_ms(ms, bytes),
         bytes,
         repeats,
         losses,
@@ -517,15 +364,13 @@ pub fn words(code: &str) -> &'static str {
 }
 
 /// Reads and checks the histories of the parts of `plan` that are placed (`files`: the bytes
-/// of a part's file by its entry in `Plan::parts`, or why it is not read: a code of this module and words), the smallest file first, so that the most
-/// parts have theirs when the limits end it: `costs` (the plugin's fuel and memory; none: no
-/// limits) and `asking.ms` (SolidCraft's time, of which the designs still to open and a
-/// surprise are kept back). Each part's `history` and `kept` say what became of it.
+/// of a part's file by its entry in `Plan::parts`, or why it is not read: a code of this
+/// module and words), the smallest file first, so that the most parts have theirs when the
+/// user ends it. Each part's `history` and `kept` say what became of it.
 pub fn read(
     plan: &mut Plan,
     files: &mut dyn FnMut(usize) -> Result<Vec<u8>, (&'static str, String)>,
     asking: &mut Asking,
-    mut costs: Option<&mut budget::Assembly>,
 ) {
     plan.content = asking.content;
     if asking.content == Content::Solids {
@@ -537,18 +382,6 @@ pub fn read(
         .filter(|&i| placed[i] && ready(&plan.parts[i]))
         .collect();
     order.sort_by_key(|&i| (plan.parts[i].bytes.unwrap_or(0), i));
-    // SolidCraft's time: the design with every part as its solid may have to be opened at the
-    // end, and the designs with histories before it
-    let held: usize = plan
-        .parts
-        .iter()
-        .filter(|p| ready(p))
-        .filter_map(|p| p.body.as_ref().ok())
-        .map(|b| b.step.len())
-        .sum();
-    let solids_ms = selfcheck::Budget::time_of_solid(held);
-    let mut left =
-        asking.ms - budget::HISTORY_SURPRISE_MS - budget::HISTORY_SOLID_OPENINGS * solids_ms;
     let mut prefixes: Vec<String> = Vec::new();
     let mut cancelled = false;
     for (done, &i) in order.iter().enumerate() {
@@ -557,65 +390,15 @@ pub fn read(
             plan.parts[i].back_to_solid(CANCELLED, String::new());
             continue;
         }
-        let (file, solid, step) = (
-            plan.parts[i].bytes.unwrap_or(0),
-            plan.parts[i].solid,
-            plan.parts[i].step,
-        );
-        // its check, and its history built again in each design opened after
-        let before = budget::history_ms(file, step);
-        if (1.0 + budget::HISTORY_OPENINGS) * before > left {
-            let why = format!(
-                "its check is estimated to take SolidCraft {:.0} s, and of the {:.0} s the import has for everything it asks of SolidCraft {:.0} s are left for the parts' histories (the smaller files come first)",
-                before / 1000.0,
-                asking.ms / 1000.0,
-                left.max(0.0) / 1000.0
-            );
-            plan.parts[i].back_to_solid(OVER_BUDGET, why);
-            continue;
-        }
-        let mut check = selfcheck::Budget {
-            ms: selfcheck::Budget::PLUGIN
-                .ms
-                .min(left / (1.0 + budget::HISTORY_OPENINGS)),
-            ..selfcheck::Budget::PLUGIN
-        };
-        match costs
-            .as_deref_mut()
-            .map(|c| c.admit_history(file, solid, step, asking.memory.map(|m| m())))
-        {
-            Some(Ok(allowance)) => {
-                check.fuel = allowance.helps;
-                budget::allow_at_most(allowance.units, allowance.memory);
-            }
-            Some(Err(why)) => {
-                plan.parts[i].back_to_solid(OVER_BUDGET, why);
-                continue;
-            }
-            None => budget::allow(None),
-        }
         let prefix = document::parameter_prefix(&plan.parts[i].name, &mut prefixes);
-        let mut used = Used::default();
+        let mut used_ms = 0.0;
         let outcome = match files(i) {
-            Ok(data) => one(plan, i, data, &prefix, asking, check, &mut used),
+            Ok(data) => one(plan, i, data, &prefix, asking, &mut used_ms),
             Err(why) => Err(why),
         };
-        let work = budget::spent();
-        left -= used.ms;
-        let outcome = match outcome {
-            Ok((h, _)) if costs.as_deref().is_some_and(|c| !c.holds_history(h.bytes)) => {
-                Err((OVER_BUDGET, format!("its history ({:.1} MB of features) does not fit the memory the plugin has left beside the parts' solids", h.bytes as f64 / 1e6)))
-            }
-            other => other,
-        };
-        let kept = outcome.as_ref().map_or(0, |(h, _)| h.bytes);
-        if let Some(c) = costs.as_deref_mut() {
-            c.history(file, solid, step, work, used.helps, used.staged, kept);
-        }
-        plan.checks_ms += used.ms;
+        plan.checks_ms += used_ms;
         match outcome {
             Ok((h, kept)) => {
-                left -= budget::HISTORY_OPENINGS * h.ms;
                 plan.parts[i].history = Some(h);
                 plan.parts[i].kept = kept;
             }
@@ -625,7 +408,6 @@ pub fn read(
             }
         }
     }
-    budget::allow(None);
 }
 
 /// The parts with a history whose bodies are not among `measured` (the reply of
@@ -690,7 +472,7 @@ pub fn not_as_alone(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assembly_check::{self, Budget, Constraints, Outcome};
+    use crate::assembly_check::{self, Constraints, Outcome};
     use crate::assembly_design::{AsmDef, Body, PartDef, PlanOcc};
     use crate::occurrences::Placement;
     use serde_json::json;
@@ -823,106 +605,6 @@ mod tests {
         }
     }
 
-    /// Builds each feature in the time it is told (ms, by id); remembers the designs opened
-    /// (their last feature's name).
-    struct Slow {
-        ms: Vec<(u64, f64)>,
-        open: Vec<u64>,
-        opened: Vec<String>,
-    }
-
-    impl selfcheck::Host for Slow {
-        fn open(&mut self, document: &Value, bytes: &[u8]) -> Result<(), String> {
-            assert_eq!(serde_json::from_slice::<Value>(bytes).unwrap(), *document);
-            let features = document["features"].as_array().unwrap();
-            self.open = features.iter().map(|f| f["id"].as_u64().unwrap()).collect();
-            self.opened.push(
-                features.last().unwrap()["name"]
-                    .as_str()
-                    .unwrap()
-                    .to_string(),
-            );
-            Ok(())
-        }
-        fn look(&mut self, _: Option<u64>) -> Result<Value, String> {
-            let timeline: Vec<Value> = self
-                .ms
-                .iter()
-                .filter(|(f, _)| self.open.contains(f))
-                .map(|(f, ms)| json!({ "id": f, "ms": ms }))
-                .collect();
-            Ok(json!({ "timeline": timeline }))
-        }
-        fn solid(&mut self, _: &str, _: bool) -> Result<Value, String> {
-            Err("not asked here".into())
-        }
-    }
-
-    #[test]
-    fn the_beginnings_of_a_history_are_built_first_and_a_slow_one_is_given_up() {
-        let design = || {
-            json!({ "features": [
-            { "id": 1, "type": "sketch", "name": "Sketch1" }, { "id": 2, "type": "extrude", "name": "Extrusion1" },
-            { "id": 3, "type": "fillet", "name": "Fillet1" }, { "id": 4, "type": "sketch", "name": "Sketch2" },
-            { "id": 5, "type": "extrude", "name": "Extrusion2" }, { "id": 6, "type": "fillet", "name": "Fillet2" },
-            { "id": 7, "type": "fillet", "name": "Fillet3" }, { "id": 8, "type": "fillet", "name": "Fillet4" }] })
-        };
-        let slow = |ms: [f64; 6]| Slow {
-            ms: [2, 3, 5, 6, 7, 8].into_iter().zip(ms).collect(),
-            open: Vec::new(),
-            opened: Vec::new(),
-        };
-        // quick: the design is opened cut off after each fillet of the second half of its
-        // four features that build (not after the last), the shortest first, and the
-        // document is whole again afterwards
-        let (mut host, mut d, mut spent, mut replies) = (
-            slow([50.0, 100.0, 50.0, 100.0, 100.0, 100.0]),
-            design(),
-            0.0,
-            0,
-        );
-        assert_eq!(
-            in_prefixes(&mut host, &mut d, 15_000.0, &mut spent, &mut replies),
-            Ok(())
-        );
-        assert_eq!(
-            (host.opened.clone(), d == design(), spent, replies),
-            (
-                vec!["Fillet2".to_string(), "Fillet3".into()],
-                true,
-                2.0 * (300.0 + 400.0),
-                6 + 7
-            )
-        );
-        // the third fillet takes 7 s, more than a third of what the history may take: given
-        // up before the whole design, whose fourth fillet takes minutes, is asked for
-        let (mut host, mut spent) = (slow([50.0, 100.0, 50.0, 100.0, 7_000.0, 177_000.0]), 0.0);
-        let given_up =
-            in_prefixes(&mut host, &mut design(), 15_000.0, &mut spent, &mut replies).unwrap_err();
-        assert_eq!(
-            (given_up.0, host.opened.len(), spent),
-            (OVER_BUDGET, 2, 2.0 * (300.0 + 7_300.0))
-        );
-        assert!(given_up.1.starts_with("its history takes SolidCraft too long to build: 7 s up to its feature Fillet3 (5 of 6 features, the last of them 7 s), and a part's history may take 15 s, a stretch of it 5 s"), "{}", given_up.1);
-        // the first of these designs is slow already
-        let mut host = slow([8_000.0, 8_000.0, 50.0, 100.0, 100.0, 100.0]);
-        assert_eq!(
-            in_prefixes(&mut host, &mut design(), 15_000.0, &mut spent, &mut replies)
-                .unwrap_err()
-                .0,
-            OVER_BUDGET
-        );
-        assert_eq!(host.opened, ["Fillet2"]);
-        // no feature of such a kind before the last one: nothing is opened here
-        let mut host = slow([0.0; 6]);
-        let mut plain = json!({ "features": [{ "id": 1, "type": "sketch", "name": "Sketch1" }, { "id": 2, "type": "extrude", "name": "Extrusion1" }, { "id": 3, "type": "fillet", "name": "Fillet1" }] });
-        assert_eq!(
-            in_prefixes(&mut host, &mut plain, 15_000.0, &mut spent, &mut replies),
-            Ok(())
-        );
-        assert!(host.opened.is_empty());
-    }
-
     #[test]
     fn histories_that_build_beside_each_other_what_they_build_alone_are_handed_over() {
         let mut plan = plan();
@@ -932,7 +614,6 @@ mod tests {
             &mut plan,
             Some(&mut host),
             "",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert_eq!(
@@ -1073,7 +754,6 @@ mod tests {
             &mut plan,
             Some(&mut host),
             "",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert_eq!(
@@ -1135,7 +815,6 @@ mod tests {
             &mut plan,
             Some(&mut host),
             "",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert_eq!(
@@ -1161,7 +840,6 @@ mod tests {
             &mut plan,
             Some(&mut host),
             "",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert_eq!(
@@ -1186,7 +864,7 @@ mod tests {
             body(20.0, 10.0),
             body(1.0, 0.0),
         ])]);
-        let c = assembly_check::check(&mut p, Some(&mut h), "", &Budget::PLUGIN, Constraints::Off);
+        let c = assembly_check::check(&mut p, Some(&mut h), "", Constraints::Off);
         assert_eq!(
             (
                 c.outcome.clone(),
@@ -1204,28 +882,17 @@ mod tests {
         // the host cannot measure them
         let mut p = plan();
         let mut h = host(vec![Err("limit-exceeded".into())]);
-        let c = assembly_check::check(&mut p, Some(&mut h), "", &Budget::PLUGIN, Constraints::Off);
+        let c = assembly_check::check(&mut p, Some(&mut h), "", Constraints::Off);
         assert_eq!(
             (c.outcome.clone(), c.opened, c.written.history_features),
             (Outcome::Opened, 1, 0)
         );
         assert_eq!(h.opened[1], ["import a", "import b", "import c"]);
-        // a design opened for the histories is none of the designs opened for refused solids:
-        // with one of those only, the design of the solids is opened after the one whose
-        // history differs
+        // the design of the solids is opened after the one whose history differs
         let mut p = plan();
         p.parts[2] = part("c", None);
         let mut h = host(vec![Ok(vec![body(10.0, 0.0), body(9.0, 50.0)])]);
-        let c = assembly_check::check(
-            &mut p,
-            Some(&mut h),
-            "",
-            &Budget {
-                ms: f64::INFINITY,
-                rounds: 1,
-            },
-            Constraints::Off,
-        );
+        let c = assembly_check::check(&mut p, Some(&mut h), "", Constraints::Off);
         assert_eq!(
             (
                 c.outcome.clone(),
@@ -1235,38 +902,12 @@ mod tests {
             ),
             (Outcome::Opened, 2, 1, 0)
         );
-        // time for the design with the histories, but not for the one of the solids after it,
-        // should they not hold: the histories go before anything is opened, and the design of
-        // the solids is opened as it would be without them
-        let mut p = plan();
-        let mut h = host(Vec::new());
-        let c = assembly_check::check(
-            &mut p,
-            Some(&mut h),
-            "",
-            &Budget {
-                ms: 200.05,
-                rounds: 3,
-            },
-            Constraints::Off,
-        );
-        assert_eq!(
-            (c.outcome.clone(), c.opened, c.written.history_features),
-            (Outcome::Opened, 1, 0)
-        );
-        assert_eq!(h.opened, [vec!["import a", "import b", "import c"]]);
-        assert!(
-            matches!(&p.parts[0].kept, Kept::Solid { code: OVER_BUDGET, why } if why.contains("once more with the solids")),
-            "{:?}",
-            p.parts[0].kept
-        );
         // no host at all
         let mut p = plan();
         let c = assembly_check::check(
             &mut p,
             None,
             "the check is switched off",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert_eq!(c.written.history_features, 0);
@@ -1275,17 +916,6 @@ mod tests {
             "{:?}",
             p.parts[0].kept
         );
-        // the time the parts' checks took counts: none left for a design
-        let mut p = plan();
-        p.checks_ms = 399_999.95;
-        let mut h = host(Vec::new());
-        let c = assembly_check::check(&mut p, Some(&mut h), "", &Budget::PLUGIN, Constraints::Off);
-        assert!(
-            matches!(&c.outcome, Outcome::Unchecked(why) if why.contains("400 s for the checks of the parts' histories")),
-            "{:?}",
-            c.outcome
-        );
-        assert!(h.opened.is_empty());
     }
 
     #[test]
@@ -1301,7 +931,6 @@ mod tests {
             &mut plan,
             Some(&mut host),
             "",
-            &Budget::PLUGIN,
             Constraints::Off,
         );
         assert_eq!(
@@ -1323,87 +952,23 @@ mod tests {
     }
 
     #[test]
-    fn the_time_left_decides_which_parts_are_asked_for_their_history() {
+    fn with_the_solids_on_request_no_part_is_asked_for_its_history() {
         struct Never;
         impl Hosts for Never {
             fn with(&mut self, _: &str, _: &mut dyn FnMut(&mut dyn selfcheck::Host)) {
                 panic!("no part is asked");
             }
         }
-        let mut plan = plan();
-        for p in &mut plan.parts {
-            (p.history, p.kept, p.bytes, p.step) = (None, Kept::NotAsked, Some(100_000), 50_000);
-        }
         let mut every = |_: usize, _: usize| true;
-        // 400 s in all, of which a surprise and three designs of the solids are kept back
-        let mut asking = Asking {
-            content: Content::Checked,
-            hosts: &mut Never,
-            ms: 62_000.0,
-            memory: None,
-            progress: &mut every,
-        };
-        read(
-            &mut plan,
-            &mut |_| panic!("no file is read"),
-            &mut asking,
-            None,
-        );
-        assert_eq!(plan.content, Content::Checked);
-        for p in &plan.parts {
-            assert!(
-                matches!(&p.kept, Kept::Solid { code: OVER_BUDGET, why } if why.contains("its check is estimated to take SolidCraft 3 s") && why.contains("62 s")),
-                "{:?}",
-                p.kept
-            );
-        }
         // with the solids on request nothing is asked or said
         let mut plan = self::plan();
         let mut asking = Asking {
             content: Content::Solids,
             hosts: &mut Never,
-            ms: f64::INFINITY,
-            memory: None,
             progress: &mut every,
         };
-        read(
-            &mut plan,
-            &mut |_| panic!("no file is read"),
-            &mut asking,
-            None,
-        );
+        read(&mut plan, &mut |_| panic!("no file is read"), &mut asking);
         assert_eq!(plan.content, Content::Solids);
-    }
-
-    #[test]
-    fn the_fuel_and_memory_left_decide_too() {
-        let limits = budget::Limits::PLUGIN;
-        let mut costs = budget::Assembly::new(&limits, 1_000_000, 3, 4);
-        // a small part beside little: paid
-        let a = costs
-            .admit_history(200_000, 300_000, 100_000, None)
-            .unwrap();
-        assert!(
-            a.units > 1_000_000 && a.helps == budget::HELPS_FUEL,
-            "{a:?}"
-        );
-        costs.history(200_000, 300_000, 100_000, 1000, 1e6, 50_000, 20_000);
-        assert_eq!(
-            (costs.histories, costs.history_bytes, costs.held),
-            (1, 20_000, 160_000)
-        );
-        assert_eq!(costs.facts()["histories"], 1);
-        // a solid that unpacks to more than the memory left for one part: not paid
-        let why = costs
-            .admit_history(5_000_000, 40_000_000, 20_000_000, None)
-            .unwrap_err();
-        assert!(why.contains("MB of memory"), "{why}");
-        // nearly all the fuel used: not paid
-        costs.fuel = 0.9 * limits.fuel - 1e8;
-        let why = costs
-            .admit_history(200_000, 300_000, 100_000, None)
-            .unwrap_err();
-        assert!(why.contains("billion units"), "{why}");
     }
 
     #[test]

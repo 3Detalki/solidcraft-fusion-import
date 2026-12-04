@@ -7,8 +7,8 @@
 
 use serde_json::{json, Value};
 
-use crate::assembly_check::{self, Budget, Checked, Host, Outcome};
-use crate::assembly_design::{self, Content, Kept, Plan, Reading, OVER_BUDGET};
+use crate::assembly_check::{self, Checked, Host, Outcome};
+use crate::assembly_design::{self, Content, Kept, Plan, Reading};
 use crate::finder::Folder;
 use crate::model::Loss;
 use crate::status_colors::{self, Status};
@@ -197,12 +197,11 @@ pub fn color_by_status(imported: &mut Imported) {
 }
 
 /// Imports the assembly at `assembly` in `folder` (the plugin's reach; `wider`: what else is
-/// on disk, on the command line) as the plugin does: reads within `reading.limits`, writes
-/// the design, checks it with `host` within `budget` (`host` none: not asked, for
+/// on disk, on the command line) as the plugin does: reads, writes
+/// the design, checks it with `host` (`host` none: not asked, for
 /// `why_no_host`). `said_after_reading` gives what the caller has to say once the files are
 /// read (files its host could not give). `Err` only when the opened file itself is no
 /// assembly that reads.
-#[allow(clippy::too_many_arguments)]
 pub fn import(
     assembly: &[String],
     folder: &dyn Folder,
@@ -210,7 +209,6 @@ pub fn import(
     reading: &mut Reading,
     host: Option<&mut dyn Host>,
     why_no_host: &str,
-    budget: &Budget,
     said_after_reading: &mut dyn FnMut() -> Vec<Loss>,
 ) -> Result<Imported, String> {
     let (found, plan) = assembly_design::read(assembly, folder, wider, reading);
@@ -221,7 +219,7 @@ pub fn import(
     };
     drop(found);
     let said = said_after_reading();
-    Ok(hand_over(plan, year, said, host, why_no_host, budget))
+    Ok(hand_over(plan, year, said, host, why_no_host))
 }
 
 /// The facts of each part of `plan` for a report: `name`, `file`, and `solids` with
@@ -230,8 +228,7 @@ pub fn part_facts(plan: &Plan) -> Vec<Value> {
     plan.parts
         .iter()
         .map(|p| {
-            let mut v = json!({ "name": p.name, "file": p.file, "bytes": p.bytes, "work": p.work, "solid_bytes": p.solid, "grid_bytes": p.grids,
-                "step_bytes": p.step });
+            let mut v = json!({ "name": p.name, "file": p.file, "bytes": p.bytes, "work": p.work, "step_bytes": p.step });
             match (&p.left_out, &p.body) {
                 (Some(l), _) => v["left_out"] = json!({ "code": l.code, "why": l.message }),
                 (None, Ok(b)) => {
@@ -264,13 +261,11 @@ pub fn hand_over(
     said: Vec<Loss>,
     host: Option<&mut dyn Host>,
     why_no_host: &str,
-    budget: &Budget,
 ) -> Imported {
     let mut checked = assembly_check::check(
         &mut plan,
         host,
         why_no_host,
-        budget,
         assembly_check::Constraints::ByHand,
     );
     // (the features of the histories are in the design: counted before they are given back)
@@ -279,7 +274,6 @@ pub fn hand_over(
     for (&(i, _), n) in checked.written.history_parts.iter().zip(history_features) {
         parts[i]["history"]["features"] = json!(n);
     }
-    let costs = plan.costs.take();
     let (content, checks_ms) = (plan.content, plan.checks_ms);
     let solids: Vec<(String, String)> = checked
         .written
@@ -301,7 +295,6 @@ pub fn hand_over(
         .to_string();
     let n = |key: &str| totals[key].as_u64().unwrap_or(0);
     let refused = checked.refused.len();
-    let over_budget = n("parts_over_budget");
     // the first item: what is given, and whether SolidCraft has opened it
     let named_below = |count: usize| {
         format!(
@@ -417,9 +410,6 @@ pub fn hand_over(
     if left > 0 {
         summary += &format!("; {left} occurrences left out");
     }
-    if over_budget > 0 {
-        summary += &format!("; {over_budget} parts left out for the plugin's limits");
-    }
     let details = json!({
         "release": { "year": year },
         "design": match content {
@@ -433,7 +423,6 @@ pub fn hand_over(
             Content::History => "history",
         },
         "totals": totals,
-        "budget": costs,
         "check": {
             "outcome": match &checked.outcome {
                 Outcome::Opened => "opened",
@@ -457,7 +446,7 @@ pub fn hand_over(
         },
         "parts": parts.iter().map(|p| {
             let status = match (p.get("left_out"), p.get("blocked")) {
-                (Some(l), _) => l["code"].as_str().unwrap_or(OVER_BUDGET).to_string(),
+                (Some(l), _) => l["code"].as_str().unwrap_or("").to_string(),
                 (None, Some(_)) => "no solid".to_string(),
                 _ if p.get("history").is_some() => "history".to_string(),
                 _ => "exact solid".to_string(),

@@ -145,18 +145,6 @@ class AssemblyHistory(unittest.TestCase):
             # bar's own items are counted, not listed
             self.assertIn('bar (', item(report, 'part-history-items')['message'])
 
-    def test_no_time_for_the_histories_gives_the_solids_and_names_the_parts(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            # 60 s are kept back for a surprise: nothing is left for a part's check
-            rep, report, design = run(tmp, plan=dict(PLAN, history_ms=61000))
-            self.assertEqual([f['type'] for f in design['features']], ['import'] * 3)
-            self.assertEqual({p['no_history']['code'] for p in rep['parts']}, {'part-history-over-budget'})
-            over = item(report, 'part-history-over-budget')
-            self.assertTrue(over['message'].startswith('3 parts come in as the stored solid, without the feature history: the limits SolidCraft sets the plugin'), over['message'])
-            self.assertIn('the smaller files come first', over['message'])
-            self.assertIn('0 parts with their feature history, 3 as exact solids', report['summary'])
-            self.assertEqual((rep['check']['outcome'], rep['check']['bodies']), ('opened', 7))
-
 
 if __name__ == '__main__':
     unittest.main()

@@ -173,7 +173,7 @@ def body(e, name='x', **change):
 def told(placed, left_out=None, first=None):
     items = [{'code': first}] * bool(first) + [{'code': 'exact-solids'}] + [{'code': c} for c in left_out or {}]
     return {'summary': 's', 'items': items,
-            'details': {'totals': {'bodies_placed': placed, 'left_out': left_out or {}}, 'check': {'designs_staged': 1}, 'budget': {'memory_mib': 20.0, 'step_bytes': 4e6}}}
+            'details': {'totals': {'bodies_placed': placed, 'left_out': left_out or {}, 'step_bytes': 4e6}, 'check': {'designs_staged': 1}, 'memory_mib': 20.0}}
 
 
 class Plugin(unittest.TestCase):
@@ -199,11 +199,11 @@ class Plugin(unittest.TestCase):
 
     def test_what_the_plugin_leaves_out_is_named_and_counted_against_the_command_line(self):
         measured = [body(self.cube[0]), body(self.cube[1])]
-        p = check_fusion.plugin_judged(told(2, {'body-over-budget': 1, 'body-not-read': 2}), 2, measured, self.cube, {'body-not-read': 2})
+        p = check_fusion.plugin_judged(told(2, {'body-not-confirmed': 1, 'body-not-read': 2}), 2, measured, self.cube, {'body-not-read': 2})
         self.assertEqual(p['result'], 'PLUGIN INCOMPLETE')
-        self.assertEqual(p['differences'], ['2 left out: body-not-read', '1 left out: body-over-budget'])
+        self.assertEqual(p['differences'], ['1 left out: body-not-confirmed', '2 left out: body-not-read'])
         # less than the command line: by the reasons the command line does not have
-        self.assertEqual(p['less'], {'bodies': 1, 'why': {'body-over-budget': 1}})
+        self.assertEqual(p['less'], {'bodies': 1, 'why': {'body-not-confirmed': 1}})
         # as much as the command line: incomplete, but nothing less
         p = check_fusion.plugin_judged(told(3, {'body-not-read': 2}), 3, [body(e) for e in self.cube], self.cube, {'body-not-read': 2})
         self.assertEqual(p['result'], 'PLUGIN INCOMPLETE')
@@ -240,7 +240,7 @@ class Plugin(unittest.TestCase):
 
     def test_nothing_placed_nothing_to_compare_and_bodies_without_a_volume(self):
         self.assertEqual(check_fusion.plugin_judged(told(0), 0, [], [])['result'], 'NO SOLID')
-        self.assertEqual(check_fusion.plugin_judged(told(0, {'blob-over-budget': 1}), 0, [], self.cube)['result'], 'NO REFERENCE')
+        self.assertEqual(check_fusion.plugin_judged(told(0, {'blob-unread': 1}), 0, [], self.cube)['result'], 'NO REFERENCE')
         p = check_fusion.plugin_judged(told(3), 3, [body(e) for e in self.cube], None)
         self.assertEqual((p['result'], p['differences'][0]), ('NO REFERENCE', 'no body compared: the command line gave none to compare with'))
         # a body SolidCraft gives no volume for where it stands is not compared, and is no body less
@@ -260,8 +260,8 @@ class Plugin(unittest.TestCase):
         rows = [row('a.f3d', 'SOLIDS'), row('b.f3z', 'SOLIDS'), row('c.f3d', 'SOLIDS'), row('d.f3d', 'SOLIDS')]
         results = {
             'a.f3d': ('DESIGN EXACT', check_fusion.plugin_judged(told(3), 3, [body(e) for e in self.cube], self.cube)),
-            'b.f3z': ('DESIGN EXACT', check_fusion.plugin_judged(told(2, {'body-over-budget': 1}), 2, [body(e) for e in self.cube[:2]], self.cube)),
-            'c.f3d': ('DESIGN INCOMPLETE', {'result': 'REFUSED', 'differences': ['c.f3d is 126 MB: too large'], 'left_out': {}, 'bodies': {}}),
+            'b.f3z': ('DESIGN EXACT', check_fusion.plugin_judged(told(2, {'body-not-confirmed': 1}), 2, [body(e) for e in self.cube[:2]], self.cube)),
+            'c.f3d': ('DESIGN INCOMPLETE', {'result': 'REFUSED', 'differences': ['c.f3d cannot be read'], 'left_out': {}, 'bodies': {}}),
             'd.f3d': ('DESIGN DIFFERS', {'result': 'PLUGIN DIFFERS', 'differences': ['1 bodies of the design are no body'], 'left_out': {}, 'bodies': {}})}
         for file, (line, plugin) in results.items():
             check_fusion.attach(rows, file, dict(opened(line), plugin=plugin), 5_000_000)
@@ -271,11 +271,11 @@ class Plugin(unittest.TestCase):
         self.assertIn('| DESIGN EXACT | PLUGIN EXACT | 1 |', text)
         self.assertIn('| DESIGN EXACT | PLUGIN INCOMPLETE | 1 |', text)
         self.assertIn('| DESIGN INCOMPLETE | REFUSED | 1 |', text)
-        self.assertIn('The limits bite in 1 of 4 files (1 bodies left out as body-over-budget or blob-over-budget).', text)
+        self.assertIn('Memory of the plugin at its end: median 20 MiB, most 20 MiB.', text)
         # where the plugin gives less, with the reason; a design that differs on the command line too is not one of them
         self.assertIn('### Files where the plugin gives less than the command line (2)', text)
-        self.assertIn('- `b.f3z` (5 MB file, 4 MB of STEP placed): 1 bodies fewer: 1 body-over-budget', text)
-        self.assertIn('- `c.f3d` (5 MB file): REFUSED: c.f3d is 126 MB: too large', text)
+        self.assertIn('- `b.f3z` (5 MB file, 4 MB of STEP placed): 1 bodies fewer: 1 body-not-confirmed', text)
+        self.assertIn('- `c.f3d` (5 MB file): REFUSED: c.f3d cannot be read', text)
         # the command line's stages keep their numbers
         self.assertIn('Fusion files opened as designs: 4 files: 2 DESIGN EXACT, 1 DESIGN INCOMPLETE, 1 DESIGN DIFFERS', text)
         self.assertNotIn('## Through the plugin', check_fusion.markdown([row('a.f3d', 'SOLIDS')], 1, None, ''))
