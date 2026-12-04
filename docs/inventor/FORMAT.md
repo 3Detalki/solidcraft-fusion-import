@@ -3576,6 +3576,10 @@ the view segment:
   node without the flag is named), and each entry belongs to one view. With the importer's
   reader over the 418 assemblies of that scan with user work geometry: 203 planes, axes and
   points shown, 673 switched off one by one (entry or no flag), 123 hidden by their kind.
+  A count of the work node types by their parent gives more in 16 of them: the three
+  planes, three axes and point of each UCS share the root's label as parent and none has
+  flag `0x4000` (`Chwytak.iam`: 2 UCS, 14 nodes; `CE-7.1.1_CE-2.1.4_LY.iam`: 4 UCS, 28);
+  the reader names the UCS and leaves them out.
 - **The thumbnails that the flag could not explain** fit: `Balustrade_Assembly.iam` has an
   entry for each of its six flagged planes (none drawn); `Blower.iam` of the 2016 to 2018
   sample sets has entries for its three planes (not drawn), of 2019 and 2022 none (drawn);
