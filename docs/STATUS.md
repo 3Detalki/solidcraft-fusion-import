@@ -6,8 +6,10 @@ for Fusion, `docs/results-fusion.json` (tables: [RESULTS.md](RESULTS.md)), the p
 
 Last update: 2026-12-04, run 67 on SolidCraft 0.54.1 (design document `solidcraft/77`), after its
 timeout retries. Against run 66 on 0.52.0: 42 parts became exact and 18 no longer; the assemblies
-lost 4 exact to time. Fusion: run 4 of its own, 2026-12-03 on 0.52.0, with the plugin stage; its
-run on 0.54.1 is next.
+lost 4 exact to time. Fusion: run 5 of its own, 2026-12-04 on 0.54.1, with the plugin stage,
+after its timeout retries. Against run 4 on 0.52.0: 14 more designs are solids, 9 more files
+open exact, 7 more are exact through the plugin; what SolidCraft did not finish in 300 s is
+now TIMEOUT (it was NO REFERENCE or an incomplete design).
 
 ## Where it stands
 
@@ -17,19 +19,20 @@ run on 0.54.1 is next.
 | The plugin would give | | 7288 history, 5123 import only, 3998 exact body, 1214 history unchecked, 30 sketches only, 63 not known |
 | Inventor assemblies (`.iam`) | 8304 | 5840 exact, 1324 incomplete, 6 differ, 1034 no reference, 57 timeout, 43 error |
 
-| Fusion designs (`.f3d`, `.f3z`) | 2383 in 691 files | 2141 solids, 38 incomplete, 106 no reference, 97 no solid, 1 error |
-| Fusion files opened as designs | 691 | 516 exact, 153 incomplete, 0 differ, 12 no reference, 7 no solid, 1 timeout, 2 error |
-| Fusion files through the plugin | 691 | 507 exact, 150 incomplete, 0 differ, 11 no reference, 7 no solid, 16 refused |
+| Fusion designs (`.f3d`, `.f3z`) | 2383 in 691 files | 2155 solids, 37 incomplete, 78 no reference, 97 no solid, 15 timeout, 1 error |
+| Fusion files opened as designs | 691 | 525 exact, 132 incomplete, 0 differ, 7 no reference, 7 no solid, 19 timeout, 1 error |
+| Fusion files through the plugin | 691 | 514 exact, 133 incomplete, 0 differ, 12 no reference, 7 no solid, 17 refused, 8 timeout |
 
-Fusion run 4 measures the solids the importer reads from each design as SolidCraft reads
+Fusion run 5 measures the solids the importer reads from each design as SolidCraft reads
 them, then each file written as one design on the command line (`autodesk2sc FILE.f3d -o DIR`)
 and opened, then what the installed plugin gives for it (`docs/fusion/MAPPING.md` "Writing a
 design", "Checking a design", "Checking the plugin"). No file differs on either route. The
 plugin refuses 16 files: 9 by the file's size, 6 by the size of the unpacked streams, one
-broken archive. One of the two errors is the run's memory cap (`EnderWire-Open-Initial.f3z`
-alone is DESIGN INCOMPLETE). Open: the bodies large designs lose to the plugin's fuel (the
-estimate is loose: `docs/WORKING-NOTES.md` "Fusion in the plugin"); the plugin stage is not
-yet in `docs/results-fusion.json`. Not released yet.
+broken archive. The 17th REFUSED is none: `PrintNC-V3.0.f3d` (30 MB, 632 bodies) imports
+through the plugin in 171 s when SolidCraft may take 12.5 GB (measured alone); in the run its
+process was ended at the memory cap. On 0.52.0 the same import fitted beside three others.
+Open: the bodies large designs lose to the plugin's fuel (the estimate is loose:
+`docs/WORKING-NOTES.md` "Fusion in the plugin"). Not released yet.
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the
@@ -75,7 +78,7 @@ Read the current lists at the top of `out/check-report.md`; the loss codes are r
 - **Assemblies** (occurrences left out, by assemblies): `part-no-solid` 1022, `part-not-found`
   529, part not measured by SolidCraft 261 (not compared), `occurrence-no-document` 90,
   `part-solid-refused` 67.
-- **Fusion files that do not open exact** (run 3, by files; `out/fusion/check-fusion.md`):
+- **Fusion files that do not open exact** (run 3, by files; run 5's counts are in `out/fusion/check-fusion.md`):
   a body SolidCraft reads as open 55 or with faces left out 43 (not confirmed, left out);
   structure not read 35 (older stream versions); the reader's refusals: lump with several
   shells 25, edge or vertex off a spline surface 35, `VBL_SURF` 16, vertex off an intcurve
@@ -83,7 +86,8 @@ Read the current lists at the top of `out/check-report.md`; the loss codes are r
   occurrences not read 22. The body reasons are Inventor's too: one fix in the shared reader
   moves both.
 - **Time and memory** (run 67): 57 assemblies and 23 parts get no result in 300 s, twice (run 66:
-  7 and 12); 3 Fusion files (run 4). On 0.54.1 one large assembly takes about 3 GB in SolidCraft:
+  7 and 12); 19 Fusion files opened as designs and 8 through the plugin (run 5; a Fusion run
+  with the plugin stage on 8 jobs reached the cap and doubled the timeouts: 4 jobs). On 0.54.1 one large assembly takes about 3 GB in SolidCraft:
   six jobs reached the run's cap twice, so the assemblies were measured with `--jobs 4`. The 6
   assemblies that differ are none of them a wrong model: 5 designs are larger than SolidCraft's
   256 MB limit for a design file, and `27in_v2_Harnessed.iam` got no answer because its

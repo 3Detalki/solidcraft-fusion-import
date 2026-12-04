@@ -272,21 +272,22 @@ Runs 1 to 41 measured parts only.
 
 ## Fusion designs (.f3d, .f3z)
 
-A run measures the solids the importer reads from each design, as SolidCraft reads them, then each file written as a design on the command line and opened, and, when the run has that stage, what the plugin gives for each file. Latest: run 4, 3 December 2026, 2383 designs in 691 files.
+A run measures the solids the importer reads from each design, as SolidCraft reads them, then each file written as a design on the command line and opened, and, when the run has that stage, what the plugin gives for each file. Latest: run 5, 4 December 2026, 2383 designs in 691 files.
 
 | Result | Designs | Share |
 |---|---:|---:|
-| **Solids** | 2141 | 89.8 % |
-| Incomplete | 38 | 1.6 % |
-| No reference | 106 | 4.4 % |
+| **Solids** | 2155 | 90.4 % |
+| Incomplete | 37 | 1.6 % |
+| No reference | 78 | 3.3 % |
 | No solid | 97 | 4.1 % |
-| Timeout | 0 | 0.0 % |
+| Timeout | 15 | 0.6 % |
 | Error | 1 | <0.1 % |
 
-58733 solid bodies carried over and read by SolidCraft as written.
+50669 solid bodies carried over and read by SolidCraft as written.
 
 | Run | Date | Designs | Solids | Incomplete | No reference | No solid | Timeout | Error |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 5 | 2026-12-04 | 2383 | **90.4 %** | 1.6 % | 3.3 % | 4.1 % | 0.6 % | <0.1 % |
 | 4 | 2026-12-03 | 2383 | **89.8 %** | 1.6 % | 4.4 % | 4.1 % | 0.0 % | <0.1 % |
 | 3 | 2026-12-03 | 2383 | **89.8 %** | 1.6 % | 4.4 % | 4.1 % | 0.0 % | <0.1 % |
 | 2 | 2026-12-02 | 2383 | **89.8 %** | 1.6 % | 4.4 % | 4.1 % | 0.1 % | <0.1 % |
@@ -294,10 +295,11 @@ A run measures the solids the importer reads from each design, as SolidCraft rea
 
 ### Opened as designs
 
-Each file written as one design (a `.f3z` with its member designs) and opened in SolidCraft: 48,608 solid bodies in 77,565 places, 38,102 of 43,262 occurrences placed in run 4.
+Each file written as one design (a `.f3z` with its member designs) and opened in SolidCraft: 36,576 solid bodies in 58,245 places, 28,627 of 29,199 occurrences placed in run 5.
 
 | Run | Date | Files | Exact | Incomplete | Differs | No reference | No solid | Timeout | Error |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5 | 2026-12-04 | 691 | **76.0 %** | 19.1 % | 0.0 % | 1.0 % | 1.0 % | 2.7 % | 0.1 % |
 | 4 | 2026-12-03 | 691 | **74.7 %** | 22.1 % | 0.0 % | 1.7 % | 1.0 % | 0.1 % | 0.3 % |
 | 3 | 2026-12-03 | 691 | **74.7 %** | 21.4 % | 1.2 % | 1.2 % | 1.0 % | 0.4 % | 0.1 % |
 
@@ -307,10 +309,11 @@ Each file written as one design (a `.f3z` with its member designs) and opened in
 
 ### Through the plugin
 
-Each file imported by the installed plugin and its bodies compared with those the command line places, counted apart from the files opened as designs: 507 of 691 files exact in run 4, 150 incomplete, 11 no reference, 7 no solid, 16 refused.
+Each file imported by the installed plugin and its bodies compared with those the command line places, counted apart from the files opened as designs: 514 of 691 files exact in run 5, 133 incomplete, 12 no reference, 7 no solid, 17 refused, 8 timeout.
 
 | Run | Date | Files | Exact | Incomplete | Unchecked | Differs | No reference | No solid | Refused | Timeout | Error |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5 | 2026-12-04 | 691 | **74.4 %** | 19.2 % | 0.0 % | 0.0 % | 1.7 % | 1.0 % | 2.5 % | 1.2 % | 0.0 % |
 | 4 | 2026-12-03 | 691 | **73.4 %** | 21.7 % | 0.0 % | 0.0 % | 1.6 % | 1.0 % | 2.3 % | 0.0 % | 0.0 % |
 | 3 | 2026-12-03 | – | – | – | – | – | – | – | – | – | – |
 | 2 | 2026-12-02 | – | – | – | – | – | – | – | – | – | – |
@@ -322,6 +325,7 @@ Each file imported by the installed plugin and its bodies compared with those th
 - **Differs**: a body that is not the command line's, or one missing that the report does not name.
 - **Refused**: the import ended with a message and no design.
 
+- **Fusion run 5** (`d2af020`): SolidCraft 0.54.1 (design document solidcraft/77). Timeouts measured again with 2 jobs. PrintNC-V3.0.f3d through the plugin is listed REFUSED but was killed at the run's memory cap (one SolidCraft process over 9.5 GB)
 - **Fusion run 4** (`ea584cb`): Through the plugin on every file: no file differs. The report counts the bodies SolidCraft shows, a torus sliver at the axis point is written as itself, thread surfaces cost less fuel, a design whose streams do not fit is refused by the plugin (EnderWire's ERROR is the run's memory cap: alone it is DESIGN INCOMPLETE)
 - **Fusion run 3** (`4337918`): each file written as one design and opened; an occurrence the timeline removed is no loss
 - **Fusion run 2** (`cbd073d`): a design's bodies are chosen for each component, and only those the design lists
