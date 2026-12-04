@@ -3297,7 +3297,15 @@ part or design that ran out of time is marked in the cache and not tried again u
 its own opening named in its `running` file, each when that one call ran 80 % of the limit;
 an assembly that runs out of time again in `--only-timeouts` or `--retry-timeouts` is marked
 whole, and the next run lists it as TIMEOUT at once with that reason, until the next retry
-clears the marks; the marks hold for a rebuilt importer too), ERROR. TIMEOUT is the check's time limit by the wall clock, not a finding on the design: the
+clears the marks; the marks hold for a rebuilt importer too), ERROR. A process of the check
+ended by a signal (a negative return code; `autodesk2sc` exits with 5 when a `solidcraft-cli` it
+started was, the kernel's at the run's memory cap) gave no answer: the row is TIMEOUT with
+words that say so and name the signal ("no result: SolidCraft's process was ended by signal 9
+(out of memory at the run's cap?)"), never another verdict; nothing is kept for it, the
+timeout pass asks it again, a route ended again in a retry is marked as one that ran out of
+time again with its own reason, and every summary line (parts, assemblies, each Fusion
+stage) says how many of its TIMEOUT count were ended processes. The same holds for the parts'
+check. TIMEOUT is the check's time limit by the wall clock, not a finding on the design: the
 row says so ("the check's time limit (wall clock), not a finding on the design"), and it can
 differ between a first run and a cached one (kept answers take no time) or between machines;
 compare it apart from the verdicts. Loss codes (constraints, features, parts as solids) are counted in
