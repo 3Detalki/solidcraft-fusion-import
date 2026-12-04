@@ -3396,5 +3396,90 @@
    },
    "seconds": 16244
   }
+ },
+ {
+  "run": 68,
+  "date": "2026-12-05",
+  "time": "00:32",
+  "commit": "0978c08",
+  "change": "Visibility carried over: sketches, items hidden by the active design view, kinds switched off by Object Visibility",
+  "parts": 17716,
+  "exact": 7224,
+  "within_tolerance": 72,
+  "import_only": 5135,
+  "differs": 3977,
+  "no_reference": 480,
+  "no_solid": 768,
+  "other": 60,
+  "distinct_parts": 11978,
+  "distinct_exact": 4507,
+  "percent": {
+   "exact": 40.78,
+   "within_tolerance": 0.41,
+   "import_only": 28.99,
+   "differs": 22.45,
+   "no_reference": 2.71,
+   "no_solid": 4.34,
+   "other": 0.34,
+   "distinct_exact": 37.63,
+   "plugin_history": 41.14
+  },
+  "plugin": {
+   "history": 7288,
+   "import_only": 5123,
+   "exact_body": 3999,
+   "history_unchecked": 1215,
+   "sketches_only": 32,
+   "not_known": 59,
+   "exact_but_exact_body": 32
+  },
+  "seconds": 601,
+  "solidcraft": "0.54.1",
+  "assemblies": {
+   "assemblies": 8304,
+   "exact": 5842,
+   "incomplete": 1342,
+   "differs": 5,
+   "no_reference": 1034,
+   "timeout": 38,
+   "error": 43,
+   "percent": {
+    "exact": 70.35,
+    "incomplete": 16.16,
+    "differs": 0.06,
+    "no_reference": 12.45,
+    "timeout": 0.46,
+    "error": 0.52
+   },
+   "occurrences": {
+    "read": 254079,
+    "placed": 226028,
+    "suppressed": 146,
+    "left_out": 27483,
+    "left_out_by_reason": {
+     "part-no-solid": 14465,
+     "part-not-found": 9973,
+     "occurrence-no-document": 2346,
+     "occurrence-over-placements": 471,
+     "part-solid-refused": 171,
+     "document-inside": 25,
+     "occurrence-no-placement": 17,
+     "weld-beads-not-placed": 15
+    }
+   },
+   "bodies": {
+    "expected": 526524,
+    "measured": 286655,
+    "placement_only": 238660,
+    "not_compared": 1236
+   },
+   "constraints": {
+    "read": 232825,
+    "written": 64432,
+    "refused": 10913,
+    "not_imported": 157480
+   },
+   "seconds": 1468
+  }
  }
 ]

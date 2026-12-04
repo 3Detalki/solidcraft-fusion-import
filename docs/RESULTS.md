@@ -4,9 +4,9 @@
 How the importer does on the test corpus, measured after every full run: Inventor's parts and
 assemblies first, Fusion's designs after them. Each system has its own files, runs and numbers.
 
-## Latest: run 67, 4 December 2026
+## Latest: run 68, 5 December 2026
 
-SolidCraft 0.54.1 (design document solidcraft/77): 42 parts became exact and 18 no longer; assemblies measured with 4 jobs after the memory cap was reached twice with 6.
+Visibility carried over: sketches, items hidden by the active design view, kinds switched off by Object Visibility.
 
 ### Parts (.ipt)
 
@@ -19,10 +19,10 @@ SolidCraft 0.54.1 (design document solidcraft/77): 42 parts became exact and 18 
 | &emsp;Within tolerance | 72 | 0.4 % |
 | &emsp;Import only | 5135 | 29.0 % |
 | &emsp;No solid in the file | 768 | 4.3 % |
-| **Differs (exact solid, no history)** | **3976** | **22.4 %** |
-| **Unchecked or failed** | **541** | **3.1 %** |
-| &emsp;No reference | 479 | 2.7 % |
-| &emsp;Other | 62 | 0.3 % |
+| **Differs (exact solid, no history)** | **3977** | **22.4 %** |
+| **Unchecked or failed** | **540** | **3.0 %** |
+| &emsp;No reference | 480 | 2.7 % |
+| &emsp;Other | 60 | 0.3 % |
 
 Counted by file name instead (11978 distinct parts, each exact only when every copy is): 4507 exact (37.6 %).
 
@@ -32,19 +32,19 @@ Counted by file name instead (11978 distinct parts, each exact only when every c
 
 | Result | Assemblies | Share |
 |---|---:|---:|
-| **Exact** | **5840** | **70.3 %** |
-| **Incomplete (occurrences left out)** | **1324** | **15.9 %** |
-| **Differs** | **6** | **0.1 %** |
-| **Unchecked or failed** | **1134** | **13.7 %** |
+| **Exact** | **5842** | **70.4 %** |
+| **Incomplete (occurrences left out)** | **1342** | **16.2 %** |
+| **Differs** | **5** | **0.1 %** |
+| **Unchecked or failed** | **1115** | **13.4 %** |
 | &emsp;No reference | 1034 | 12.5 % |
-| &emsp;Timeout | 57 | 0.7 % |
+| &emsp;Timeout | 38 | 0.5 % |
 | &emsp;Error | 43 | 0.5 % |
 
-Occurrences: 252610 read, 224965 placed, 146 suppressed (not placed, as Inventor shows them), 27077 left out; the most by reason: `part-no-solid` 14424, `part-not-found` 9535, `occurrence-no-document` 2423, `occurrence-over-placements` 471, `part-solid-refused` 167, `document-inside` 25, `occurrence-no-placement` 17, `weld-beads-not-placed` 15.
+Occurrences: 254079 read, 226028 placed, 146 suppressed (not placed, as Inventor shows them), 27483 left out; the most by reason: `part-no-solid` 14465, `part-not-found` 9973, `occurrence-no-document` 2346, `occurrence-over-placements` 471, `part-solid-refused` 171, `document-inside` 25, `occurrence-no-placement` 17, `weld-beads-not-placed` 15.
 
-Placed bodies: 335664; 271455 measured, 63141 placement only, 1095 not compared.
+Placed bodies: 526524; 286655 measured, 238660 placement only, 1236 not compared.
 
-Constraints: 230081 read, 64021 written, 10788 refused by SolidCraft, 155272 not imported.
+Constraints: 232825 read, 64432 written, 10913 refused by SolidCraft, 157480 not imported.
 
 ## All runs
 
@@ -54,6 +54,7 @@ Newest first. Shares of all parts in that run.
 
 | Run | Date | Parts | Correct | Exact | Import only | Differs | No reference | No solid | Other | Plugin gives history |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 68 | 2026-12-05 | 17716 | **74.5 %** | 40.8 % | 29.0 % | 22.4 % | 2.7 % | 4.3 % | 0.3 % | 41.1 % |
 | 67 | 2026-12-04 | 17716 | **74.5 %** | 40.8 % | 29.0 % | 22.4 % | 2.7 % | 4.3 % | 0.3 % | 41.1 % |
 | 66 | 2026-12-02 | 17716 | **74.3 %** | 40.6 % | 29.0 % | 22.6 % | 2.8 % | 4.3 % | 0.3 % | 41.0 % |
 | 65 | 2026-12-01 | 17716 | **74.3 %** | 40.6 % | 28.9 % | 22.6 % | 2.8 % | 4.3 % | 0.3 % | 41.0 % |
@@ -130,6 +131,7 @@ Newest first. Shares of all assemblies in that run; runs without a row measured 
 
 | Run | Date | Assemblies | Exact | Incomplete | Differs | No reference | Timeout | Error | Occurrences placed | Bodies measured | Constraints written | Plugin exact |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 68 | 2026-12-05 | 8304 | **70.4 %** | 16.2 % | 0.1 % | 12.5 % | 0.5 % | 0.5 % | 226028 of 254079 | 286655 of 526524 | 64432 of 232825 | – |
 | 67 | 2026-12-04 | 8304 | **70.3 %** | 15.9 % | 0.1 % | 12.5 % | 0.7 % | 0.5 % | 224965 of 252610 | 271455 of 335664 | 64021 of 230081 | – |
 | 66 | 2026-12-02 | 8304 | **70.4 %** | 16.5 % | 0.1 % | 12.5 % | 0.1 % | 0.5 % | 231152 of 259700 | 310686 of 540117 | 64479 of 238703 | – |
 | 65 | 2026-12-01 | 8304 | **70.4 %** | 16.5 % | 0.1 % | 12.5 % | 0.1 % | 0.5 % | 231822 of 260383 | 308820 of 542904 | 64589 of 239074 | – |
@@ -159,6 +161,7 @@ Newest first. Shares of all assemblies in that run; runs without a row measured 
 
 ## What changed
 
+- **Run 68** (`0978c08`): Visibility carried over: sketches, items hidden by the active design view, kinds switched off by Object Visibility
 - **Run 67** (`f19ded4`): SolidCraft 0.54.1 (design document solidcraft/77): 42 parts became exact and 18 no longer; assemblies measured with 4 jobs after the memory cap was reached twice with 6
 - **Run 66** (`40d5a14`): the project became one Autodesk import with Inventor as a system; a spline surface's border just beside its faces is written further
 - **Run 65** (`f1dfc64`): a hole whose centre lies above the body is drilled from its plane
