@@ -217,6 +217,7 @@ impl Loss {
             "assembly-work-geometry" => {
                 "Work geometry of the assembly as fixed construction geometry"
             }
+            "sketches-hidden" => "Sketches hidden or shown as in Inventor",
             "assembly-properties" => "Assembly properties not imported",
             _ => "Not carried over",
         }
@@ -327,6 +328,9 @@ pub struct Sketch {
     /// The curves and points of a 3D sketch, in the part (mm). A sketch with any is a 3D
     /// sketch: it rests on the XY plane and has no items.
     pub wires: Vec<Wire>,
+    /// Whether the file shows the sketch (`layouts::SKETCH_SHOWN`); none for a sketch the
+    /// file does not hold as one.
+    pub shown: Option<bool>,
 }
 
 /// A curve or a point of a 3D sketch, in the part (mm).
@@ -1060,6 +1064,7 @@ pub(crate) mod tests {
                     frame,
                     items,
                     wires: Vec::new(),
+                    shown: None,
                 }),
                 Step::Extrude(Extrude {
                     name: "Extrusion1".into(),

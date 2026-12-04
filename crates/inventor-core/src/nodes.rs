@@ -1448,6 +1448,14 @@ impl<'a> Model<'a> {
             .is_some_and(|flags| flags & 0x04 != 0)
     }
 
+    /// Whether the file shows a sketch (2D or 3D): bit [`layouts::SKETCH_SHOWN`] of the flags
+    /// of its header A (FORMAT.md "Sketch", "Shown or hidden"). None when the node is not there.
+    pub fn sketch_shown(&self, number: u32) -> Option<bool> {
+        let data = &self.raw.get((number as usize).checked_sub(1)?)?.data;
+        let flags = u32::from_le_bytes(data.get(10..14)?.try_into().ok()?);
+        Some(flags & crate::layouts::SKETCH_SHOWN != 0)
+    }
+
     /// The numbers of the nodes of a type, decoded or not, in node order.
     pub fn numbers_of<'s>(&'s self, type_id: &'s str) -> impl Iterator<Item = u32> + 's {
         self.raw

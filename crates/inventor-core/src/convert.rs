@@ -1716,6 +1716,7 @@ impl<'a> Converter<'a> {
             frame,
             items: Vec::new(),
             wires: Vec::new(),
+            shown: self.m.sketch_shown(st.number),
         }));
         let mut arcs = 0;
         // projected points made so far: SolidCraft numbers them `p1`, `p2`, ... through the sketch
@@ -4491,6 +4492,7 @@ impl<'a> Converter<'a> {
             },
             items: Vec::new(),
             wires: r.wires,
+            shown: self.m.sketch_shown(number),
         });
     }
 

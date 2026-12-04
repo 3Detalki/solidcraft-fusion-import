@@ -995,6 +995,7 @@ mod tests {
             frame,
             items: crate::document::tests::projected_from_edges(),
             wires: Vec::new(),
+            shown: None,
         }));
         let script = super::write(&part, "p");
         assert_eq!(
@@ -1190,6 +1191,7 @@ mod tests {
             frame,
             items: Vec::new(),
             wires: Vec::new(),
+            shown: None,
         }));
         let extrude = |sketch: &str, operation| {
             Step::Extrude(Extrude {

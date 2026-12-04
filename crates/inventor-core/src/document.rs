@@ -921,7 +921,23 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
         ids.insert(name, id);
         features.push(Value::Object(feature));
     }
+    // the sketches hidden and shown as the file has them (MAPPING.md "Sketch visibility")
+    let used = used_sketches(&features);
+    let (mut hidden, mut shown) = (Vec::new(), Vec::new());
+    for (i, step) in part.steps.iter().enumerate() {
+        let id = base + i as u64 + 1;
+        match step {
+            Step::Sketch(Sketch { shown: Some(false), .. }) => hidden.push(id),
+            Step::Sketch(Sketch { shown: Some(true), .. }) if used.contains(&id) => shown.push(id),
+            _ => {}
+        }
+    }
+    let unused = hidden.iter().filter(|id| !used.contains(id)).count();
+    if let Some(item) = visibility_item(unused, shown.len()) {
+        losses.push(item);
+    }
     let mut json = json!({ "format": FORMAT, "name": name, "units": "mm", "params": params, "features": features });
+    set_sketch_visibility(&mut json, &hidden, &shown);
     if !part.text_parameters.is_empty() {
         json["text_params"] = part
             .text_parameters
@@ -944,6 +960,79 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
         crate::appearance::apply(&mut json, &[(id, look)]);
     }
     Document { json, losses }
+}
+
+/// The ids of the sketches that a feature of `features` uses (its profile, path or section,
+/// the points of its holes): SolidCraft hides such a sketch unless the design's
+/// `visibility.shown_sketches` names it, and shows every other one unless
+/// `visibility.hidden_sketches` does.
+pub fn used_sketches(features: &[Value]) -> std::collections::HashSet<u64> {
+    let mut used = std::collections::HashSet::new();
+    for f in features.iter().filter(|f| f["type"] != "sketch") {
+        let sections = f["sections"].as_array().into_iter().flatten();
+        let named = [&f["sketch"], &f["path_sketch"], &f["points"]["sketch"]];
+        used.extend(
+            named
+                .into_iter()
+                .chain(sections.map(|s| &s["sketch"]))
+                .filter_map(Value::as_u64),
+        );
+    }
+    used
+}
+
+/// The report item of the sketches whose visibility is not what a user expects (code
+/// `sketches-hidden`, info): `hidden` hidden ones that no feature uses, `shown` ones a
+/// feature uses that are shown all the same. None when there is neither: a hidden sketch
+/// that a feature uses is every part's normal state.
+pub fn visibility_item(hidden: usize, shown: usize) -> Option<Loss> {
+    let count = |n: usize| format!("{n} sketch{}", if n == 1 { "" } else { "es" });
+    let are = |n: usize| if n == 1 { "is" } else { "are" };
+    let message = match (hidden, shown) {
+        (0, 0) => return None,
+        (h, 0) => format!("{} that no feature uses {} hidden, as in Inventor", count(h), are(h)),
+        (0, s) => format!("{} that a feature uses {} shown, as in Inventor", count(s), are(s)),
+        (h, s) => format!(
+            "{} that no feature uses {} hidden and {} that a feature uses {} shown, as in Inventor",
+            count(h),
+            are(h),
+            count(s),
+            are(s)
+        ),
+    };
+    Some(Loss {
+        severity: "info",
+        subject: "sketches".into(),
+        message,
+        code: "sketches-hidden",
+    })
+}
+
+/// Writes the sketches a design hides and shows against SolidCraft's default into its
+/// `visibility` (`hidden_sketches`, `shown_sketches`: feature ids), beside what is there.
+pub fn set_sketch_visibility(json: &mut Value, hidden: &[u64], shown: &[u64]) {
+    for (key, ids) in [("hidden_sketches", hidden), ("shown_sketches", shown)] {
+        if !ids.is_empty() {
+            if !json["visibility"].is_object() {
+                json["visibility"] = json!({});
+            }
+            json["visibility"][key] = json!(ids);
+        }
+    }
+}
+
+/// The sketches a part's document ([`write`]) hides and shows (`visibility.hidden_sketches`,
+/// `shown_sketches`), as feature ids.
+pub fn sketch_visibility(json: &Value) -> (Vec<u64>, Vec<u64>) {
+    let ids = |key: &str| -> Vec<u64> {
+        json["visibility"][key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .collect()
+    };
+    (ids("hidden_sketches"), ids("shown_sketches"))
 }
 
 /// Moves the `features` of a part's document ([`write`]) by `by` ids and into the component
@@ -1313,6 +1402,7 @@ pub(crate) mod tests {
                     radius: 2.0,
                 },
             ],
+            shown: None,
         }));
         part
     }
@@ -1716,6 +1806,7 @@ pub(crate) mod tests {
             frame,
             items,
             wires: Vec::new(),
+            shown: None,
         }));
         let d = write(&part, "plate").json;
         let sketch = &d["features"][3]["sketch"];
@@ -1806,6 +1897,7 @@ pub(crate) mod tests {
             frame,
             items: projected_from_edges(),
             wires: Vec::new(),
+            shown: None,
         }));
         let d = write(&part, "plate").json;
         let sketch = &d["features"].as_array().unwrap().last().unwrap()["sketch"];
@@ -2137,5 +2229,119 @@ pub(crate) mod tests {
                     "diameter": "d5", "hole": { "type": "simple" }, "to": [1.0, 2.0, -4.0],
                     "id": 5, "name": "Hole2" })
         );
+    }
+
+    fn fixture(name: &str) -> Part {
+        let path = format!("{}/../../tests/fixtures/{name}.ipt", env!("CARGO_MANIFEST_DIR"));
+        crate::import(&std::fs::read(path).unwrap(), None).unwrap()
+    }
+
+    /// The names of the sketches of a design's `visibility` list.
+    fn listed(d: &serde_json::Value, key: &str) -> Vec<String> {
+        let ids = super::sketch_visibility(d);
+        let ids = if key == "hidden_sketches" { ids.0 } else { ids.1 };
+        let name = |id: &u64| {
+            let f = d["features"].as_array().unwrap().iter().find(|f| f["id"] == *id);
+            f.unwrap()["name"].as_str().unwrap().to_string()
+        };
+        ids.iter().map(name).collect()
+    }
+
+    /// A sketch the file hides is in `visibility.hidden_sketches` by its feature id, a sketch
+    /// the file shows that a feature uses in `shown_sketches`; a sketch the importer makes
+    /// itself and a shown one that no feature uses are in neither (SolidCraft's default
+    /// holds), and a design with neither has no `visibility`. The report item counts the
+    /// hidden ones that no feature uses and the shown ones that one uses.
+    #[test]
+    fn sketches_are_hidden_and_shown_as_the_file_has_them() {
+        let part = crate::model::tests::sample();
+        let plain = write(&part, "plate");
+        assert!(plain.json.get("visibility").is_none());
+        assert!(plain.losses.iter().all(|l| l.code != "sketches-hidden"));
+
+        let with = |shown: Option<bool>, base: u64| {
+            let mut part = part.clone();
+            for step in &mut part.steps {
+                if let Step::Sketch(s) = step {
+                    s.shown = shown;
+                }
+            }
+            super::write_from(&part, "plate", base)
+        };
+        let used = plain.json["features"][0]["id"].as_u64().unwrap();
+        let hidden = with(Some(false), 0);
+        assert_eq!(hidden.json["visibility"], json!({ "hidden_sketches": [used] }));
+        // (hidden and used by a feature: every part's normal state, no item)
+        assert!(hidden.losses.iter().all(|l| l.code != "sketches-hidden"));
+        // the ids are the features', also when they start further up (a part in an assembly)
+        assert_eq!(
+            with(Some(false), 40).json["visibility"],
+            json!({ "hidden_sketches": [used + 40] })
+        );
+        let shown = with(Some(true), 0);
+        assert_eq!(shown.json["visibility"], json!({ "shown_sketches": [used] }));
+        let item = shown.losses.iter().find(|l| l.code == "sketches-hidden").unwrap();
+        assert_eq!(item.message, "1 sketch that a feature uses is shown, as in Inventor");
+        // a shown sketch that no feature uses: SolidCraft shows it by itself
+        let mut alone = part.clone();
+        alone.steps.retain(|s| matches!(s, Step::Sketch(_)));
+        for step in &mut alone.steps {
+            if let Step::Sketch(s) = step {
+                s.shown = Some(true);
+            }
+        }
+        let written = write(&alone, "plate");
+        assert!(written.json.get("visibility").is_none());
+        assert!(written.losses.iter().all(|l| l.code != "sketches-hidden"));
+        // a hidden one that no feature uses is said
+        for step in &mut alone.steps {
+            if let Step::Sketch(s) = step {
+                s.shown = Some(false);
+            }
+        }
+        let written = write(&alone, "plate");
+        assert_eq!(written.json["visibility"], json!({ "hidden_sketches": [used] }));
+        let item = written.losses.iter().find(|l| l.code == "sketches-hidden").unwrap();
+        assert_eq!(
+            (item.severity, item.message.as_str()),
+            ("info", "1 sketch that no feature uses is hidden, as in Inventor")
+        );
+        // the exact body's design and the sketches alone keep the lists
+        let exact = super::with_exact_body(&hidden.json, "ISO-10303-21;", "plate");
+        assert_eq!(exact["visibility"], hidden.json["visibility"]);
+        assert_eq!(super::sketches_only(&hidden.json)["visibility"], hidden.json["visibility"]);
+        assert_eq!(
+            super::visibility_item(3, 2).unwrap().message,
+            "3 sketches that no feature uses are hidden and 2 sketches that a feature uses are shown, as in Inventor"
+        );
+    }
+
+    /// The flag in the fixtures (FORMAT.md "Sketch", "Shown or hidden"): `bar` hides every
+    /// sketch, also "base geometry", which no feature uses; NIST CTC 05 shows `Sketch12`,
+    /// which no feature uses, and hides the others.
+    #[test]
+    fn the_fixtures_sketches_are_hidden_as_the_files_have_them() {
+        let sketches = |part: &Part| -> Vec<(String, Option<bool>)> {
+            let all = part.steps.iter().filter_map(|s| match s {
+                Step::Sketch(s) => Some((s.name.clone(), s.shown)),
+                _ => None,
+            });
+            all.collect()
+        };
+        let bar = fixture("bar");
+        assert!(sketches(&bar).contains(&("base geometry".to_string(), Some(false))));
+        assert!(sketches(&bar).iter().all(|s| s.1 == Some(false)), "{:?}", sketches(&bar));
+        let d = write(&bar, "bar").json;
+        assert_eq!(listed(&d, "hidden_sketches").len(), sketches(&bar).len());
+        assert!(listed(&d, "shown_sketches").is_empty());
+
+        let ctc = fixture("nist/INV_nist_ctc_05_asme1_2021");
+        let found = sketches(&ctc);
+        assert!(found.contains(&("Sketch12".to_string(), Some(true))), "{found:?}");
+        let d = write(&ctc, "ctc").json;
+        let hidden = listed(&d, "hidden_sketches");
+        assert!(!hidden.contains(&"Sketch12".to_string()));
+        assert_eq!(hidden.len(), found.iter().filter(|s| s.1 == Some(false)).count());
+        assert!(d["visibility"].get("hidden_origin").is_none());
     }
 }

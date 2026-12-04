@@ -308,6 +308,76 @@ sketch normal, as the edge was when the sketch was last worked out. A circular e
 is perpendicular to the sketch is stored as a line across the circle (a reference line whose
 name table entry names a sketch circle); an arc seen that way as the line of its whole shadow.
 
+**Shown or hidden: the flags of a sketch's header A** (2026-12-03; every part of the corpus
+that reads, 32904 files, releases 2011 to 2027; 75399 2D sketches `90874d11`, 1457 3D sketches
+`3ae9d8da`). The u32 `flags` of header A (offset 10) holds three bits that say where a sketch
+stands:
+
+| Bit | Meaning | Evidence |
+|---|---|---|
+| `0x4000` | the sketch is **shown** (Inventor's "Visibility" of the sketch) | below |
+| `0x400000` | a feature uses the sketch (it is "consumed") | set on all 5647 shared sketches and on 63769 of the 66782 that stand below another entry only; clear on 4426 of the 4427 at the top only. The 3013 below an entry without it stand under a derived part `255d7ed7`, a client feature `4ef32ef0`, `cd7c1c53` or `fbc6c635`: entries that hold a sketch without consuming it |
+| `0x40` | the sketch is listed in more than one label (a shared sketch: under the feature that uses it and at the top of the history) | set on every sketch with two labels or more (5921) and on one other |
+
+The values that occur: `00400200` used by a feature, `00400240` shared, `00404240` shared and
+shown, `00000200` at the top and hidden, `00004200` at the top and shown. `0x4000` is the
+same bit as on a work plane, axis or point ("The assembly's own work planes, axes and
+points"), and it is the only bit of the header that divides the sketches no feature uses.
+
+Why `0x4000` is "shown":
+
+- It follows what Inventor does by itself. A sketch is shown while no feature uses it, hidden
+  when one consumes it, and shown again when the user shares it or switches it on:
+
+  | Where the sketch stands (labels that list it) | 2D with `0x4000` | 3D with `0x4000` |
+  |---|---|---|
+  | below another entry only, with `0x400000` (a feature uses it) | 70 of 63545 (0.1 %) | 3 of 224 |
+  | below another entry and at the top (shared) | 212 of 4852 (4.4 %) | 498 of 795 (63 %) |
+  | at the top only (no feature uses it) | 1759 of 4076 (43 %) | 233 of 351 (66 %) |
+  | below a derived part `255d7ed7` only | 435 of 1727 | 2 of 38 |
+  | below `cd7c1c53` only | 32 of 63 | 0 of 4 |
+  | below `fbc6c635` only | | 17 of 21 |
+  | below a client feature `4ef32ef0` only | 0 of 1136 | 0 of 24 |
+
+- The thumbnail agrees where nothing else can be drawn: parts without a solid whose sketches
+  all stand at the top (321 distinct files; 188 of them hold no solid and no feature, 109 of
+  those a thumbnail). Ten thumbnails were judged by eye. With the bit on every sketch, six of six draw the sketch
+  lines (`Curves Samples/Catenary.ipt` of the 2017 samples, `SSB 01.01.00 - Skeleton.ipt`,
+  `collecter geometry.ipt`, `Basic Frame.ipt`, `Traseu.ipt`, `UMTRI joint centers 5th
+  female.ipt`). With the bit on none, four of four draw no sketch line (`Switch
+  Mold_Cover_IS.ipt`, `Fan Cover Mold_Fan Cover_IS.ipt`, `Carriage Skeleton.ipt` of the 2017
+  samples, which draws its one shown work plane and nothing else, and of the 2022 samples).
+  A thumbnail is as old as the last save that made one: it is evidence, not a rule to read
+  from.
+- The fixtures: `bar.ipt` "base geometry" (no feature uses it) `00000200`, its other sketches
+  `00400200`; NIST CTC 05 `Sketch12` (unused) `00004200`, `Sketch9` and `Sketch10` (shared)
+  `00400240`.
+
+Not found: a second place that could overrule the bit (a view of `DesignViewSegment` naming a
+sketch was not looked for in parts), and what the 70 used and shown 2D sketches have in
+common beyond the bit. The document-wide switches of Inventor's Object Visibility ("all
+sketches") were looked for in assemblies and not found ("The assembly's own work planes,
+axes and points").
+
+**A part's own work planes, axes and points** are the same node types as the assembly's
+(`ce52df42`, `8ef06c89`, `ce52df3e`), in the same places of the history: the user's are
+children of the root's label, the origin's three planes, three axes and point children of
+the label of `2b241309`, a UCS's of its `4aca204d`. The later u32 of the node has the kind
+byte of the assembly's nodes (`00808000` a user plane, `00804200` an origin plane). Header
+flag `0x4000`, counted over the same 32904 parts:
+
+| | planes | axes | points |
+|---|---|---|---|
+| origin | 118 of 98712 | 163 of 98712 | 75 of 32904 |
+| the user's (children of the root's label) | 1950 of 19366 (10 %) | 559 of 7342 (8 %) | 3112 of 6797 (46 %) |
+
+In assemblies nearly every user plane has the bit (846 of 857), in parts one in ten: that
+fits a part's work plane being switched off once the feature built on it is done, but it was
+not proved (no thumbnail was compared for parts). Not done: whether the geometry reads with
+the assembly's offsets (`COPY_PLANE_BACK`, `COPY_LINE_BACK`, `WORK_POINT_AT`, context 0) in a
+part, where the node may also name what it was built from; the test is the assembly's: the
+origin's items must come out as the identity.
+
 ### 3D sketches
 
 (2026-12-03; the 460 parts of the corpus with a `3ae9d8da`, 1142 sketches, releases 2009 to
@@ -3859,6 +3929,12 @@ as it stands are in `docs/STATUS.md`.
   left in pieces loses its name (asked of the stored history only for the last step on it); a
   mirrored new-body step keeps its copy apart; profile regions that meet at one point are
   bodies of their own. 487 parts named more than one body then (223 with header A only).
+
+- **Visibility in parts.** A sketch's shown bit is read ("Sketch", "Shown or hidden"). Open:
+  a part's own work planes, axes and points (same nodes and bit as the assembly's, geometry
+  layout in a part not verified, nothing written yet); the 70 2D sketches that a feature
+  uses and that are shown without being shared; whether a design view of a part overrides a
+  sketch's bit.
 
 ### The stored solid
 
