@@ -25,7 +25,7 @@ Nothing has to be kept up to date for the page: it is built from files that exis
   name there.
 - out/check-report.html (tools/check.py): every part of the last check; the page lists the parts
   that failed, got worse or became exact, each linked to its entry there.
-- git log: today's last 10 commits.
+- git log: the last 10 commits.
 - GitHub (`gh issue list` in this checkout): the open issues, at the top of the overview. The
   answer is kept in out/issues.json and asked again when it is older than a minute; when GitHub
   cannot be asked the kept list is shown with its age.
@@ -1017,9 +1017,9 @@ const go=()=>{auto=true;location.reload()};
 setTimeout(()=>document.hidden?addEventListener('visibilitychange',go,{once:true}):go(),REFRESH*1000)})();"""
 
 
-def commits_today():
+def last_commits():
     try:
-        out = subprocess.run(['git', '-C', ROOT, 'log', '--since=midnight', '--format=%h %ad %s', '--date=format:%H:%M', '-10'],
+        out = subprocess.run(['git', '-C', ROOT, 'log', '--format=%h %ad %s', '--date=format:%Y-%m-%dT%H:%M', '-10'],
                              capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return []
@@ -1151,8 +1151,14 @@ COMMIT_TYPES = ('feat', 'fix', 'docs', 'test', 'refactor', 'chore', 'perf')
 
 
 def commit_row(line):
-    """'hash HH:MM type(scope): subject' as a row: the type coloured, the scope dim."""
+    """'hash YYYY-MM-DDTHH:MM type(scope): subject' as a row: the type coloured, the scope dim;
+    the time alone for a commit of today, the day for an older one."""
     h, t, subject = (line.split(' ', 2) + ['', ''])[:3]
+    try:
+        when = datetime.datetime.strptime(t, '%Y-%m-%dT%H:%M')
+        t = f'{when:%H:%M}' if when.date() == datetime.datetime.now().date() else f'{when:%b} {when.day}'
+    except ValueError:
+        pass
     m = re.match(r'(\w+)(?:\(([^)]*)\))?!?:\s*(.*)', subject)
     kind, scope, text = (m.group(1), m.group(2) or '', m.group(3)) if m else ('', '', subject)
     cls = kind if kind in COMMIT_TYPES else 'other'
@@ -1218,7 +1224,7 @@ main:not(:has(.tab:target)) nav a[href="#overview"]{color:var(--ink);font-weight
 .queued{padding:12px 18px}.queued header{margin:0}.queued h2{color:var(--dim)}.queued p{font-size:.8rem}
 /* commits */
 .commits{list-style:none;margin:0;padding:0;font-size:.82rem}
-.commits li{display:grid;grid-template-columns:4.6em 3.2em 4.6em 1fr;gap:10px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)}
+.commits li{display:grid;grid-template-columns:4.6em 3.6em 4.6em 1fr;gap:10px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)}
 .commits li:first-child{border-top:0}
 .commits code{font:.78rem ui-monospace,monospace;color:var(--faint)}.commits time{color:var(--dim);font-size:.78rem}
 .type{font-size:.7rem;font-weight:600;text-align:center;border-radius:4px;padding:0 6px;color:var(--c,var(--dim));background:color-mix(in srgb,var(--c,var(--dim)) 14%,transparent)}
@@ -1409,7 +1415,7 @@ def page(runs, rm, run, commits, now, out=OUT, issues=None):
 {f'<div class="activity"><header><h2>Running now</h2></header>{live_cards}</div>' if live_cards else ''}
 {issues_card(issues, now)}
 {overview}
-<div class="activity"><header><h2>Commits today</h2><span class="dim">the last 10</span></header><section><ul class="commits">{log}</ul></section></div>
+<div class="activity"><header><h2>Commits</h2><span class="dim">the last 10</span></header><section><ul class="commits">{log}</ul></section></div>
 </div>
 <div class="tab" id="inventor">{inventor}</div>
 <div class="tab" id="fusion">{fusion_tab}</div>
@@ -1444,7 +1450,7 @@ def write(out=OUT, data=DATA, roadmap=ROADMAP, git=True, now=None, issues=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = f'{path}.{os.getpid()}.tmp'          # its own: check.py and record_run.py write the page too, at the same time
     with open(tmp, 'w', encoding='utf-8') as f:
-        f.write(page(runs, rm, run, commits_today() if git else [], now, out,
+        f.write(page(runs, rm, run, last_commits() if git else [], now, out,
                      open_issues(out, now, issues) if issues else None))
     os.replace(tmp, path)                      # a reloading tab never sees half a page
     return run

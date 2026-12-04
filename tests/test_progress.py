@@ -303,7 +303,7 @@ class Kinds(unittest.TestCase):
         self.assertNotIn('javascript', text)
         self.assertNotIn('<b>fails', text)
         with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(progress, 'gh_issues', lambda: self.fail('asked again')), \
-                mock.patch.object(progress, 'commits_today', lambda: []), mock.patch.object(progress.datetime, 'datetime', mock.Mock(wraps=datetime.datetime, now=lambda: NOW)):
+                mock.patch.object(progress, 'last_commits', lambda: []), mock.patch.object(progress.datetime, 'datetime', mock.Mock(wraps=datetime.datetime, now=lambda: NOW)):
             progress.main(['--out', self.tmp.name, '--data', self.data, '--roadmap', self.roadmap])
         self.assertIn('open issues: 2 (#5 Loft <b>fails</b> & "more", #6 Elsewhere)\n', out.getvalue())
 
