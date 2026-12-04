@@ -3311,5 +3311,90 @@
    },
    "seconds": 2928
   }
+ },
+ {
+  "run": 67,
+  "date": "2026-12-04",
+  "time": "06:55",
+  "commit": "f19ded4",
+  "change": "SolidCraft 0.54.1 (design document solidcraft/77): 42 parts became exact and 18 no longer; assemblies measured with 4 jobs after the memory cap was reached twice with 6",
+  "parts": 17716,
+  "exact": 7224,
+  "within_tolerance": 72,
+  "import_only": 5135,
+  "differs": 3976,
+  "no_reference": 479,
+  "no_solid": 768,
+  "other": 62,
+  "distinct_parts": 11978,
+  "distinct_exact": 4507,
+  "percent": {
+   "exact": 40.78,
+   "within_tolerance": 0.41,
+   "import_only": 28.99,
+   "differs": 22.44,
+   "no_reference": 2.7,
+   "no_solid": 4.34,
+   "other": 0.35,
+   "distinct_exact": 37.63,
+   "plugin_history": 41.14
+  },
+  "plugin": {
+   "history": 7288,
+   "import_only": 5123,
+   "exact_body": 3998,
+   "history_unchecked": 1214,
+   "sketches_only": 30,
+   "not_known": 63,
+   "exact_but_exact_body": 32
+  },
+  "seconds": 1073,
+  "solidcraft": "0.54.1",
+  "assemblies": {
+   "assemblies": 8304,
+   "exact": 5840,
+   "incomplete": 1324,
+   "differs": 6,
+   "no_reference": 1034,
+   "timeout": 57,
+   "error": 43,
+   "percent": {
+    "exact": 70.33,
+    "incomplete": 15.94,
+    "differs": 0.07,
+    "no_reference": 12.45,
+    "timeout": 0.69,
+    "error": 0.52
+   },
+   "occurrences": {
+    "read": 252610,
+    "placed": 224965,
+    "suppressed": 146,
+    "left_out": 27077,
+    "left_out_by_reason": {
+     "part-no-solid": 14424,
+     "part-not-found": 9535,
+     "occurrence-no-document": 2423,
+     "occurrence-over-placements": 471,
+     "part-solid-refused": 167,
+     "document-inside": 25,
+     "occurrence-no-placement": 17,
+     "weld-beads-not-placed": 15
+    }
+   },
+   "bodies": {
+    "expected": 335664,
+    "measured": 271455,
+    "placement_only": 63141,
+    "not_compared": 1095
+   },
+   "constraints": {
+    "read": 230081,
+    "written": 64021,
+    "refused": 10788,
+    "not_imported": 155272
+   },
+   "seconds": 16244
+  }
  }
 ]

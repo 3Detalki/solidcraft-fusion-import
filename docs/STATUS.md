@@ -4,19 +4,18 @@ Replaced after every full corpus run. The numbers of every run are in `docs/resu
 for Fusion, `docs/results-fusion.json` (tables: [RESULTS.md](RESULTS.md)), the plan in `docs/roadmap.json` ([ROADMAP.md](ROADMAP.md)), lessons in
 [WORKING-NOTES.md](WORKING-NOTES.md); a new task starts from [TASK-BRIEF.md](TASK-BRIEF.md).
 
-Last update: 2026-12-02, run 66 on SolidCraft 0.52.0, after its timeout retries. Run 66 measured
-the move to one Autodesk import and a change of the STEP writer: no part and no assembly changed
-between exact and not exact against run 65. Fusion: run 4 of its own, 2026-12-03, with the plugin stage. An Inventor run after the shared reader's tag `09` and the move of `measure`
-gave the same numbers but for the four parts with that tag (no reference 494 to 490) and is
-not recorded as a run (owner, 2026-12-02).
+Last update: 2026-12-04, run 67 on SolidCraft 0.54.1 (design document `solidcraft/77`), after its
+timeout retries. Against run 66 on 0.52.0: 42 parts became exact and 18 no longer; the assemblies
+lost 4 exact to time. Fusion: run 4 of its own, 2026-12-03 on 0.52.0, with the plugin stage; its
+run on 0.54.1 is next.
 
 ## Where it stands
 
 | | Files | Result |
 |---|---|---|
-| Inventor parts (`.ipt`) | 17716 | 7200 exact, 68 within tolerance, 5129 import only, 4006 differ, 494 no reference, 768 no solid, 1 rebuild failed, 12 timeout, 38 error |
-| The plugin would give | | 7263 history, 5116 import only, 4021 exact body, 1232 history unchecked, 32 sketches only, 52 not known |
-| Inventor assemblies (`.iam`) | 8304 | 5844 exact, 1371 incomplete, 5 differ, 1034 no reference, 7 timeout, 43 error |
+| Inventor parts (`.ipt`) | 17716 | 7224 exact, 72 within tolerance, 5135 import only, 3976 differ, 479 no reference, 768 no solid, 1 rebuild failed, 23 timeout, 38 error |
+| The plugin would give | | 7288 history, 5123 import only, 3998 exact body, 1214 history unchecked, 30 sketches only, 63 not known |
+| Inventor assemblies (`.iam`) | 8304 | 5840 exact, 1324 incomplete, 6 differ, 1034 no reference, 57 timeout, 43 error |
 
 | Fusion designs (`.f3d`, `.f3z`) | 2383 in 691 files | 2141 solids, 38 incomplete, 106 no reference, 97 no solid, 1 error |
 | Fusion files opened as designs | 691 | 516 exact, 153 incomplete, 0 differ, 12 no reference, 7 no solid, 1 timeout, 2 error |
@@ -60,7 +59,7 @@ inside the material, then those groups.
 
 ## What blocks the most
 
-Read the current lists at the top of `out/check-report.md`; the loss codes are run 58's, the rest run 65's (run 66 moved no group by more than 3):
+Read the current lists at the top of `out/check-report.md`; the loss codes are run 58's, the rest run 65's:
 
 - **Parts that are not exact** (loss codes by parts): `sketch-face` 3186, `projection` 3175,
   `constraint-kind` 3055, `param-formula` 2850, `feature-error` 2750, `feature-kind` 2634
@@ -83,9 +82,16 @@ Read the current lists at the top of `out/check-report.md`; the loss codes are r
   13, edge shared by more than two faces 12, body not closed 12, `cyl_spl_sur` 10;
   occurrences not read 22. The body reasons are Inventor's too: one fix in the shared reader
   moves both.
-- **Time**: 3 Fusion files, 7 assemblies and 12 parts get no result in 300 s (run 57: 5 and 25).
-- **SolidCraft 0.52.0**: 13 parts exact on 0.50.0 differ now (`docs/WORKING-NOTES.md`
-  "SolidCraft 0.52.0 against 0.50.0").
+- **Time and memory** (run 67): 57 assemblies and 23 parts get no result in 300 s, twice (run 66:
+  7 and 12); 3 Fusion files (run 4). On 0.54.1 one large assembly takes about 3 GB in SolidCraft:
+  six jobs reached the run's cap twice, so the assemblies were measured with `--jobs 4`. The 6
+  assemblies that differ are none of them a wrong model: 5 designs are larger than SolidCraft's
+  256 MB limit for a design file, and `27in_v2_Harnessed.iam` got no answer because its
+  SolidCraft process was killed at the cap (alone it runs out of time at 600 s). Open: an answer
+  of a killed SolidCraft process must count as no result, never as "differs".
+- **SolidCraft 0.54.1**: 18 parts exact on 0.52.0 are not now (`docs/WORKING-NOTES.md`
+  "SolidCraft 0.54.1 against 0.52.0"; the fillet refusal is reported as tangency-labs/solidcraft
+  #26081).
 
 ## Waiting for SolidCraft
 
