@@ -1300,7 +1300,13 @@ fn feature_losses(
                 .collect();
             let hidden = written
                 .iter()
-                .filter(|(k, _)| matches!(&f.reference[*k].work, Some(Ok(w)) if !w.shown))
+                .filter(
+                    |(k, _)| matches!(&f.reference[*k].work, Some(Ok(w)) if !w.shown && !w.by_kind),
+                )
+                .count();
+            let of_kind = written
+                .iter()
+                .filter(|(k, _)| matches!(&f.reference[*k].work, Some(Ok(w)) if w.by_kind))
                 .count();
             let hidden = match hidden {
                 0 => String::new(),
@@ -1310,6 +1316,14 @@ fn feature_losses(
                     if n == 1 { "it" } else { "them" }
                 ),
                 n => format!("; {n} of them hidden as the file hides them"),
+            };
+            // those the file's view hides with every item of their kind (Object Visibility)
+            let hidden = match of_kind {
+                0 => hidden,
+                n => format!(
+                    "{hidden}; {n} hidden by the file's Object Visibility setting for {} kind",
+                    if n == 1 { "its" } else { "their" }
+                ),
             };
             let renamed: Vec<String> = written
                 .iter()
@@ -1708,8 +1722,14 @@ pub fn no_document(name: &str) -> Target {
 /// The item of a design of `bytes` that SolidCraft does not open with its default limit for
 /// design files (the STEP text of its parts is written into it, once per part), or none.
 pub fn over_open_limit(subject: &str, bytes: usize) -> Option<Loss> {
-    autodesk_core::design::over_open_limit(bytes)
-        .map(|message| loss("degraded", autodesk_core::design::OVER_OPEN_LIMIT, subject, message))
+    autodesk_core::design::over_open_limit(bytes).map(|message| {
+        loss(
+            "degraded",
+            autodesk_core::design::OVER_OPEN_LIMIT,
+            subject,
+            message,
+        )
+    })
 }
 
 fn loss(severity: &'static str, code: &'static str, subject: &str, message: String) -> Loss {
@@ -2402,12 +2422,8 @@ pub fn write(plan: &mut Plan) -> Written {
         json["text_params"] = Value::Array(text_params);
     }
     if !members.is_empty() {
-        json["assembly"] = design::rigid_group(
-            take(),
-            &top,
-            variant_id.first().copied().flatten(),
-            members,
-        );
+        json["assembly"] =
+            design::rigid_group(take(), &top, variant_id.first().copied().flatten(), members);
     }
     // the work planes, axes and points of each assembly file, in its component (and in each
     // copy of it), after every other feature: fixed where the file has them (MAPPING.md
@@ -2668,11 +2684,12 @@ pub fn write(plan: &mut Plan) -> Written {
         let mut with_items = Vec::new();
         for p in &kept {
             let Some(h) = &p.history else { continue };
-            for code in h
-                .losses
-                .iter()
-                .filter(|c| !matches!(**c, "history-exact" | "history-within-tolerance" | "sketches-hidden"))
-            {
+            for code in h.losses.iter().filter(|c| {
+                !matches!(
+                    **c,
+                    "history-exact" | "history-within-tolerance" | "sketches-hidden"
+                )
+            }) {
                 match codes.iter_mut().find(|c| c.0 == *code) {
                     Some(c) => c.1 += 1,
                     None => codes.push((code, 1)),
@@ -2687,10 +2704,9 @@ pub fn write(plan: &mut Plan) -> Written {
         let of = |f: fn(&History) -> usize| -> usize {
             kept.iter().filter_map(|p| p.history.as_ref()).map(f).sum()
         };
-        if let Some(mut item) = document::visibility_item(
-            of(|h| h.hidden_unused),
-            of(|h| h.shown_sketches.len()),
-        ) {
+        if let Some(mut item) =
+            document::visibility_item(of(|h| h.hidden_unused), of(|h| h.shown_sketches.len()))
+        {
             item.subject = top.clone();
             item.message = format!("in the parts' histories, {}", item.message);
             losses.push(item);
@@ -3305,6 +3321,7 @@ mod tests {
                     work: Some(Ok(Work {
                         geometry: WorkGeometry::Point([0.0; 3]),
                         shown: true,
+                        by_kind: false,
                     })),
                 },
                 Reference {
@@ -3458,8 +3475,19 @@ mod tests {
             |what: &'static str, name: &str, geometry: WorkGeometry, shown: bool| Reference {
                 what,
                 name: name.into(),
-                work: Some(Ok(Work { geometry, shown })),
+                work: Some(Ok(Work {
+                    geometry,
+                    shown,
+                    by_kind: false,
+                })),
             };
+        // hidden by the document's setting for its kind, not one by one
+        let by_kind = |mut r: Reference| {
+            if let Some(Ok(w)) = &mut r.work {
+                (w.shown, w.by_kind) = (false, true);
+            }
+            r
+        };
         let plane = WorkGeometry::Plane {
             origin: [0.0, 0.0, 5.0],
             x_dir: [1.0, 0.0, 0.0],
@@ -3468,12 +3496,12 @@ mod tests {
         let top = Features {
             reference: vec![
                 work("work plane", "Work Plane1", plane, true),
-                work(
+                by_kind(work(
                     "work point",
                     "xy",
                     WorkGeometry::Point([1.0, 2.0, 3.0]),
                     true,
-                ),
+                )),
             ],
             ..Features::default()
         };
@@ -3563,7 +3591,10 @@ mod tests {
         assert!(features[2..]
             .iter()
             .all(|f| f["id"].as_u64().unwrap() > group));
-        assert_eq!(d["visibility"], json!({ "hidden_origin": ["Work Axis1"] }));
+        assert_eq!(
+            d["visibility"],
+            json!({ "hidden_origin": ["xy (2)", "Work Axis1"] })
+        );
         let said: Vec<(&str, &str, &str)> = w
             .losses
             .iter()
@@ -3573,7 +3604,7 @@ mod tests {
         assert_eq!(
             said,
             vec![
-                ("assembly-work-geometry", "top", "1 work plane (Work Plane1), 1 work point (xy) made in the assembly top.iam are construction geometry of its component, fixed where the file has them: they do not follow the faces, edges, planes or parameters they were defined on in Inventor; named apart from other features of the design: Work Plane1 as Work Plane1 (2), xy as xy (2)"),
+                ("assembly-work-geometry", "top", "1 work plane (Work Plane1), 1 work point (xy) made in the assembly top.iam are construction geometry of its component, fixed where the file has them: they do not follow the faces, edges, planes or parameters they were defined on in Inventor; 1 hidden by the file's Object Visibility setting for its kind; named apart from other features of the design: Work Plane1 as Work Plane1 (2), xy as xy (2)"),
                 ("assembly-work-geometry", "sub", "1 work axis (Work Axis1), 1 work plane (Work Plane1) made in the assembly sub.iam are construction geometry of its component, fixed where the file has them: they do not follow the faces, edges, planes or parameters they were defined on in Inventor; 1 of them hidden as the file hides them; named apart from other features of the design: Work Plane1 as Work Plane1 (3)"),
                 ("assembly-reference-geometry", "sub", "work geometry and sketches made in the assembly sub.iam are not imported: 1 UCS (UCS1); a UCS is a coordinate system of its own (three planes, three axes and a point), which SolidCraft does not have"),
             ]

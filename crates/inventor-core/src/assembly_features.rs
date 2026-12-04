@@ -13,6 +13,12 @@ use crate::container::{Cursor, PartFile, RawNode};
 use crate::layouts::{self, FeatureItemLayout};
 
 pub const DESIGN_SEGMENT: &str = "AmDcSegment";
+/// The segment of the design views (view representations).
+pub const VIEW_SEGMENT: &str = "DesignViewSegment";
+const VIEW_ROOT: &str = "328fc2ea";
+const VIEW: &str = "9dc2a241";
+const VIEW_KIND: &str = "8902b593";
+const VIEW_ENTRY: &str = "d9980532";
 pub const SOLID_SEGMENT: &str = "AmBREPSegment";
 
 const LABEL: &str = "2b48a42b";
@@ -205,8 +211,59 @@ pub enum WorkGeometry {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Work {
     pub geometry: WorkGeometry,
-    /// The file shows it (flag [`layouts::WORK_SHOWN`], presumed).
+    /// The file shows it: it has the flag [`layouts::WORK_SHOWN`], and the active design
+    /// view neither names it nor hides its kind ([`ViewHides`]).
     pub shown: bool,
+    /// It is hidden by the document's setting for its kind alone (Object Visibility): the
+    /// item itself is not switched off.
+    pub by_kind: bool,
+}
+
+/// What the active design view of an assembly file hides of the file's own work planes, axes
+/// and points (FORMAT.md "What a design view hides").
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ViewHides {
+    /// The bits of the kinds it hides (`layouts::VIEW_HIDES_*` among them).
+    pub kinds: u32,
+    /// The `index` of each node of the assembly it hides by name.
+    pub items: Vec<u32>,
+}
+
+/// What the active view hides, from the nodes of the view segment of a file saved by the
+/// release `year`: the view whose name the root has. None when there is no such view (the
+/// master view, a file without views): nothing is known beyond the items' own flags.
+pub fn view_hides(dv: &[RawNode], year: u32) -> Option<ViewHides> {
+    let pad = FeatureItemLayout::for_year(year).content_pad;
+    let get = |number: u32| {
+        dv.get((number as usize).checked_sub(1)?)
+            .filter(|n| n.number == number)
+    };
+    let root = dv.iter().find(|n| n.type_id == VIEW_ROOT)?;
+    let mut r = R::at(&root.data, 6);
+    let views = r.list()?;
+    let active = r.0.text16().ok()?;
+    let members = views.iter().find_map(|&v| {
+        let v = get(v).filter(|v| v.type_id == VIEW)?;
+        let mut r = R::at(&v.data, 6);
+        (r.0.text16().ok()? == active).then(|| r.list())?
+    })?;
+    let mut out = ViewHides::default();
+    for n in members.iter().filter_map(|&m| get(m)) {
+        match n.type_id.as_str() {
+            VIEW_KIND => {
+                out.kinds |= R::at(&n.data, layouts::VIEW_KIND_AT).u32().unwrap_or(0);
+            }
+            VIEW_ENTRY => {
+                let form = layouts::VIEW_ENTRY_FORM_AT + pad;
+                if R::at(&n.data, form).0.u16().ok() == Some(layouts::VIEW_ENTRY_OWN_NODE) {
+                    let at = form + layouts::VIEW_ENTRY_INDEX_AFTER_FORM;
+                    out.items.extend(R::at(&n.data, at).u32());
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(out)
 }
 
 /// An occurrence that features of the assembly changed, and the solid stored for it.
@@ -321,7 +378,12 @@ impl<'a> Nodes<'a> {
 
 /// The geometry of a work plane, axis or point of the assembly itself (the layout of a
 /// constraint side's copy whose context is 0), saved by the release `year`.
-fn work_of(n: &RawNode, flags: u32, year: u32) -> Result<Work, String> {
+fn work_of(
+    n: &RawNode,
+    (flags, index): (u32, u32),
+    view: Option<&ViewHides>,
+    year: u32,
+) -> Result<Work, String> {
     let l = layouts::ConstraintLayout::for_year(year);
     let b = &n.data;
     let start = 22 + l.content_pad + l.header_pad;
@@ -378,9 +440,18 @@ fn work_of(n: &RawNode, flags: u32, year: u32) -> Result<Work, String> {
         .ok_or("its numbers do not read")?)),
         other => return Err(format!("not a work plane, axis or point ({other})")),
     };
+    let kind = match geometry {
+        WorkGeometry::Plane { .. } => layouts::VIEW_HIDES_USER_PLANES,
+        WorkGeometry::Axis { .. } => layouts::VIEW_HIDES_USER_AXES,
+        WorkGeometry::Point(_) => layouts::VIEW_HIDES_USER_POINTS,
+    };
+    // the item's own state first: its flag, and the view naming it
+    let own = flags & layouts::WORK_SHOWN != 0 && !view.is_some_and(|v| v.items.contains(&index));
+    let by_kind = own && view.is_some_and(|v| v.kinds & kind != 0);
     Ok(Work {
         geometry,
-        shown: flags & layouts::WORK_SHOWN != 0,
+        shown: own && !by_kind,
+        by_kind,
     })
 }
 
@@ -413,6 +484,11 @@ fn kind_of(nodes: &Nodes<'_>, n: &RawNode, weld: bool) -> Kind {
 /// The features of the assembly whose design segment has the nodes `dc`, saved by the
 /// release `year`.
 pub fn read_nodes(dc: &[RawNode], year: u32) -> Features {
+    read_nodes_in(dc, None, year)
+}
+
+/// As [`read_nodes`], with what the file's active design view hides ([`view_hides`]).
+pub fn read_nodes_in(dc: &[RawNode], view: Option<&ViewHides>, year: u32) -> Features {
     let nodes = Nodes {
         nodes: dc,
         l: FeatureItemLayout::for_year(year),
@@ -520,7 +596,7 @@ pub fn read_nodes(dc: &[RawNode], year: u32) -> Features {
             let read = nodes
                 .head(n)
                 .ok_or_else(|| "its header does not read".to_string())
-                .and_then(|h| work_of(n, h.1, year));
+                .and_then(|h| work_of(n, (h.1, h.3), view, year));
             out.reference.push(Reference {
                 what,
                 name: named(n),
@@ -591,7 +667,8 @@ pub fn read_nodes(dc: &[RawNode], year: u32) -> Features {
 
 /// The features of the assembly file `data`; an error when its design segment does not read.
 pub fn read(data: &[u8]) -> Result<Features, String> {
-    let file = PartFile::open_segments(data, None, &[DESIGN_SEGMENT]).map_err(|e| e.to_string())?;
+    let file = PartFile::open_segments(data, None, &[DESIGN_SEGMENT, VIEW_SEGMENT])
+        .map_err(|e| e.to_string())?;
     if file.release.year < layouts::FEATURE_ITEMS_FROM {
         return Err(format!(
             "the feature nodes are not decoded for release {}",
@@ -602,7 +679,13 @@ pub fn read(data: &[u8]) -> Result<Features, String> {
         .segment(DESIGN_SEGMENT)
         .map_err(|e| format!("{DESIGN_SEGMENT} does not read ({e})"))?
         .ok_or("no design segment (AmDcSegment)")?;
-    Ok(read_nodes(&dc, file.release.year))
+    // a view segment that does not read leaves the items' own flags
+    let view = file
+        .segment(VIEW_SEGMENT)
+        .ok()
+        .flatten()
+        .and_then(|dv| view_hides(&dv, file.release.year));
+    Ok(read_nodes_in(&dc, view.as_ref(), file.release.year))
 }
 
 /// A body of the assembly's solid segment.
@@ -1025,6 +1108,7 @@ mod tests {
                         y_dir,
                     },
                 shown: true,
+                by_kind: false,
             }) = work[0]
             else {
                 panic!("{year}: {:?}", work[0])
@@ -1046,7 +1130,8 @@ mod tests {
                         point: [676.0, 0.0, 0.0],
                         direction: [0.0, 0.0, 1.0]
                     },
-                    shown: true
+                    shown: true,
+                    by_kind: false
                 }),
                 "{year}"
             );
@@ -1054,7 +1139,8 @@ mod tests {
                 work[2],
                 &Ok(Work {
                     geometry: WorkGeometry::Point([10.0, 20.0, 30.0]),
-                    shown: false
+                    shown: false,
+                    by_kind: false
                 }),
                 "{year}"
             );
@@ -1064,6 +1150,183 @@ mod tests {
                 "{year}"
             );
         }
+    }
+
+    /// The nodes of a view segment: the root names the active view `active`; the view
+    /// `Default` hides the kinds `kinds` and the nodes `items`, the view `Other` the user's
+    /// planes. An entry is written as release `year` writes it.
+    fn views(year: u32, active: &str, kinds: &[u32], items: &[u32]) -> Vec<RawNode> {
+        let head = |index: u16| {
+            let mut b = B::default().zeros(4);
+            b.0.extend(index.to_le_bytes());
+            b
+        };
+        let entry = |form: u16, index: u32| {
+            let b = if year >= 2024 {
+                head(0).list(2, &[])
+            } else {
+                head(0).u32(0)
+            };
+            let mut b = b.zeros(1);
+            b.0.extend(form.to_le_bytes());
+            let b = b.u32(1).u32(index);
+            if year >= 2018 {
+                b.u32(0)
+            } else {
+                b
+            }
+        };
+        let mut nodes: Vec<(&str, B)> = vec![
+            (VIEW_ROOT, head(1).list(2, &[2, 3]).text(active)),
+            (VIEW, B::default()),
+            (VIEW, head(3).text("Other").list(2, &[4, 5]).zeros(6)),
+            ("08823621", head(4).zeros(100)),
+            (VIEW_KIND, head(5).u32(layouts::VIEW_HIDES_USER_PLANES)),
+        ];
+        let first = nodes.len() as u32 + 1;
+        for &k in kinds {
+            nodes.push((VIEW_KIND, head(6).u32(k)));
+        }
+        for &i in items {
+            nodes.push((VIEW_ENTRY, entry(layouts::VIEW_ENTRY_OWN_NODE, i)));
+        }
+        // an entry of another form (something inside a part) names no node of the assembly
+        nodes.push((VIEW_ENTRY, entry(0x0500, 77)));
+        let members: Vec<u32> = (first..=nodes.len() as u32).collect();
+        nodes[1].1 = head(2).text("Default").list(2, &members).zeros(6);
+        nodes
+            .into_iter()
+            .enumerate()
+            .map(|(i, (t, b))| RawNode {
+                number: i as u32 + 1,
+                type_id: t.to_string(),
+                data: b.0,
+            })
+            .collect()
+    }
+
+    /// The active view is the one whose name the root has: it gives the kinds it hides and
+    /// the nodes it names, in the entry layout of each release; a root name without a view
+    /// (the master view) gives nothing.
+    #[test]
+    fn the_active_view_says_what_it_hides() {
+        for year in [2013, 2019, 2024] {
+            assert_eq!(
+                view_hides(&views(year, "Default", &[0x1, 0x10, 0x200], &[50, 9]), year),
+                Some(ViewHides {
+                    kinds: 0x211,
+                    items: vec![50, 9]
+                }),
+                "{year}"
+            );
+            assert_eq!(
+                view_hides(&views(year, "Other", &[0x10], &[50]), year),
+                Some(ViewHides {
+                    kinds: layouts::VIEW_HIDES_USER_PLANES,
+                    items: vec![]
+                }),
+                "{year}"
+            );
+            assert_eq!(
+                view_hides(&views(year, "Default", &[], &[]), year),
+                Some(ViewHides::default()),
+                "{year}"
+            );
+            assert_eq!(
+                view_hides(&views(year, "Master", &[0x10], &[50]), year),
+                None
+            );
+        }
+        assert_eq!(view_hides(&[], 2019), None);
+    }
+
+    /// A work plane, axis or point is shown when it has its flag, the active view does not
+    /// name it and does not hide its kind; one hidden by its kind alone is told apart.
+    #[test]
+    fn the_view_hides_work_geometry_by_item_and_by_kind() {
+        let year = 2019;
+        let indexed = |mut b: B, index: u32| {
+            b.0[18..22].copy_from_slice(&index.to_le_bytes());
+            b
+        };
+        let plane = |flags: u32, index: u32| {
+            indexed(
+                work_node(year, flags, |b| {
+                    floats(b.zeros(10), &[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0])
+                }),
+                index,
+            )
+        };
+        let axis = |index: u32| {
+            indexed(
+                work_node(year, 0x24200, |b| {
+                    floats(b.zeros(10), &[0.0, 0.0, 0.0, 0.0, 0.0, 1.0]).zeros(1)
+                }),
+                index,
+            )
+        };
+        let point = |index: u32| {
+            indexed(
+                work_node(year, 0x24200, |b| floats(b, &[1.0, 2.0, 3.0]).zeros(16)),
+                index,
+            )
+        };
+        let origin = || work_node(year, 0x20200, |b| b.zeros(80));
+        let nodes: Vec<(&str, B)> = vec![
+            ("90874d46", B::head(2, 0x40, 0, 0)),
+            (
+                LABEL,
+                label(&[3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], ""),
+            ),
+            (WORK_PLANE, origin()),
+            (WORK_PLANE, origin()),
+            (WORK_PLANE, origin()),
+            (WORK_AXIS, origin()),
+            (WORK_AXIS, origin()),
+            (WORK_AXIS, origin()),
+            (WORK_POINT, origin()),
+            (WORK_PLANE, plane(0x24200, 50)),
+            (WORK_PLANE, plane(0x24200, 51)),
+            (WORK_PLANE, plane(0x20200, 52)),
+            (WORK_AXIS, axis(53)),
+            (WORK_AXIS, axis(54)),
+            (WORK_POINT, point(55)),
+        ];
+        let nodes: Vec<RawNode> = nodes
+            .into_iter()
+            .enumerate()
+            .map(|(i, (t, b))| RawNode {
+                number: i as u32 + 1,
+                type_id: t.to_string(),
+                data: b.0,
+            })
+            .collect();
+        let states = |view: Option<&ViewHides>| -> Vec<(bool, bool)> {
+            read_nodes_in(&nodes, view, year)
+                .reference
+                .iter()
+                .map(|r| {
+                    let w = r.work.as_ref().unwrap().as_ref().unwrap();
+                    (w.shown, w.by_kind)
+                })
+                .collect()
+        };
+        let (shown, item, kind) = ((true, false), (false, false), (false, true));
+        // no view: the flag alone
+        assert_eq!(states(None), [shown, shown, item, shown, shown, shown]);
+        // the view names plane 50 and axis 54 and hides the axes: the named axis is hidden
+        // one by one, the other by its kind
+        let view = ViewHides {
+            kinds: layouts::VIEW_HIDES_USER_AXES | 0x1 | 0x200,
+            items: vec![50, 54],
+        };
+        assert_eq!(states(Some(&view)), [item, shown, item, kind, item, shown]);
+        // every kind of work geometry off: what was shown is hidden by its kind
+        let all = ViewHides {
+            kinds: 0x1e3f,
+            items: vec![50],
+        };
+        assert_eq!(states(Some(&all)), [item, kind, item, kind, kind, kind]);
     }
 
     #[test]
