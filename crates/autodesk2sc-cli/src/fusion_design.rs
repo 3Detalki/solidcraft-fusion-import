@@ -75,10 +75,16 @@ fn look_once(folder: &Path, input: &str) -> (Value, bool) {
         return (json!({ "error": format!("{script}: {e}") }), false);
     }
     let _ = std::fs::remove_file(folder.join(&out));
-    let run = Command::new(crate::CLI)
-        .current_dir(folder)
-        .args(["run", &script, "--in", input, "--results", "--json-out", &out, "--quiet"])
-        .output();
+    let run = crate::output(Command::new(crate::CLI).current_dir(folder).args([
+        "run",
+        &script,
+        "--in",
+        input,
+        "--results",
+        "--json-out",
+        &out,
+        "--quiet",
+    ]));
     let replies = std::fs::read(folder.join(&out))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());

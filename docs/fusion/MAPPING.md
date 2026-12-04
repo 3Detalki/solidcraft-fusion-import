@@ -284,7 +284,10 @@ INCOMPLETE** (what is placed is right; a `dropped` loss, or placed bodies not co
 **DESIGN DIFFERS** (a body missing, extra, elsewhere, of another volume or area, or the
 design did not open), **NO REFERENCE** (nothing placed although something is left out, or no
 body compared: also a design over the open limit), **NO SOLID** (nothing placed, nothing left out), **TIMEOUT** (the wall
-clock; the bodies' measures alone are kept, so a second run gets further), **ERROR**. The
+clock, or a process ended by a signal, at every stage of the check, as for Inventor's
+assemblies: [the Inventor mapping](../inventor/MAPPING.md) "Checking an assembly"; the bodies'
+measures alone are kept, so a second run gets further), **ERROR**. `--only-timeouts` asks the
+TIMEOUTs of the first two stages again, and with `--plugin` those of the third. The
 report's "What blocks the most designs (opened)" counts files by loss code and by the
 bodies' reasons.
 

@@ -757,6 +757,14 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   (`file-*`, `assembly-*`, `importer-*`) are never confirmed.
 - The marks are cleared once in a run, before its parts. (Cleared again before the assemblies,
   the marks the parts' retry had just set were gone.)
+- **A process the kernel ends at the run's memory cap is no answer.** Its silence (signal 9, no
+  output) would read as SolidCraft's reply, a refusal or a difference kept in the cache. A
+  child ended by a signal is TIMEOUT "no result: ... ended by signal 9 (out of memory at
+  the run's cap?)", never kept, asked again by `--only-timeouts` (`autodesk2sc` exits with 5
+  when its `solidcraft-cli` was; docs/inventor/MAPPING.md "Checking an assembly"). Many such
+  rows in a summary mean the cap or `--jobs` is too tight, not that the files got worse. To
+  see one headless: `systemd-run --user --scope -p MemoryMax=150M -p MemorySwapMax=0 -p
+  OOMPolicy=continue python3 tools/check.py FILE --jobs 1 --out DIR`.
 - `tools/check.py` on an overloaded machine writes "no result after 299 s" into the cache; a
   later plain run then says TIMEOUT without trying. `--only-timeouts` clears it, once: run that
   pass on a machine that does nothing else, or its second timeout is confirmed

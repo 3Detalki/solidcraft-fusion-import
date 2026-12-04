@@ -1,9 +1,9 @@
 """tools/check_fusion.py: which files are designs, what a run counts and compares (no SolidCraft,
 no Fusion file needed)."""
-import os, sys, tempfile, unittest
+import contextlib, io, json, os, stat, sys, tempfile, unittest, unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'tools'))
+sys.path.insert(0, os.path.join(ROOT, 'tools')); sys.path.insert(0, os.path.join(ROOT, 'tests'))
 import check_fusion
 
 
@@ -279,6 +279,98 @@ class Plugin(unittest.TestCase):
         # the command line's stages keep their numbers
         self.assertIn('Fusion files opened as designs: 4 files: 2 DESIGN EXACT, 1 DESIGN INCOMPLETE, 1 DESIGN DIFFERS', text)
         self.assertNotIn('## Through the plugin', check_fusion.markdown([row('a.f3d', 'SOLIDS')], 1, None, ''))
+
+
+SOLIDS = {'designs': [{'result': 'SOLIDS', 'reasons': [], 'solids': 1, 'others': 0, 'blobs': [], 'blobs_in_file': 1}]}
+KILLED = "no result: SolidCraft's process was ended by signal 9 (out of memory at the run's cap?)"
+
+
+@unittest.skipIf(os.name == 'nt', 'the stand-ins are shell scripts')
+class Ended(unittest.TestCase):
+    """A process ended by a signal gave no answer, at every stage: TIMEOUT with words that say so,
+    nothing kept, and --only-timeouts asks it again."""
+    def setUp(self):
+        from test_check import killer
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        t = self.tmp.name
+        self.bin = os.path.join(t, 'bin'); killer(self.bin)
+        path = os.environ['PATH']; os.environ['PATH'] = self.bin + os.pathsep + path
+        self.addCleanup(lambda: os.environ.update(PATH=path))
+        self.cache = os.path.join(t, 'cache'); os.makedirs(self.cache)
+        self.files = os.path.join(t, 'files'); os.makedirs(self.files)
+        self.design = os.path.join(self.files, 'big.f3d'); open(self.design, 'wb').close()
+        self.calls = os.path.join(t, 'calls')
+
+    def importer(self, check, opened):
+        """A stand-in for `autodesk2sc`: `check` and `opened` are the shell lines of the first and
+        the second stage (each call listed in `calls`)."""
+        path = os.path.join(self.tmp.name, 'autodesk2sc')
+        with open(path, 'w') as f:
+            f.write('#!/bin/sh\necho "$@" >> %s\ncase "$2" in --check) %s;; -o) %s;; esac\n' % (self.calls, check, opened))
+        os.chmod(path, stat.S_IRWXU)
+        old = os.environ.get('AUTODESK2SC'); os.environ['AUTODESK2SC'] = path
+        self.addCleanup(lambda: os.environ.pop('AUTODESK2SC') if old is None else os.environ.update(AUTODESK2SC=old))
+
+    def kept(self):
+        return [f for _d, _s, fs in os.walk(self.cache) for f in fs if not f.endswith('.timeout')]
+
+    def run_check(self, *more):
+        out = os.path.join(self.tmp.name, 'out')
+        with unittest.mock.patch.object(check_fusion.check, 'answers_folder', return_value=self.cache), contextlib.redirect_stdout(io.StringIO()):
+            check_fusion.main([self.files, '--out', out, '--jobs', '1', '--timeout', '60'] + list(more))
+        with open(os.path.join(out, 'check-fusion.json')) as f: rows = json.load(f)['designs']
+        with open(os.path.join(out, 'check-fusion.md')) as f: return rows, f.read()
+
+    def called(self):
+        if not os.path.exists(self.calls): return []
+        with open(self.calls) as f: calls = [l.split()[1] for l in f]
+        os.remove(self.calls)
+        return calls
+
+    def test_the_solids_of_a_design(self):
+        self.importer('kill -9 $$', 'exit 1')
+        rows, md = self.run_check('--no-design')
+        self.assertEqual((rows[0]['result'], rows[0]['reasons']), ('TIMEOUT', ["no result: the importer's process was ended by signal 9 (out of memory at the run's cap?)"]))
+        self.assertIn('1 TIMEOUT (1 of them a process ended by a signal, 0 out of time)', md)
+        self.assertEqual(self.kept(), [])
+        self.assertEqual(self.called(), ['--check'])
+        rows, _ = self.run_check('--no-design', '--only-timeouts')
+        self.assertEqual(self.called(), ['--check'])                          # asked again
+        # the importer's own words when its solidcraft-cli was ended (exit status 5)
+        self.importer('echo "%s" >&2; exit 5' % KILLED, 'exit 1')
+        rows, _ = self.run_check('--no-design', '--only-timeouts')
+        self.assertEqual((rows[0]['result'], rows[0]['reasons']), ('TIMEOUT', [KILLED]))
+
+    def test_the_opened_design(self):
+        self.importer('mkdir -p "$4"; echo \'%s\' > "$4/fusion.report.json"' % json.dumps(SOLIDS), 'echo "%s" >&2; exit 5' % KILLED)
+        rows, md = self.run_check()
+        self.assertEqual(rows[0]['result'], 'SOLIDS')
+        self.assertEqual((rows[0]['opened']['result'], rows[0]['opened']['differences']), ('TIMEOUT', [KILLED]))
+        self.assertIn('Fusion files opened as designs: 1 files: 1 TIMEOUT (1 of them a process ended by a signal, 0 out of time)', md)
+        self.assertEqual(self.kept(), [])
+        self.assertEqual(self.called(), ['--check', '-o'])
+        rows, _ = self.run_check('--only-timeouts')
+        self.assertEqual(self.called(), ['-o'])                                # the second stage asked again
+        self.assertEqual((rows[0]['result'], rows[0]['opened']['result']), ('SOLIDS', 'TIMEOUT'))
+
+    def test_the_plugins_import(self):
+        checker = check_fusion.check_assembly.Checker(1, 60, os.path.join(self.cache, 'fusion-designs'))
+        base = [check_fusion.autodesk2sc.CLI, '--plugins-dir', os.path.join(self.tmp.name, 'plugins')]
+        p = check_fusion.plugin_design(1, self.design, os.path.join(self.tmp.name, 'out'), checker, base, '0' * 64, [], {})
+        self.assertEqual((p['result'], p['differences']), ('TIMEOUT', [KILLED]))
+        self.assertEqual(self.kept(), [])
+        with open(os.path.join(self.bin, 'calls')) as f: self.assertIn('run', f.read())
+        self.assertIn('1 TIMEOUT (1 of them a process ended by a signal, 0 out of time)', check_fusion.plugin_summary([{'opened': {'plugin': p}}]))
+        # --only-timeouts --plugin takes the file again: a report whose plugin stage gave no result
+        out = os.path.join(self.tmp.name, 'out'); os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, 'check-fusion.json'), 'w') as f:
+            json.dump({'files': 1, 'designs': [dict(row('big.f3d', 'SOLIDS'), opened={'result': 'DESIGN EXACT', 'plugin': p})]}, f)
+        archive = os.path.join(self.tmp.name, 'plugin.zip'); open(archive, 'wb').close()
+        self.importer('exit 1', 'exit 1')
+        with unittest.mock.patch.object(check_fusion, 'install_plugin', return_value=base):
+            rows, md = self.run_check('--only-timeouts', '--plugin', '--plugin-zip', archive)
+        self.assertEqual(self.called(), ['-o'])                                # opened and imported again
+        self.assertEqual((rows[0]['result'], rows[0]['opened']['plugin']['result'], rows[0]['opened']['plugin']['differences']), ('SOLIDS', 'TIMEOUT', [KILLED]))
 
 
 if __name__ == '__main__':
