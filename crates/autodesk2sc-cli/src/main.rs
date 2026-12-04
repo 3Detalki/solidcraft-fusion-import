@@ -107,7 +107,7 @@ const USAGE: &str =
               whose STEP text SolidCraft refused when it was measured alone, left out
               (part-solid-refused) before the design is opened. The
               files are looked for in the project as --references does (--root). With --as-plugin the assembly is imported as the plugin does it:
-              only the files below the assembly's folder, within the plugin's limits, checked
+              only the files below the assembly's folder, checked
               by the plugin's own code with solidcraft-cli in the place of SolidCraft; the
               plugin's loss report is NAME.plugin.json, the rest as --check-only writes it.
               Its parts follow the plugin's option content: its default (each part with its
@@ -133,13 +133,11 @@ const USAGE: &str =
               they differ, and write NAME.depart.json (tools/depart.py prints it);
               --depart-all compares every feature
   --as-plugin what the plugin would hand the user, written as NAME.plugin.json (gives: history,
-              import only, history unchecked, exact body or sketches only; the reason;
-              over_budget: what the plugin leaves out of a part too large for its limits,
-              decided by the plugin's own estimate; the document as
+              import only, history unchecked or exact body; the reason; the document as
               SolidCraft measures it): the design document as the plugin writes it, checked
               by the plugin's own code with solidcraft-cli in the place of SolidCraft (a
               feature that fails is left out and named, a refused fillet is asked another
-              way, within the plugin's budget: left_out, fillet_ways, stopped), compared
+              way: left_out, fillet_ways, stopped), compared
               with the stored solid and decided by the plugin's own rule. NAME.report.json
               is not written; NAME.document.json is the design the plugin would hold
   --exact-only with --as-plugin: as the plugin with its option content set to exact (\"Exact
@@ -182,7 +180,7 @@ struct Args {
     year: Option<u32>,
     cache: Option<PathBuf>,
     as_plugin: bool,
-    /// With `as_plugin`: the plugin's option `content` set to `exact` (`budget::exact_only`).
+    /// With `as_plugin`: the plugin's option `content` set to `exact` (`selfcheck::unchecked`).
     exact_only: bool,
     /// With `as_plugin` for an assembly: the plugin's option `content` set to `history`.
     keep_history: bool,
@@ -812,7 +810,7 @@ impl inventor_core::selfcheck::Host for CliHost<'_> {
 }
 
 /// `--as-plugin`: what the plugin would hand the user for this part, for `NAME.plugin.json`.
-/// The check is the plugin's own (`inventor_core::selfcheck::check`, with the plugin's budget):
+/// The check is the plugin's own (`inventor_core::selfcheck::check`):
 /// the document is opened and measured, features SolidCraft cannot build are left out, a
 /// fillet it refuses is asked another way, the result is compared with the stored solid;
 /// only the host differs ([`CliHost`]). The choice is the plugin's rule (`oracle::given`).
@@ -821,7 +819,6 @@ impl inventor_core::selfcheck::Host for CliHost<'_> {
 /// as the design the plugin would have at the end.
 fn as_plugin(
     args: &Args,
-    plan: &inventor_core::budget::Plan,
     part: Part,
     source: &inventor_core::Source,
     name: &str,
@@ -838,18 +835,11 @@ fn as_plugin(
         content: Vec::new(),
     };
     let mut after = |feature: u32| source.body_after(feature, name);
-    let mut document = inventor_core::document::write(&part, name);
-    if plan.level == inventor_core::budget::Level::SketchesOnly {
-        document.json = inventor_core::document::sketches_only(&document.json);
-    }
-    let planned = if args.exact_only {
-        inventor_core::budget::exact_only(plan)
-    } else {
-        plan.clone()
+    let document = inventor_core::document::write(&part, name);
+    let checked = match args.exact_only {
+        true => selfcheck::unchecked(part, document, reference),
+        false => selfcheck::check(part, document, name, reference, &mut host, &mut after),
     };
-    let checked = selfcheck::planned(
-        &planned, part, document, name, reference, &mut host, &mut after,
-    );
     let _ = std::fs::write(args.outdir.join(input), pretty(&checked.document));
     let short = |text: &str| {
         text.lines()
@@ -899,10 +889,6 @@ fn as_plugin(
         }
         Compared::Failed(why) => out["not_measured"] = json!(short(why)),
         Compared::Skipped => {}
-    }
-    // what the plugin leaves out of a part that is too large for its limits, and why
-    if plan.over_budget() {
-        out["over_budget"] = plan.facts();
     }
     let given = checked.given();
     out["gives"] = json!(given.as_str());
@@ -2731,38 +2717,20 @@ fn run(args: &Args) -> Result<u8, String> {
         return stored_solid(args, &name, &data);
     }
     // opened once: the conversion, the reference and the bodies of the history all ask it
-    // as the plugin: what it leaves out of a part that is too large for its limits
-    let limits = inventor_core::budget::Limits::PLUGIN;
     let file = inventor_core::container::PartFile::open(&data, args.year)
         .map_err(|e| unreadable(e.to_string()))?;
-    let solid_limit = if args.as_plugin {
-        inventor_core::budget::solid_limit(data.len(), &limits)
-    } else {
-        usize::MAX
-    };
     if args.appearance {
         // the styles and the property sets alone are asked
-        let found = inventor_core::Source::of(file, 0).appearance();
+        let found = inventor_core::Source::styles_of(file).appearance();
         println!("{}", String::from_utf8_lossy(&pretty(&found.facts())));
         return Ok(0);
     }
-    let mut source = inventor_core::Source::of(file, solid_limit);
+    let mut source = inventor_core::Source::of(file);
     source.set_properties(properties(args)?);
-    let plan =
-        inventor_core::budget::plan(&source.sizes(data.len()), source.solid_left_out(), &limits);
-    if args.as_plugin {
-        if plan.level >= inventor_core::budget::Level::NoProofs {
-            source.without_proofs(inventor_core::budget::NO_PROOFS);
-        } else if args.exact_only {
-            source.without_proofs(inventor_core::budget::NO_PROOFS_CHOSEN);
-        }
-        if plan.level == inventor_core::budget::Level::SketchesOnly && !source.solid_left_out() {
-            source.leave_out_solid();
-        }
-        inventor_core::budget::allow(Some(plan.work));
+    if args.as_plugin && args.exact_only {
+        source.without_proofs(inventor_core::budget::NO_PROOFS_CHOSEN);
     }
     let source = source;
-    let size = data.len();
     drop(data);
     let mut part = source.import().map_err(|e| unreadable(e.to_string()))?;
     let mut loss = inventor_core::loss_items(&part.losses);
@@ -2790,22 +2758,6 @@ fn run(args: &Args) -> Result<u8, String> {
     };
     let mut report = inventor_core::summary(&part);
     let reference = source.reference(&name);
-    let step_bytes = reference.as_ref().map_or(0, |r| r.step.len());
-    let unread = reference.as_ref().is_err_and(|why| {
-        why.iter()
-            .any(|r| r == inventor_core::budget::TOO_MUCH_WORK)
-    });
-    let plan = match args.as_plugin {
-        true => inventor_core::budget::after_solid(
-            plan,
-            &source.sizes(size),
-            step_bytes,
-            unread,
-            inventor_core::budget::over(),
-            &limits,
-        ),
-        false => plan,
-    };
     report["reference"] = match &reference {
         Ok(r) => {
             json!({ "kind": "stored solid", "tolerance_mm": r.tolerance.mm, "note": "written as STEP; whether SolidCraft reads it right is checked only when the part is rebuilt" })
@@ -2855,7 +2807,7 @@ fn run(args: &Args) -> Result<u8, String> {
     }
     if args.as_plugin {
         let gives = as_plugin(
-            args, &plan, part, &source, &name, &input, &reference, &step_file,
+            args, part, &source, &name, &input, &reference, &step_file,
         );
         write(format!("{name}.plugin.json"), &gives)?;
         let more = ["differences", "lost_that_count", "blocked"]

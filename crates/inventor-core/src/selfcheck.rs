@@ -3,15 +3,13 @@
 //! "The plugin's loop"): the document is opened and measured, a feature SolidCraft cannot
 //! build is left out and named, a fillet it refuses is asked another way and kept only when
 //! the body after it is proven equal to the file's, a feature that leaves a body SolidCraft
-//! cannot measure is found and left out; all of it within a budget, so that what is left
-//! undone is said and never costs the user the design.
+//! cannot measure is found and left out; what is left undone (the user ended it, a design
+//! SolidCraft does not open) is said and never costs the user the design.
 //!
 //! Nothing here runs SolidCraft: the caller gives a [`Host`] (the plugin: the `evaluate`
 //! interface; `autodesk2sc`: `solidcraft-cli`).
 
 use serde_json::{json, Value};
-
-use crate::budget::{self, Level};
 
 use crate::document;
 use crate::model::{FilletWay, Loss, Part, Step};
@@ -35,111 +33,31 @@ pub trait Host {
     fn cancelled(&mut self) -> bool {
         false
     }
-    /// The `timeline` of the open design as [`Host::look`] gives it, without measuring its
-    /// bodies where the host can (`assembly_history::in_prefixes`: only the features' times
-    /// are wanted).
-    fn timeline(&mut self) -> Result<Value, String> {
-        self.look(None)
-    }
 }
 
 /// The most fillets asked of SolidCraft another way in one part.
 pub const MAX_WAYS: usize = 8;
 
-/// How much the helps may cost (docs/inventor/MAPPING.md "The budget"). The plugin cannot read its
-/// clock or its fuel, so both are estimated from what the host says and from sizes.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Budget {
-    /// Estimated time in SolidCraft (ms) for everything the check opens, the first look at
-    /// the history and the stored solid included ([`Budget::time`]). The helps open nothing
-    /// more once the next design would go past it.
-    pub ms: f64,
-    /// Estimated fuel for the helps alone ([`Budget::design`], [`Budget::staging`], [`Budget::proof`]).
-    pub fuel: f64,
-    /// The most designs the helps open.
-    pub rounds: usize,
+/// The time (ms) SolidCraft takes to open and measure a design of `bytes` whose features
+/// took `timeline_ms` to build, estimated: measured on 21 parts, the whole took at most
+/// twice the features' own time plus a second for each megabyte.
+pub fn open_ms(timeline_ms: f64, bytes: usize) -> f64 {
+    2.0 * timeline_ms + bytes as f64 / 1000.0
 }
 
-impl Budget {
-    /// The plugin's budget, and so `autodesk2sc --as-plugin`'s: 30 s for SolidCraft's part (its
-    /// time limit of 600 s is there for the two measures every import needs, which take
-    /// what they take), 500 000 000 of its 100 000 000 000 fuel for the helps
-    /// (`budget::HELPS_FUEL`, counted in `budget::plan`).
-    pub const PLUGIN: Budget = Budget {
-        ms: 30_000.0,
-        fuel: budget::HELPS_FUEL,
-        rounds: 12,
-    };
-
-    /// No helps (`budget::Level::NoHelps`): nothing more is opened than the stored solid
-    /// and the history as it is written. A feature SolidCraft refuses is still left out
-    /// and named, without a look at the design without it.
-    pub const NO_HELPS: Budget = Budget {
-        ms: 0.0,
-        fuel: 0.0,
-        rounds: 0,
-    };
-
-    /// No limit: for tests.
-    pub const NONE: Budget = Budget {
-        ms: f64::INFINITY,
-        fuel: f64::INFINITY,
-        rounds: usize::MAX,
-    };
-
-    /// The time (ms) SolidCraft takes to open and measure a design of `bytes` whose features
-    /// took `timeline_ms` to build, estimated: measured on 21 parts, the whole took at most
-    /// twice the features' own time plus a second for each megabyte.
-    pub fn time(timeline_ms: f64, bytes: usize) -> f64 {
-        2.0 * timeline_ms + bytes as f64 / 1000.0
-    }
-
-    /// The time (ms) to open and measure a STEP text of `bytes`, before it is done: up to
-    /// 3 s for each megabyte were measured.
-    pub fn time_of_solid(bytes: usize) -> f64 {
-        3.0 * bytes as f64 / 1000.0
-    }
-
-    /// The fuel the plugin burns to hand a design of `bytes` to SolidCraft and to read the
-    /// answer: 60 for each byte were measured on a design of 6.4 MB, 0.5 to 5 million on
-    /// small ones.
-    pub fn staging(bytes: usize) -> f64 {
-        STAGING_FUEL + STAGING_FUEL_PER_BYTE * bytes as f64
-    }
-
-    /// The fuel the plugin burns to write the part as a design of `bytes` and to hand it to
-    /// SolidCraft: writing took 170 to 290 for each byte on 15 parts (24 when the design is
-    /// mostly the STEP text of a body brought in).
-    pub fn design(bytes: usize) -> f64 {
-        Budget::staging(bytes) + WRITING_FUEL_PER_BYTE * bytes as f64
-    }
-
-    /// The fuel the plugin burns to read the body the file had after a feature out of the
-    /// stored history and to write it as STEP, estimated from the STEP text of the final
-    /// solid (`bytes`): 370 to 1070 for each of those bytes were measured on 7 parts.
-    pub fn proof(bytes: usize) -> f64 {
-        PROOF_FUEL_PER_BYTE * bytes as f64
-    }
+/// The time (ms) to open and measure a STEP text of `bytes`, before it is done: up to
+/// 3 s for each megabyte were measured.
+pub fn solid_open_ms(bytes: usize) -> f64 {
+    3.0 * bytes as f64 / 1000.0
 }
 
-/// Fuel for one design opened and looked at, whatever its size (reading the answer).
-const STAGING_FUEL: f64 = 3e6;
-/// Fuel for each byte of a design handed to SolidCraft.
-const STAGING_FUEL_PER_BYTE: f64 = 70.0;
-/// Fuel for each byte of a design written from the part.
-const WRITING_FUEL_PER_BYTE: f64 = 330.0;
-/// Fuel for each byte of the final solid's STEP text when a body of the stored history is
-/// read and written.
-const PROOF_FUEL_PER_BYTE: f64 = 1500.0;
-
-/// What the helps have cost so far.
+/// What the check opened.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Spent {
-    /// Estimated time in SolidCraft, ms.
+    /// SolidCraft's time for it as estimated from its features' times ([`open_ms`]), ms: what
+    /// an assembly takes a part's history to cost when it opens it again.
     pub ms: f64,
-    /// Estimated fuel of the helps.
-    pub fuel: f64,
-    /// Designs the helps opened.
+    /// Designs opened after the stored solid and the history as it is written.
     pub rounds: usize,
 }
 
@@ -246,8 +164,7 @@ pub enum Compared {
     /// The history or the stored solid could not be measured at all: which, and
     /// SolidCraft's error.
     Failed(String),
-    /// Nothing was opened or measured: the part is too large for the check
-    /// ([`Checked::level`] says how much was left out).
+    /// Nothing was opened or measured, on the user's request ([`unchecked`]).
     Skipped,
 }
 
@@ -281,15 +198,12 @@ pub struct Checked {
     /// Bodies SolidCraft cannot measure in the design as it was last looked at (name,
     /// error), for which no feature could be blamed.
     pub unmeasured: Vec<(String, String)>,
-    /// Whether `document` is the design that was looked at last: false when the budget
-    /// ended the helps after features were left out, before the design without them was
-    /// opened.
+    /// Whether `document` is the design that was looked at last: false when the helps
+    /// ended after features were left out, before the design without them was opened.
     pub looked_at: bool,
     /// Why the helps stopped before they were through, when they did.
     pub stopped: Option<String>,
     pub spent: Spent,
-    /// How much of the import was done ([`planned`]); `Full` unless the part is too large.
-    pub level: Level,
 }
 
 impl Checked {
@@ -323,10 +237,8 @@ impl Checked {
 
     /// Which design the user gets ([`oracle::given`]).
     pub fn given(&self) -> oracle::Given {
-        match (self.level, &self.compared) {
-            (Level::SketchesOnly, _) => return oracle::Given::SketchesOnly,
-            (_, Compared::Skipped) => return oracle::Given::ExactBodyUnchecked,
-            _ => {}
+        if self.compared == Compared::Skipped {
+            return oracle::Given::ExactBodyUnchecked;
         }
         oracle::given(
             self.checked(),
@@ -428,9 +340,6 @@ struct Run<'a> {
     /// The body the file had just after the step of the feature with that index
     /// (`inventor_core::body_after`).
     after: &'a mut dyn FnMut(u32) -> Result<Reference, Vec<String>>,
-    /// The bytes of the final solid's STEP text, for the fuel a proof costs.
-    solid_bytes: usize,
-    budget: Budget,
     spent: Spent,
     /// The estimated time of the history's design when it was opened last.
     history_ms: f64,
@@ -438,37 +347,25 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// Whether one more design that should take `ms` in SolidCraft and `fuel` in the plugin
-    /// may be opened; if not, `undone` (what is not done for it) and the reason go to
-    /// `stopped`.
-    fn affords(&mut self, ms: f64, fuel: f64, undone: &str) -> bool {
-        let why = if self.host.cancelled() {
-            "the import was cancelled"
-        } else if self.budget.rounds == 0 {
-            "the part is too large for it within the limits SolidCraft sets the plugin"
-        } else if self.spent.rounds >= self.budget.rounds {
-            "the check had opened as many designs as it may"
-        } else if self.spent.ms + ms > self.budget.ms {
-            "the time the check may take in SolidCraft was used up"
-        } else if self.spent.fuel + fuel > self.budget.fuel {
-            "it would have taken more work in the plugin than the check may do"
-        } else {
+    /// Whether the user has not ended the import; if so, `undone` (what is not done for
+    /// it) goes to `stopped`.
+    fn goes_on(&mut self, undone: &str) -> bool {
+        if !self.host.cancelled() {
             return true;
-        };
+        }
         self.stopped
-            .get_or_insert_with(|| format!("{undone}: {why}"));
+            .get_or_insert_with(|| format!("{undone}: the import was cancelled"));
         false
     }
 
     /// Opens `written` and looks at it rolled to `after`; the cost is booked.
     fn open(&mut self, written: &Written, after: Option<u64>) -> Result<Value, String> {
         self.spent.rounds += 1;
-        self.spent.fuel += Budget::design(written.bytes.len());
         self.host.open(&written.document, &written.bytes)?;
         let reply = self.host.look(after);
         // a design that cannot be looked at took its time all the same
         let ms = reply.as_ref().map_or(self.history_ms, |r| {
-            Budget::time(timeline_ms(r), written.bytes.len())
+            open_ms(timeline_ms(r), written.bytes.len())
         });
         self.spent.ms += ms;
         if reply.is_ok() && after.is_none() {
@@ -491,8 +388,6 @@ impl Run<'_> {
         let mut reason = None;
         // whether the design rolled to just after the feature `id` holds such a body
         let mut bad = |run: &mut Run<'_>, id: u64| {
-            // a look at a design that is open already is cheap: a twentieth is booked
-            run.spent.ms += run.history_ms / 20.0;
             let found = run
                 .host
                 .look(Some(id))
@@ -530,7 +425,7 @@ impl Run<'_> {
     /// to ask for it whose body SolidCraft builds and measures equal to the body the file
     /// had just after the fillet's own step, with the part written that way and the look at
     /// its end. `None` when there is none, when it cannot be proven (no single readable
-    /// body of that moment in the file) or when the budget does not reach.
+    /// body of that moment in the file) or when the user ended the import.
     fn another_way(&mut self, written: &Written, at: usize) -> Option<(FilletWay, Written, Value)> {
         let Step::Fillet(asked) = &written.part.steps[at] else {
             return None;
@@ -546,35 +441,23 @@ impl Run<'_> {
             ways.push(FilletWay::EdgeByEdge);
         }
         // the body the file had after the fillet, as SolidCraft measures it
-        let proof = Budget::proof(self.solid_bytes) + Budget::staging(self.solid_bytes);
         let undone = format!("fillet {fillet} was not asked of SolidCraft another way");
-        if !self.affords(
-            Budget::time_of_solid(self.solid_bytes) + self.history_ms,
-            proof + Budget::design(written.bytes.len()),
-            &undone,
-        ) {
+        if !self.goes_on(&undone) {
             return None;
         }
-        self.spent.fuel += Budget::proof(self.solid_bytes);
         let body = (self.after)(feature).ok()?;
         self.spent.rounds += 1;
-        self.spent.fuel += Budget::staging(body.step.len());
         let reply = self.host.solid(&body.step, false);
         self.spent.ms += reply
             .as_ref()
-            .map_or(Budget::time_of_solid(body.step.len()), |r| {
-                Budget::time(timeline_ms(r), body.step.len())
+            .map_or(solid_open_ms(body.step.len()), |r| {
+                open_ms(timeline_ms(r), body.step.len())
             });
         let want = Measure::from_reply(&reply.ok()?)
             .filter(|m| oracle::unusable(m, body.solids, body.faces).is_empty())?
             .with_pieces(body.pieces);
         for way in ways {
-            // the design asked that way is about as long as the one before
-            if !self.affords(
-                self.history_ms,
-                Budget::design(written.bytes.len()),
-                &undone,
-            ) {
+            if !self.goes_on(&undone) {
                 return None;
             }
             let Some(part) = written.part.with_fillet_asked(&fillet, way) else {
@@ -602,7 +485,7 @@ impl Run<'_> {
                 != Verdict::Differs;
             if built && unmeasured_bodies(&cut).is_empty() && equal {
                 let reply = self.host.look(None).ok()?;
-                self.history_ms = Budget::time(timeline_ms(&reply), other.bytes.len());
+                self.history_ms = open_ms(timeline_ms(&reply), other.bytes.len());
                 return Some((way, other, reply));
             }
         }
@@ -720,25 +603,7 @@ fn helped(
         checked.left_out.extend(left);
         let undone =
             "the design without the features SolidCraft could not build was not opened again";
-        // what is left took its time before, and a feature that fails can take long to fail
-        let timeline = reply.get("timeline").and_then(Value::as_array);
-        let kept: f64 = timeline
-            .into_iter()
-            .flatten()
-            .filter(|f| {
-                other
-                    .part
-                    .steps
-                    .iter()
-                    .any(|s| Some(s.name()) == f.get("name").and_then(Value::as_str))
-            })
-            .filter_map(|f| f.get("ms").and_then(Value::as_f64))
-            .sum();
-        if !run.affords(
-            Budget::time(kept, other.bytes.len()),
-            Budget::staging(other.bytes.len()),
-            undone,
-        ) {
+        if !run.goes_on(undone) {
             // written it is, whatever it cost: it is the design without what is known to fail
             written = other;
             checked.looked_at = false;
@@ -773,7 +638,6 @@ pub fn check(
     reference: &Result<Reference, Vec<String>>,
     host: &mut dyn Host,
     after: &mut dyn FnMut(u32) -> Result<Reference, Vec<String>>,
-    budget: Budget,
 ) -> Checked {
     let written = Written::of(part, document);
     let mut checked = Checked {
@@ -792,7 +656,6 @@ pub fn check(
         looked_at: true,
         stopped: None,
         spent: Spent::default(),
-        level: Level::Full,
     };
     let finish = |mut checked: Checked, written: Written, compared: Compared| {
         checked.losses = written.losses;
@@ -818,20 +681,18 @@ pub fn check(
         name,
         host,
         after,
-        solid_bytes: stored.map_or(0, |r| r.step.len()),
-        budget,
         spent: Spent::default(),
         history_ms: 0.0,
         stopped: None,
     };
-    // The stored solid, then the history as it is written: both whatever they cost. The
+    // The stored solid, then the history as it is written. The
     // history is the design that stays open: the helps roll it.
     let want = stored.map(|r| {
         let solid = run.host.solid(&r.step, true);
         run.spent.ms += solid
             .as_ref()
-            .map_or(Budget::time_of_solid(r.step.len()), |s| {
-                Budget::time(timeline_ms(s), r.step.len())
+            .map_or(solid_open_ms(r.step.len()), |s| {
+                open_ms(timeline_ms(s), r.step.len())
             });
         match solid {
             Err(e) => Err(format!("the stored solid could not be measured: {e}")),
@@ -856,7 +717,7 @@ pub fn check(
             return finish(checked, written, compared);
         }
     };
-    run.history_ms = Budget::time(timeline_ms(&reply), written.bytes.len());
+    run.history_ms = open_ms(timeline_ms(&reply), written.bytes.len());
     run.spent.ms += run.history_ms;
     let (written, reply) = helped(&mut run, written, reply, &mut checked);
     checked.spent = run.spent;
@@ -901,75 +762,36 @@ pub fn check(
     finish(checked, written, compared)
 }
 
-/// As [`check`], done as far as `plan` says (docs/inventor/MAPPING.md "When a part is too large for
-/// the plugin"): without the helps, or without opening anything at all. Then the exact body
-/// is what the user gets when there is a reference; without one the history as it is
-/// written (there is nothing else to give), and with the stored solid left unread
-/// (`Level::SketchesOnly`) `document` must be the sketches and parameters only
-/// (`document::sketches_only`). The proofs are left out by the caller, before the
-/// conversion (`Source::without_proofs`).
-pub fn planned(
-    plan: &budget::Plan,
+/// What [`check`] gives when nothing is opened or measured, because the user asked for the
+/// exact solid only (import option `content` = `exact`): the exact body when there is a
+/// reference, without one the history as it is written (there is nothing else to give).
+pub fn unchecked(
     part: Part,
     document: document::Document,
-    name: &str,
     reference: &Result<Reference, Vec<String>>,
-    host: &mut dyn Host,
-    after: &mut dyn FnMut(u32) -> Result<Reference, Vec<String>>,
 ) -> Checked {
-    let mut checked = match plan.level {
-        Level::Full | Level::NoProofs => {
-            check(part, document, name, reference, host, after, Budget::PLUGIN)
-        }
-        Level::NoHelps => check(
-            part,
-            document,
-            name,
-            reference,
-            host,
-            after,
-            Budget::NO_HELPS,
-        ),
-        Level::ExactBody | Level::SketchesOnly => {
-            let compared = match reference {
-                _ if plan.level == Level::SketchesOnly => Compared::Skipped,
-                Err(reasons) if oracle::no_solid(reasons) => Compared::NoSolid(None),
-                Err(reasons) => Compared::NoReference(reasons.clone()),
-                Ok(_) => Compared::Skipped,
-            };
-            Checked {
-                part,
-                document: document.json,
-                losses: document.losses,
-                compared,
-                history: None,
-                stored: None,
-                tolerance_mm: reference.as_ref().map_or(0.0, |r| r.tolerance.mm),
-                edge_gap_mm: 0.0,
-                left_out: Vec::new(),
-                ways: Vec::new(),
-                failed: Vec::new(),
-                unmeasured: Vec::new(),
-                looked_at: false,
-                stopped: None,
-                spent: Spent::default(),
-                level: plan.level,
-            }
-        }
+    let compared = match reference {
+        Err(reasons) if oracle::no_solid(reasons) => Compared::NoSolid(None),
+        Err(reasons) => Compared::NoReference(reasons.clone()),
+        Ok(_) => Compared::Skipped,
     };
-    checked.level = plan.level;
-    checked
-}
-
-/// The report item that says how much of the import was left out because the part is too
-/// large (code `too-large`), when anything was.
-pub fn too_large_loss(plan: &budget::Plan) -> Option<Loss> {
-    Some(Loss {
-        severity: "degraded",
-        subject: "import".into(),
-        message: plan.words()?,
-        code: "too-large",
-    })
+    Checked {
+        part,
+        document: document.json,
+        losses: document.losses,
+        compared,
+        history: None,
+        stored: None,
+        tolerance_mm: reference.as_ref().map_or(0.0, |r| r.tolerance.mm),
+        edge_gap_mm: 0.0,
+        left_out: Vec::new(),
+        ways: Vec::new(),
+        failed: Vec::new(),
+        unmeasured: Vec::new(),
+        looked_at: false,
+        stopped: None,
+        spent: Spent::default(),
+    }
 }
 
 /// The report item that says the helps stopped early (code `check-stopped`, info), when
@@ -977,7 +799,7 @@ pub fn too_large_loss(plan: &budget::Plan) -> Option<Loss> {
 pub fn stopped_loss(checked: &Checked) -> Option<Loss> {
     let why = checked.stopped.as_ref()?;
     let message = format!(
-        "The check of the rebuilt history did less than it does when it has the time: {why}"
+        "The check of the rebuilt history was not finished: {why}"
     );
     Some(Loss {
         severity: "info",
@@ -1025,7 +847,6 @@ pub fn facts(checked: &Checked) -> Value {
         "stopped": checked.stopped,
         "designs_opened": checked.spent.rounds,
         "estimated_ms": checked.spent.ms.round(),
-        "estimated_fuel": checked.spent.fuel.round(),
     })
 }
 
@@ -1118,7 +939,6 @@ mod tests {
         part: Part,
         says: F,
         after: Result<usize, Vec<String>>,
-        budget: Budget,
     ) -> (Checked, usize) {
         let mut host = Stub {
             says,
@@ -1134,7 +954,6 @@ mod tests {
             &Ok(stored(100)),
             &mut host,
             &mut after,
-            budget,
         );
         (checked, host.opened)
     }
@@ -1192,9 +1011,7 @@ mod tests {
         let (checked, opened) = run(
             sample(None, 1),
             refuses_the_fillet,
-            Err(vec![]),
-            Budget::NONE,
-        );
+            Err(vec![]));
         assert_eq!(opened, 2, "the history, and the history without the fillet");
         assert_eq!(
             checked.left_out,
@@ -1246,7 +1063,7 @@ mod tests {
             });
             Ok(json!({ "bodies": [], "timeline": timeline }))
         };
-        let (checked, opened) = run(sample(None, 1), says, Err(vec![]), Budget::NONE);
+        let (checked, opened) = run(sample(None, 1), says, Err(vec![]));
         assert_eq!(opened, 2);
         let left: Vec<(&str, &Why)> = checked
             .left_out
@@ -1318,9 +1135,7 @@ mod tests {
             "plate",
             &Ok(stored(96)),
             &mut host,
-            &mut after,
-            Budget::NONE,
-        );
+            &mut after);
         assert_eq!(asked, [7]);
         assert_eq!(
             checked.ways,
@@ -1363,9 +1178,7 @@ mod tests {
         let (checked, opened) = run(
             sample(Some(7), 2),
             builds_the_picked(10.0),
-            Ok(96),
-            Budget::NONE,
-        );
+            Ok(96));
         assert!(checked.ways.is_empty());
         assert_eq!(checked.left_out.len(), 1);
         assert_eq!(
@@ -1379,73 +1192,66 @@ mod tests {
         let (checked, opened) = run(
             sample(Some(7), 2),
             builds_the_picked(4.0),
-            Err(vec!["no".into()]),
-            Budget::NONE,
-        );
+            Err(vec!["no".into()]));
         assert!(checked.ways.is_empty() && checked.left_out.len() == 1);
         assert_eq!(opened, 2);
         // nor a fillet of which the file's feature is not known
         let (checked, _) = run(
             sample(None, 2),
             builds_the_picked(4.0),
-            Ok(96),
-            Budget::NONE,
-        );
+            Ok(96));
         assert!(checked.ways.is_empty() && checked.left_out.len() == 1);
     }
 
-    #[test]
-    fn a_used_up_budget_ends_the_helps_with_a_design() {
-        for budget in [
-            Budget {
-                rounds: 0,
-                ..Budget::NONE
-            },
-            Budget {
-                ms: 1.0,
-                ..Budget::NONE
-            },
-            Budget {
-                fuel: 1.0,
-                ..Budget::NONE
-            },
-        ] {
-            let (checked, opened) = run(sample(Some(7), 2), builds_the_picked(4.0), Ok(96), budget);
-            assert_eq!(opened, 1, "the history alone");
-            assert!(checked.ways.is_empty());
-            // what is known to fail is left out and named all the same, and said not to be looked at
-            assert_eq!(checked.left_out.len(), 1);
-            assert!(checked.document["features"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .all(|f| f["type"] != "fillet"));
-            assert!(checked.failed.is_empty() && !checked.looked_at);
-            assert!(checked.losses.iter().any(|l| l.code == "feature-refused"));
-            let item = stopped_loss(&checked).unwrap();
-            assert_eq!((item.code, item.severity), ("check-stopped", "info"));
-            assert!(
-                item.message
-                    .contains("fillet Fillet1 was not asked of SolidCraft another way"),
-                "{}",
-                item.message
-            );
-            assert_eq!(checked.given(), oracle::Given::ExactBodyLost);
+    /// A host whose user has ended the import.
+    struct Ended<H: Host>(H);
+
+    impl<H: Host> Host for Ended<H> {
+        fn open(&mut self, document: &Value, bytes: &[u8]) -> Result<(), String> {
+            self.0.open(document, bytes)
         }
-        // nothing to help: nothing is said
-        let (checked, opened) = run(
-            sample(None, 1),
-            |d, a| Ok(json!({ "bodies": [body(100.0)], "timeline": timeline(d, a, |_| None) })),
-            Err(vec![]),
-            Budget {
-                rounds: 0,
-                ..Budget::NONE
-            },
+        fn look(&mut self, after: Option<u64>) -> Result<Value, String> {
+            self.0.look(after)
+        }
+        fn solid(&mut self, step: &str, stored: bool) -> Result<Value, String> {
+            self.0.solid(step, stored)
+        }
+        fn cancelled(&mut self) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn a_cancelled_import_ends_the_helps_with_a_design() {
+        let part = sample(Some(7), 2);
+        let mut host = Ended(Stub {
+            says: builds_the_picked(4.0),
+            open: Value::Null,
+            opened: 0,
+        });
+        let document = document::write(&part, "plate");
+        let mut after = |_: u32| Ok(stored(96));
+        let checked = check(part, document, "plate", &Ok(stored(100)), &mut host, &mut after);
+        assert_eq!(host.0.opened, 1, "the history alone");
+        assert!(checked.ways.is_empty());
+        // what is known to fail is left out and named all the same, and said not to be looked at
+        assert_eq!(checked.left_out.len(), 1);
+        assert!(checked.document["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|f| f["type"] != "fillet"));
+        assert!(checked.failed.is_empty() && !checked.looked_at);
+        assert!(checked.losses.iter().any(|l| l.code == "feature-refused"));
+        let item = stopped_loss(&checked).unwrap();
+        assert_eq!((item.code, item.severity), ("check-stopped", "info"));
+        assert!(
+            item.message
+                .contains("fillet Fillet1 was not asked of SolidCraft another way: the import was cancelled"),
+            "{}",
+            item.message
         );
-        assert_eq!(
-            (opened, checked.stopped.is_none(), checked.given()),
-            (1, true, oracle::Given::HistoryExact)
-        );
+        assert_eq!(checked.given(), oracle::Given::ExactBodyLost);
     }
 
     #[test]
@@ -1462,7 +1268,7 @@ mod tests {
             };
             Ok(json!({ "bodies": bodies, "timeline": timeline }))
         };
-        let (checked, _) = run(sample(None, 1), says, Err(vec![]), Budget::NONE);
+        let (checked, _) = run(sample(None, 1), says, Err(vec![]));
         assert_eq!(
             checked.left_out[0],
             LeftOut {
@@ -1492,9 +1298,7 @@ mod tests {
             "plate",
             &blocked,
             &mut host,
-            &mut after,
-            Budget::NONE,
-        );
+            &mut after);
         assert_eq!((host.opened, &checked.document), (0, &document().json));
         assert_eq!(checked.given(), oracle::Given::HistoryNoReference);
         let checked = check(
@@ -1503,9 +1307,7 @@ mod tests {
             "plate",
             &Ok(stored(100)),
             &mut host,
-            &mut after,
-            Budget::NONE,
-        );
+            &mut after);
         assert_eq!(
             checked.compared,
             Compared::Failed("the history could not be measured: no".into())

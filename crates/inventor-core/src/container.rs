@@ -346,15 +346,6 @@ pub struct Release {
     pub schema: u32,
 }
 
-/// The inflated data stream of a segment ([`PartFile::inflated_within`]).
-pub enum Unpacked {
-    /// The part has no such segment.
-    None,
-    /// It unpacks to more than the limit given.
-    TooLarge,
-    Data(Vec<u8>),
-}
-
 /// An opened part: release, layout and segments by name.
 pub struct PartFile {
     pub release: Release,
@@ -518,21 +509,6 @@ impl PartFile {
             return Ok(None);
         };
         split_nodes(inflated, meta, &self.layout).map(Some)
-    }
-
-    /// As [`PartFile::inflated`], unless the stream unpacks to more than `limit` bytes.
-    pub fn inflated_within(&self, name: &str, limit: usize) -> Result<Unpacked, Error> {
-        let Some(meta) = self.meta.get(name) else {
-            return Ok(Unpacked::None);
-        };
-        let raw = &self.streams[&format!("B{}", meta.ident)];
-        let raw = raw
-            .get(18..)
-            .ok_or_else(|| Error::Format("segment data stream is too short".into()))?;
-        if limit >= MAX_INFLATED {
-            return inflate(raw).map(Unpacked::Data);
-        }
-        Ok(inflate_within(raw, limit)?.map_or(Unpacked::TooLarge, Unpacked::Data))
     }
 
     /// The inflated data stream of a segment (no node splitting).
@@ -709,8 +685,8 @@ pub(crate) mod tests {
         );
         assert!(lean.segment("AmBREPSegment").unwrap().is_none());
         assert!(matches!(
-            lean.inflated_within("AmBREPSegment", 1 << 20),
-            Ok(Unpacked::None)
+            lean.inflated("AmBREPSegment"),
+            Ok(None)
         ));
         assert!(!lean.streams.contains_key("B0002"));
         // the properties are taken either way

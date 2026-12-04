@@ -1207,27 +1207,8 @@ pub fn with_exact_body(document: &Value, step: &str, name: &str) -> Value {
     out
 }
 
-/// The last resort for a part whose stored solid is too large to be read
-/// (`budget::Level::SketchesOnly`): `document` with its sketches and parameters only. No
-/// feature that makes a body stays: without the stored solid none of them can be checked,
-/// and bodies brought in whole are not there at all.
-pub fn sketches_only(document: &Value) -> Value {
-    let mut out = document.clone();
-    let sketches: Vec<Value> = document["features"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default()
-        .iter()
-        .filter(|f| f["type"] == "sketch")
-        .cloned()
-        .collect();
-    out["features"] = Value::Array(sketches);
-    out
-}
-
 /// [`with_exact_body`] as the bytes of the design file, as `serde_json::to_vec` writes it,
-/// without a second copy of the STEP text in memory (it can be tens of MB, and the plugin
-/// has 128 MiB for everything): the design is written with a mark in the text's place, and
+/// without a second copy of the STEP text in memory (it can be tens of MB): the design is written with a mark in the text's place, and
 /// the text is written into the bytes where the mark stands.
 pub fn exact_body_bytes(document: &Value, step: &str, name: &str) -> Vec<u8> {
     // a text no STEP file and no part name holds
@@ -1453,25 +1434,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn sketches_only_keeps_parameters_and_sketches() {
-        let d = json!({ "format": super::FORMAT, "name": "p", "params": [{ "name": "L", "expr": "10 mm" }],
-            "features": [{ "type": "sketch", "id": 1, "name": "S1" }, { "type": "extrude", "id": 2, "name": "E1" },
-                         { "type": "import", "id": 3, "name": "B" }, { "type": "sketch", "id": 4, "name": "S2" }] });
-        let out = super::sketches_only(&d);
-        assert_eq!(
-            (&out["params"], &out["format"], &out["name"]),
-            (&d["params"], &d["format"], &d["name"])
-        );
-        let names: Vec<&str> = out["features"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|f| f["name"].as_str())
-            .collect();
-        assert_eq!(names, ["S1", "S2"]);
-    }
-
-    #[test]
     fn exact_body_keeps_parameters_and_sketches() {
         let d = json!({ "format": super::FORMAT, "name": "p", "params": [{ "name": "L", "expr": "10 mm" }],
             "features": [{ "type": "sketch", "id": 1, "name": "S1" }, { "type": "extrude", "id": 2, "name": "E1" },
@@ -1514,7 +1476,6 @@ pub(crate) mod tests {
             super::with_exact_body(&d, "ISO-10303-21;", "p")["metadata"],
             meta
         );
-        assert_eq!(super::sketches_only(&d)["metadata"], meta);
     }
 
     /// The part is one component named after it, holding every feature, placed once and
@@ -1571,11 +1532,6 @@ pub(crate) mod tests {
             .unwrap()
             .iter()
             .all(|f| f["component"] == json!(top + 1)));
-        let sketches = super::sketches_only(&d);
-        assert_eq!(
-            (&sketches["components"], &sketches["occurrences"]),
-            (&d["components"], &d["occurrences"])
-        );
         // a part without properties is a component all the same
         part.component.clear();
         let bare = super::write(&part, "plate").json;
@@ -2306,10 +2262,9 @@ pub(crate) mod tests {
             (item.severity, item.message.as_str()),
             ("info", "1 sketch that no feature uses is hidden, as in Inventor")
         );
-        // the exact body's design and the sketches alone keep the lists
+        // the exact body's design keeps the lists
         let exact = super::with_exact_body(&hidden.json, "ISO-10303-21;", "plate");
         assert_eq!(exact["visibility"], hidden.json["visibility"]);
-        assert_eq!(super::sketches_only(&hidden.json)["visibility"], hidden.json["visibility"]);
         assert_eq!(
             super::visibility_item(3, 2).unwrap().message,
             "3 sketches that no feature uses are hidden and 2 sketches that a feature uses are shown, as in Inventor"

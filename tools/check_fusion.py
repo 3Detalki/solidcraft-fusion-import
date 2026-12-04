@@ -449,8 +449,6 @@ def opened_markdown(rows):
 PLUGIN = ['PLUGIN EXACT', 'PLUGIN INCOMPLETE', 'PLUGIN UNCHECKED', 'PLUGIN DIFFERS', 'NO REFERENCE', 'NO SOLID', 'REFUSED', 'TIMEOUT', 'ERROR']
 # The report's first item when SolidCraft confirmed no body (fusion_core::selfcheck).
 UNCHECKED = 'solids-unchecked'
-# What the plugin leaves out for its limits (fusion_core::import).
-OVER_BUDGET = ('body-over-budget', 'blob-over-budget')
 
 
 def install_plugin(archive, folder):
@@ -509,7 +507,7 @@ def plugin_judged(told, count, measured, expected, line_left_out=None):
     # a body of several separate pieces is a body for each in SolidCraft: the report says how many the design shows
     shown = totals.get('solids_placed', placed)
     row = {'result': 'ERROR', 'differences': [], 'left_out': left_out, 'summary': told.get('summary') or '',
-           'bodies': {'reported': shown, 'in_design': count}, 'check': details.get('check') or {}, 'budget': details.get('budget') or {},
+           'bodies': {'reported': shown, 'in_design': count}, 'check': details.get('check') or {}, 'memory_mib': details.get('memory_mib'), 'step_bytes': totals.get('step_bytes'),
            'unchecked': codes[:1] == [UNCHECKED]}
     if UNCHECKED in codes and not row['unchecked']:
         row.update(result='PLUGIN DIFFERS', differences=['the report names %s, but not as its first item' % UNCHECKED]); return row
@@ -610,15 +608,13 @@ def plugin_markdown(rows):
     out += ['| %s | %s | %d |' % (a, b, n) for (a, b), n in sorted(cross.items(), key=lambda x: (OPENED.index(x[0][0]), PLUGIN.index(x[0][1])))] + ['']
     ps = [r['opened']['plugin'] for r in these]
     mid = lambda xs: sorted(xs)[len(xs) // 2] if xs else 0
-    memory = [p['budget']['memory_mib'] for p in ps if (p.get('budget') or {}).get('memory_mib') is not None]
+    memory = [p['memory_mib'] for p in ps if p.get('memory_mib') is not None]
     seconds = [p['seconds'] for p in ps if p.get('seconds') is not None]
     staged = [p['check'].get('designs_staged') or 0 for p in ps if p.get('check')]
     out += ['### What it costs', '',
-            'Memory of the plugin at its end (of 128 MiB): median %.0f MiB, most %.0f MiB. Import and measure together: median %.0f s, most %.0f s. '
+            'Memory of the plugin at its end: median %.0f MiB, most %.0f MiB. Import and measure together: median %.0f s, most %.0f s. '
             'Designs staged to confirm the bodies: %d files with one, %d with more (most %d).'
             % (mid(memory), max(memory or [0]), mid(seconds), max(seconds or [0]), sum(1 for x in staged if x == 1), sum(1 for x in staged if x > 1), max(staged or [0])), '']
-    bites = [(r, p) for r, p in zip(these, ps) if any(p['left_out'].get(c) for c in OVER_BUDGET)]
-    out += ['The limits bite in %d of %d files (%d bodies left out as %s).' % (len(bites), len(these), sum(p['left_out'].get(c, 0) for _, p in bites for c in OVER_BUDGET), ' or '.join(OVER_BUDGET)), '']
     less = [(r, p) for r, p in zip(these, ps) if p.get('less') or p['result'] in ('REFUSED', 'TIMEOUT', 'ERROR', 'PLUGIN UNCHECKED')
             or (p['result'] == 'PLUGIN DIFFERS' and r['opened']['result'] != 'DESIGN DIFFERS')]
     out += ['### Files where the plugin gives less than the command line (%d)' % len(less), '']
@@ -627,7 +623,7 @@ def plugin_markdown(rows):
             why = '%d bodies fewer: %s' % (p['less']['bodies'], ', '.join('%d %s' % (v, k) for k, v in sorted(p['less']['why'].items())))
         else: why = '%s: %s' % (p['result'], '; '.join(p['differences'][:2]))
         size = '%.0f MB file' % ((r['opened'].get('file_bytes') or 0) / 1e6)
-        step = (p.get('budget') or {}).get('step_bytes')
+        step = p.get('step_bytes')
         out += ['- `%s` (%s%s): %s' % (r['file'], size, ', %.0f MB of STEP placed' % (step / 1e6) if step else '', why)]
     out += [''] * bool(less)
     out += ['### Files that are not PLUGIN EXACT', '']

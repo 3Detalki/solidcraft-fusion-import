@@ -202,7 +202,7 @@ def notes(version, sc, about, run, entry_before, changes, accept_drop, fusion=No
                      f"{f['solids']} ({pct(f['solids'], f['designs'])}) with every solid body carried over"
                      + (f"; opened as designs, {o['exact']} of {o['files']} files exact, {o.get('incomplete', 0)} "
                         f"incomplete (what is left out is named), {o.get('differs', 0)} differ" if o else "")
-                     + (f"; through the plugin {g['exact']} exact, {g.get('refused', 0)} refused as too large" if g else "")
+                     + (f"; through the plugin {g['exact']} exact, {g.get('refused', 0)} refused" if g else "")
                      + ".")
     lines += ["", "Each version's counts are in `docs/RESULTS.md` of the repository."]
     drops = falls(run, entry_before["counts"] if entry_before else None)

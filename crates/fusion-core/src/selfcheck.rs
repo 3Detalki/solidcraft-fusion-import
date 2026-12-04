@@ -1,6 +1,6 @@
 //! The plugin's route for a Fusion file (docs/fusion/MAPPING.md "The plugin's loop"), the
-//! same code in `autodesk2sc FILE.f3d --as-plugin`: the file is read within the plugin's
-//! limits ([`crate::import::read_within`]), SolidCraft is asked once for every body whether
+//! same code in `autodesk2sc FILE.f3d --as-plugin`: the file is read
+//! ([`crate::import::read_file`]), SolidCraft is asked once for every body whether
 //! it reads it as it was written ([`check`]: the bodies staged together in designs of their
 //! own, each under a name of its own), a body it does not confirm is left out and named,
 //! and the design and the loss report are written ([`import`]).
@@ -8,13 +8,12 @@
 use std::collections::BTreeMap;
 use std::io::Write;
 
-use autodesk_core::budget::{self, Limits};
 use autodesk_core::design;
 use autodesk_core::measure::{self, Measure};
 use autodesk_core::step;
 use serde_json::{json, Value};
 
-use crate::import::{self, Read, Within};
+use crate::import::{self, Read};
 use crate::{status_colors, Error};
 
 /// SolidCraft as the check asks it (the plugin: the host's `evaluate`; the command line:
@@ -68,38 +67,24 @@ pub fn confirmed(reply: &Value, solids: usize, faces: usize) -> Result<Value, St
     Ok(json!({ "bodies": bodies }))
 }
 
-/// What SolidCraft's looks may cost.
+/// How many bodies are staged in one design for a look.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Budget {
-    /// SolidCraft's time for all looks, ms (estimated: the plugin has no clock).
-    pub ms: f64,
+pub struct Batch {
     /// The most bytes of STEP text staged in one design, and the most bodies (SolidCraft's
     /// answer for them is held whole: about 700 bytes a body, several times that parsed).
-    pub batch: usize,
+    pub bytes: usize,
     pub bodies: usize,
 }
 
-impl Budget {
-    /// The plugin's, and so `--as-plugin`'s: SolidCraft stops the plugin after 600 s, its
-    /// time inside `evaluate` counted, and the reading takes up to a minute.
-    pub const PLUGIN: Budget = Budget {
-        ms: 400_000.0,
-        batch: 32 << 20,
+impl Batch {
+    /// The plugin's, and so `--as-plugin`'s: well below what SolidCraft opens as one design
+    /// (`design::OPEN_LIMIT_BYTES`).
+    pub const DESIGN: Batch = Batch {
+        bytes: 32 << 20,
         bodies: 500,
-    };
-    /// No limit (tests).
-    pub const NONE: Budget = Budget {
-        ms: f64::INFINITY,
-        batch: usize::MAX,
-        bodies: usize::MAX,
     };
 }
 
-/// SolidCraft's time taken for a kilobyte of STEP text before it has answered once (as for
-/// Inventor's assemblies: 0.2 to 4.6 s a megabyte measured).
-const MS_PER_KB: f64 = 3.0;
-/// The least taken for a kilobyte after it has.
-const LEAST_MS_PER_KB: f64 = 0.3;
 /// Bodies whose design, staged alone, may fail before SolidCraft has answered once: then
 /// it is taken not to answer at all.
 const ALONE_BEFORE_AN_ANSWER: usize = 2;
@@ -123,12 +108,8 @@ pub struct Checked {
     /// Designs staged, those SolidCraft did not answer included.
     pub staged: usize,
     pub bytes_staged: usize,
-    /// SolidCraft's time as estimated from its features' times, ms.
-    pub estimated_ms: f64,
     pub confirmed: usize,
     pub not_confirmed: usize,
-    /// Bodies left out because the time does not pay for a look at them.
-    pub unpaid: usize,
 }
 
 /// The name a body has in the design staged for the check: SolidCraft names an imported
@@ -193,25 +174,18 @@ fn staged(out: &mut dyn Write, read: &Read, batch: &[usize]) -> std::io::Result<
 }
 
 /// What SolidCraft's answer `reply` says of the body `k`: its measure alone, or why it is
-/// not confirmed; and the time its import took (ms).
-fn answer(reply: &Value, read: &Read, k: usize) -> (Result<Value, String>, f64) {
+/// not confirmed.
+fn answer(reply: &Value, read: &Read, k: usize) -> Result<Value, String> {
     let name = token(k);
     let body = &read.bodies[k];
     let features = reply["timeline"].as_array().into_iter().flatten();
     let Some(feature) = features.into_iter().find(|f| f["name"] == name.as_str()) else {
-        return (
-            Err("SolidCraft's answer does not name the body".into()),
-            0.0,
-        );
+        return Err("SolidCraft's answer does not name the body".into());
     };
-    let ms = feature["ms"].as_f64().unwrap_or(0.0);
     if let Some(error) = feature["error"].as_str() {
-        return (
-            Err(format!(
-                "SolidCraft cannot measure the stored solid: {error}"
-            )),
-            ms,
-        );
+        return Err(format!(
+            "SolidCraft cannot measure the stored solid: {error}"
+        ));
     }
     // a body of several pieces comes as NAME, NAME (2), ...
     let numbered = format!("{name} (");
@@ -232,29 +206,26 @@ fn answer(reply: &Value, read: &Read, k: usize) -> (Result<Value, String>, f64) 
         b["name"] = json!(own);
     }
     let alone = json!({ "bodies": bodies, "timeline": [feature] });
-    (confirmed(&alone, body.solids, body.faces), ms)
+    confirmed(&alone, body.solids, body.faces)
 }
 
 /// Has SolidCraft look at every body of `read` that is not left out, the smallest first,
-/// several staged together (`budget.batch`). A body it does not read as written is left out
+/// several staged together (`batch`). A body it does not read as written is left out
 /// ([`Read::leave_out`]), and so is one whose design it does not open while it opens
-/// others; a body the time does not pay for is left out as over budget
-/// ([`Read::leave_unpaid`]). `host` none (`off`: why) or no answer at all: nothing is left
-/// out and the outcome says that the bodies are unchecked.
+/// others. `host` none (`off`: why), no answer at all or a check the user ended: nothing
+/// more is left out and the outcome says that the bodies are unchecked.
 pub fn check(
     read: &mut Read,
     host: Option<&mut dyn Host>,
     off: &str,
-    budget: &Budget,
+    batch: &Batch,
 ) -> Checked {
     let mut out = Checked {
         outcome: Outcome::Checked,
         staged: 0,
         bytes_staged: 0,
-        estimated_ms: 0.0,
         confirmed: 0,
         not_confirmed: 0,
-        unpaid: 0,
     };
     let mut todo: Vec<usize> = (0..read.bodies.len())
         .filter(|&k| read.bodies[k].left_out.is_none())
@@ -269,66 +240,49 @@ pub fn check(
     };
     todo.sort_by_key(|&k| read.bodies[k].step.len());
     todo.reverse();
-    let size = |read: &Read, batch: &[usize]| -> usize {
-        batch.iter().map(|&k| read.bodies[k].step.len()).sum()
-    };
-    // (bytes answered, looks answered, looks failed); the designs to stage again in halves
-    let (mut answered_bytes, mut answered, mut failed) = (0usize, 0usize, 0usize);
-    let _ = &mut failed;
+    // looks answered and failed; the designs to stage again in halves
+    let (mut answered, mut failed) = (0usize, 0usize);
     let mut again: Vec<Vec<usize>> = Vec::new();
     // bodies whose design SolidCraft did not open when staged alone, and why
     let mut alone_failed: Vec<(usize, String)> = Vec::new();
     let mut last_error = String::new();
+    let mut cancelled = false;
     loop {
         if host.cancelled() {
+            cancelled = true;
             break;
         }
-        let rate = match answered_bytes {
-            0 => MS_PER_KB,
-            bytes => (out.estimated_ms / (bytes as f64 / 1024.0)).max(LEAST_MS_PER_KB),
-        };
-        let costs = |bytes: usize| rate * bytes as f64 / 1024.0;
-        let left = budget.ms - out.estimated_ms;
-        let batch = match again.pop() {
-            Some(batch) => batch,
+        let staging = match again.pop() {
+            Some(staging) => staging,
             None => {
-                let mut batch = Vec::new();
+                let mut staging = Vec::new();
                 let mut bytes = 0;
                 while let Some(&k) = todo.last() {
                     let more = read.bodies[k].step.len();
-                    let full = !batch.is_empty()
-                        && (bytes + more > budget.batch || batch.len() >= budget.bodies);
-                    if full || costs(bytes + more) > left {
+                    if !staging.is_empty()
+                        && (bytes + more > batch.bytes || staging.len() >= batch.bodies)
+                    {
                         break;
                     }
                     bytes += more;
-                    batch.push(k);
+                    staging.push(k);
                     todo.pop();
                 }
-                batch
+                staging
             }
         };
-        if batch.is_empty() {
+        if staging.is_empty() {
             break;
         }
-        let bytes = size(read, &batch);
-        if costs(bytes) > left {
-            // (a design staged again after the time ran out)
-            todo.extend(batch);
-            continue;
-        }
+        let bytes: usize = staging.iter().map(|&k| read.bodies[k].step.len()).sum();
         out.staged += 1;
         out.bytes_staged += bytes;
-        let looked = host.look(&mut |w| staged(w, read, &batch));
+        let looked = host.look(&mut |w| staged(w, read, &staging));
         match looked {
             Ok(reply) => {
                 answered += 1;
-                answered_bytes += bytes;
-                let mut ms = 0.0;
-                for &k in &batch {
-                    let (answer, took) = answer(&reply, read, k);
-                    ms += took;
-                    match answer {
+                for &k in &staging {
+                    match answer(&reply, read, k) {
                         Ok(alone) => {
                             read.bodies[k].alone = Some(alone);
                             out.confirmed += 1;
@@ -340,16 +294,13 @@ pub fn check(
                         }
                     }
                 }
-                // as for an assembly: twice the features' times and a millisecond a KB
-                out.estimated_ms += 2.0 * ms + bytes as f64 / 1024.0;
             }
             Err(why) => {
                 failed += 1;
-                out.estimated_ms += costs(bytes);
                 last_error = why.clone();
-                match batch.len() {
+                match staging.len() {
                     1 => {
-                        alone_failed.push((batch[0], why));
+                        alone_failed.push((staging[0], why));
                         if answered == 0 && alone_failed.len() >= ALONE_BEFORE_AN_ANSWER {
                             break;
                         }
@@ -357,12 +308,12 @@ pub fn check(
                     // before the first answer: its smallest body alone, to learn whether
                     // SolidCraft answers at all
                     n if answered == 0 => {
-                        again.push(batch[1..n].to_vec());
-                        again.push(batch[..1].to_vec());
+                        again.push(staging[1..n].to_vec());
+                        again.push(staging[..1].to_vec());
                     }
                     n => {
-                        again.push(batch[n / 2..].to_vec());
-                        again.push(batch[..n / 2].to_vec());
+                        again.push(staging[n / 2..].to_vec());
+                        again.push(staging[..n / 2].to_vec());
                     }
                 }
             }
@@ -381,31 +332,17 @@ pub fn check(
         read.bodies[k].step = String::new();
         out.not_confirmed += 1;
     }
-    // what the time did not pay for (the largest), and what a cancelled check left
-    let unpaid: Vec<usize> = todo.into_iter().chain(again.into_iter().flatten()).collect();
-    for k in unpaid {
-        let why = format!(
-            "SolidCraft's look at the bodies before it (the smaller ones) is estimated at {:.0} of the {:.0} s the check may take, and this body of {:.1} MB of STEP text would pass them",
-            out.estimated_ms / 1000.0,
-            budget.ms / 1000.0,
-            read.bodies[k].step.len() as f64 / 1e6
-        );
-        read.leave_unpaid(k, &why);
-        out.unpaid += 1;
+    if cancelled {
+        out.outcome = Outcome::Unchecked("the check was cancelled".into());
     }
     out
 }
 
-/// What the route is held to and whom it asks.
+/// Whom the route asks.
 pub struct Route<'a> {
-    /// The plugin's limits; none: nothing is left out for size (tests).
-    pub limits: Option<Limits>,
-    /// The plugin's memory now, bytes, where it can read it.
-    pub memory: Option<fn() -> f64>,
     pub host: Option<&'a mut dyn Host>,
     /// Why there is no host.
     pub off: &'a str,
-    pub check: Budget,
     /// Told how far the import is (0 to 1) and what it does; `false`: cancelled.
     pub progress: &'a mut dyn FnMut(f32, &str) -> bool,
     /// The import option `status_colors`: each component coloured by how its solids came in.
@@ -416,50 +353,36 @@ pub struct Route<'a> {
 pub struct Given {
     /// The design document.
     pub json: Value,
-    /// The import's report ([`import::Imported::report`]) with `check` and `budget`.
+    /// The import's report ([`import::Imported::report`]) with `check`.
     pub report: Value,
     /// The loss report the user sees: `summary`, `items`, `details`.
     pub told: Value,
     pub checked: Checked,
 }
 
-/// Imports the Fusion file `data` as the plugin does: its exact solids within the limits,
-/// each confirmed by SolidCraft. `name`: the file's name without its extension.
+/// Imports the Fusion file `data` as the plugin does: its exact solids, each confirmed by
+/// SolidCraft. `name`: the file's name without its extension.
 pub fn import(data: Vec<u8>, name: &str, route: Route) -> Result<Given, Error> {
     let Route {
-        limits,
-        memory,
         host,
         off,
-        check: time,
         progress,
         colors,
     } = route;
     if !progress(0.05, "Reading the design") {
         return Err(Error::Cancelled);
     }
-    let (mut read, spent) = match limits {
-        None => (import::read(&data, name)?, None),
-        Some(limits) => {
-            let mut blobs = |done: usize, of: usize| {
-                progress(
-                    0.05 + 0.5 * done as f32 / of.max(1) as f32,
-                    "Reading the solids",
-                )
-            };
-            let mut within = Within {
-                budget: budget::Design::new(&limits, data.len()),
-                memory,
-                progress: &mut blobs,
-            };
-            let read = import::read_within(data, name, &mut within)?;
-            (read, Some(within.budget))
-        }
+    let mut blobs = |done: usize, of: usize| {
+        progress(
+            0.05 + 0.5 * done as f32 / of.max(1) as f32,
+            "Reading the solids",
+        )
     };
+    let mut read = import::read_file(data, name, &mut blobs)?;
     if !progress(0.6, "Checking the solids") {
         return Err(Error::Cancelled);
     }
-    let checked = check(&mut read, host, off, &time);
+    let checked = check(&mut read, host, off, &Batch::DESIGN);
     if !progress(0.9, "Writing the design") {
         return Err(Error::Cancelled);
     }
@@ -471,10 +394,6 @@ pub fn import(data: Vec<u8>, name: &str, route: Route) -> Result<Given, Error> {
     };
     report["check"]["designs_staged"] = json!(checked.staged);
     report["check"]["bytes_staged"] = json!(checked.bytes_staged);
-    report["check"]["estimated_ms"] = json!(checked.estimated_ms.round());
-    if let Some(spent) = &spent {
-        report["budget"] = spent.facts(memory.map(|m| m()));
-    }
     let mut told = told(&report, &checked);
     if colors {
         let looks = status_colors::looks(&components, checked.outcome == Outcome::Checked);
@@ -557,8 +476,6 @@ fn title(code: &str) -> (&'static str, &'static str) {
         "body-not-in-blob" => ("Listed body missing from its blob", "body"),
         "body-no-solid" => ("Surfaces and wires left out", "body"),
         import::NOT_CONFIRMED => ("Solid body SolidCraft does not read as written", "body"),
-        import::OVER_BUDGET => ("Solid body beyond the plugin's limits", "body"),
-        import::BLOB_OVER_BUDGET => ("Solid blob beyond the plugin's limits", "blob"),
         "design-not-placed" => ("Design of the file that nothing places", "design"),
         "occurrence-not-rigid" => ("Mirrored or scaled occurrence", "occurrence"),
         "occurrence-inside-itself" => ("Occurrence inside itself", "occurrence"),
@@ -662,13 +579,6 @@ pub fn told(report: &Value, checked: &Checked) -> Value {
         let more = match code {
             import::NOT_CONFIRMED => reasons(&totals["bodies_not_confirmed"]),
             "body-not-read" => reasons(&totals["bodies_refused"]),
-            import::OVER_BUDGET | import::BLOB_OVER_BUDGET => totals["over_budget"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-                .join("; "),
             _ => String::new(),
         };
         if !more.is_empty() {
@@ -726,7 +636,6 @@ pub fn told(report: &Value, checked: &Checked) -> Value {
             "totals": totals,
             "loss": loss,
             "check": report["check"],
-            "budget": report["budget"],
             "bodies_left_out": left_out,
             "bodies_left_out_not_listed": more,
         },
@@ -760,7 +669,6 @@ mod tests {
             step: text(name, bytes),
             alone: None,
             left_out: None,
-            over_budget: false,
         }
     }
 
@@ -848,13 +756,12 @@ mod tests {
             ms: 10.0,
             ..StandIn::default()
         };
-        let c = check(&mut r, Some(&mut host), "", &Budget::PLUGIN);
+        let c = check(&mut r, Some(&mut host), "", &Batch::DESIGN);
         assert_eq!(c.outcome, Outcome::Checked);
         // one design, the smallest body first
         assert_eq!(host.staged, [["body-3", "body-1", "body-2", "body-0"]]);
-        assert_eq!((c.staged, c.confirmed, c.not_confirmed, c.unpaid), (1, 2, 2, 0));
+        assert_eq!((c.staged, c.confirmed, c.not_confirmed), (1, 2, 2));
         assert_eq!(c.bytes_staged, 6500);
-        assert!((c.estimated_ms - (2.0 * 40.0 + 6500.0 / 1024.0)).abs() < 1e-6);
         let left: Vec<Option<&str>> = r.bodies.iter().map(|b| b.left_out.as_deref()).collect();
         assert_eq!(
             left,
@@ -883,7 +790,7 @@ mod tests {
             refused: vec!["body-5"],
             ..StandIn::default()
         };
-        let c = check(&mut r, Some(&mut host), "", &Budget::PLUGIN);
+        let c = check(&mut r, Some(&mut host), "", &Batch::DESIGN);
         assert_eq!(c.outcome, Outcome::Checked);
         assert_eq!((c.confirmed, c.not_confirmed), (7, 1));
         // all 8; the smallest alone, which is answered; the other 7; then in halves
@@ -903,7 +810,7 @@ mod tests {
             dead: true,
             ..StandIn::default()
         };
-        let c = check(&mut r, Some(&mut host), "", &Budget::PLUGIN);
+        let c = check(&mut r, Some(&mut host), "", &Batch::DESIGN);
         assert_eq!(c.outcome, Outcome::Unchecked("limit-exceeded".into()));
         // all, the smallest alone, the rest, its smallest alone: then no more
         assert_eq!(host.staged.len(), 4);
@@ -916,53 +823,23 @@ mod tests {
         assert_eq!(told["details"]["design"], "exact solids, not checked");
         // no host at all
         let mut r = read(vec![body("a", 1000)]);
-        let c = check(&mut r, None, "the check is switched off", &Budget::PLUGIN);
+        let c = check(&mut r, None, "the check is switched off", &Batch::DESIGN);
         assert_eq!(c.outcome, Outcome::Unchecked("the check is switched off".into()));
         // nothing read: nothing to say
         let mut r = read(Vec::new());
-        let c = check(&mut r, Some(&mut StandIn::default()), "", &Budget::PLUGIN);
+        let c = check(&mut r, Some(&mut StandIn::default()), "", &Batch::DESIGN);
         assert_eq!(c.outcome, Outcome::NothingToCheck);
-    }
-
-    #[test]
-    fn bodies_the_time_does_not_pay_for_are_left_out_the_largest_first() {
-        // 3 ms a KB before the first answer: 100 s pay for 33 MB
-        let mb = 1 << 20;
-        let mut r = read(vec![body("large", 40 * mb), body("small", mb), body("mid", 20 * mb)]);
-        let mut host = StandIn {
-            ms: 20_000.0,
-            ..StandIn::default()
-        };
-        let budget = Budget {
-            ms: 100_000.0,
-            ..Budget::PLUGIN
-        };
-        let c = check(&mut r, Some(&mut host), "", &budget);
-        // the two smaller ones in one design (63 s estimated); they took 2 x 40 s and 21 s
-        assert_eq!(host.staged, [["body-1", "body-2"]]);
-        assert_eq!((c.confirmed, c.unpaid), (2, 1));
-        assert!(r.bodies[0].over_budget && r.bodies[0].step.is_empty());
-        let why = r.bodies[0].left_out.as_deref().unwrap();
-        assert!(why.contains("of the 100 s the check may take") && why.contains("41.9 MB"), "{why}");
-        let w = r.write();
-        assert_eq!(w.report["totals"]["left_out"], json!({ "body-over-budget": 1 }));
-        assert_eq!(w.report["bodies_left_out"][0]["code"], "body-over-budget");
-        assert!(w.report["totals"]["bodies_not_confirmed"].as_object().unwrap().is_empty());
-        let told = told(&w.report, &c);
-        let over = told["items"].as_array().unwrap().iter().find(|i| i["code"] == "body-over-budget").unwrap();
-        assert_eq!((&over["severity"], &over["subject"]), (&json!("dropped"), &json!("1 body")));
-        assert!(over["message"].as_str().unwrap().contains("the check may take"), "{}", over["message"]);
     }
 
     #[test]
     fn designs_are_staged_up_to_the_batch_and_the_text_is_written_through() {
         let mut r = read(vec![body("a", 600), body("b \"q\"\\", 600), body("c", 600)]);
         let mut host = StandIn::default();
-        let budget = Budget {
-            batch: 1300,
-            ..Budget::NONE
+        let batch = Batch {
+            bytes: 1300,
+            bodies: usize::MAX,
         };
-        let c = check(&mut r, Some(&mut host), "", &budget);
+        let c = check(&mut r, Some(&mut host), "", &batch);
         assert_eq!(host.staged.len(), 2);
         assert_eq!((c.confirmed, c.staged), (3, 2));
         // the texts handed over are as they were read
@@ -994,10 +871,8 @@ mod tests {
             outcome: Outcome::Checked,
             staged: 1,
             bytes_staged: 1000,
-            estimated_ms: 10.0,
             confirmed: 7,
             not_confirmed: 0,
-            unpaid: 0,
         };
         let told = told(&report, &checked);
         assert_eq!(

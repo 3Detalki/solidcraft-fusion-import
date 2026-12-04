@@ -47,16 +47,8 @@ writes it, opened and measured once and decided by the plugin's own rule. The pl
                      user gets the stored solid as one body, with parameters and sketches
   history unchecked  there is no reference, or the file holds no solid body (or nothing could
                      be measured and no feature was lost): the user gets the history as it is
-  sketches only      the stored solid is too large for the plugin to read: the user gets the
-                     parameters and sketches, no body
   not known          the part could not be read, or its time was used up (the limit covers both
                      routes; the script verdict stays)
-
-A part the real plugin could not finish within the fuel, memory and time SolidCraft allows it
-has `plugin.over_budget`: the `level` the plugin goes down to (no proofs, no helps, exact body
-unchecked, sketches only), what it leaves out (`skipped`) and `why`, decided as the plugin
-decides it, from sizes and counted work (docs/inventor/MAPPING.md "When a part is too large for the
-plugin"). The second summary line counts these parts.
 
 The reports count it on a second line, cross it with the script verdict and name the parts on
 which the two routes disagree. It changes no verdict.
@@ -118,8 +110,8 @@ them again, --only-timeouts and --retry-timeouts do. An assembly whose constrain
 importer's proof of its joints and the check together (`autodesk2sc --check-also`: the check takes
 those replies only for its very document, commands and SolidCraft build); --recheck makes the
 check open every design itself. --plugin
-also imports each assembly as the plugin does (`autodesk2sc X.iam --as-plugin`: the plugin's reach,
-limits and check) and checks that design the same way: a second summary line and a column "plugin
+also imports each assembly as the plugin does (`autodesk2sc X.iam --as-plugin`: the plugin's reach
+and check) and checks that design the same way: a second summary line and a column "plugin
 would give" (its verdict and the occurrences it leaves out, by reason). The parts are their stored
 solids there, as on the first route (the plugin's option `content` set to `exact`).
 --plugin-history is --plugin with the plugin's default for the parts: each part with its feature
@@ -137,10 +129,10 @@ import check_assembly
 
 VERDICTS = ['EXACT', 'WITHIN TOLERANCE', 'IMPORT ONLY', 'DIFFERS', 'NO REFERENCE', 'NO SOLID', 'REBUILD FAILED', 'TIMEOUT', 'ERROR']
 DONE = ('EXACT', 'IMPORT ONLY')      # nothing of the part's history is missing
-PLUGIN = ['history', 'import only', 'exact body', 'history unchecked', 'sketches only', 'not known']      # what the plugin would give
+PLUGIN = ['history', 'import only', 'exact body', 'history unchecked', 'not known']      # what the plugin would give
 # the script verdicts that say the same as each of them; any other pair is a disagreement
 SAME = {'history': ('EXACT', 'WITHIN TOLERANCE'), 'import only': ('IMPORT ONLY',), 'exact body': ('DIFFERS', 'REBUILD FAILED'),
-        'history unchecked': ('NO REFERENCE', 'NO SOLID'), 'sketches only': ()}
+        'history unchecked': ('NO REFERENCE', 'NO SOLID')}
 # The kinds of file a run checks. Each is counted, reported and recorded on its own, by its title,
 # never in one total with another: `key` names its block in docs/results.json, `report` its files
 # in the --out folder (.json, .md, .html, .run.json, .prev.json), `log` its line per file (the
@@ -389,7 +381,7 @@ def plugin_gives(path, folder, row, left, timeout, cache=None, confirm=False):
     name = os.path.splitext(os.path.basename(path))[0]
     try: r = json.load(open(os.path.join(folder, name + '.plugin.json'), encoding='utf-8'))
     except (OSError, ValueError): return unknown(autodesk2sc._last_line(run[2], run[1])[:200])
-    keys = ('gives', 'reason', 'verdict', 'differences', 'notes', 'lost_features', 'lost_that_count', 'failed_features', 'unmeasured_bodies', 'left_out', 'fillet_ways', 'stopped', 'blocked', 'not_measured', 'document', 'over_budget')
+    keys = ('gives', 'reason', 'verdict', 'differences', 'notes', 'lost_features', 'lost_that_count', 'failed_features', 'unmeasured_bodies', 'left_out', 'fillet_ways', 'stopped', 'blocked', 'not_measured', 'document')
     return {k: r[k] for k in keys if r.get(k) not in (None, [])}
 
 
@@ -474,8 +466,7 @@ def because(p):
             + (', %s asked another way' % count(len(ways), 'fillet') if ways else '')
             + (', %s failed in the document' % count(len(failed), 'feature') if failed else '')
             + (', %s did not change the solid' % count(left_out, 'lost feature') if left_out else '')
-            + (', the check ended early' if p.get('stopped') else '')
-            + (', too large for the plugin\'s limits: %s' % p['over_budget'].get('level', '?') if p.get('over_budget') else ''))
+            + (', the check ended early' if p.get('stopped') else ''))
 
 
 def routes(rows):
@@ -497,13 +488,9 @@ def routes(rows):
 
 
 def plugin_line(rows):
-    """'plugin would give: N history, ...; N too large for the plugin's limits (...)', or None when
-    the document route was not measured."""
+    """'plugin would give: N history, ...', or None when the document route was not measured."""
     gives = collections.Counter(r['plugin']['gives'] for r in rows if r.get('plugin'))
-    # the parts the real plugin could not finish within its fuel, memory or time: what it leaves out of them (`over_budget`)
-    over = collections.Counter(r['plugin']['over_budget'].get('level', '?') for r in rows if (r.get('plugin') or {}).get('over_budget'))
-    too_large = '; %d too large for the plugin\'s limits (%s)' % (sum(over.values()), ', '.join('%d %s' % (n, level) for level, n in sorted(over.items()))) if over else ''
-    return 'plugin would give: ' + ', '.join('%d %s' % (gives[g], g) for g in PLUGIN if gives[g]) + too_large if gives else None
+    return 'plugin would give: ' + ', '.join('%d %s' % (gives[g], g) for g in PLUGIN if gives[g]) if gives else None
 
 
 def blockers(rows):

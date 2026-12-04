@@ -876,23 +876,6 @@ fn design_folder<'a>(names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
         .min()
 }
 
-/// The bytes the two streams of the design's segment in the archive `data` unpack to, which
-/// [`of_design`] holds while it reads them (0: no such segment). A stream of a few hundred
-/// kilobytes in the file can unpack to tens of megabytes.
-pub fn streams_unpacked(data: &[u8]) -> usize {
-    let Ok(members) = zip::members(data) else {
-        return 0;
-    };
-    let Some(folder) = design_folder(members.iter().map(|m| m.name.as_str())) else {
-        return 0;
-    };
-    let of = |name: &str| {
-        let path = format!("{folder}/{name}");
-        members.iter().find(|m| m.name == path).map_or(0, zip::Member::unpacked)
-    };
-    of("MetaStream.dat") + of("BulkStream.dat")
-}
-
 /// The structure of the design in the archive `data` (a `.f3d`).
 pub fn of_design(data: &[u8]) -> Result<Structure, Error> {
     let unreadable = Error::Unreadable;

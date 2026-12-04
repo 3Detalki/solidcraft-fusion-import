@@ -33,17 +33,13 @@ pub struct PartDef {
     /// The part's Inventor appearance (`appearance`); none when its file is not read.
     pub appearance: Option<crate::appearance::Found>,
     /// Why the part is not placed although its file was found (SolidCraft refuses its
-    /// solid, the import's limits do not pay for it): its occurrences are left out for this.
+    /// solid): its occurrences are left out for this.
     pub left_out: Option<Leave>,
     /// The file's size in bytes, when the folder tells it.
     pub bytes: Option<u64>,
     /// The work counted while its solid was read (`budget::spend`): what SolidCraft's own
     /// time for the solid goes with, where the size does not tell it.
     pub work: u64,
-    /// Bytes its solid segment unpacked to (0: not unpacked) and bytes counted for the
-    /// search grids of its spline surfaces (`budget::held`), while it was read.
-    pub solid: usize,
-    pub grids: u64,
     /// Bytes of its STEP text when it was read (0: none).
     pub step: usize,
     /// Its feature history, when the part comes in with it ([`read_histories`]); the stored
@@ -65,8 +61,6 @@ impl PartDef {
             left_out: None,
             bytes: None,
             work: 0,
-            solid: 0,
-            grids: 0,
             step: 0,
             history: None,
             kept: Kept::NotAsked,
@@ -85,7 +79,7 @@ impl PartDef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Content {
     /// A part's feature history when it gives the part's stored solid (the rule of a part
-    /// opened alone, `selfcheck`) and the limits pay for it; else its stored solid.
+    /// opened alone, `selfcheck`); else its stored solid.
     Checked,
     /// As `Checked`, and the history also when it does not give the stored solid.
     History,
@@ -154,11 +148,10 @@ pub enum Kept {
 }
 
 /// The codes of [`Kept::Solid`], with the words of the report's item for each.
-pub const HISTORY_CODES: [(&str, &str, &str); 9] = [
+pub const HISTORY_CODES: [(&str, &str, &str); 8] = [
     ("part-history-differs", "dropped", "the rebuilt history does not give the solid stored in the part"),
     ("part-history-lost-features", "dropped", "a feature that changed the solid, or may have, could not be carried over"),
     ("part-history-combined", "dropped", "the history gives the part's solid alone, but not inside the assembled design, where SolidCraft lets a feature of one part reach the bodies of another"),
-    ("part-history-over-budget", "dropped", "the limits SolidCraft sets the plugin (time, work, memory) did not pay for reading and checking the history"),
     ("part-history-unchecked", "dropped", "the history could not be checked against the stored solid"),
     ("part-history-bodies", "dropped", "its features name the bodies they work on, and body names are the design's, not the part's (not carried over inside an assembly yet)"),
     ("part-history-unread", "dropped", "the history could not be read"),
@@ -232,8 +225,6 @@ pub struct Plan {
     /// Said while reading, once each (an ambiguous file that is placed all the same, a part's
     /// name or properties).
     pub losses: Vec<Loss>,
-    /// Within limits: the estimates the parts were read by (`budget::Assembly::facts`).
-    pub costs: Option<Value>,
     /// The opened assembly's constraints, when they are read (`Reading::constraints`).
     pub constraints: Option<crate::assembly_constraints::PlanConstraints>,
     /// The constraints and joints the files of sub-assemblies hold between their own
@@ -481,16 +472,14 @@ fn stem(path: &[String]) -> String {
 }
 
 /// Reads one part file: its stored solid as STEP and its component's properties
-/// (`properties`: what the user chose for them). A solid segment that unpacks to more than
-/// `solid_limit` bytes is not read ([`crate::SOLID_TOO_LARGE`]). The file's bytes are let
-/// go of as soon as the file is opened.
+/// (`properties`: what the user chose for them). The file's bytes are let go of as soon as
+/// the file is opened.
 pub fn read_part(
     data: Vec<u8>,
     name: &str,
     properties: &iprops::Options,
-    solid_limit: usize,
 ) -> (Result<Body, Vec<String>>, Map<String, Value>, Vec<Loss>) {
-    let (body, properties, said, _) = read_part_look(data, name, properties, solid_limit);
+    let (body, properties, said, _) = read_part_look(data, name, properties);
     (body, properties, said)
 }
 
@@ -508,7 +497,6 @@ pub fn read_part_look(
     data: Vec<u8>,
     name: &str,
     properties: &iprops::Options,
-    solid_limit: usize,
 ) -> PartRead {
     // the stored solid, the properties and the styles are all that is taken of the file
     let wanted = [crate::SOLID_SEGMENT, crate::appearance::SEGMENT];
@@ -524,7 +512,7 @@ pub fn read_part_look(
         }
     };
     drop(data);
-    let mut source = crate::Source::of(file, solid_limit);
+    let mut source = crate::Source::of(file);
     source.set_properties(properties.clone());
     let (properties, said) = source.component_properties();
     let look = source.appearance();
@@ -547,14 +535,13 @@ pub struct Reading<'a> {
     /// What each part's component gets of its file properties (the plugin's option
     /// `file_properties` and the mapping file beside the opened assembly).
     pub properties: iprops::Options,
-    /// The limits the import has to stay within (the plugin's); none on the command line.
-    pub limits: Option<budget::Limits>,
+    /// Whether the solids an assembly stores are read only for what is placed (the plugin's
+    /// way); else every one, also of an occurrence not placed (the command line's report
+    /// gives them all).
+    pub placed_only: bool,
     /// Told before each part file is read: how many are read, of how many. `false` ends the
     /// reading (the user gave up): the parts not read yet stay unread.
     pub progress: &'a mut dyn FnMut(usize, usize) -> bool,
-    /// The plugin's memory now in bytes, where it can read it (`memory_size`); else the
-    /// budget estimates it.
-    pub memory: Option<fn() -> f64>,
     /// Whether the opened assembly's constraints are read (not with `Off`), and the points of
     /// their sides looked for in the parts' stored solids (`Made` only: each such part file
     /// read once more; the plugin writes joints only, which need none).
@@ -564,37 +551,29 @@ pub struct Reading<'a> {
     pub solids_why: String,
     /// What checks a part's history alone (`assembly_history`); none: every part its solid.
     pub hosts: Option<&'a mut dyn crate::assembly_history::Hosts>,
-    /// The time SolidCraft has for everything the import asks of it, ms
-    /// (`assembly_check::Budget::ms`).
-    pub ms: f64,
 }
 
 impl Reading<'_> {
-    /// The command line's: default properties, no limits.
+    /// The command line's: default properties, every stored solid.
     pub fn plain(progress: &mut dyn FnMut(usize, usize) -> bool) -> Reading<'_> {
         Reading {
             properties: iprops::Options::default(),
-            limits: None,
+            placed_only: false,
             progress,
-            memory: None,
             constraints: crate::assembly_check::Constraints::Off,
             content: Content::Solids,
             solids_why: String::new(),
             hosts: None,
-            ms: f64::INFINITY,
         }
     }
 }
 
-/// The reason in a part's `left_out` when the import's limits do not pay for it.
-pub const OVER_BUDGET: &str = "part-over-budget";
 /// The reason when SolidCraft does not import the part's solid (`assembly_check`).
 pub const SOLID_REFUSED: &str = "part-solid-refused";
 
 /// What the assembly at `assembly` and the files it refers to hold (found as
 /// [`finder::find`] finds them, each file read once): the finder's report and the plan of
-/// the design. Within `reading.limits` the parts are read the smallest file first, and one
-/// the limits do not pay for is left out and named ([`OVER_BUDGET`]; `budget::Assembly`).
+/// the design.
 pub fn read(
     assembly: &[String],
     folder: &dyn Folder,
@@ -657,19 +636,14 @@ pub fn read(
         b.name = bead_name(&plan, b.assembly);
     }
     plan.beads = beads;
-    let assembly_bytes = report
-        .assemblies
-        .iter()
-        .filter_map(|a| folder.size(&a.path))
-        .sum();
-    let mut costs = read_parts(&mut plan, &paths, folder, reading, assembly_bytes);
+    read_parts(&mut plan, &paths, folder, reading);
     if !plan.changed.is_empty() || !plan.beads.is_empty() {
         let files: Vec<finder::Path> = report.assemblies.iter().map(|a| a.path.clone()).collect();
         if !plan.changed.is_empty() {
-            read_changed(&mut plan, &files, folder, reading, costs.as_mut());
+            read_changed(&mut plan, &files, folder, reading);
         }
         if !plan.beads.is_empty() {
-            read_beads(&mut plan, &files, folder, reading, costs.as_mut());
+            read_beads(&mut plan, &files, folder, reading);
         }
     }
     plan.solids_why = reading.solids_why.clone();
@@ -680,22 +654,19 @@ pub fn read(
         let mut asking = crate::assembly_history::Asking {
             content: reading.content,
             hosts,
-            ms: reading.ms,
-            memory: reading.memory,
             progress: &mut *reading.progress,
         };
         let mut files = |i: usize| {
             match (folder.left(), folder.size(&paths[i])) {
             (Some(left), size) if size.is_none_or(|s| s > left) => Err((
-                crate::assembly_history::OVER_BUDGET,
+                crate::assembly_history::UNREAD,
                 format!("reading its file again would pass the {} MB SolidCraft lets a plugin read in one import", finder::HOST_READ_LIMIT >> 20),
             )),
             _ => folder.read(&paths[i]).ok_or((crate::assembly_history::UNREAD, "the file cannot be read again".to_string())),
         }
         };
-        crate::assembly_history::read(&mut plan, &mut files, &mut asking, costs.as_mut());
+        crate::assembly_history::read(&mut plan, &mut files, &mut asking);
     }
-    plan.costs = costs.map(|c| c.facts());
     if reading.constraints == crate::assembly_check::Constraints::Made {
         crate::assembly_constraints::find_picks(&mut plan, &paths, folder);
     }
@@ -736,27 +707,14 @@ fn leaf(plan: &Plan, mut a: usize, path: &[u32]) -> Option<(usize, String)> {
     None
 }
 
-/// Why a changed solid is left out for the plugin's limits: what the report's items say
-/// before the limit's own words.
-pub const CHANGED_OVER_BUDGET: &str =
-    "the limits SolidCraft sets the plugin did not pay for reading it";
-
 /// Reads the solids the assembly files store for the occurrences their features changed
 /// (`plan.changed`, docs/inventor/MAPPING.md "Assemblies: the changed solid placed"), each as STEP
 /// with its occurrence's name as the product's, so that SolidCraft names the body after
-/// the occurrence. Within `costs` (the plugin's limits) after the parts' solids, only those
-/// whose part is placed, each assembly file once, the smallest first: a solid the limits
-/// do not pay for stays `Err` with why (its occurrence is then placed as its part's file
-/// holds it). Without limits (the command line) every one is read, also of an occurrence not
-/// placed: the report gives them all.
-fn read_changed(
-    plan: &mut Plan,
-    files: &[finder::Path],
-    folder: &dyn Folder,
-    reading: &mut Reading,
-    costs: Option<&mut budget::Assembly>,
-) {
-    let within = costs.is_some();
+/// the occurrence. Each assembly file is read once more; with `reading.placed_only` only
+/// for the occurrences whose part is placed. A solid that is not read stays `Err` with why
+/// (its occurrence is then placed as its part's file holds it).
+fn read_changed(plan: &mut Plan, files: &[finder::Path], folder: &dyn Folder, reading: &Reading) {
+    let within = reading.placed_only;
     // per assembly file: the entries to read with their names
     let mut by_file: Vec<(usize, Vec<(usize, String)>)> = Vec::new();
     for c in 0..plan.changed.len() {
@@ -784,7 +742,7 @@ fn read_changed(
             )
         })
         .collect();
-    read_stored(plan, files, folder, reading, costs, by_file);
+    read_stored(plan, files, folder, by_file);
 }
 
 /// What a solid read from an assembly file's `AmBREPSegment` is for.
@@ -818,57 +776,35 @@ impl Slot {
 }
 
 /// Reads per assembly file of `by_file` the solids its `AmBREPSegment` stores for the slots
-/// given, each as STEP named as given; within `costs` the smallest file first, each counted
-/// as a part's file is ([`read_changed`]).
+/// given, each as STEP named as given. Where the folder may read only so much more (the
+/// plugin's host), the smallest file first, and a file past that is not read.
 fn read_stored(
     plan: &mut Plan,
     files: &[finder::Path],
     folder: &dyn Folder,
-    reading: &mut Reading,
-    mut costs: Option<&mut budget::Assembly>,
     mut by_file: Vec<(usize, Vec<(Slot, String)>)>,
 ) {
-    let within = costs.is_some();
     let size = |a: usize| files.get(a).and_then(|p| folder.size(p)).unwrap_or(0);
-    if within {
+    if folder.left().is_some() {
         by_file.sort_by_key(|(a, _)| (size(*a), *a));
     }
     for (a, entries) in by_file {
         let Some(path) = files.get(a) else { continue };
-        let bytes = size(a);
-        let mut limit = usize::MAX;
-        let over = |why: String| vec![format!("{CHANGED_OVER_BUDGET}: {why}")];
-        if let Some(costs) = costs.as_deref_mut() {
-            let refused = match folder.left() {
-                Some(left) if bytes > left => Some(format!("reading the assembly file {} again would pass the {} MB SolidCraft lets a plugin read in one import", plan.assemblies[a].file, finder::HOST_READ_LIMIT >> 20)),
-                _ => match costs.admit(bytes, 0, 0, reading.memory.map(|m| m())) {
-                    Ok(allowance) => {
-                        limit = allowance.solid_limit;
-                        budget::allow_at_most(allowance.units, allowance.memory);
-                        None
-                    }
-                    Err(why) => Some(format!("reading the assembly file {} again for them: {why}", plan.assemblies[a].file)),
-                },
-            };
-            if let Some(why) = refused {
-                for (c, _) in &entries {
-                    c.set(plan, Err(over(why.clone())));
-                }
-                continue;
+        if folder.left().is_some_and(|left| size(a) > left) {
+            let why = format!("reading the assembly file {} again would pass the {} MB SolidCraft lets a plugin read in one import", plan.assemblies[a].file, finder::HOST_READ_LIMIT >> 20);
+            for (c, _) in &entries {
+                c.set(plan, Err(vec![why.clone()]));
             }
-        } else {
-            budget::allow(None);
+            continue;
         }
         let indices: Vec<u32> = entries.iter().map(|(c, _)| c.index(plan)).collect();
         let stored = match folder.read(path) {
-            Some(data) => assembly_features::stored_within(&data, limit, &indices),
+            Some(data) => assembly_features::stored_among(&data, &indices),
             None => Err("the assembly file cannot be read again".to_string()),
         };
-        let (mut texts, mut kept) = (0usize, 0usize);
         for (c, name) in &entries {
             let index = c.index(plan);
             let body = match &stored {
-                Err(why) if within && why == crate::SOLID_TOO_LARGE => Err(over(format!("the solids stored in the assembly file {} are too large for what the plugin has left", plan.assemblies[a].file))),
                 Err(why) => Err(vec![why.clone()]),
                 Ok(bodies) => match bodies.iter().find(|b| b.index == index && b.kind == crate::layouts::BODY_KIND_SOLID) {
                     None => Err(vec![c.none_stored().to_string()]),
@@ -879,50 +815,16 @@ fn read_stored(
                     }),
                 },
             };
-            let body = match (body, costs.as_deref()) {
-                // whatever was read after the work was ended is worth nothing
-                (_, Some(_)) if budget::stopped() => Err(over(
-                    "reading it takes more work or memory than the plugin had left".to_string(),
-                )),
-                (Ok(b), Some(costs)) if !costs.holds(kept + b.step.len()) => {
-                    texts += b.step.len();
-                    Err(over(format!("its solid is {:.1} MB as STEP text, and the design would not fit the memory SolidCraft gives the plugin beside what is read before it", b.step.len() as f64 / 1e6)))
-                }
-                (Ok(b), _) => {
-                    texts += b.step.len();
-                    kept += b.step.len();
-                    Ok(b)
-                }
-                (Err(why), _) => Err(why),
-            };
             c.set(plan, body);
         }
-        if let Some(costs) = costs.as_deref_mut() {
-            costs.read(
-                bytes,
-                budget::solid_held(),
-                budget::held(),
-                texts,
-                budget::spent(),
-                kept,
-            );
-        }
     }
-    budget::allow(None);
 }
 
 /// Reads the weld beads the weldment files store (`plan.beads`, MAPPING.md "Assemblies: the
-/// weld beads placed"), each as STEP with its name as the product's. Within `costs` after the
-/// changed solids, only those of weldments that are placed and whose beads' occurrence is
-/// known, the smallest file first; without limits every one whose occurrence is known.
-fn read_beads(
-    plan: &mut Plan,
-    files: &[finder::Path],
-    folder: &dyn Folder,
-    reading: &mut Reading,
-    costs: Option<&mut budget::Assembly>,
-) {
-    let placed = if costs.is_some() {
+/// weld beads placed"), each as STEP with its name as the product's: those whose beads'
+/// occurrence is known, with `reading.placed_only` only of weldments that are placed.
+fn read_beads(plan: &mut Plan, files: &[finder::Path], folder: &dyn Folder, reading: &Reading) {
+    let placed = if reading.placed_only {
         placed_files(plan)
     } else {
         vec![true; plan.assemblies.len()]
@@ -934,7 +836,7 @@ fn read_beads(
         }
     }
     if !by_file.is_empty() {
-        read_stored(plan, files, folder, reading, costs, by_file);
+        read_stored(plan, files, folder, by_file);
     }
 }
 
@@ -1407,76 +1309,21 @@ fn feature_losses(
 }
 
 /// The parts of `plan` at `paths` read through `folder`, each once.
-fn read_parts(
-    plan: &mut Plan,
-    paths: &[finder::Path],
-    folder: &dyn Folder,
-    reading: &mut Reading,
-    assembly_bytes: u64,
-) -> Option<budget::Assembly> {
-    let sizes: Vec<Option<u64>> = paths.iter().map(|p| folder.size(p)).collect();
-    for (part, size) in plan.parts.iter_mut().zip(&sizes) {
-        part.bytes = *size;
-    }
-    // within limits: the smallest file first, so that what the limits do not pay for is
-    // the largest (the most parts stay)
-    let mut order: Vec<usize> = (0..paths.len()).collect();
-    let occurrences = plan
-        .assemblies
-        .iter()
-        .map(|a| a.occurrences.as_ref().map_or(0, Vec::len))
-        .sum();
-    let mut costs = reading.limits.map(|limits| {
-        order.sort_by_key(|&i| (sizes[i].unwrap_or(0), i));
-        (
-            limits,
-            budget::Assembly::new(&limits, assembly_bytes, paths.len(), occurrences),
-        )
-    });
-    // the bytes of the part files still to read after each one
-    let mut ahead = vec![0u64; order.len()];
-    for k in (0..order.len().saturating_sub(1)).rev() {
-        ahead[k] = ahead[k + 1] + sizes[order[k + 1]].unwrap_or(0);
+fn read_parts(plan: &mut Plan, paths: &[finder::Path], folder: &dyn Folder, reading: &mut Reading) {
+    for (part, path) in plan.parts.iter_mut().zip(paths) {
+        part.bytes = folder.size(path);
     }
     // (code, severity, subject, message) of what the parts' properties said, with the parts
     let mut said: Vec<(Loss, Vec<String>)> = Vec::new();
-    for (done, &i) in order.iter().enumerate() {
-        if !(reading.progress)(done, order.len()) {
+    for i in 0..paths.len() {
+        if !(reading.progress)(i, paths.len()) {
             break;
         }
-        let (part_name, part_file) = (plan.parts[i].name.clone(), plan.parts[i].file.clone());
-        let over = |why: String| Leave {
-            severity: "dropped",
-            code: OVER_BUDGET,
-            subject: part_name.clone(),
-            message: format!("part {part_file}: left out, {why}"),
-        };
-        let size = sizes[i].unwrap_or(0);
-        let (mut solid_limit, mut allowed, mut by_fuel) = (usize::MAX, 0, false);
-        if let Some((_, costs)) = &mut costs {
-            match costs.admit(
-                size,
-                order.len() - done - 1,
-                ahead[done],
-                reading.memory.map(|m| m()),
-            ) {
-                Ok(allowance) => {
-                    allowed = allowance.units;
-                    (solid_limit, by_fuel) = (allowance.solid_limit, allowance.solid_by_fuel);
-                    budget::allow_at_most(allowance.units, allowance.memory)
-                }
-                Err(why) => {
-                    plan.parts[i].left_out = Some(over(why));
-                    continue;
-                }
-            }
-        } else {
-            // no limits: the work is counted for the part all the same
-            budget::allow(None);
-        }
+        // the work is counted for each part: SolidCraft's time for its solid goes with it
+        budget::start();
         let name = plan.parts[i].name.clone();
         let (body, properties, told, look) = match folder.read(&paths[i]) {
-            Some(data) => read_part_look(data, &name, &reading.properties, solid_limit),
+            Some(data) => read_part_look(data, &name, &reading.properties),
             None => (
                 Err(vec!["the file cannot be read".to_string()]),
                 Map::new(),
@@ -1486,60 +1333,7 @@ fn read_parts(
         };
         plan.parts[i].appearance = look;
         plan.parts[i].work = budget::spent();
-        (plan.parts[i].solid, plan.parts[i].grids) = (budget::solid_held(), budget::held());
         plan.parts[i].step = body.as_ref().map_or(0, |b| b.step.len());
-        if let Some((limits, costs)) = &mut costs {
-            let (work, stopped) = (budget::spent(), budget::stopped());
-            // more work than the fuel pays for, too large for the memory left: left out
-            let why = match &body {
-                // whatever was read after the work was ended is worth nothing
-                _ if stopped && budget::stopped_for_memory() => Some(format!(
-                    "reading its solid takes more memory than the plugin has left for one part (its solid and the search grids of its spline faces; SolidCraft gives the plugin {:.0} MB, of which the parts read before it, the smaller files, hold {:.0} MB)",
-                    limits.memory / 1e6,
-                    costs.held as f64 / 1e6
-                )),
-                _ if stopped => Some(format!(
-                    "reading its solid takes more work than the plugin had left for one part ({:.1} of the {:.0} billion units SolidCraft gives it for the whole assembly; spline faces need far more than the file's size, {:.1} MB, tells)",
-                    allowed as f64 * budget::ASSEMBLY_FUEL_PER_UNIT / 1e9,
-                    limits.fuel / 1e9,
-                    size as f64 / 1e6
-                )),
-                Err(reasons) if reasons.iter().any(|r| r == crate::SOLID_TOO_LARGE) && by_fuel => Some(format!(
-                    "the solid stored in it is too large for the units of work the plugin has left for one part ({:.1} of the {:.0} billion SolidCraft gives it for the whole assembly)",
-                    allowed as f64 * budget::ASSEMBLY_FUEL_PER_UNIT / 1e9,
-                    limits.fuel / 1e9
-                )),
-                Err(reasons) if reasons.iter().any(|r| r == crate::SOLID_TOO_LARGE) => Some(format!(
-                    "the solid stored in it is too large for the memory SolidCraft gives the plugin ({:.0} MB), of which the parts read before it (the smaller files) hold {:.0} MB",
-                    limits.memory / 1e6,
-                    costs.held as f64 / 1e6
-                )),
-                Ok(b) if !costs.holds(b.step.len()) => Some(format!(
-                    "its solid is {:.1} MB as STEP text, and with the {:.0} MB of the parts read before it (the smaller files) the design would not fit the memory SolidCraft gives the plugin ({:.0} MB)",
-                    b.step.len() as f64 / 1e6,
-                    costs.held as f64 / 1e6,
-                    limits.memory / 1e6
-                )),
-                _ => None,
-            };
-            let kept = if why.is_some() {
-                0
-            } else {
-                body.as_ref().map_or(0, |b| b.step.len())
-            };
-            costs.read(
-                size,
-                budget::solid_held(),
-                budget::held(),
-                budget::text_held(),
-                work,
-                kept,
-            );
-            if let Some(why) = why {
-                plan.parts[i].left_out = Some(over(why));
-                continue;
-            }
-        }
         for l in told {
             match said
                 .iter_mut()
@@ -1551,9 +1345,6 @@ fn read_parts(
         }
         plan.parts[i].body = body;
         plan.parts[i].properties = properties;
-    }
-    if costs.is_some() {
-        budget::allow(None);
     }
     // what the parts' properties said, once for all parts that say the same
     for (mut l, names) in said {
@@ -1575,7 +1366,6 @@ fn read_parts(
         }
         plan.losses.push(l);
     }
-    costs.map(|c| c.1)
 }
 
 /// The plan of `report` without the parts' files read: which occurrence places what
@@ -2563,7 +2353,7 @@ pub fn write(plan: &mut Plan) -> Written {
     losses.extend(said);
     losses.extend(unread);
     let mut left_out: Map<String, Value> = Map::new();
-    let (mut missing, mut refused, mut over_budget) = (0usize, 0usize, 0usize);
+    let (mut missing, mut refused) = (0usize, 0usize);
     for g in &gathered {
         let n = g.names.len();
         let shown: Vec<&str> = g.names.iter().take(5).map(String::as_str).collect();
@@ -2602,9 +2392,6 @@ pub fn write(plan: &mut Plan) -> Written {
         }
         if g.leave.code == SOLID_REFUSED {
             refused += 1;
-        }
-        if g.leave.code == OVER_BUDGET {
-            over_budget += 1;
         }
     }
     // (each file's occurrences once: a copy of a sub-assembly's component repeats its file's)
@@ -2799,7 +2586,6 @@ pub fn write(plan: &mut Plan) -> Written {
         "files_missing": missing,
         "files_ambiguous": ambiguous,
         "parts_refused": refused,
-        "parts_over_budget": over_budget,
         "bodies_placed": instances.len(),
         "parts_with_history": history_parts.len(),
         "assembly_features": features_total,
@@ -2913,8 +2699,6 @@ mod tests {
             left_out: None,
             bytes: None,
             work: 0,
-            solid: 0,
-            grids: 0,
             step: 0,
             history: None,
             kept: Kept::NotAsked,
@@ -3000,7 +2784,6 @@ mod tests {
             ],
             parts: vec![part("bar"), part("pin")],
             losses: Vec::new(),
-            costs: None,
             constraints: None,
             nested: Vec::new(),
             content: Content::Solids,
@@ -3171,7 +2954,6 @@ mod tests {
             }],
             parts: vec![part("a"), gone],
             losses: Vec::new(),
-            costs: None,
             constraints: None,
             nested: Vec::new(),
             content: Content::Solids,
@@ -3249,7 +3031,6 @@ mod tests {
             }],
             parts: vec![part("pin"), second],
             losses: Vec::new(),
-            costs: None,
             constraints: None,
             nested: Vec::new(),
             content: Content::Solids,
@@ -4164,11 +3945,11 @@ mod tests {
         }
     }
 
-    /// Within the plugin's limits a changed solid is read after the parts' solids, only for an
-    /// occurrence that is placed; one the limits do not pay for leaves its occurrence placed
-    /// as its part, and the feature's item says why.
+    /// In the plugin a changed solid is read only for an occurrence that is placed; one whose
+    /// assembly file the host does not let it read again leaves its occurrence placed as its
+    /// part, and the feature's item says why.
     #[test]
-    fn a_changed_solid_the_limits_do_not_pay_for_leaves_the_part() {
+    fn a_changed_solid_the_host_does_not_let_read_leaves_the_part() {
         use crate::assembly_features::{Changed, Feature, Group, Kind};
         /// A folder that holds an assembly file far too large to read again.
         struct Huge;
@@ -4184,6 +3965,9 @@ mod tests {
             }
             fn size(&self, _path: &[String]) -> Option<u64> {
                 Some(400_000_000_000)
+            }
+            fn left(&self) -> Option<u64> {
+                Some(1000)
             }
         }
         let o = |id: u32, name: &str, target: Target| PlanOcc {
@@ -4242,23 +4026,14 @@ mod tests {
             ..Plan::default()
         };
         let mut every = |_: usize, _: usize| true;
-        let mut reading = Reading {
-            limits: Some(budget::Limits::PLUGIN),
+        let reading = Reading {
+            placed_only: true,
             ..Reading::plain(&mut every)
         };
-        let mut costs = budget::Assembly::new(&budget::Limits::PLUGIN, 1000, 2, 2);
-        read_changed(
-            &mut plan,
-            &[vec!["top.iam".to_string()]],
-            &Huge,
-            &mut reading,
-            Some(&mut costs),
-        );
+        read_changed(&mut plan, &[vec!["top.iam".to_string()]], &Huge, &reading);
         let why = plan.changed[0].body.as_ref().unwrap_err()[0].clone();
         assert!(
-            why.starts_with(&format!(
-                "{CHANGED_OVER_BUDGET}: reading the assembly file top.iam again for them: "
-            )),
+            why.starts_with("reading the assembly file top.iam again would pass the "),
             "{why}"
         );
         // the occurrence whose part is not placed: not read at all

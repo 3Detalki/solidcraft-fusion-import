@@ -600,8 +600,7 @@ fn occurrences_of(data: &[u8], document: &Document) -> Result<Vec<Occurrence>, S
                 document.year
             )
         })?;
-    // the three segments alone: an assembly file holds far more (33 MB in one of the corpus),
-    // and the plugin's memory is 128 MiB
+    // the three segments alone: an assembly file holds far more (33 MB in one of the corpus)
     let file = PartFile::open_segments(
         data,
         None,

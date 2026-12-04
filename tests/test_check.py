@@ -226,23 +226,6 @@ class Routes(unittest.TestCase):
         page = check.page(rows, *check.blockers(rows))
         self.assertIn('Routes disagree', page); self.assertIn('plugin: exact body', page)
 
-    def test_parts_too_large_for_the_plugin_are_counted_and_named(self):
-        over = lambda level: {'level': level, 'skipped': ['the proofs of what lost features did to the solid'], 'why': 'it is large'}
-        rows = self.ROWS + [row('l.ipt', 'DIFFERS', 'exact body', over_budget=over('no proofs')),
-                            row('m.ipt', 'EXACT', 'sketches only', over_budget=over('sketches only')),
-                            row('n.ipt', 'DIFFERS', 'exact body', over_budget=over('no proofs'))]
-        self.assertEqual(check.plugin_line(rows), 'plugin would give: 3 history, 2 import only, 6 exact body, 1 history unchecked, 1 sketches only, 1 not known'
-                         "; 3 too large for the plugin's limits (2 no proofs, 1 sketches only)")
-        self.assertEqual(check.because(rows[-1]['plugin']), "differs, too large for the plugin's limits: no proofs")
-        # the script verdicts are counted as without it, and a part with sketches only where the script is exact is a disagreement
-        self.assertEqual(check.markdown(rows, *check.blockers(rows))[2].split(',')[0], check.markdown([dict(r, plugin=None) for r in rows], *check.blockers(rows))[2].split(',')[0])
-        table, body, history, other = check.routes(rows)
-        self.assertEqual(table[('EXACT', 'sketches only')], 1)
-        self.assertEqual([r['part'] for r in other], ['k.ipt', 'm.ipt'])
-        text = '\n'.join(check.markdown(rows, *check.blockers(rows)))
-        self.assertIn("too large for the plugin's limits: sketches only", text)
-        self.assertIn('sketches only', check.page(rows, *check.blockers(rows)))
-
     def test_without_the_document_route_nothing_is_added(self):
         rows = [row('a.ipt', 'EXACT'), row('b.ipt', 'DIFFERS')]
         self.assertIsNone(check.plugin_line(rows))

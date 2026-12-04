@@ -211,7 +211,7 @@ class Kinds(unittest.TestCase):
         self.assertNotIn('plugin', s)
         with open(os.path.join(folder, 'check-fusion.log'), 'a') as f:
             f.write('# through the plugin: /x/autodesk-import.zip installed in /x/plugins\nplugin: PLUGIN EXACT      a.f3d\n'
-                    'plugin: REFUSED           b.f3z  (the design is beyond the plugin\'s limits)\n')
+                    'plugin: REFUSED           b.f3z  (b.f3z cannot be read as a Fusion design)\n')
         s = progress.fusion_state(self.tmp.name, NOW)
         self.assertEqual((s['plugin']['done'], s['plugin']['total'], dict(s['plugin']['counts'])), (2, 2, {'PLUGIN EXACT': 1, 'REFUSED': 1}))
         self.assertEqual(dict(s['opened']['counts']), {'DESIGN EXACT': 1, 'DESIGN INCOMPLETE': 1})

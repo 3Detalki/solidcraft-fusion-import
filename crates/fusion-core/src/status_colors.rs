@@ -12,7 +12,7 @@ pub enum Status {
     Confirmed,
     /// Every solid body of it, not checked by SolidCraft (`solids-unchecked`).
     Unchecked,
-    /// Solid bodies of it left out (not read, not confirmed, over the limits).
+    /// Solid bodies of it left out (not read, not confirmed).
     LeftOut,
 }
 

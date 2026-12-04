@@ -262,12 +262,9 @@ pub enum Given {
     ExactBodyLost,
     /// The exact body: nothing could be measured, and a feature that counts was lost.
     ExactBodyNotChecked,
-    /// The exact body, with the history not checked at all: the part is too large for the
-    /// check within the plugin's limits (`budget::Level::ExactBody`).
+    /// The exact body, with the history not checked at all: the user asked for the exact
+    /// solid only (`selfcheck::unchecked`).
     ExactBodyUnchecked,
-    /// The parameters and sketches only: the part is too large for its stored solid to be
-    /// read within the plugin's limits (`budget::Level::SketchesOnly`).
-    SketchesOnly,
 }
 
 impl Given {
@@ -283,8 +280,8 @@ impl Given {
         )
     }
 
-    /// As written in the check's reports: `history`, `import only`, `history unchecked`,
-    /// `exact body` or `sketches only`.
+    /// As written in the check's reports: `history`, `import only`, `history unchecked`
+    /// or `exact body`.
     pub fn as_str(self) -> &'static str {
         match self {
             Given::HistoryExact | Given::HistoryWithinTolerance => "history",
@@ -297,7 +294,6 @@ impl Given {
             | Given::ExactBodyLost
             | Given::ExactBodyNotChecked
             | Given::ExactBodyUnchecked => "exact body",
-            Given::SketchesOnly => "sketches only",
         }
     }
 
@@ -313,8 +309,7 @@ impl Given {
             Given::ExactBodyDiffers => "differs",
             Given::ExactBodyLost => "a feature lost",
             Given::ExactBodyNotChecked => "not measured, a feature lost",
-            Given::ExactBodyUnchecked => "too large to check",
-            Given::SketchesOnly => "too large for the stored solid",
+            Given::ExactBodyUnchecked => "not checked, on request",
         }
     }
 }

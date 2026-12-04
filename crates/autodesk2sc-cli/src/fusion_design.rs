@@ -9,7 +9,7 @@ use std::process::Command;
 use std::time::Instant;
 
 use fusion_core::import;
-use fusion_core::selfcheck::{self, Budget, Route};
+use fusion_core::selfcheck::{self, Route};
 use inventor_core::oracle::Measure;
 use serde_json::{json, Value};
 
@@ -121,8 +121,7 @@ impl selfcheck::Host for CliHost<'_> {
 }
 
 /// `--as-plugin`: the file imported as the plugin does it (`fusion_core::selfcheck::import`
-/// within the plugin's limits, its memory estimated, `solidcraft-cli` in place of
-/// `evaluate`). Written: `NAME.document.json`, each body's STEP, `NAME.report.json` and the
+/// with `solidcraft-cli` in place of `evaluate`). Written: `NAME.document.json`, each body's STEP, `NAME.report.json` and the
 /// loss report the user would see as `NAME.plugin.json`.
 pub fn as_plugin(args: &Args) -> Result<u8, String> {
     let shown = args.part.display();
@@ -143,11 +142,8 @@ pub fn as_plugin(args: &Args) -> Result<u8, String> {
         data,
         &name,
         Route {
-            limits: Some(inventor_core::budget::Limits::PLUGIN),
-            memory: None,
             host: Some(&mut host),
             off: "",
-            check: Budget::PLUGIN,
             progress: &mut |_, _| true,
             colors: false,
         },
