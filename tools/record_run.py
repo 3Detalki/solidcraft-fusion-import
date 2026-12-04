@@ -428,12 +428,31 @@ def fusion_plugin_words(release):
     return "in the plugin from the next release" if release is False else "the plugin's release not known"
 
 
+# Fusion's bar, once a release's plugin opens Fusion files: what the plugin gives for each file.
+# A file with no solid body counts as correct, as for the parts.
+FUSION_GROUPS = [("good", "Exact", ["exact", "no_solid"]), ("solid", "Incomplete (bodies left out)", ["incomplete"]),
+                 ("bad", "Refused, unchecked or failed", ["unchecked", "differs", "no_reference", "refused", "timeout", "error"])]
+
+
+def fusion_row():
+    """Fusion's latest run as a bar (the run, the row), or None while no release's plugin opens
+    Fusion files or no run measured the plugin."""
+    runs = fusion_runs()
+    if not runs or not runs[-1].get("plugin") or not fusion_release():
+        return None
+    r, p = runs[-1], runs[-1]["plugin"]
+    return r, ("Fusion designs", f"{p['files']:,} .f3d and .f3z files", "files", p["files"],
+               [(k, name, sum(p.get(v, 0) for v in verdicts)) for k, name, verdicts in FUSION_GROUPS])
+
+
 def not_open():
     """NOT_MEASURED with what Fusion's latest run says: the share of designs whose solids are
-    all read, since that is measured although nothing opens."""
+    all read, since that is measured although nothing opens. Nothing once Fusion has its bar."""
     runs = fusion_runs()
     if not runs:
         return NOT_MEASURED
+    if fusion_row():
+        return []
     r = runs[-1]
     if r.get("opened"):
         o = r["opened"]
@@ -454,6 +473,9 @@ def chart(r, a=None):
         b = a["assemblies"]
         rows.append(("Inventor assemblies", f"{b['assemblies']:,} .iam files", "assemblies", b["assemblies"],
                      [(k, name, sum(b.get(v, 0) for v in verdicts)) for k, name, verdicts in ASSEMBLY_GROUPS]))
+    fusion = fusion_row()
+    if fusion:
+        rows.append(fusion[1])
     rows = [(t, sub, unit, n, [s for s in segs if s[2]]) for t, sub, unit, n, segs in rows]
     used = [g for g in GROUPS if any(s[0] == g[0] for *_, segs in rows for s in segs)]
     var = lambda i: "".join(f"--{g[0]}:{g[3 + i]};--{g[0]}-t:{g[5 + i]};" for g in used)
@@ -465,6 +487,9 @@ def chart(r, a=None):
         label += f"; assemblies, counted apart: {good(rows[1][4])} of {rows[1][3]} exact (run {a['run']})"
         if a["run"] != r["run"]:
             when += f" · assemblies: test run {a['run']}, {day(a)}"
+    if fusion:
+        label += f"; Fusion, counted apart: {good(rows[-1][4])} of {rows[-1][3]} files exact through the plugin (its run {fusion[0]['run']})"
+        when += f" · Fusion: its run {fusion[0]['run']}, {day(fusion[0])}"
     pending = not_open()
     label += "".join(f"; {title}: {where[0].lower() + where[1:]}" for title, _sub, where in pending)
     top, head = 36, 76          # the title's baseline; the rows start below the header's rule

@@ -1,4 +1,5 @@
 """tools/record_run.py counts a report and writes the table and the chart (no SolidCraft needed)."""
+from unittest import mock
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 import record_run
@@ -66,6 +67,14 @@ class Fusion(unittest.TestCase):
             json.dump([recorded], open(record_run.FUSION_DATA, 'w'))
             try:
                 self.assertEqual(record_run.not_open(), [('Fusion designs', '4 designs', 'In work: all solids read in 50 % of the designs; they do not open yet')])
+                self.assertIsNone(record_run.fusion_row())        # no run with the plugin stage: no bar
+                json.dump([dict(recorded, plugin=got['plugin'])], open(record_run.FUSION_DATA, 'w'))
+                with mock.patch.object(record_run, 'fusion_release', return_value=False):
+                    self.assertIsNone(record_run.fusion_row())    # no release opens Fusion files yet: no bar
+                with mock.patch.object(record_run, 'fusion_release', return_value='v0.3.0'):
+                    self.assertEqual(record_run.fusion_row()[1], ('Fusion designs', '2 .f3d and .f3z files', 'files', 2,
+                                     [('good', 'Exact', 1), ('solid', 'Incomplete (bodies left out)', 0), ('bad', 'Refused, unchecked or failed', 1)]))
+                    self.assertEqual(record_run.not_open(), [])   # the bar takes the place of the "in work" row
             finally:
                 os.remove(record_run.FUSION_DATA)
 
