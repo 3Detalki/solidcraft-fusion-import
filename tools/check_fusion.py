@@ -4,9 +4,10 @@
 usage: python3 tools/check_fusion.py [DIR_OR_FILE ...] [--sample N | --percent P [--seed S]] [--jobs J]
                                      [--timeout SECONDS] [--out DIR] [--no-cache] [--keep] [--no-design]
                                      [--plugin [--plugin-zip FILE]]
-       python3 tools/check_fusion.py --only-timeouts [--jobs J] [--timeout SECONDS]
+       python3 tools/check_fusion.py --only-timeouts [--jobs J] [--timeout SECONDS] [--plugin]
        (--only-timeouts measures the designs again that the report holds as TIMEOUT, on a machine
-        that does nothing else, and writes the report with their new rows)
+        that does nothing else, and writes the report with their new rows; with --plugin also the
+        files whose plugin stage was TIMEOUT)
        (default: corpus/fusion/files; --sample takes the same N files every time; --percent P the
         same P percent, each file judged by its path as tools/check.py does; --timeout limits each
         design, default 300 s; --out DIR writes the reports there, default out/fusion; --keep leaves
@@ -24,8 +25,10 @@ design"). The unit counted is the design. The verdict for each:
                 left out and counted, and does not make a design incomplete
   NO REFERENCE  SolidCraft does not read a blob's solids as written, or a blob cannot be read
   NO SOLID      the design holds no solid body (no blob, or only sketches and surfaces)
-  TIMEOUT       the design took longer than --timeout (each design of a file is checked on its
-                own)
+  TIMEOUT       no result: the design took longer than --timeout (each design of a file is
+                checked on its own), or a process was ended by a signal (the kernel's at the
+                run's memory cap; counted apart in the summary). Never kept; --only-timeouts
+                asks it again
   ERROR         the file, or the design in it, is no archive the importer can read
 
 SOLIDS says the exact solids are there to import, not that the design opens. That is the second
@@ -130,7 +133,11 @@ def unpacked(path, timeout):
     if not os.path.exists(names):
         part = '%s.%d.part' % (folder, os.getpid())
         shutil.rmtree(part, ignore_errors=True)
-        run = check.run_limited([autodesk2sc.tool(), path, '--designs', '-o', part], timeout)
+        cmd = [autodesk2sc.tool(), path, '--designs', '-o', part]
+        run = check.run_limited(cmd, timeout)
+        if check.ended(cmd, run):
+            shutil.rmtree(part, ignore_errors=True)
+            raise check_assembly.Ended(check.ended(cmd, run))
         if run is None or run[0] != 0 or not os.path.exists(os.path.join(part, 'designs.json')):
             shutil.rmtree(part, ignore_errors=True)
             words = ('no result after %g s' % timeout if run is None else (run[2] or run[1] or 'not unpacked')).strip().splitlines()
@@ -150,6 +157,8 @@ def designs_of(path, tops, timeout):
         return [{'file': name, 'design': '', 'path': path}], []
     try:
         return [{'file': name, 'design': design, 'path': file} for design, file in unpacked(path, max(timeout, UNPACK))], []
+    except check_assembly.Ended as x:      # no result: as a timeout, the file's row
+        return [], [{'file': name, 'design': '', 'result': 'TIMEOUT', 'reasons': [str(x)], 'solids': 0, 'others': 0, 'seconds': 0, 'bytes': os.path.getsize(path)}]
     except (RuntimeError, OSError, ValueError) as x:
         why = str(x).replace(path + ': ', '')              # the file is named by the row
         return [], [{'file': name, 'design': '', 'result': 'ERROR', 'reasons': [why], 'solids': 0, 'others': 0, 'seconds': 0, 'bytes': os.path.getsize(path)}]
@@ -164,8 +173,11 @@ def check_design(n, task, out, timeout, cache, keep):
                                        'bytes': os.path.getsize(file)}, **more)
     start = time.time()
     try:
-        run = check.run_limited([autodesk2sc.tool(), file, '--check', '-o', folder] + (['--cache', cache] if cache else []), timeout)
+        cmd = [autodesk2sc.tool(), file, '--check', '-o', folder] + (['--cache', cache] if cache else [])
+        run = check.run_limited(cmd, timeout)
         seconds = round(time.time() - start, 1)
+        if check.ended(cmd, run):      # a process ended by a signal: no result, as a timeout
+            return row('TIMEOUT', reasons=[check.ended(cmd, run)], seconds=seconds)
         if run is None:
             return row('TIMEOUT', reasons=['no result after %g s' % timeout], seconds=seconds)
         try:
@@ -391,8 +403,7 @@ def opened_blockers(rows):
 
 def opened_summary(rows):
     these = [r['opened'] for r in rows if r.get('opened')]
-    counts = collections.Counter(o['result'] for o in these)
-    return 'Fusion files opened as designs: %d files: %s' % (len(these), ', '.join('%d %s' % (counts[v], v) for v in OPENED if counts[v]) or 'none')
+    return 'Fusion files opened as designs: %d files: %s' % (len(these), check_assembly.counts(these, OPENED) or 'none')
 
 
 # What the importer reports as removed by the timeline (fusion_core::import, `REMOVED`).
@@ -589,8 +600,7 @@ def plugin_design(n, path, out, checker, base, archive_hash, expected, line_left
 
 def plugin_summary(rows):
     these = [r['opened']['plugin'] for r in rows if (r.get('opened') or {}).get('plugin')]
-    counts = collections.Counter(p['result'] for p in these)
-    return 'Fusion files through the plugin: %d files: %s' % (len(these), ', '.join('%d %s' % (counts[v], v) for v in PLUGIN if counts[v]) or 'none')
+    return 'Fusion files through the plugin: %d files: %s' % (len(these), check_assembly.counts(these, PLUGIN) or 'none')
 
 
 def plugin_markdown(rows):
@@ -684,9 +694,7 @@ def blockers(rows):
 
 
 def summary(rows, nfiles):
-    counts = collections.Counter(r['result'] for r in rows)
-    return 'Fusion designs (.f3d, .f3z): %d designs in %d files: %s' % (
-        len(rows), nfiles, ', '.join('%d %s' % (counts[v], v) for v in VERDICTS if counts[v]) or 'none')
+    return 'Fusion designs (.f3d, .f3z): %d designs in %d files: %s' % (len(rows), nfiles, check_assembly.counts(rows, VERDICTS, 'reasons') or 'none')
 
 
 def markdown(rows, nfiles, before, note):
@@ -740,7 +748,7 @@ def main(argv):
             del args[i:i + 2]
     no_cache, keep, again, opening = '--no-cache' in args, '--keep' in args, '--only-timeouts' in args, '--no-design' not in args
     plugin = '--plugin' in args
-    if plugin and (again or not opening): sys.exit('--plugin goes with a run that opens the designs, not with --only-timeouts or --no-design')
+    if plugin and not opening: sys.exit('--plugin goes with a run that opens the designs, not with --no-design')
     args = [a for a in args if a not in ('--no-cache', '--keep', '--only-timeouts', '--no-design', '--plugin')]
     if any(a.startswith('--') for a in args): sys.exit(__doc__)
     tops = [os.path.abspath(a) for a in args] or [FILES]
@@ -755,7 +763,8 @@ def main(argv):
         except (OSError, ValueError): sys.exit('--only-timeouts needs the report of a run: %s.json' % base)
         late = {key(r) for r in kept['designs'] if r['result'] == 'TIMEOUT'}
         names = {r['file'] for r in kept['designs'] if r['result'] == 'TIMEOUT'}
-        late_opened = {r['file'] for r in kept['designs'] if (r.get('opened') or {}).get('result') == 'TIMEOUT'} if opening else set()
+        late_opened = {r['file'] for r in kept['designs'] if (r.get('opened') or {}).get('result') == 'TIMEOUT'
+                       or plugin and ((r.get('opened') or {}).get('plugin') or {}).get('result') == 'TIMEOUT'} if opening else set()
         todo = [p for p in todo if label(p, tops) in names | late_opened]
     elif opt['percent']:
         todo = [p for p in todo if check.in_percent(os.path.relpath(p, ROOT), opt['percent'], opt['seed'])]
@@ -791,9 +800,10 @@ def main(argv):
         # and each is a task of its own: the designs of one large archive use every job
         for found, unread in pool.map(lambda p: designs_of(p, tops, opt['timeout']), todo):
             tasks += found; rows += unread
-        if again:
-            tasks = [t for t in tasks if key(t) in late]
-            rows = [r for r in kept['designs'] if key(r) not in {key(t) for t in tasks}]
+        if again:      # a file whose archive was not unpacked (its own row) has all its designs asked
+            tasks = [t for t in tasks if key(t) in late or t['file'] in late]
+            redo = {key(t) for t in tasks} | {t['file'] for t in tasks} | {key(r) for r in rows}
+            rows = [r for r in kept['designs'] if key(r) not in redo] + rows
             for r in rows: say(line(r), show=False)      # the log holds the whole run again
         else:
             for r in rows: say(line(r))

@@ -76,6 +76,39 @@ class AssemblyCheck(unittest.TestCase):
             self.assertIn(code, r['loss_codes'])
         self.assertNotIn('by_features', r)
 
+    def test_a_process_ended_by_a_signal_is_no_result(self):
+        """A solidcraft-cli the kernel ends (here: itself, by SIGKILL) gave no answer: the assembly is
+        TIMEOUT with words that say so, nothing is kept, the timeout pass takes it, and a retry
+        that ends again holds the route with its own reason."""
+        import check
+        from test_check import killer
+        folder = os.path.join(self.tmp.name, 'killer'); killer(folder)
+        env = os.environ['PATH']; os.environ['PATH'] = folder + os.pathsep + env
+        self.addCleanup(lambda: os.environ.update(PATH=env))
+        cache = os.path.join(self.tmp.name, 'ended-cache', 'assemblies')      # as tools/check.py gives it
+        d = os.path.join(self.tmp.name, 'ended'); os.makedirs(d)
+        path = os.path.join(d, 'plan.json')
+        with open(path, 'w') as f: json.dump(plan(False), f)
+        run = lambda **more: check_assembly.check(1, path, [d], os.path.join(d, 'out'), check_assembly.Checker(jobs=2, timeout=300, cache=cache, **more), plan=True)
+        r = run(plugin=True)
+        self.assertEqual(r['result'], 'TIMEOUT', r)
+        self.assertEqual(r['differences'], ["no result: SolidCraft's process was ended by signal 9 (out of memory at the run's cap?)"])
+        self.assertEqual(r['plugin']['result'], 'TIMEOUT')
+        self.assertTrue(os.path.exists(os.path.join(folder, 'calls')))
+        self.assertEqual([f for _d, _s, fs in os.walk(cache) for f in fs], [])      # no answer kept, nothing marked
+        self.assertTrue(check.assembly_timed_out(r))
+        self.assertIn('1 TIMEOUT (1 of them a process ended by a signal, 0 out of time)', check_assembly.summary([r]))
+        # in a retry: marked with its reason, held back until the next retry
+        r = run(retry=True)
+        self.assertEqual(r['result'], 'TIMEOUT')
+        os.remove(os.path.join(folder, 'calls'))
+        r = run()
+        self.assertEqual(r['differences'], [check_assembly.ENDED_AGAIN])
+        self.assertFalse(os.path.exists(os.path.join(folder, 'calls')))
+        self.assertTrue(check.assembly_timed_out(r))
+        check.clear_marks(os.path.dirname(cache), 300, retry=True, keep_parts=True)
+        self.assertEqual(os.listdir(cache), [])
+
     def test_a_part_changed_by_an_assembly_feature_is_not_exact(self):
         # the assembly stores the very solid of its part for verbinder:1, which the design places
         # (compared as every body), and for bar:3 a STEP text SolidCraft does not import: the
@@ -230,7 +263,7 @@ class AssemblyCheck(unittest.TestCase):
         # another assembly measured the same part at the same time and was killed after marking it
         top = os.path.join(self.tmp.name, 'wait-cache'); cache = os.path.join(top, 'assemblies'); os.makedirs(cache)
         checker = check_assembly.Checker(jobs=1, timeout=300, cache=cache)
-        key, event = 'part-dd', [threading.Event(), None]
+        key, event = 'part-dd', [threading.Event(), None, None]
         checker.measuring[key] = event
         with open(os.path.join(cache, key + '.timeout'), 'w') as f: f.write('290')
         event[0].set()

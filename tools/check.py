@@ -30,8 +30,10 @@ rebuild"). The verdict for each part:
                   rebuild builds none: nothing is compared, never counted as exact. A rebuild
                   that builds a solid where the file has none is DIFFERS
   REBUILD FAILED  SolidCraft could not rebuild the history
-  TIMEOUT         the part took longer than --timeout; `autodesk2sc` and every solidcraft-cli it
-                  started were killed
+  TIMEOUT         no result: the part took longer than --timeout (`autodesk2sc` and every
+                  solidcraft-cli it started were killed), or a process was ended by a signal
+                  (the kernel's at the run's memory cap; counted apart in the summary): never
+                  kept, asked again by --only-timeouts like a timeout
   ERROR           the part could not be read
 
 These verdicts are the command script's: SolidCraft runs it, a refused command is left out and
@@ -242,8 +244,8 @@ def clear_marks(cache, limit, retry=False, keep_parts=False):
     folders = (cache, os.path.join(cache, 'assemblies'))
     for mark in (m for f in folders for m in glob.glob(os.path.join(f, '*.timeout'))):
         key = mark[:-len('.timeout')]
-        try: longer = float(open(mark).read()) < STUCK * limit
-        except ValueError: longer = True
+        try: longer = float(open(mark).read().split()[0]) < STUCK * limit
+        except (ValueError, IndexError): longer = True
         kept = keep_parts and ((os.path.basename(os.path.dirname(mark)) == 'assemblies' and os.path.basename(mark).startswith('part-'))
                                or os.path.exists(key + '.confirmed'))
         if not (longer or (retry and not kept)): continue
@@ -275,6 +277,12 @@ def mark_stuck(folder, cache, timeout, confirm=False):
     if key.isalnum() and ran >= STUCK * timeout: mark_input(cache, key, ran, confirm)
 
 
+def ended(cmd, run):
+    """Why `run` (run_limited's) of `cmd` gave no result because a process was ended by a signal,
+    or None (check_assembly.ended)."""
+    return run and check_assembly.ended(cmd, run[0], run[2])
+
+
 def importer_hash():
     """The sha256 of the importer binary, to tell which importer wrote a report."""
     import hashlib
@@ -300,7 +308,7 @@ def timed_out(row):
 
 
 def plugin_timed_out(p):
-    return p.get('gives') == 'not known' and p.get('reason', '').startswith('timeout')
+    return p.get('gives') == 'not known' and (p.get('reason', '').startswith('timeout') or check_assembly.is_ended(p.get('reason', '')))
 
 
 def again_mark(cache, path, route):
@@ -314,8 +322,13 @@ def again_mark(cache, path, route):
     except OSError: return None
 
 
-def write_mark(mark, seconds):
-    with open(mark, 'w') as f: f.write('%d' % seconds)
+def write_mark(mark, seconds, ended=False):
+    with open(mark, 'w') as f: f.write(check_assembly.again_mark(seconds, ended))
+
+
+def again_why(mark):
+    """The reason of a route its mark holds back (check_assembly.again_why)."""
+    with open(mark) as f: return str(check_assembly.again_why(f.read()))
 
 
 def blank(path, tops):
@@ -373,7 +386,9 @@ def plugin_gives(path, folder, row, left, timeout, cache=None, confirm=False):
     unknown = lambda reason: {'gives': 'not known', 'reason': reason}
     if row['result'] == 'ERROR': return unknown('the part could not be read')
     if left <= 0: return unknown('timeout: the script route took the whole limit of %g s' % timeout)
-    run = run_limited([autodesk2sc.tool(), path, '--as-plugin', '-o', folder] + (['--cache', cache] if cache else []), left)
+    cmd = [autodesk2sc.tool(), path, '--as-plugin', '-o', folder] + (['--cache', cache] if cache else [])
+    run = run_limited(cmd, left)
+    if ended(cmd, run): return unknown(ended(cmd, run))
     if run is None:
         if cache: mark_stuck(folder, cache, timeout, confirm)
         return unknown('timeout: no result in the %.0f s the script route left of %g s (killed)' % (left, timeout))
@@ -395,18 +410,20 @@ def check_one(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None, documen
     (mark_input)."""
     start = time.time()
     mark = again_mark(cache, path, 'script')
-    if mark and not retry and os.path.exists(mark): row = dict(blank(path, tops), result='TIMEOUT', differences=[check_assembly.AGAIN])
+    if mark and not retry and os.path.exists(mark): row = dict(blank(path, tops), result='TIMEOUT', differences=[again_why(mark)])
     else:
         row = check_script(n, path, tops, out, pictures, timeout, cache, confirm)
-        if mark and retry and row['result'] == 'TIMEOUT': write_mark(mark, timeout)
+        if mark and retry and row['result'] == 'TIMEOUT': write_mark(mark, timeout, check_assembly.is_ended(row['differences'][0]))
     row['seconds'] = round(time.time() - start, 2)
     if document:
         began = time.time()
         mark = again_mark(cache, path, 'plugin')
-        if mark and not retry and os.path.exists(mark): row['plugin'] = {'gives': 'not known', 'reason': 'timeout: ' + check_assembly.AGAIN}
+        if mark and not retry and os.path.exists(mark):
+            why = again_why(mark)
+            row['plugin'] = {'gives': 'not known', 'reason': why if check_assembly.is_ended(why) else 'timeout: ' + why}
         else:
             row['plugin'] = plugin_gives(path, os.path.join(out, 'parts', '%05d' % n), row, timeout - (began - start), timeout, cache, confirm)
-            if mark and retry and plugin_timed_out(row['plugin']): write_mark(mark, timeout)
+            if mark and retry and plugin_timed_out(row['plugin']): write_mark(mark, timeout, check_assembly.is_ended(row['plugin']['reason']))
         row['plugin']['seconds'] = round(time.time() - began, 2)
     return row
 
@@ -428,7 +445,11 @@ def check_script(n, path, tops, out, pictures, timeout=TIMEOUT, cache=None, conf
     folder = os.path.join(out, 'parts', '%05d' % n)
     shutil.rmtree(folder, ignore_errors=True)
     row = blank(path, tops)
-    run = run_limited([autodesk2sc.tool(), path, '-o', folder] + (['--cache', cache] if cache else []), timeout)
+    cmd = [autodesk2sc.tool(), path, '-o', folder] + (['--cache', cache] if cache else [])
+    run = run_limited(cmd, timeout)
+    if ended(cmd, run):      # a process ended by a signal: no result, as a timeout (check_assembly.ended)
+        row.update(result='TIMEOUT', differences=[ended(cmd, run)])
+        return row
     if run is None:
         row.update(result='TIMEOUT', differences=['no result after %g s (killed)' % timeout])
         if cache: mark_stuck(folder, cache, timeout, confirm)
@@ -490,7 +511,9 @@ def routes(rows):
 def plugin_line(rows):
     """'plugin would give: N history, ...', or None when the document route was not measured."""
     gives = collections.Counter(r['plugin']['gives'] for r in rows if r.get('plugin'))
-    return 'plugin would give: ' + ', '.join('%d %s' % (gives[g], g) for g in PLUGIN if gives[g]) if gives else None
+    late = sum(1 for r in rows if check_assembly.is_ended((r.get('plugin') or {}).get('reason', '')))
+    return 'plugin would give: ' + ', '.join('%d %s' % (gives[g], g) + (' (%d of them a process ended by a signal)' % late if g == 'not known' and late else '')
+                                             for g in PLUGIN if gives[g]) if gives else None
 
 
 def blockers(rows):
@@ -610,7 +633,7 @@ def page(rows, codes, reasons, others=()):
     out = ['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
            '<meta name="color-scheme" content="dark">' + FAVICON + '<title>Import check</title><style>%s</style><main><div class="top"><h1>Import check</h1><a class="back" href="progress.html">← Progress</a></div>' % (CSS + COPY_CSS),
            '<ul class="kinds">%s</ul>' % ''.join('<li><a href="#%s"><b>%s</b></a>: %s</li>' % (e(a), e(t), e(line)) for t, line, a in
-                                                 [(KIND['parts']['title'], '%d parts: ' % len(rows) + ', '.join('%d %s' % (tally[v], v) for v in VERDICTS if tally[v]), 'parts')] + list(others)),
+                                                 [(KIND['parts']['title'], '%d parts: ' % len(rows) + check_assembly.counts(rows, VERDICTS), 'parts')] + list(others)),
            '<h2 id="parts">%s</h2>' % e(KIND['parts']['title']),
            '<p class="sub">%d Inventor parts rebuilt in SolidCraft and compared with the solid stored in each part. '
            'Without a reference only the bounding box of the stored vertices is compared (bbox only), which does not show that a part is correct.</p><div class="tally">' % len(rows)]
@@ -676,9 +699,8 @@ def page(rows, codes, reasons, others=()):
 def markdown(rows, codes, reasons, others=(), timeout=TIMEOUT):
     """The report's lines: the parts' summary at the top, beside it the summary lines of the other
     kinds of this run (`others`; never added to the parts'), then the section of the parts."""
-    tally = collections.Counter(r['result'] for r in rows)
     took = times(rows, timeout)
-    lines = ['# Import check', '', '%s: %d parts: ' % (KIND['parts']['title'], len(rows)) + ', '.join('%d %s' % (tally[v], v) for v in VERDICTS if tally[v]), '',
+    lines = ['# Import check', '', '%s: %d parts: ' % (KIND['parts']['title'], len(rows)) + check_assembly.counts(rows, VERDICTS), '',
              ] + ([plugin_line(rows) + ' (the design document as the plugin writes it; a second measurement, no verdict)', ''] if plugin_line(rows) else []) + [
              line for o in others for line in (o, '')] + ['## ' + KIND['parts']['title'], '',
              'EXACT: equals the stored solid. WITHIN TOLERANCE: equals it only within the limits widened by its tolerance '

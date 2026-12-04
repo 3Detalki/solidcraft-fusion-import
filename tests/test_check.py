@@ -320,6 +320,67 @@ class Again(unittest.TestCase):
         self.assertEqual(row['result'], 'TIMEOUT')
 
 
+def killer(folder):
+    """A `solidcraft-cli` in `folder` that says its version and ends itself by SIGKILL on every
+    other call, as the kernel ends one at a memory cap; those calls are listed in `folder`/calls."""
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, 'solidcraft-cli')
+    with open(path, 'w') as f: f.write('#!/bin/sh\n[ "$1" = --version ] && echo "solidcraft-cli 0.0.0" && exit 0\necho "$@" >> %s\nkill -9 $$\n' % os.path.join(folder, 'calls'))
+    os.chmod(path, stat.S_IRWXU)
+    return path
+
+
+@unittest.skipIf(os.name == 'nt', 'the stub is a shell script')
+class Ended(unittest.TestCase):
+    """A process ended by a signal gave no answer: the part is TIMEOUT with words that say so,
+    nothing is kept, and the timeout pass asks it again."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.cache = os.path.join(self.tmp.name, 'cache'); os.makedirs(self.cache)
+        self.part = os.path.join(self.tmp.name, 'big.ipt'); open(self.part, 'wb').close()
+
+    def test_an_importer_ended_by_a_signal_is_no_result(self):
+        tool = stub(self.tmp.name, 'case "$2" in --as-plugin) mkdir -p "$4"; echo \'{"gives": "history", "reason": "exact"}\' > "$4/big.plugin.json";; *) kill -9 $$;; esac\n')
+        row = check_with(tool, self.part, os.path.join(self.tmp.name, 'out'), timeout=30, cache=self.cache, document=True)
+        self.assertEqual(row['result'], 'TIMEOUT')
+        self.assertEqual(row['differences'], ["no result: the importer's process was ended by signal 9 (out of memory at the run's cap?)"])
+        self.assertEqual(os.listdir(self.cache), [])          # nothing kept, nothing marked
+        self.assertTrue(check.timed_out(row))                  # --only-timeouts takes it
+        self.assertIn('1 TIMEOUT (1 of them a process ended by a signal, 0 out of time)', check.markdown([row], *check.blockers([row]))[2])
+
+    def test_a_retry_that_ends_again_holds_the_route_with_its_reason(self):
+        tool = stub(self.tmp.name, 'echo "$2" >> %s\nkill -9 $$\n' % os.path.join(self.tmp.name, 'calls'))
+        row = check_with(tool, self.part, os.path.join(self.tmp.name, 'out'), timeout=30, cache=self.cache, document=True, retry=True)
+        self.assertEqual((row['result'], row['plugin']['gives']), ('TIMEOUT', 'not known'))
+        self.assertTrue(check.timed_out(row))
+        marks = sorted(os.listdir(self.cache))
+        self.assertEqual(len(marks), 2)
+        self.assertTrue(all(open(os.path.join(self.cache, m)).read().endswith(' ended') for m in marks))
+        os.remove(os.path.join(self.tmp.name, 'calls'))
+        row = check_with(tool, self.part, os.path.join(self.tmp.name, 'out'), timeout=30, cache=self.cache, document=True)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, 'calls')))      # not started
+        self.assertEqual(row['differences'], [check.check_assembly.ENDED_AGAIN])
+        self.assertEqual(row['plugin']['reason'], check.check_assembly.ENDED_AGAIN)
+        self.assertTrue(check.timed_out(row))                                       # the next retry takes it
+        check.clear_marks(self.cache, 30, retry=True, keep_parts=True)              # --retry-timeouts asks again
+        self.assertEqual(os.listdir(self.cache), [])
+
+    @unittest.skipUnless(os.path.isfile(os.path.join(ROOT, 'target', 'release', 'autodesk2sc')), 'needs the built autodesk2sc')
+    def test_a_solidcraft_cli_ended_by_a_signal_is_no_result(self):
+        """The built importer ends with ENDED when its solidcraft-cli was killed, and keeps nothing."""
+        folder = os.path.join(self.tmp.name, 'bin'); killer(folder)
+        env = os.environ.get('PATH'); os.environ['PATH'] = folder + os.pathsep + env
+        self.addCleanup(lambda: os.environ.update(PATH=env))
+        part = os.path.join(ROOT, 'tests', 'fixtures', 'bar.ipt')
+        row = check_with(os.path.join(ROOT, 'target', 'release', 'autodesk2sc'), part, os.path.join(self.tmp.name, 'out'), timeout=60, cache=self.cache, document=True)
+        self.assertEqual(row['result'], 'TIMEOUT')
+        self.assertEqual(row['differences'], ["no result: SolidCraft's process was ended by signal 9 (out of memory at the run's cap?)"])
+        self.assertEqual((row['plugin']['gives'], row['plugin']['reason']), ('not known', row['differences'][0]))
+        self.assertTrue(os.path.exists(os.path.join(folder, 'calls')))
+        self.assertEqual([f for _d, _s, fs in os.walk(self.cache) for f in fs], [])      # no answer kept
+        self.assertTrue(check.timed_out(row))
+
+
 @unittest.skipUnless(shutil.which('solidcraft-cli'), 'needs solidcraft-cli')
 class Fixtures(unittest.TestCase):
     def test_what_the_plugin_would_give(self):

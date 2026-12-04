@@ -26,7 +26,9 @@ part's box.
   ASSEMBLY DIFFERS     a body is not where it is expected, has another volume or area, is
                        missing or extra, or SolidCraft did not open the design
   NO REFERENCE         nothing could be compared (nothing placed, or no part measured)
-  TIMEOUT              the assembly took longer than the limit; its processes were killed
+  TIMEOUT              no result: the assembly took longer than the limit (its processes were
+                       killed), or a process of it was ended by a signal (the kernel's at the
+                       run's memory cap); the summary counts these apart
   ERROR                the assembly could not be read
 
 What is not imported yet (constraints, assembly features, the parts' history) is a loss code of
@@ -130,6 +132,41 @@ class OutOfTime(Exception):
     pass
 
 
+class Ended(OutOfTime):
+    """No result because a process was ended by a signal: a TIMEOUT in words of its own (ended())."""
+
+
+ENDED = 5      # autodesk2sc's exit status when a solidcraft-cli it started was ended by a signal
+OOM = ' (out of memory at the run\'s cap?)'
+
+
+def ended(cmd, returncode, stderr):
+    """Why the run of `cmd` gave no result when a process of it was ended by a signal (the kernel's
+    at the run's memory cap, a kill: a negative return code, or autodesk2sc's ENDED), else None.
+    Such a run says nothing about the file: it takes the route of a TIMEOUT, is never kept, and
+    the timeout pass asks it again (docs/inventor/MAPPING.md "Checking an assembly")."""
+    if returncode is not None and returncode < 0:
+        who = 'SolidCraft\'s' if cmd[0] == autodesk2sc.CLI else 'the importer\'s'
+        return 'no result: %s process was ended by signal %d%s' % (who, -returncode, OOM if returncode == -signal.SIGKILL else '')
+    if returncode == ENDED and cmd[0] != autodesk2sc.CLI:
+        line = autodesk2sc._last_line(stderr)
+        return line if is_ended(line) else 'no result: SolidCraft\'s process was ended by a signal'
+    return None
+
+
+def is_ended(text):
+    """Whether a row's reason is that of a run ended by a signal (ended(), ENDED_AGAIN)."""
+    return text.startswith('no result: ') and ' was ended by ' in text
+
+
+def counts(rows, verdicts, field='differences'):
+    """'N VERDICT, ...' of `rows`; the TIMEOUT count says how many of it were ended by a signal."""
+    tally = collections.Counter(r['result'] for r in rows)
+    late = sum(1 for r in rows if r['result'] == 'TIMEOUT' and any(is_ended(w) for w in r.get(field) or ()))
+    return ', '.join('%d %s' % (tally[v], v) + (' (%d of them a process ended by a signal, %d out of time)' % (late, tally[v] - late)
+                                                if v == 'TIMEOUT' and late else '') for v in verdicts if tally[v])
+
+
 class Checker:
     """Checks assemblies side by side: at most `jobs` processes at once over all of them; a part
     measured for one assembly is measured once for all."""
@@ -152,7 +189,8 @@ class Checker:
 
     def run(self, cmd, clock, limit=None, kind='write'):
         """((returncode, stdout, stderr) of `cmd` in a slot, or None when it ran out of the
-        assembly's time (the process group is killed); the seconds it ran). The wait for the slot
+        assembly's time (the process group is killed); the seconds it ran). Raises Ended when a
+        process was ended by a signal (ended()): no answer to keep. The wait for the slot
         is no part of those seconds: they are what is kept as the input's time and what marks an
         input as not finishing."""
         clock.wait()
@@ -178,10 +216,15 @@ class Checker:
             _, status, use = os.wait4(proc.pid, 0)
             timer.cancel()
             proc.returncode, cpu = os.waitstatus_to_exitcode(status), use.ru_utime + use.ru_stime
+            if proc.returncode < 0 and not killed:      # what it started may still hold the pipes
+                try: os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError: pass
             for t in readers: t.join()
             proc.stdout.close(); proc.stderr.close()
             if killed: return None, time.time() - started
             text = lambda b: b.decode('utf-8', errors='replace')
+            why = ended(cmd, proc.returncode, text(texts[1]))
+            if why: raise Ended(why)
             return (proc.returncode, text(texts[0]), text(texts[1])), time.time() - started
         finally:
             if started is not None:
@@ -259,18 +302,20 @@ class Checker:
             if self._stuck(key): return {'error': UNFINISHED}
             event = self.measuring.get(key)
             mine = event is None
-            if mine: event = self.measuring[key] = [threading.Event(), None]
+            if mine: event = self.measuring[key] = [threading.Event(), None, None]
         if not mine:
             while not event[0].wait(1):
                 if clock.left() <= 0: raise OutOfTime('waiting for the measure of the part %s' % os.path.basename(step))
             if event[1] is None:
                 # the other assembly's measure ran out and marked it: not compared here either
                 if self._stuck(key): return {'error': UNFINISHED}
-                raise OutOfTime('the part %s did not finish measuring' % os.path.basename(step))
+                raise event[2] or OutOfTime('the part %s did not finish measuring' % os.path.basename(step))
             return event[1]
         try:
             out = step + '.measure.json'
-            ran, seconds = self.run([autodesk2sc.CLI, 'eval', step, '--json-out', out], clock, self.timeout, 'measure')
+            try: ran, seconds = self.run([autodesk2sc.CLI, 'eval', step, '--json-out', out], clock, self.timeout, 'measure')
+            except Ended as e:
+                event[2] = e; raise
             if ran is None:
                 self._mark(key, seconds)
                 raise OutOfTime('the part %s was not measured within the time left (killed after %.0f s)' % (os.path.basename(step), seconds))
@@ -513,7 +558,9 @@ def fmt(box): return '[%s]' % ', '.join('%.3f' % x for x in box[0] + box[1])
 # --- one assembly ---
 
 def timed_out(limit, why):
-    """What a TIMEOUT row says: the check's limit, not a finding on the design."""
+    """What a TIMEOUT row says: the check's limit, or a process ended by a signal (Ended); not a
+    finding on the design."""
+    if isinstance(why, Ended): return str(why)
     return 'no result within %g s (%s): the check\'s time limit (wall clock), not a finding on the design' % (limit, why)
 
 
@@ -553,6 +600,18 @@ def design_names(imports):
 
 
 AGAIN = 'it ran out of time again when the timeouts of an earlier run were retried (not tried again until the next retry)'
+ENDED_AGAIN = 'no result: its SolidCraft process was ended by a signal again when the timeouts of an earlier run were retried (not tried again until the next retry)'
+
+
+def again_mark(seconds, ended=False):
+    """The text of the mark of a route with no result again in a retry: the limit, and `ended`
+    when a process of it was ended by a signal (again_why)."""
+    return '%d' % seconds + (' ended' if ended else '')
+
+
+def again_why(text):
+    """What holds a route back whose mark (again_mark) reads `text`: OutOfTime or Ended."""
+    return Ended(ENDED_AGAIN) if text.split()[1:] == ['ended'] else OutOfTime(AGAIN)
 
 
 def stuck_key(kind, *what):
@@ -574,11 +633,12 @@ def retried(checker, path, route, work):
     retry of an earlier run (--only-timeouts): then OutOfTime, not tried again until the next
     retry (tools/check.py clears the marks then). In a retry, running out of time again marks it."""
     key = again_key('assembly', path, route)
-    if not checker.retry and checker._stuck(key): raise OutOfTime(AGAIN)
+    mark = None if checker.retry else checker._stuck(key)
+    if mark: raise again_why(mark)
     try: work()
-    except OutOfTime:
+    except OutOfTime as e:
         if checker.retry and checker.cache:
-            with open(os.path.join(checker.cache, key + '.timeout'), 'w') as f: f.write('%d' % checker.timeout)
+            with open(os.path.join(checker.cache, key + '.timeout'), 'w') as f: f.write(again_mark(checker.timeout, isinstance(e, Ended)))
         raise
 
 
@@ -1044,16 +1104,14 @@ def blockers(rows):
 
 
 def summary(rows):
-    tally = collections.Counter(r['result'] for r in rows)
-    return '%d assemblies: ' % len(rows) + ', '.join('%d %s' % (tally[v], v) for v in VERDICTS if tally[v])
+    return '%d assemblies: ' % len(rows) + counts(rows, VERDICTS)
 
 
 def plugin_summary(rows):
     """The second line: what the plugin would give ('' when it was not asked)."""
     subs = [r['plugin'] for r in rows if r.get('plugin')]
     if not subs: return ''
-    tally = collections.Counter(s['result'] for s in subs)
-    return 'the plugin would give: ' + ', '.join('%d %s' % (tally[v], v) for v in VERDICTS if tally[v])
+    return 'the plugin would give: ' + counts(subs, VERDICTS)
 
 
 def plugin_markdown(rows):
@@ -1112,7 +1170,8 @@ def markdown(rows, timeout):
              'occurrences are left out (suppressed ones are not counted) or a feature of the assembly changed a placed part (counted apart below). Bodies of parts that are slow to measure are checked from the '
              'document\'s placements only; which bodies are measured is reckoned from the assembly alone (its parts\' measure times, '
              'the document\'s size), so a first run and a cached one measure the same. TIMEOUT is the check\'s time limit by the wall clock, '
-             'not a finding on the design (a run on another machine or with other answers kept may finish it). '
+             'not a finding on the design (a run on another machine or with other answers kept may finish it), or no result because a process '
+             'was ended by a signal (the kernel\'s at the run\'s memory cap; counted apart in the summary). '
              'Counted apart from the parts, never in their numbers.', '',
              '| Set | Assemblies | ' + ' | '.join(VERDICTS) + ' | occurrences | placed | bodies measured | placement only |', '|---' * (len(VERDICTS) + 6) + '|']
     by = collections.defaultdict(list)

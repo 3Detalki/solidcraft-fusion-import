@@ -463,6 +463,7 @@ def who(r):
     rule that holds; a refusal by SolidCraft may still come from what the importer wrote, so that
     row names both."""
     v, codes = r['result'], set(r.get('loss_codes') or ())
+    if v == 'TIMEOUT': return late(r)
     if v == 'IMPORT ONLY': return v, NOBODY, 'holds a finished body and no history; the solid is the whole part'
     if v == 'NO SOLID':
         if not sum((r.get('features') or {}).values()): return v, NOBODY, 'holds no feature and no body: sketches and parameters at most'
@@ -474,8 +475,15 @@ def who(r):
     if v == 'NO REFERENCE':
         if any(b.startswith('SolidCraft') for b in r.get('blocked') or ()): return v, HOST, 'SolidCraft does not read the stored solid as a closed solid'
         return v, IMPORTER, 'the stored solid is not read yet'
-    if v == 'TIMEOUT': return v, HOST, 'not finished within the time limit'
     return v, IMPORTER, 'the import ended with an error'
+
+
+def late(r):
+    """Who has to act for a TIMEOUT row: SolidCraft; why: out of time, or a process ended by a
+    signal (check_assembly.is_ended)."""
+    if any(' was ended by ' in t for t in (r.get('differences') or []) + (r.get('reasons') or [])):
+        return 'TIMEOUT', HOST, 'no result: a process was ended by a signal (out of memory at the run\'s cap?)'
+    return 'TIMEOUT', HOST, 'not finished within the time limit'
 
 
 MISSING = 'Nobody: the set of files'
@@ -487,7 +495,7 @@ def who_assembly(r):
     v, left, text = r['result'], set(r.get('left_out') or ()), ' '.join(r.get('differences') or ())
     if v == 'ERROR':
         return (v, NOBODY, 'cannot be read: damaged, or older than the releases read') if 'cannot be read' in text else (v, IMPORTER, 'the import ended with an error')
-    if v == 'TIMEOUT': return v, HOST, 'not finished within the time limit'
+    if v == 'TIMEOUT': return late(r)
     if v == 'ASSEMBLY DIFFERS':
         return (v, HOST, 'SolidCraft did not open the design') if 'did not open' in text else (v, IMPORTER, 'a body is not where its part and placement put it')
     t = r.get('totals') or {}
@@ -693,7 +701,7 @@ def who_fusion(r):
     if v == 'NO REFERENCE':
         if 'SolidCraft' in reasons: return v, HOST, 'SolidCraft does not read a solid as it was written'
         return v, IMPORTER, 'a solid blob is not read yet'
-    if v == 'TIMEOUT': return v, HOST, 'not finished within the time limit'
+    if v == 'TIMEOUT': return late(r)
     return (v, NOBODY, 'cannot be read: damaged, or no archive') if 'cannot be read' in reasons or 'ZIP' in reasons or 'archive' in reasons else (v, IMPORTER, 'the check ended with an error')
 
 
