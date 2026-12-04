@@ -635,9 +635,19 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 
 - Design document `solidcraft/77` (0.53 and 0.54 moved it from 75). The plugin interface, the
   capabilities and what `plugin check` says of the zip are unchanged.
-- The release notes say a file opened with an importer plugin has no size, fuel or time limit
-  any more (0.54.0). Not measured here yet: the plugin's own limits and its refusals of large
-  Fusion designs still stand as written.
+- **An importer's call runs without fuel, time or memory limits of the host** (0.54.0; measured
+  on the command line): whatever `runtime.limits` asks, `file.import` runs with fuel and
+  deadline u64::MAX and 4096 MiB (a trap's own line: `fuel_limit=18446744073709551615,
+  memory_limit_mib=4096, deadline_ms=18446744073709551615`; `OOM-B03_Main_Assembly.f3d` used
+  96 billion fuel with 10 million declared). No approval at Install; `plugin check` and the dry
+  run still check the manifest against the old ceilings (above 100 000 000 000 fuel or 128 MiB:
+  Install asks; `deadline_ms` above 600 000: error). The host took a 135 MB `.f3z`; what refuses
+  large Fusion files is the plugin's own budget (`Limits::PLUGIN`: 100e9, 128 MiB, 600 s). With
+  it lifted in a trial build, `2602e-worlds-robot.f3z` (135 MB) and `CNC-Router v34.f3z` were
+  still running after 1200 s on 2 cores (SolidCraft's memory 2 to 3.9 GB; 6.4 GB after 7.7 min
+  on 6 cores), and only Cancel ends such an import: the limit now is SolidCraft's own work on
+  the staged solids, which the plugin would have to budget itself. The plugin's limits are
+  unchanged (owner's decision).
 - `document.certify_geometry {on}` is a new design setting, off by default: blends, corner
   patches and offset sheets are sampled, not proved. On or off made no difference to the two
   parts below.
