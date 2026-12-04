@@ -38,6 +38,9 @@ pub fn listed(f: &Features) -> Value {
                         G::Point(p) => json!({ "point": p }),
                     };
                     v["shown"] = json!(w.shown);
+                    if w.by_kind {
+                        v["hidden_by"] = json!("object visibility of its kind");
+                    }
                 }
                 Some(Err(why)) => v["not_read"] = json!(why),
                 None => {}

@@ -4470,7 +4470,7 @@ beads: N in M assemblies"); they make no row ASSEMBLY INCOMPLETE.
 What the files hold is in docs/inventor/FORMAT.md "Features of the assembly" ("The assembly's own work
 planes, axes and points"); `assembly_features::read` gives each with its geometry
 (`Reference::work`: plane origin and u, v; axis point and direction; point; mm, in the
-coordinates of the assembly file) and whether it is shown (flag `0x4000`, presumed).
+coordinates of the assembly file) and whether it is shown (flag `0x4000` and the file's active design view).
 
 **Written on both routes** (the document is the only route of an assembly), by
 `assembly_design::write`, into the component of the assembly file that owns them: the opened
@@ -4498,11 +4498,16 @@ document, its id after the rigid group's (the joints follow it):
   of the origin's items (`O`, `X`, `Y`, `Z`, `XY`, `XZ`, `YZ`, any case) count as taken. A
   sub-assembly placed in two components (its shared one and a copy) gets the second set
   renamed so.
-- **Hidden** when the file hides it (flag `0x4000` not set): its name in the document's
-  `visibility.hidden_origin`. The same rule for planes, axes and points, in the opened
-  assembly and in every sub-assembly; the item `assembly-work-geometry` counts the hidden
-  ones. Inventor's switch for a whole document (View > Object Visibility) is not read: it was
-  not found in the files (FORMAT.md), so a plane Inventor hides by it alone comes out shown.
+- **Hidden** when the file hides it (FORMAT.md "What a design view hides"): its name in the
+  document's `visibility.hidden_origin`. An item is shown when it has flag `0x4000`, the
+  file's active design view has no entry naming it, and that view does not hide its kind
+  (`VIEW_HIDES_USER_PLANES`, `_AXES`, `_POINTS`: Inventor's View > Object Visibility, each
+  kind by its own switch; "All Workfeatures" is the three together). `Work::by_kind` tells
+  an item hidden by its kind alone from one switched off itself, and the item
+  `assembly-work-geometry` counts the two apart. Each assembly file's own active view
+  decides for its own work geometry, in the opened assembly and in every sub-assembly
+  (presumed for a sub-assembly: which of its views the parent shows is not decoded). A file
+  whose root names no view (about 6 % of the corpus's assemblies) has the flag alone.
   A part's own work planes, axes and points are not written at all ("Features": an open
   decision), so nothing of them shows in an assembly either.
 - Not written: the three planes, three axes and point of a UCS (a coordinate system of its
@@ -4514,7 +4519,7 @@ document, its id after the rigid group's (the joints follow it):
 
 | Item | Severity | Says |
 |---|---|---|
-| `assembly-work-geometry` | info | how many work planes, axes and points are construction geometry of the file's component (first names), that they are fixed where the file has them and do not follow what they were defined on in Inventor, which are hidden as the file hides them, and the names that were changed to be unique |
+| `assembly-work-geometry` | info | how many work planes, axes and points are construction geometry of the file's component (first names), that they are fixed where the file has them and do not follow what they were defined on in Inventor, how many are hidden as the file hides them one by one and how many by the file's Object Visibility setting for their kind, and the names that were changed to be unique |
 | `assembly-reference-geometry` | info | what is not imported: UCS (a coordinate system: three planes, three axes and a point; not carried over), sketches, welding symbols, finishes, work geometry that does not read (with why) |
 
 `totals.assembly_features` gains `work_geometry` (construction features written, all

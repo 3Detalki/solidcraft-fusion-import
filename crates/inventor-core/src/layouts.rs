@@ -322,11 +322,23 @@ pub const APPLIED_IN_HOLDER_AT: usize = 10;
 pub const ORIGIN_PLANES: usize = 3;
 pub const ORIGIN_AXES: usize = 3;
 pub const ORIGIN_POINTS: usize = 1;
-/// The header flag of a work plane, axis or point of the assembly that is shown (presumed:
-/// set on nearly all the user's, on few of the origin's; FORMAT.md "Features of the
-/// assembly"). Its geometry has the layout of a constraint side's copy (`COPY_PLANE_BACK`,
-/// `COPY_LINE_BACK`, the point after the context as [`ConstraintLayout`] places it).
+/// The header flag of a work plane, axis or point of the assembly that can be shown: set on
+/// nearly all the user's, on few of the origin's. Without it the item is hidden; with it the
+/// active design view decides (`VIEW_*`; FORMAT.md "Features of the assembly"). Its geometry
+/// has the layout of a constraint side's copy (`COPY_PLANE_BACK`, `COPY_LINE_BACK`, the
+/// point after the context as [`ConstraintLayout`] places it).
 pub const WORK_SHOWN: u32 = 0x4000;
+/// A kind node of a design view (`8902b593`, FORMAT.md "What a design view hides"): the
+/// kind's bit as a u32, in every release. The view hides every item of each kind it lists.
+pub const VIEW_KIND_AT: usize = 6;
+pub const VIEW_HIDES_USER_PLANES: u32 = 0x8;
+pub const VIEW_HIDES_USER_AXES: u32 = 0x10;
+pub const VIEW_HIDES_USER_POINTS: u32 = 0x20;
+/// An entry of a design view (`d9980532`) that names a node of the assembly itself: from
+/// header A's `content_pad`, the form (a u16) and, after one more u32, the node's `index`.
+pub const VIEW_ENTRY_FORM_AT: usize = 11;
+pub const VIEW_ENTRY_OWN_NODE: u16 = 0x0501;
+pub const VIEW_ENTRY_INDEX_AFTER_FORM: usize = 6;
 /// The header flag of a sketch, 2D or 3D, that is shown (FORMAT.md "Sketch", "Shown or
 /// hidden"): the same bit, in every release.
 pub const SKETCH_SHOWN: u32 = WORK_SHOWN;
