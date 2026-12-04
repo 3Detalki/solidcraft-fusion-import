@@ -98,10 +98,12 @@ fn rolled(ctx: &Ctx<'_>, script: &[Value]) -> Result<Vec<(String, Value)>, Strin
         if let Err(e) = std::fs::write(ctx.folder.join(&file), &all) {
             return (json!({ "error": format!("{file}: {e}") }), false);
         }
-        let run = Command::new(CLI)
-            .current_dir(ctx.folder)
-            .args(["run", &file, "--results", "--quiet"])
-            .output();
+        let run = crate::output(Command::new(CLI).current_dir(ctx.folder).args([
+            "run",
+            &file,
+            "--results",
+            "--quiet",
+        ]));
         let _ = std::fs::remove_file(ctx.folder.join(&file));
         match run {
             Err(e) => (json!({ "error": format!("{CLI}: {e}") }), false),

@@ -127,6 +127,8 @@ const USAGE: &str =
               or STEP it has not seen there (the design NAME.sc is then not written again);
               DIR is for one solidcraft-cli version. Exit status 4 when the input is one that
               tools/check.py marked there as never finishing
+Exit status 5, with no result, when a solidcraft-cli it started was ended by a signal (the
+kernel's at a memory cap): it gave no answer, and none is made of its silence
   --depart    after the rebuild of the command script, compare the rebuilt bodies after each
               feature (the timeline rolled to it) with the bodies the file kept after that
               feature's own step, in the file's order up to the first feature after which
@@ -469,6 +471,32 @@ struct Rebuilt {
 
 /// Exit status when `solidcraft-cli` did not finish on the same input in an earlier run.
 const STUCK: u8 = 4;
+/// Exit status when a `solidcraft-cli` this program started was ended by a signal: no result.
+const ENDED: u8 = 5;
+
+/// `cmd.output()` of a `solidcraft-cli` run. A run ended by a signal (the kernel's at a memory
+/// cap, a kill) gave no answer: this program then ends with [`ENDED`] and says so, so that
+/// neither a verdict nor a kept answer is made of it (docs/inventor/MAPPING.md "Checking an
+/// assembly").
+fn output(cmd: &mut Command) -> std::io::Result<std::process::Output> {
+    let out = cmd.output()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(signal) = out.status.signal() {
+            eprintln!(
+                "no result: SolidCraft's process was ended by signal {signal}{}",
+                if signal == 9 {
+                    " (out of memory at the run's cap?)"
+                } else {
+                    ""
+                }
+            );
+            std::process::exit(ENDED.into());
+        }
+    }
+    Ok(out)
+}
 
 /// The commands of a script whose `params` the key of a kept answer leaves out: they cannot
 /// change what SolidCraft measures or reports (bodies, timeline, errors, timings). The command
@@ -649,11 +677,7 @@ fn asked(
 /// kept answer is read exactly as a new one), or why there is none, and whether the program
 /// ran to its end (the answer then holds for every run on this file).
 fn eval_once(folder: &Path, file: &str) -> (Result<String, String>, bool) {
-    match Command::new(CLI)
-        .current_dir(folder)
-        .args(["eval", file])
-        .output()
-    {
+    match output(Command::new(CLI).current_dir(folder).args(["eval", file])) {
         Err(e) => (Err(format!("{CLI}: {e}")), false),
         Ok(out) => (
             match serde_json::from_slice::<Value>(&out.stdout) {
@@ -711,10 +735,11 @@ fn eval_rolled_once(folder: &Path, file: &str, after: u64) -> (Result<String, St
     if let Err(e) = std::fs::write(folder.join(&roll), script.to_string()) {
         return (Err(format!("{roll}: {e}")), false);
     }
-    let run = Command::new(CLI)
-        .current_dir(folder)
-        .args(["eval", &roll, "--in", file])
-        .output();
+    let run = output(
+        Command::new(CLI)
+            .current_dir(folder)
+            .args(["eval", &roll, "--in", file]),
+    );
     let _ = std::fs::remove_file(folder.join(&roll));
     match run {
         Err(e) => (Err(format!("{CLI}: {e}")), false),
@@ -914,7 +939,7 @@ fn rebuild_once(folder: &Path, input: &str, design: &str, emit: Emit) -> (Value,
         Emit::Script | Emit::Step => run.arg(input),
         Emit::Document => run.args(["--in", input]),
     };
-    let run = match run.args(["--save", design, "--quiet"]).output() {
+    let run = match output(run.args(["--save", design, "--quiet"])) {
         Ok(out) => out,
         Err(e) => return failed(format!("{CLI}: {e}"), false),
     };

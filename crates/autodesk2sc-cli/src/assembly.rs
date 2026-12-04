@@ -125,19 +125,16 @@ fn check_once(
     .map_err(|e| (format!("{script}: {e}"), true))?;
     let _ = std::fs::remove_file(folder.join(&out));
     let started = Instant::now();
-    let run = Command::new(crate::CLI)
-        .current_dir(folder)
-        .args([
-            "run",
-            &script,
-            "--in",
-            input,
-            "--results",
-            "--json-out",
-            &out,
-            "--quiet",
-        ])
-        .output();
+    let run = crate::output(Command::new(crate::CLI).current_dir(folder).args([
+        "run",
+        &script,
+        "--in",
+        input,
+        "--results",
+        "--json-out",
+        &out,
+        "--quiet",
+    ]));
     let seconds = started.elapsed().as_secs_f64();
     let replies = std::fs::read(folder.join(&out))
         .ok()
@@ -216,20 +213,17 @@ fn look_once(folder: &Path, input: &str, made: &[Value]) -> (Value, bool) {
     let _ = std::fs::remove_file(folder.join(&out));
     let _ = std::fs::remove_file(folder.join(&saved));
     let _ = std::fs::remove_file(folder.join(&saved_before));
-    let run = Command::new(crate::CLI)
-        .current_dir(folder)
-        .args([
-            "run",
-            &script,
-            "--in",
-            input,
-            "--results",
-            "--json-out",
-            &out,
-            "--quiet",
-            "--allow-errors",
-        ])
-        .output();
+    let run = crate::output(Command::new(crate::CLI).current_dir(folder).args([
+        "run",
+        &script,
+        "--in",
+        input,
+        "--results",
+        "--json-out",
+        &out,
+        "--quiet",
+        "--allow-errors",
+    ]));
     let replies = std::fs::read(folder.join(&out))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
@@ -328,20 +322,17 @@ fn joints_once(folder: &Path, input: &str) -> (Value, bool) {
         return (json!({ "error": format!("{script}: {e}") }), false);
     }
     let _ = std::fs::remove_file(folder.join(&out));
-    let run = Command::new(crate::CLI)
-        .current_dir(folder)
-        .args([
-            "run",
-            &script,
-            "--in",
-            input,
-            "--results",
-            "--json-out",
-            &out,
-            "--quiet",
-            "--allow-errors",
-        ])
-        .output();
+    let run = crate::output(Command::new(crate::CLI).current_dir(folder).args([
+        "run",
+        &script,
+        "--in",
+        input,
+        "--results",
+        "--json-out",
+        &out,
+        "--quiet",
+        "--allow-errors",
+    ]));
     let replies = std::fs::read(folder.join(&out))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
@@ -374,20 +365,17 @@ fn settle_once(folder: &Path, input: &str) -> (Value, bool) {
         return (json!({ "error": format!("{script}: {e}") }), false);
     }
     let _ = std::fs::remove_file(folder.join(&out));
-    let run = Command::new(crate::CLI)
-        .current_dir(folder)
-        .args([
-            "run",
-            &script,
-            "--in",
-            input,
-            "--results",
-            "--json-out",
-            &out,
-            "--quiet",
-            "--allow-errors",
-        ])
-        .output();
+    let run = crate::output(Command::new(crate::CLI).current_dir(folder).args([
+        "run",
+        &script,
+        "--in",
+        input,
+        "--results",
+        "--json-out",
+        &out,
+        "--quiet",
+        "--allow-errors",
+    ]));
     let replies = std::fs::read(folder.join(&out))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
@@ -620,20 +608,17 @@ fn history_once(folder: &Path, input: &str, last: u64) -> (Value, bool) {
         return (json!({ "error": format!("{script}: {e}") }), false);
     }
     let _ = std::fs::remove_file(folder.join(&out));
-    let run = Command::new(crate::CLI)
-        .current_dir(folder)
-        .args([
-            "run",
-            &script,
-            "--in",
-            input,
-            "--results",
-            "--json-out",
-            &out,
-            "--quiet",
-            "--allow-errors",
-        ])
-        .output();
+    let run = crate::output(Command::new(crate::CLI).current_dir(folder).args([
+        "run",
+        &script,
+        "--in",
+        input,
+        "--results",
+        "--json-out",
+        &out,
+        "--quiet",
+        "--allow-errors",
+    ]));
     let replies = std::fs::read(folder.join(&out))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
