@@ -557,7 +557,9 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
 
 ### Limits and `evaluate`
 
-- **The plugin's limits** (`/usr/share/doc/solidcraft/README.md` "User resource ceilings"):
+- **The manifest's limits** (`/usr/share/doc/solidcraft/README.md` "User resource ceilings").
+  SolidCraft 0.54 does not enforce them for an importer ("SolidCraft 0.54.1 against 0.52.0"),
+  and the plugin sets itself none; `plugin check` and Install still judge the manifest by them:
   - Without `runtime.limits` a call has 10 000 000 fuel, 64 MiB and 5000 ms. The host's default
     ceilings are 100 000 000 000 fuel and 128 MiB (Preferences > Plugins).
   - fuel up to 100 000 000 000: `plugin check` clean, Install asks nothing. One more: `plugin
@@ -569,7 +571,7 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
     refused.
   - A change of the limits changes the approval hash but adds no kind of approval.
   - The manifest asks for the most of each that needs nothing from the user: 100 000 000 000,
-    128, 600 000. To try other ceilings headless: `--plugin-limits FILE` with `{"max_fuel": N,
+    128, 600 000, and stays so. To try other ceilings headless: `--plugin-limits FILE` with `{"max_fuel": N,
     "max_memory_mib": M}` and, at Install, `"approve": {"memory_mib": M}`.
 - **What `evaluate` tells an importer about a staged design.** Commands it allows:
   `inspect.measure`, `document.inspect`, `model.edges`, `model.faces`, `timeline.roll_to`
@@ -590,24 +592,17 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
     1.4 s on a design that takes 4.6 s to build. Headless: `solidcraft-cli eval ROLL.json --in
     DESIGN` with the one command in `ROLL.json`.
   - A failed feature left out of a document changes no body.
-  - `clock::now()` is 0 in an importer, and the plugin cannot read its fuel; the CLI prints no
-    fuel either.
-  - The time limit (`deadline_ms`) counts SolidCraft's time inside `evaluate`. A failing feature
-    can take most of it (one fillet of `eyebolt_small.ipt` takes 42 s to fail). A running
-    `evaluate` is not interrupted at the limit: the refusal comes when it returns (after 627 s
-    at 600 s; some never came back within 750 s). So the plugin can neither foresee nor end an
-    `evaluate`, and SolidCraft's build of the returned design is not held to the 600 s at all
-    (`Combustion Shell.ipt`: 496 s for the history the plugin wrote).
-- **What the plugin's work costs** (fuel by lowering `runtime.limits.fuel` in copies of
-  `plugin.json` in 6 % steps): one staging with both looks 0.4 to 3 million plus 60 per byte
-  staged; writing the design from the part 170 to 290 per byte (24 when it is mostly STEP
-  text); reading the stored solid once more 260 to 1430 per byte of its STEP text; a body of the
-  history (`body_after`) 370 to 1070. The wasm part is small in time (5 billion fuel in under a
-  second); the time is SolidCraft's: 1.1 to 1.9 times Σ `timeline[].ms` for a design, 0.3 to
-  2.8 s per MB for a STEP body. What is left on the heavy parts is the stored-solid reader
-  testing vertices and edges against spline nets (`SplineSurface::nearest` looks at the whole
-  grid for every point). Memory peak by bisection of `memory_mib`: `White King Body.ipt` 171
-  MiB (37 MB solid node), `Intake Fan.ipt` 122.
+  - `clock::now()` is 0 in an importer.
+  - A running `evaluate` cannot be interrupted, and what it will take cannot be foreseen: a
+    failing feature can take long (one fillet of `eyebolt_small.ipt` takes 42 s to fail), and
+    SolidCraft's build of the returned design comes on top (`Combustion Shell.ipt`: 496 s
+    for the history the plugin wrote).
+- **Where the time and the memory go**: the wasm part is small in time; the time is
+  SolidCraft's: 1.1 to 1.9 times Σ `timeline[].ms` for a design, 0.3 to 2.8 s per MB for a
+  STEP body. What is left on the heavy parts is the stored-solid reader testing vertices and
+  edges against spline nets (`SplineSurface::nearest` looks at the whole grid for every
+  point). The plugin's memory peak: `White King Body.ipt` 171 MiB (37 MB solid node),
+  `Intake Fan.ipt` 122.
 - The plugin's helps depend on SolidCraft's times, so on the machine's load: a part can get the
   exact body in one run and the history in the next (`AM-0129 Small Final Gear 20T.ipt`).
 - Parts with no stored solid that can be carried over and a slow history (`Sprager.ipt`: no
@@ -641,13 +636,15 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   memory_limit_mib=4096, deadline_ms=18446744073709551615`; `OOM-B03_Main_Assembly.f3d` used
   96 billion fuel with 10 million declared). No approval at Install; `plugin check` and the dry
   run still check the manifest against the old ceilings (above 100 000 000 000 fuel or 128 MiB:
-  Install asks; `deadline_ms` above 600 000: error). The host took a 135 MB `.f3z`; what refuses
-  large Fusion files is the plugin's own budget (`Limits::PLUGIN`: 100e9, 128 MiB, 600 s). With
-  it lifted in a trial build, `2602e-worlds-robot.f3z` (135 MB) and `CNC-Router v34.f3z` were
-  still running after 1200 s on 2 cores (SolidCraft's memory 2 to 3.9 GB; 6.4 GB after 7.7 min
-  on 6 cores), and only Cancel ends such an import: the limit now is SolidCraft's own work on
-  the staged solids, which the plugin would have to budget itself. The plugin's limits are
-  unchanged (owner's decision).
+  Install asks; `deadline_ms` above 600 000: error). So the plugin sets itself no limit
+  either (owner, 2026-12-04), and what bounds an import is SolidCraft's own work on the
+  staged solids: `2602e-worlds-robot.f3z` (135 MB) and `CNC-Router v34.f3z` were still
+  running after 1200 s on 2 cores (SolidCraft's memory 2 to 3.9 GB; 6.4 GB after 7.7 min on
+  6 cores), `PrintNC-V3.0.f3d` (30 MB, 632 bodies) took 171 s and 12.5 GB. Only Cancel ends
+  such an import. Imports that finish, each alone on 2 cores (SolidCraft's peak memory):
+  `TheHelmet.f3z` (82 MB, 1703 bodies) 499 s and 5.8 GB; `Linear_Motion_Hardware.f3d` (4 MB,
+  67 bodies with threads) 432 s and 3.9 GB, so the file's size does not tell; `Inkjet
+  Printer Prototype.iam` (87 parts placed, 21 with their history) 331 s and 4.8 GB.
 - `document.certify_geometry {on}` is a new design setting, off by default: blends, corner
   patches and offset sheets are sampled, not proved. On or off made no difference to the two
   parts below.
@@ -850,17 +847,10 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   when none is kept). A document that needs more than the time the script route left is "not
   known" and is tried again in every run.
 - The `ms` in a cached `eval` answer are from the moment it was first asked, often a full run
-  with every core busy. The plugin column's time budget counts with them, so it ends the helps
-  earlier than the plugin on an idle machine does (MAPPING "One rule, two callers"). Compare
-  designs, not `stopped`, between the column and the real plugin.
-- A part the real plugin cannot finish within its limits is seen by the check only as far as
-  the plugin's own estimate goes (`plugin.over_budget`, "The plugin's limits" above). What
-  SolidCraft itself does to the plugin shows only when the plugin itself runs (`--plugins-dir`,
+  with every core busy.
+- What SolidCraft itself does to the plugin shows only when the plugin itself runs (`--plugins-dir`,
   a script with `file.import`, and `run --allow-errors`: without it an import whose design has a
   failed feature looks like a failed import and is none).
-- A converter rule that asks the stored solid's history (`around`) once per step can push a part
-  past the plugin's work limit ("no proofs") with no change to its verdict: look at the "too
-  large for the plugin's limits" count after such a rule.
 
 ## SolidCraft's own defects
 
@@ -1031,9 +1021,8 @@ All files of one import together: 1 GiB ("source: more than 1 GiB read in one im
 700 MiB file reads in 0.5 s, `source.size` of a 3 GiB file answers). No limit on the number of
 files or calls seen (500 files read in 0.3 s, 20000 `resolve` calls pass). The loss report is at
 most 1 MiB ("the importer's loss report is larger than 1 MiB") and has the fields `summary`,
-`items`, `details` only. So the reading is not the limit; the budget is: 100 billion fuel, 600 s
-and 128 MiB for the whole assembly. An assembly converts each part once, writes it out and frees
-it, and decides per part how much it can afford. Of the assemblies a plugin can read whole, half
+`items`, `details` only. An assembly converts each part once, writes it out and frees
+it. Of the assemblies a plugin can read whole, half
 have at most 4 files, 90 % at most 18, a few more than 500 (largest 1485); none near 1 GiB.
 
 **Components and occurrences in a design document** (beyond "A part as one component" above):
@@ -1175,38 +1164,25 @@ have at most 4 files, 90 % at most 18, a few more than 500 (largest 1485); none 
   name}]}` and `selection.get` (world geometry). `select.set` takes no `path`: it gives one
   placement, not always the first.
 
-### Assemblies in the plugin: what the limits allow
+### Assemblies in the plugin
 
-Measured with the real plugin headless at the released limits (fuel by bisection over copies of
-the zip, memory by a probe build's `memory_size(0)`); the rule and its error distribution are in
-MAPPING.md "Assemblies: the plugin".
+Measured with the real plugin headless (memory by a probe build's `memory_size(0)`).
 
-- **Fuel** is the plugin's own work plus 65 for each byte of design staged or written; the check
-  (the whole design opened once, twice when a part is refused) adds about 7 %. **Time** is
-  SolidCraft's: the import of the parts' STEP texts (the timeline's `ms` add up to the whole
-  opening; placing 550 occurrences costs nothing that shows), 0.2 to 4.6 s for each megabyte of
-  STEP text, once in the check and once when the returned design is opened.
-- **The largest assembly the plugin can reach is at both limits** (113 of 128 MiB, about 70 of
-  100 billion fuel, 160 s; 43 parts over budget). More would need a higher limit, which is an
-  approval step for the user.
+- **Time** is SolidCraft's: the import of the parts' STEP texts (the timeline's `ms` add up
+  to the whole opening; placing 550 occurrences costs nothing that shows), 0.2 to 4.6 s for
+  each megabyte of STEP text, once in the check (twice when a part is refused) and once
+  when the returned design is opened.
 - **One part's STEP that SolidCraft does not finish importing costs the whole assembly, in every
   route**: neither its size nor the work counted for it tells it beforehand, the plugin cannot
   end an `evaluate`, and without the check the returned design does not open either
   (`Screw_M3x5mm_4.ipt`; since written in half turns, "Winding faces" above).
-- **The estimate of the check's time** (`selfcheck::Budget::time_of_solid`, 3 ms for each KB of
-  STEP text before the first opening; after it twice the timeline's `ms` plus 1 ms a KB) is on
-  the safe side of the 400 s the check may use (349 s estimated where 160 s passed).
 - **wasm and native write the same STEP text in most parts, not in all**: some import features
   differ in the last digits of some numbers (up to 2.8e-14 mm). Compare designs of the two by
   components, occurrences, transforms and the bodies SolidCraft counts, not by their bytes.
 - **The plugin's memory is not what it uses**: `memory_size(0)` (the linear memory, never
   shrinking) was up to 1.5 times the most the allocator held at once: memory freed by a large
   part is not always used again by the next. A part grew it by up to 0.6 of what it took over the
-  memory it already had. The plugin reads its own memory before each part.
-- **A solid segment too large to unpack still costs memory**: it is unpacked up to its limit
-  while its packed data is held (38 MiB for a file of 14.7 MB stopped at 7.6 MB).
-- **With the budget off the parts are read in the plan's order**, not the smallest first: a
-  measurement with the budget off attributes the probe's per-part rows by plan order.
+  memory it already had. The inkjet printer's assembly needs 167 MiB.
 
 ### Assemblies: constraints in a design
 
@@ -1492,8 +1468,6 @@ loop".
   gets every file, so the code chooses by the name again.
 - **`file.import` in a `solidcraft-cli run` script** answers `{bodies, errors, features, format,
   loss_report: {summary, items, details}}`: the plugin's report can be read without the app.
-  A plugin that runs out of fuel ends the step with "This plugin used all N fuel allowed";
-  nothing is imported.
 - **Nothing ties a measured body to its import feature.** `inspect.measure` gives bodies with
   `name` and `definition` only, and a body is named after the STEP's product name (equal
   names get ` (2)`, ` (3)`). So the check writes each body's text under a product name of its
@@ -1505,30 +1479,15 @@ loop".
 - **`brep::read_bodies` copies the stream's list of records for each call.** For a blob with
   thousands of bodies that was most of the reading (3163 bodies in one blob of 36 MB: 7.6 s
   native, 3.6 s without the copies). A blob's bodies are read through `Parsed::into_bodies`.
-- **A plugin that traps is told its fuel**: the step's error then holds `fuel_consumed=N,
-  fuel_remaining=..., fuel_limit=...` (a `panic!` is a trap; its message is lost). So the
-  fuel of any part of the import is read exactly from a build that panics at that point (a
-  temporary `option_env!` switch, never committed), in a copy of the zip with
-  `runtime.limits.fuel` raised and `--plugin-limits FILE` (`{"max_fuel": N}`) so that the
-  limit does not end it first. No bisection.
-- **Fuel is the limit that bites, and it is estimated** (`budget::Design`: 150 a byte of
-  blob, 800 a byte of STEP text written and 200 more at the end, 500 a unit of counted
-  spline work; the estimate may fill 70 %, `DESIGN_FILL`). Measured exactly on 88 designs
-  (every one the limits bite in, the 25 with the highest estimates, 20 others; the whole
-  import on the 51 heaviest): the reading takes 0.5 to 1.31 times its estimate (the highest
-  `z_carriage_front.f3d`, `Rover_Full.f3d`, `OOM-B03_Main_Assembly.f3d`: bodies with
-  threads), the check and the handing over 46 to 91 a byte of STEP; the whole import at most
-  83 billion (`OOM-B03_Main_Assembly.f3d`, estimated 69). The spread is the work the count
-  does not see (the writer's on spline curves, `winding`); a design near the limit therefore
-  loses bodies it would have had fuel for (`VORON_Legacy_Assembly.f3d`: one thread counts
-  124 million units, the import takes 44 billion and 77 blobs are left out). What would give
-  them back: counting that work, then weights fitted to these numbers.
+- **A plugin that traps is told its fuel and its limits**: the step's error then holds
+  `fuel_consumed=N, fuel_remaining=..., fuel_limit=..., memory_limit_mib=...` (a `panic!` is
+  a trap; its message is lost).
 - **A thread's spline surface has thousands of knots.** Work that looks at each of them
   for every point (a linear search for the knot span in `brep::basis`, a sample's distance
   taken twice in `winding::spline_parameter`, a search grid built only to evaluate points
-  in `measure::net_area`) is not seen by the count and was most of the fuel of such a body:
-  with it the reading of `z_carriage_front.f3d` took 130 to 170 billion at an estimate of
-  48, without it 57. `tools`: none; sample the reader under `gdb` (a build with
+  in `measure::net_area`) is not seen by the count (`budget::spend`) and was most of the
+  work of such a body: with it the reading of `z_carriage_front.f3d` took 130 to 170
+  billion fuel, without it 57. `tools`: none; sample the reader under `gdb` (a build with
   `CARGO_PROFILE_RELEASE_DEBUG=1`, `SIGINT` every few ms, `bt`): `perf` is not allowed here.
 - **The plugin's numbers are not the command line's to the last bit** (WebAssembly's
   rounding of the same code): a decision that hangs on rounding noise can fall the other way
@@ -1538,19 +1497,11 @@ loop".
   command line's) showed it.
 - **A design's `BulkStream.dat` can unpack to 150 times its size in the file**
   (`Panther.f3d`: 0.5 MB to 75 MB, in a file of 95 MB): the structure's reader holds it
-  whole, so the plugin asks its memory first and refuses the file by name.
+  whole.
 - **Memory** follows the largest blob: a blob is unpacked whole, a wide one copied narrow,
-  and its records listed (4 bytes for each byte of blob reckoned, `ASSEMBLY_MEMORY_PER_SOLID_BYTE`).
-  Refused for it: two blobs of 14.6 MB when 56 MB were left (`Jumbo Laser v11.f3d`), and the
-  blob of 36 MB that holds 3139 of the 3163 bodies of `5036 RGB Matrix.f3d` (all left out,
-  named). The memory read at the end was at most 110 of 128 MiB.
+  and its records listed (about 4 bytes for each byte of blob).
 - **Time**: an import takes SolidCraft's opening twice (the check, then the design handed
-  over) and the reading; the 10 percent sample's median is 4 s for import and measure
-  together, its most 114 s; nothing came near the 600 s.
-- **The 10 percent sample** (67 files, 2026-12-03): the plugin's verdict is the command
-  line's for every file (54 exact, 11 incomplete, 2 with nothing placed), every body of every
-  design equal to the command line's; 3 files lose bodies to the fuel estimate (88, 3 and
-  1), none is refused, none unchecked.
+  over) and the reading.
 
 ## Process traps
 
@@ -1629,24 +1580,14 @@ loop".
 - `solidcraft-cli` itself can take many GB on a part (7.4 GB staging `3DMM Demo.ipt`). A
   measurement over the corpus needs a watch that kills a process above a few GB, or the
   machine's memory guard ends the session.
-- Native time does not tell fuel: 25 to 35 billion fuel per second of native time on most parts,
-  about 100 billion on sketch-heavy ones (`hypot`, `atan2`, `sin`, `cos` are library code in the
-  plugin), and size does not tell either. Fuel is found by bisection only: copies of the plugin
-  with other `runtime.limits.fuel`, each installed in a plugins folder of its own, the import
-  tried in each; a part that runs out of fuel fails within a second.
 - **What a plugin's memory was at its peak** can be read by the plugin itself:
   `core::arch::wasm32::memory_size(0)` pages of 64 KiB; the linear memory never shrinks, so the
   size at the end is the peak, and the size before each part shows which part made it grow. A
   probe build (cargo feature `probe` of `autodesk-plugin`) puts it into the report's `details`.
   A probe build declares its probe options in a copy of the manifest (never the released one).
-- **Neither fuel nor memory follows the size of a part file**: springs of 0.3 to 1.6 MB spend
+- **Neither work nor memory follows the size of a part file**: springs of 0.3 to 1.6 MB spend
   hundreds of millions of counted units (`budget::spend`) testing their faces against their
-  spline nets, and their search grids (`SplineSurface::grid`) can hold over 100 MiB. A part alone
-  is still read to the end (`budget::allow`); in an assembly the work is ended
-  (`budget::allow_at_most`).
-- **A stop of counted work must sit where the work is spent**: `budget::stopped` is asked in
-  `SplineSurface::at`, `nearest` and `grid` themselves, since one face of a spring spends more
-  than the whole allowance.
+  spline nets, and their search grids (`SplineSurface::grid`) can hold over 100 MiB.
 - The helps of the plugin's check stage a design several times. After a body was staged to be
   measured, the history is no longer the staged design: stage what is rolled or looked at next,
   and keep the order "stored solid first, history second" in `selfcheck::check`.
@@ -1821,16 +1762,10 @@ loop".
 - Whether a lost feature changed the solid is asked of the stored history once per part
   (`brep::effects_on_solids`). The first version read every solid before and after every
   step in question: right, and the check (native) showed nothing, but `Spur Gear21.ipt`
-  (4.8 MB, 18 lost features) went from 0.11 s to 0.61 s of importer time and ran out of
-  fuel in the real plugin. Ask the step's own records first (which records it made,
+  (4.8 MB, 18 lost features) went from 0.11 s to 0.61 s of importer time. Ask the step's own records first (which records it made,
   changed, removed, and whether a solid of the part reaches them) and read bodies only when
   they do not answer. Importer time of `autodesk2sc part.ipt --json --no-run`, before against
-  after, is a usable stand-in for fuel (this part: between 3.5 and 4 billion at 0.109 s,
-  more than 5 at 0.61 s, between 4 and 5 at 0.123 s, under 4 again at 0.116 s); a fuel
-  limit lowered in a copy of `plugin.json` brackets what a part needs.
-- That part is within a fifth of the plugin's fuel limit, with or without this rule: any
-  further work per feature in the importer can push it over. Run the real plugin on it
-  after a change to the stored-history readers.
+  after, shows such a cost.
 - A feature the browser does not list (a flat pattern's `Definition1`) has no place in the
   history: the rule lets it answer for every step that is no feature's own, so one later
   step of another feature (a pattern that only copies names) makes it count
@@ -1886,23 +1821,13 @@ loop".
     writer must not assert them.
   - `time` in front of a pipeline printed fractions of a second for runs of minutes here; do
     not read durations from it.
-- **Where the plugin's fuel went on large parts** (billion fuel to the written design, before
-  → after): the solid segment
-  was unpacked four times, split for every question to its history and its final solid
-  read twice (`breadboard_350_pos_asm.ipt` 15.5 → 9.9, `V5 GPS Sensor.ipt` 8.4 → 4.5,
-  `White Knight.ipt` 7.2 → 3.8, `Spur Gear21.ipt` 3.9 → 2.0); the point for a face pick
-  looked at every ring pair (`Teensyboard.ipt` 14.8 s → 0.2 s natively; 7.3 now, about 400 by its time before);
-  every two curves of a sketch were set against each other (`enclosure.ipt` 108 → 23).
-  What is left on the heavy parts is the stored-solid reader testing vertices and edges
-  against spline nets (`SplineSurface::nearest` looks at the whole grid for every point):
-  the next thing to make cheaper, with the reader's own tests.
-- **Without the adaptive budget** the inkjet printer needs 553 to 602 billion fuel and
-  167 MiB (no design at the limits); the largest 158 MiB. Three causes were not the parts'
-  sizes: three spring parts (their work, "Process traps"), every stream of a file copied
-  when it was opened (102 MiB before the first part of the largest assembly: its top file is
-  33 MB, and only three of its segments are read; `PartFile::open_segments`), and `json!`
-  copying the list of features with every STEP text when the document was put together
-  (45 MiB).
+- **What made large parts and assemblies costly in the plugin, and is not their size**: the
+  solid segment unpacked or split more than once, a face pick's point looking at every ring
+  pair (`Teensyboard.ipt` 14.8 s → 0.2 s natively), every two curves of a sketch set against
+  each other (`enclosure.ipt`), every stream of a file copied when it was opened (102 MiB
+  before the first part of an assembly whose top file is 33 MB; `PartFile::open_segments`),
+  and `json!` copying the list of features with every STEP text when the document was put
+  together (45 MiB).
 
 ## Method
 

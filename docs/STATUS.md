@@ -31,8 +31,10 @@ plugin refuses 16 files: 9 by the file's size, 6 by the size of the unpacked str
 broken archive. The 17th REFUSED is none: `PrintNC-V3.0.f3d` (30 MB, 632 bodies) imports
 through the plugin in 171 s when SolidCraft may take 12.5 GB (measured alone); in the run its
 process was ended at the memory cap. On 0.52.0 the same import fitted beside three others.
-Open: the bodies large designs lose to the plugin's fuel (the estimate is loose:
-`docs/WORKING-NOTES.md` "Fusion in the plugin"). Not released yet.
+That run's plugin still limited itself (fuel, memory, time). Since 2026-12-04 it does not:
+no file is refused for its size and no body left out for its work, at the cost that a very
+large design runs many minutes and SolidCraft takes several GB (only Cancel ends it); the
+next run with `--plugin` measures it. Not released yet.
 
 Carried over for parts: parameters whose formula is a name or a number; sketches with lines,
 circles, arcs, ellipses, splines, points, constraints and dimensions; curves projected from the

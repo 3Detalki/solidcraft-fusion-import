@@ -3,8 +3,8 @@
 The conversion rules for Fusion designs. The goal is Inventor's: the timeline as editable
 history when it gives exactly the solids the file stores, otherwise those solids; first the
 solids alone. In force: the command line writes a file as a design of its exact solids
-("Writing a design"), the plugin opens a `.f3d` or `.f3z` as the same design within its
-limits ("The plugin's loop"), and the check opens both ("Checking the opened design",
+("Writing a design"), the plugin opens a `.f3d` or `.f3z` as the same design
+("The plugin's loop"), and the check opens both ("Checking the opened design",
 "Checking the plugin"). No history is read: a rule is written here once
 [FORMAT.md](FORMAT.md) holds the bytes it needs.
 
@@ -153,29 +153,27 @@ other.
 
 `fusion_core::selfcheck::import`, the same code in the plugin
 (`crates/autodesk-plugin/src/fusion.rs`: SolidCraft is the host's `evaluate`) and in
-`autodesk2sc FILE.f3d|.f3z --as-plugin` (`solidcraft-cli` in its place, the memory
-estimated; `NAME.plugin.json` is the loss report the user would see). The design is the one
-"Writing a design" describes, with the same losses; what differs is the limits (100 billion
-fuel, 128 MiB, 600 s) and how SolidCraft is asked.
+`autodesk2sc FILE.f3d|.f3z --as-plugin` (`solidcraft-cli` in its place;
+`NAME.plugin.json` is the loss report the user would see). The design is the one
+"Writing a design" describes, with the same losses; what differs is how SolidCraft is asked.
+The plugin sets itself no limit of fuel, time or memory (owner, 2026-12-04): SolidCraft sets
+an importer none but 4096 MiB of memory, and no body is left out for its size or its work.
+The manifest's `runtime.limits` stay as they are: SolidCraft does not enforce them for an
+importer, and other values add an approval step or fail `plugin check`.
 
 1. **The file.** One read; nothing beside it (a `.f3z` holds its member designs, so no
-   `input_folder` call is made). A file that leaves no memory to work in (its size and
-   16 MiB over the limit) is refused by name with the numbers, and so is one whose
-   designs do not fit unpacked, or whose design's two streams do not fit unpacked beside
-   it (`structure::streams_unpacked`, `budget::Design::hold_briefly`: they are unpacked
-   whole to read the structure; `Panther.f3d`, 95 MB, has a `BulkStream.dat` of 0.5 MB that
-   unpacks to 75 MB). A design that refers to
+   `input_folder` call is made). Only a file of 4096 MiB or more is refused for its
+   size, with a message that says a plugin's memory ends there (`beyond_memory` in the
+   plugin: it holds the file whole, and a 32-bit address reaches no further); below that,
+   a design whose unpacked streams and STEP texts do not fit ends the import with
+   SolidCraft's message, not ours (a design's two streams are unpacked whole to read the
+   structure: `Panther.f3d`, 95 MB, has a `BulkStream.dat` of 0.5 MB that unpacks to
+   75 MB). A design that refers to
    designs outside the file loses them by name, as on the command line.
-2. **Reading within the limits** (`import::read_within`, `autodesk_core::budget::Design`).
+2. **Reading** (`import::read_file`).
    The file's bytes are given up to the reader: a `.f3z` is freed once its member designs
    are unpacked, a design once its bodies are read. The solid blobs are unpacked one at a
-   time, the smallest first, and one body's model is held at a time; only the STEP texts
-   stay. Before a blob is unpacked and after each body the budget is asked: the fuel is
-   estimated (the plugin cannot read it) from the bytes read, unpacked and written and the
-   reader's counted work, the memory is read. A blob the limits do not pay for is not
-   unpacked and a body they do not pay for is given up; each such body is left out as
-   `body-over-budget`, with the limit and the numbers in `totals.over_budget`. Since the
-   small blobs go first, what is left out is the largest.
+   time and one body's model is held at a time; only the STEP texts stay.
 3. **The check** (`selfcheck::check`). SolidCraft is asked once for many bodies: they are
    staged together as a flat design of import features, each body's STEP under a product
    name of its own (`body-K`, set in the text's header; SolidCraft names an imported body
@@ -183,10 +181,8 @@ fuel, 128 MiB, 600 s) and how SolidCraft is asked.
    (`document.inspect`: the import's warning) and bodies (`inspect.measure`) are read. Each
    body is judged as on the command line (`selfcheck::confirmed`: `measure::unusable` and a
    volume); one that fails is left out as `body-not-confirmed`. A staged design holds at
-   most 32 MiB of STEP and 500 bodies; a larger design is checked in several. The time is
-   budgeted, 400 s of the 600: 3 ms a kilobyte until SolidCraft has answered once, then by
-   the rate of its answers. Bodies the time does not pay for are left out as
-   `body-over-budget`.
+   most 32 MiB of STEP and 500 bodies (`Batch::DESIGN`: SolidCraft's answer for them is held
+   whole); a larger design is checked in several, every body in one of them.
 4. **When SolidCraft does not answer.** A staged design that fails is staged again in
    halves; before the first answer the smallest body goes alone first. A body whose design
    fails alone while others answer is left out as `body-not-confirmed`. When no design was
@@ -202,8 +198,13 @@ then the items: `solids-unchecked` first when it holds; `exact-solids` (what was
 and that the timeline's features are not); one item for each loss code with its count and
 reasons; and one item, no loss, for what the timeline removed (`removed-by-timeline`).
 `details` holds the totals, every loss, `check` (designs staged, bytes, the outcome),
-`budget` (estimated fuel, memory read, what was left out for them) and the first 200 bodies
+`memory_mib` (the plugin's memory at its end, read) and the first 200 bodies
 left out by name.
+
+**What a large design costs.** Nothing ends the import but the user's Cancel, and a design
+staged for the check cannot be interrupted. `PrintNC-V3.0.f3d` (30 MB, 632 bodies) took
+171 s and SolidCraft 12.5 GB; `2602e-worlds-robot.f3z` (135 MB) was not finished after 20
+minutes.
 
 **Options.** The manifest has an importer entry for each system; Fusion's (`open-fusion`)
 asks only for `status_colors` ("Colours by import result"), Inventor's field. `content` does
@@ -215,8 +216,8 @@ each component in the design that holds or lost a solid body gets an appearance,
 Inventor's (`autodesk_core::design::color_components`), in Inventor's colours: green
 `Fusion import: solids confirmed` (every solid body of it written, the check confirmed them),
 yellow `Fusion import: solids not checked` (every one written, `solids-unchecked`), red
-`Fusion import: solids left out` (one or more of its solid bodies left out by the reader,
-the limits or the check: `Read::short` and the bodies left out). Surfaces and wires
+`Fusion import: solids left out` (one or more of its solid bodies left out by the reader
+or the check: `Read::short` and the bodies left out). Surfaces and wires
 (`body-no-solid`) and what the timeline removed do not count. The report's item
 `status-colors` (info, after `exact-solids`) gives the legend with how many components have
 each colour. The command line (`--as-plugin` too) writes no colours.
@@ -307,7 +308,7 @@ the report does not name, another number of bodies than the report says (its
 `solids-unchecked` not first. REFUSED: the import ended with a message and no design. NO
 REFERENCE: nothing placed though something is left out, or the command line gave no body to
 compare with. The report puts the verdicts beside the command line's, says what the import
-costs (memory, time, designs staged, where the limits bite) and lists each file where the
+costs (memory, time, designs staged) and lists each file where the
 plugin gives less than the command line, with the loss codes that make the difference. A
 recorded run keeps the stage's counts (`plugin` of its row in `docs/results-fusion.json`);
 `docs/RESULTS.md` and the progress page show them beside the opened designs', never added.

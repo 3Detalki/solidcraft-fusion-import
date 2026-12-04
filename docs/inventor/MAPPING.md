@@ -33,7 +33,7 @@ another feature's or the part's name) when its own name is the part's, has white
 its ends, is empty or is all digits; it is moved by that name, its component deleted by it,
 and the feature renamed back last (`timeline.rename`): two components of one name are
 ambiguous, `file.insert_step` trims names and names an unnamed one after the file. Every
-route the plugin can give (history, exact body, import only, sketches only) has this
+route the plugin can give (history, exact body, import only) has this
 structure; the measured bodies are the same as at the root (WORKING-NOTES).
 
 Everything that is not carried over exactly is a **loss item**
@@ -430,7 +430,7 @@ refuses), and every sketch of such a design then counts as unused and would show
   uses it (a shared sketch, mostly); a shown sketch that no feature uses is in neither list;
 - no `visibility` at all for a part without such a sketch.
 
-The derived designs (`with_exact_body`, `sketches_only`) keep the lists; an id of a feature
+The derived design (`with_exact_body`) keeps the lists; an id of a feature
 that is no longer there is ignored by SolidCraft. In an assembly with part histories the ids
 move with the features (`History::hidden_sketches`, `shown_sketches`), and the design's one
 `visibility` holds them beside `hidden_origin`.
@@ -1588,36 +1588,24 @@ A failed feature left out of a document changes no body (SolidCraft builds what 
 either way), so the look after leaving out confirms the measure and shows what else fails;
 it is what finds features that only failed for lack of the one before.
 
-**The budget** (`selfcheck::Budget::PLUGIN`). The plugin has no clock (`clock::now()` is 0 in
-an importer) and cannot read its fuel, and SolidCraft stops it at its time limit (the time in
-`evaluate` counts) or its fuel limit with no design at all. So the helps run on estimates, and
-stop before a limit instead of at it (the limits themselves, and what a part too large for
-them gets: "When a part is too large for the plugin" below):
+**No limit of the plugin's own.** SolidCraft sets an importer no fuel, time or approval limit,
+and the plugin sets itself none: the helps go on until the design has no failed feature and
+no body that cannot be measured (at most 8 fillets of a part are asked another way, the
+script route's number). A part with many refused features opens many designs; only the
+user's Cancel ends it. The plugin has no clock (`clock::now()` is 0 in an importer), so what
+it says of time is SolidCraft's own (`timeline[].ms`).
 
-- time: a design that was looked at costs 2 × Σ `timeline[].ms` + 1 ms per KB (SolidCraft's
-  own time for the features, doubled for staging and measuring; a STEP body before it is
-  measured: 3 ms per KB). The two measures every import needs count too. Nothing more is
-  opened once the sum would pass 30 000. The next design is taken to cost what the last one
-  did; the design without the failed features what the features that stay took (a feature
-  can take long to fail: 42 s for one fillet of `eyebolt_small.ipt`).
-- fuel, for the helps alone: 3 000 000 + 70 per byte to stage a design, 330 per byte more to
-  write it from the part, 1500 per byte of the final solid's STEP text to read a body out of
-  the stored history; at most 500 000 000 (kept when the plugin's fuel limit was raised, so
-  that the helps do the same on every part). Measured: staging 60 per
-  byte, writing 170 to 290, a body of the history 370 to 1070.
-- at most 12 designs opened by the helps.
-
-When the budget ends the helps, the plugin decides with what it has: a fillet that was not
-asked another way is left out like any failed feature; the features known to fail are left out
-of the design and named as lost even when the design without them is not looked at again
-(`looked_at: false`). The report then has the item `check-stopped` (info: "The check of the
-rebuilt history did less than it does when it has the time: ..."). The helps never end an
-import: every error of the host inside them falls back to the design from before.
+The helps never end an import: every error of the host inside them falls back to the design
+from before. When SolidCraft opens the design with the failed features but not the one
+without them, or the user cancels, the plugin decides with what it has: the features known
+to fail are left out of the design and named as lost although the design without them was
+not looked at again (`looked_at: false`), and the report has the item `check-stopped`
+(info: "The check of the rebuilt history was not finished: ...").
 `details.helps` of the report (and the same keys in `NAME.plugin.json`) says what was done:
 `left_out` (`name`, `why`: refused / unmeasured body / needs, `error`), `fillet_ways`,
 `failed_features` (still failing in the design handed out; empty unless a look failed),
-`unmeasured_bodies`, `looked_at`, `stopped`, `designs_opened`, `estimated_ms`,
-`estimated_fuel`.
+`unmeasured_bodies`, `looked_at`, `stopped`, `designs_opened`, `estimated_ms` (SolidCraft's
+time for the designs opened, from the features' times).
 
 Not done by the helps: a part whose stored solid the reader cannot carry over is not staged
 at all (history unchecked), so a failed feature in it is neither seen nor named.
@@ -1642,8 +1630,8 @@ taken from the name (FORMAT.md "The part's appearance and material"):
 Always on, no import option: the colour is a fact of the file like the solid, the form stays
 as short as it is, and the appearance is changed or removed in SolidCraft like any other.
 
-- A part alone: `document::write` sets it for the part's one component, so the history, the
-  exact body and the sketches-only design all hold it. The report's item `appearance` (info,
+- A part alone: `document::write` sets it for the part's one component, so the history and the
+  exact body both hold it. The report's item `appearance` (info,
   after the first item and the legend) names the appearance, its colour as `#rrggbb`, the
   opacity when it is under 1, and how it was found when not by name.
 - An assembly: each part's component the appearance of its part file, and the component of
@@ -1682,71 +1670,33 @@ blindnesses; a traffic light from "nothing to do" to "do not trust":
 | exact solid | orange `#e69f00` | Inventor import: exact solid, no history | exact body, `history-import-only` | a component with an import feature: the part's solid, a changed solid, the weld beads |
 | differs | red `#d55e00` | Inventor import: history differs | `history-kept`, `no-solid` that builds a body | `Kept::History` with `although` (kept on request) |
 
-No body (`sketches-only`, `no-solid` without a body), no colour. The legend is the report's
+No body (`no-solid` without a body), no colour. The legend is the report's
 second item (`status-colors`, info): the colours in use first (in an assembly with how many
 components have each), then the others. An assembly's own components (sub-assemblies) get
 none: their parts carry it. Off, nothing of it is written. The command
 line route does not colour (`autodesk2sc` has no such flag yet).
 
-### When a part is too large for the plugin (decided 2026-11-21)
+### A large part in the plugin (owner, 2026-12-04)
 
-SolidCraft stops a plugin that has used the fuel, the memory or the time its manifest asks
-for, and the user then gets no design, only the message. The manifest asks for what
-SolidCraft allows without asking the user anything (docs/WORKING-NOTES.md "The plugin's
-limits"): fuel 100 000 000 000, memory 128 MiB, 600 s. A part that needs more gets less of
-an import instead of none. What is left out, the least needed first (`budget::Level`; each
-level leaves out what the one before does):
+The plugin leaves nothing out of a part for its size and does not estimate what a part will
+cost: SolidCraft 0.54 gives an importer 4096 MiB and neither a fuel nor a time limit, and
+the plugin does what `autodesk2sc --as-plugin` does. The manifest's `runtime.limits` stay as
+they are: SolidCraft does not enforce them for an importer, and other values add an
+approval step or fail `plugin check`. One guard is left, for Inventor and Fusion files
+alike (`beyond_memory` in the plugin): a file of 4096 MiB or more is refused with a message
+that says a plugin's memory ends there (it holds the file whole, and a 32-bit address
+reaches no further); below that, a part whose unpacked solid and STEP text do not fit ends
+the import with SolidCraft's message, not ours.
 
-| Level | Left out | The user gets |
-|---|---|---|
-| `no proofs` | the proofs of what lost features did to the solid ("What a step did"): each is then "not known", which counts as a change | history when no feature is lost, else the exact body |
-| `no helps` | and the helps of the check: one measure of the history as it is written; a feature SolidCraft refuses is still left out and named, without a look at the design without it | as above |
-| `exact body unchecked` | and the check: nothing is staged or measured | the exact body with parameters and sketches; with no reference the history unchecked, as for any part |
-| `sketches only` | and the stored solid: it is not unpacked, or not read to its end | the parameters and sketches, no body and no features (first report item `sketches-only`, dropped) |
+What that costs the user: a very large part can take many minutes and SolidCraft several GB
+while it stages and measures the stored solid and the history inside `evaluate`, which the
+plugin cannot interrupt; only Cancel ends it. The option `content` = `exact` (below) is the
+fast way.
 
-The plugin cannot read its fuel or a clock, so it decides from what it can count
-(`budget::plan`, `budget::after_solid`; the same functions in `autodesk2sc --as-plugin`):
-
-1. **Memory, before the solid is unpacked.** The solid segment may unpack to (128 MiB − 8 MiB
-   − 2 × file bytes) / 4.3 bytes; a larger one is left packed: `sketches only`. (Measured
-   peak per unpacked byte: 2.3 to 3.0 on four parts of 17 to 24 MB, 4.2 on the one of 37 MB,
-   `White King Body.ipt`, which needs 171 MiB.) After the STEP text is written: 8 MiB + 2 ×
-   file + 1.5 × solid node + 3.2 × STEP text must fit, else `sketches only` (the design with
-   the exact body holds the text; it is written into the design's bytes in place,
-   `document::exact_body_bytes`, not copied once more).
-2. **Fuel that follows the size.** 400 per byte of file and solid node, 100 per byte of the
-   solid node for the proofs, 500 000 000 for the helps. The first level whose sum is within
-   90 % of the limit. At 100 billion this leaves nothing out of any part of the corpus
-   (the largest, 44 MB, is estimated at 21 billion; 8.6 measured).
-3. **Work that does not follow the size is counted** (`budget::spend`): on spline surfaces
-   one unit for each control point weighed into a point and each grid point looked at for
-   the nearest (testing the vertices and edges of faces against their nets is nearly all a
-   stored solid with many spline faces costs: 94 billion fuel for a part of 0.6 MB), in a
-   sketch one unit for each two curves set against each other. A unit is taken as 520 fuel
-   (300 to 500 measured). The work allowed is what 75 % of the limit leaves after the sizes
-   (139 million units for a small part); the other quarter is for what neither tells (7 to
-   10 billion measured on parts with large sketches). When it is used up, no further face
-   on a spline surface is read: the body being read is not carried over (reason "too much
-   work for the plugin's limits"), and so is every body with such a face asked for after it.
-   - Used up while the final solid was read (it is read first): `sketches only`.
-   - Used up later, on the history kept with the solid (the bodies features brought in or
-     left behind, the edges before a step, and last the proofs): what was still asked is
-     not known. The features that needed it are lost, with that reason; at least
-     `no proofs`.
-4. **Time.** 2 × 3 ms per KB of the solid node (the two measures every import needs) beyond
-   the limit: `exact body unchecked`. No part of the corpus comes near it at 600 s.
-
-The report says it: item `too-large` (degraded, subject `import`: "The part is too large for
-everything an import does: WHY. Left out: ..."), `details.over_budget` (`level`, `skipped`,
-`why`, `estimated_fuel`, `estimated_ms`, `work_allowed`; null when nothing is left out),
-`details.design` "parameters and sketches only" at the last level. `NAME.plugin.json` of
-`autodesk2sc --as-plugin` has the same `over_budget`, `gives` "sketches only" at the last level,
-and `tools/check.py` counts the parts on its second summary line ("N too large for the
-plugin's limits"). The script route knows none of this: its verdicts have no limit.
-
-Not decided here: a part whose uncounted work alone is beyond the limit still gets no
-design. None is known in the corpus; the measurement is docs/WORKING-NOTES.md "The
-plugin's limits".
+Work is still counted (`budget::spend`, `spent`: one unit for each control point weighed
+into a point and each grid point looked at on a spline surface, one for each two sketch
+curves set against each other), as a fact: `parts[].work` of an assembly's report and the
+check's CPU comparison read it. It limits nothing.
 
 ## Checking a rebuild
 
@@ -1944,26 +1894,22 @@ rows. It is a field of the form because 0.44.1 gives an importer no other way to
 (WORKING-NOTES).
 
 **The exact solid only** (decided by the owner 2026-11-21). For a very large part SolidCraft
-can need longer than the importer's deadline (600 s) or more memory than it has to stage and
-measure the history and the stored solid inside `evaluate`, which the plugin cannot
-interrupt: the import fails and the user gets nothing. With `content` set to `exact`
-("Leave out (faster)") the plugin does none of it:
-the plan is raised to the level `exact body unchecked` (`budget::exact_only`; its `why` stays
-the plan's own, so no `too-large` item comes of the choice), the proofs are left out
-(`budget::NO_PROOFS_CHOSEN`: they decide nothing when nothing is checked), no body after a
-refused fillet is read, nothing is staged and no function of `evaluate` is called, not even
-`reset`. What the user gets:
+can need many minutes and several GB to stage and measure the history and the stored solid
+inside `evaluate`, which the plugin cannot interrupt. With `content` set to `exact`
+("Leave out (faster)") the plugin does none of it (`selfcheck::unchecked`): the proofs are
+left out (`budget::NO_PROOFS_CHOSEN`: they decide nothing when nothing is checked), no body
+after a refused fillet is read, nothing is staged and no function of `evaluate` is called,
+not even `reset`. What the user gets:
 
 | The part | The design | First report item |
 |---|---|---|
 | a stored solid carried over | the exact body with parameters and sketches (`document::exact_body_bytes`, as the fallback) | `exact-body-chosen` (dropped): the history was neither built nor checked because of that choice; import again with another for the features |
 | a stored solid that cannot be carried over | the history, unchecked (what the import gives for it without `evaluate` anyway) | `exact-body-unavailable` (degraded): no exact body to give, why, and that nothing was compared |
 | no solid body in the file | the history (sketches, parameters, what was converted), not measured | `exact-body-unavailable` (degraded), "the part holds no solid body" |
-| a stored solid too large to be read | the parameters and sketches only, as without the option | `sketches-only` |
 
 `details.check` is
 `{"status": "not checked", "reason": "the import option for the exact solid only is on"}`,
-`details.design` "exact body", `details.over_budget` null unless the part is also too large.
+`details.design` "exact body".
 `autodesk2sc part.ipt --as-plugin --exact-only` decides the same with the same functions
 (`NAME.plugin.json` then has `"exact_only": true`); docs/WORKING-NOTES.md "The option
 exact_only".
@@ -1972,7 +1918,7 @@ exact_only".
 for "a feature lost"); the plugin decides with it, and `autodesk2sc part.ipt --as-plugin` reports the
 same for the check without a plugin installed: it writes the document as the plugin does
 (`document::write` on the part as first converted) and runs the plugin's own check on it
-(`selfcheck::check` with the plugin's budget, *The plugin's loop*) with `solidcraft-cli` as
+(`selfcheck::check`, *The plugin's loop*) with `solidcraft-cli` as
 the host: `solidcraft-cli eval NAME.document.json` for a look (bodies and timeline in one
 reply), `eval ROLL.json --in NAME.document.json` with one `timeline.roll_to` for a look at
 a rolled design, the STEP file for a body. It writes `NAME.plugin.json`: `gives` (`history`, `import only`,
@@ -1986,14 +1932,8 @@ was), the keys of the helps (`left_out`, `fillet_ways`, `stopped`, ...), `docume
 `not_carried_over` (`name`, `reason`, `solid`, `history`, `finding`), and the feature's
 `dropped` loss ends with the finding in words ("...; it did not change the solid: in the
 history kept with the stored solid its step only divided faces").
-Three things differ from the plugin. Two do not change the body: the stored solid is measured
-from its STEP file, not inside a document, and `keep_history` is off. The third is the time
-budget: `timeline[].ms` comes from the answer cache, as measured when the answer was first
-asked, often in a full run with every core busy; the plugin on an idle machine sees smaller
-times and stops later, so the column can name fewer fillet ways than the plugin finds
-(`AM-0129 Small Final Gear 20T.ipt`: history in the plugin, exact body in the column). The
-column has no fuel limit of its own, but it decides as the plugin does what a part too large
-for the plugin's limits gets (`over_budget`, "When a part is too large for the plugin").
+Two things differ from the plugin, and neither changes the body: the stored solid is
+measured from its STEP file, not inside a document, and `keep_history` is off.
 
 `tools/check.py` runs this for every part after the script route, within the same time limit
 and through the same answer cache, and keeps it apart from the verdicts as `plugin` in each
@@ -2015,8 +1955,8 @@ REBUILD FAILED with exact body, NO REFERENCE with history unchecked. Why the oth
   features); a flat pattern's `Definicja1`, which the browser does not list and which
   therefore answers for a later step of another feature (`SD.00.00.00.01.ipt`).
 - **EXACT, plugin exact body, "differs" with a failed feature**: the plugin asks a refused
-  fillet the same ways as the script, but within its budget (above). Also `TA02.ipt`
-  (extrusions the document does not build; out of fuel in the plugin), `TARM04b.ipt` and
+  fillet the same ways as the script. Also `TA02.ipt`
+  (extrusions the document does not build), `TARM04b.ipt` and
   `WA02.ipt` (the document differs with no failed feature).
 - **DIFFERS, plugin history**:
   - **A projected edge that is another one than the file's** (`HW 8 Part 3.ipt`,
@@ -2043,9 +1983,6 @@ REBUILD FAILED with exact body, NO REFERENCE with history unchecked. Why the oth
   fails in the document, the body without it is still within the stored solid's tolerance,
   and the plugin's rule does not look at `timeline[].error`. `failed_features` beside a
   `history` shows these.
-
-The plugin's own limits (`fuel`, `memory_mib`, `deadline_ms` in `plugin.json`) are not
-measured by the column; it reports what the plugin's estimate says (`over_budget`).
 
 The exact body is the history document with its features replaced (`document::with_exact_body`):
 first `{"type": "import", "id": next free id, "name": part name, "file": "NAME.step", "step":
@@ -2099,7 +2036,7 @@ cannot be rolled). The item says where, not why: the feature's inputs can be rig
 SolidCraft builds them differently (the table below). When SolidCraft says of the file's
 body at that feature that it needs repair, or that edges lie off their faces, the item says
 so: then the file's numbers may be the ones that are off. The plugin does not do this
-(`selfcheck` has no budget for it yet).
+(`selfcheck` does not do it yet).
 
 **The parts that differ although nothing is lost** (a survey of the corpus). The set:
 DIFFERS, and no dropped loss item of a feature, sketch, mirror source or edge (`feature-kind`,
@@ -3197,9 +3134,8 @@ walks at most 100000 placements of a design and leaves the rest out without a wo
 assembly's occurrences, in the file's order, are kept while what each brings, itself and every
 placement below it, still fits, the others left out whole; `assembly_design::MOST_PLACEMENTS`),
 `part-no-solid` (the stored solid cannot be
-carried over: the reader's reasons), `part-solid-refused` (SolidCraft does not import the
-part's solid: its reason) and `part-over-budget` (the plugin's limits do not pay for the part:
-which limit and why; both in "Assemblies: the plugin"), the finder's `part-not-found` / `part-not-reachable`
+carried over: the reader's reasons) and `part-solid-refused` (SolidCraft does not import the
+part's solid: its reason; "Assemblies: the plugin"), the finder's `part-not-found` / `part-not-reachable`
 (occurrences left out) and `part-ambiguous` (the nearest taken and placed), `document-inside`
 (a document kept inside the assembly), `assembly-cycle`, `assembly-unread` (a sub-assembly
 whose occurrences do not read is placed empty). Pattern elements are placed as plain
@@ -3210,7 +3146,7 @@ features of the assembly").
 
 **The report**: `totals` (occurrences of all assembly files, `placed`, `left_out` by code,
 `parts` placed, `parts_read`, `sub_assemblies`, `files_missing`, `files_ambiguous`,
-`parts_refused`, `parts_over_budget`, `bodies_placed`), `route` ("command line" or
+`parts_refused`, `bodies_placed`), `route` ("command line" or
 "plugin"), `check` (`outcome`: opened / parts left out, not opened again / nothing placed /
 not opened, with `why`; `designs_opened`, `seconds`, `bodies`, `refused` with SolidCraft's
 reasons, `as_surfaces`), `parts` (name, file, STEP file, solids, `tolerance_mm`, `blocked`
@@ -3237,8 +3173,7 @@ and twenty more of 4 to 21 MB). The command line names it: item `design-over-ope
 (degraded, `budget::DESIGN_OPEN_LIMIT_BYTES`), with the size and where to raise the limit;
 the design is written as it is. The importer's own opening and the check open it with the
 default limit, so neither opens it (constraints "not written: SolidCraft gave no answer",
-check ASSEMBLY DIFFERS "SolidCraft did not open the design"). The plugin never comes near it
-(its memory ceiling is 128 MiB).
+check ASSEMBLY DIFFERS "SolidCraft did not open the design").
 
 `tools/check.py` checks every `.iam` under its folders after the parts (`tools/check_assembly.py`;
 `--no-assemblies`, `--only-assemblies`, `--assembly-sample N`; `tools/corpus.py run` checks both
@@ -3376,7 +3311,7 @@ mixes rows only of the same) and `check-assemblies.log` (each kind has its own l
 to the parts' counts); `tools/check.py` `KINDS` lists the kinds, so drawings will be one more.
 
 **What the plugin would give** (`tools/check.py --plugin`): each assembly is imported a second
-time with `autodesk2sc X.iam --as-plugin` (the plugin's code: its reach, its limits, its check; next
+time with `autodesk2sc X.iam --as-plugin` (the plugin's code: its reach, its check; next
 section) and that design is checked by steps 2 to 6 with a time limit of its own. The row gets
 `plugin` (the same verdict words, `left_out` by reason, `gives`: the plugin's own word); the
 report a second summary line, the cross table of the two routes, the occurrences the plugin
@@ -3392,7 +3327,7 @@ report names the placement (`instances[].changed`) and gives that solid as STEP
 design) and the expectation of that placement is that solid, measured alone and moved by the
 placement, compared as every body is (`check_assembly.source`, `facts`); the row's
 `by_features.placed` counts them. A placement still placed as its part (a changed solid not
-read: releases 2011 to 2013, the plugin's limits, an occurrence not placed; or one SolidCraft
+read: releases 2011 to 2013, the host's read limit, an occurrence not placed; or one SolidCraft
 does not import: the importer's own opening finds it and places the part) is compared with
 its part, so a wrong placement stays DIFFERS, and its changed solid, measured alone as a part
 is (kept by its text), is compared with the part's stored solid measured alone: same number
@@ -3449,88 +3384,34 @@ is given. So:
 
 The report's first item says how it ended: `assembly-checked` (info: opened by SolidCraft, how
 many bodies, what was left out), `assembly-unchecked` (degraded: SolidCraft could not be
-asked, gave no answer, or the opening was estimated beyond the time the import has; the
+asked or gave no answer; the
 design holds every part that was read, and a part SolidCraft refuses would show as a failed
-feature), or `assembly-empty` (no part placed). The check never costs the design. Its budget
-(`assembly_check::Budget::PLUGIN`): at most 3 openings and 400 s of SolidCraft's time,
-estimated before an opening from the size of the STEP texts (`selfcheck::Budget::time_of_solid`)
-and after it from the timeline's own `ms` (the plugin has no clock; the deadline is 600 s with
-the time inside `evaluate` counted).
+feature), or `assembly-empty` (no part placed). The check never costs the design, and
+nothing limits how often or how long it opens one: the design is opened again while an
+opening shows parts SolidCraft refuses. Its times are the timeline's own `ms` (the plugin
+has no clock).
 
-Why the whole design and not each part alone (both measured in the real plugin on an assembly
-of 34 parts read, 10 MB of design, one part refused): the same fuel within the ladder's step
-(20.3 to 21.6 billion against 18.9 to 20.3 without any check: 65 fuel for each byte staged),
-the same time (45 s against 17 s without; SolidCraft's import of the STEP texts is the cost
-either way); the whole design needs two calls where the parts need one for each, and only it
-shows that the design the user gets opens as a whole.
+Why the whole design and not each part alone (measured in the plugin on an assembly of 34
+parts read, 10 MB of design, one part refused): the same time either way (SolidCraft's
+import of the STEP texts is the cost); the whole design needs two calls where the parts need
+one for each, and only it shows that the design the user gets opens as a whole.
 
-**Limits** (100 billion fuel, 128 MiB, 600 s; `budget::Assembly`, shared with the part's
-budget: the same counted work, `budget::spend`, and constants). The size of a file tells
-neither fuel nor memory: 125 fuel a byte on one assembly, 6000 on another, where three springs
-of 0.3 to 1.6 MB need 835, 167 and 50 million counted units (the tests of their faces against
-their spline nets) and the search grids of one of them 117 MiB. So nothing is decided from
-the sizes beforehand:
+**No limit of the plugin's own** (owner, 2026-12-04; "A large part in the plugin"). Every
+part that is found is read, in the plan's order, each decoded, written as STEP and freed
+before the next; no part is left out for its size or its work, and nothing is estimated
+beforehand. What keeps the memory low is kept:
 
 - of a file only what is read from it is taken out (`PartFile::open_segments`: an assembly
   file's three segments with the occurrences, a part file's stored solid, and the property
   streams; an assembly file of 33 MB held 60 MiB more when every stream was copied);
-- the parts are read **the smallest file first**, each decoded, written as STEP and freed
-  before the next; only the STEP texts are held (once: `write` moves them and the lists that
-  hold them into the document, `give_back` returns them for the next writing; the document is
-  staged and written in pieces of 1 MiB, never held as bytes);
-- **fuel** (measured on 86 assemblies; the plugin cannot
-  read its fuel): a running estimate of what was done, from what each part read held, and
-  before each part what it may use. Done: 0.1 billion, 60 a byte of the assembly files, and
-  for each part 9 million, 15 a byte of its file, 90 a byte its solid segment unpacks to, 250
-  a byte of its STEP text and 500 a counted unit of spline work; the end (the design put
-  together, staged for the check and handed over) 100 a byte of STEP text held and 1000
-  bytes an occurrence. Fitted to the plugin's own fuel by bisection: estimate / truth over
-  the 86 at least 0.98 (4 under, by at most 2 %, within the 3 % of the bisection), median
-  1.24, 90 % 1.69, at most 2.28; over the 63 of more than 3 billion median 1.19, 90 % 1.56,
-  at most 1.83 (the spread is the cost of a unit of spline work, 420 to 500 by part). The
-  end measured 36 to 108 a byte on eight designs (100 taken). The estimates may fill 90 %
-  of the limit. A part may use what is left less what the parts after it are taken to
-  need (9 million and 1000 a byte of their files, the median of the parts above 1 MB), and
-  at least a quarter of what is left: a small part with far more spline work than its size
-  tells (a spring) does not take the larger parts' fuel, the last part gets all;
-- **memory**: a part takes the larger of its file opened (3.0 a byte: its bytes and the
-  packed solid segment copied out of them; 2.7 measured on a file of 14.7 MB that is nearly
-  all segment) and its solid read and written (4.0 a byte the solid unpacks to, 0.7 a byte of
-  search grids, 1.7 a byte of STEP text), and 1 MiB: over the 25 000 parts measured
-  (allocator counts in a probe build) estimate / truth for parts of more than 2 MiB at least
-  0.998 (2 at 0.998), median 1.54, 90 % 1.93, at most 2.8 (above 10 MiB: median 1.37, 90 %
-  1.61). A segment that may not unpack whole is unpacked up to its limit beside its packed
-  data, so its limit is also (room less 1.2 a byte of the file) / 3; a Zstandard frame larger
-  than the limit is not decoded (its header tells the size). In use besides a part: the
-  texts held, 2 MiB and 2.5 KiB a part (measured at most 4.7 MiB with 1347 parts). The
-  plugin's memory never shrinks and **freed memory is not always used again**: while a part
-  is read it grew by up to 0.6 of the part over the memory it had (49 MiB free inside,
-  19 MiB grown), and up to 1.4 of the part and 5 MiB over what was in use; with both the
-  growth was never more than 2.6 MiB beyond them, and 4 MiB are kept for that. So before
-  each part the room is the smaller of (124 MiB less the memory now) / 0.6 and (124 MiB less
-  what is in use less 5 MiB) / 1.4. **The memory now is read** by the plugin
-  (`memory_size(0)`, `Reading::memory`); `autodesk2sc --as-plugin` cannot read it and takes the
-  estimate (what was in use and 1.4 of each part read and 5 MiB), so near the memory limit
-  the check's plugin column may place a part the plugin leaves out. The texts held and 4 MiB
-  for the end (the design in pieces of 1 MiB, the report: measured at most 2 MiB) must fit
-  as well;
-- a part's file that does not fit the room opened is not read; a solid segment that would
-  unpack beyond what the room or the fuel allows is not unpacked; beyond either allowance
-  while it is read (its spline work, solid and STEP text count against both:
-  `budget::allow_at_most`, `hold_solid`, `hold`, `text`; the STEP writer writes no more)
-  the work is **ended where it stands** (`budget::stopped`), what was read of the part is
-  thrown away, and the next part is read. A part opened alone is read under `budget::allow`;
-- after each part what it held is fed back (`Assembly::read`: its file, solid, text, grids
-  and work), and only what is ahead is estimated. `details.budget` holds the estimates of
-  fuel and memory and the memory read (`memory`).
+- only the STEP texts are held (once: `write` moves them and the lists that hold them into
+  the document, `give_back` returns them for the next writing; the document is staged and
+  written in pieces of 1 MiB, never held as bytes).
 
-**The defined outcome when an assembly does not fit: the design without the parts the limits
-do not pay for**, each left out as `part-over-budget` (dropped) with the limit and the
-reason (more work than was left for one part; more memory for its solid and grids; its solid
-too large for the memory left; the estimate at the limit) and its occurrences counted and named; the
-summary says how many. Chosen because the alternative is no design at all (SolidCraft stops
-the plugin at a limit and gives nothing), and smallest first because it keeps the most parts
-and loses the few that cost the most. `details.budget` holds the estimates.
+The size of a file tells neither work nor memory: three springs of 0.3 to 1.6 MB need 835,
+167 and 50 million counted units (the tests of their faces against their spline nets) and
+the search grids of one of them 117 MiB. `parts[].work` of the report is that count. An
+assembly whose solids do not fit the 4096 MiB of a plugin ends with SolidCraft's message.
 
 **The report** stays within the host's limits (`assembly_import::report`, tested): at most
 4000 items, summary 240, title 120, subject 256, message 1024 and code 128 characters and
@@ -3540,10 +3421,7 @@ bytes, 1 000 000 bytes in all; when it is larger the lists in `details` go first
 **What the plugin cannot help.** A part whose STEP SolidCraft does not finish importing
 costs the whole assembly: an `evaluate` cannot be ended, and without the check the returned
 design does not open either (one screw of 23 faces in two corpus assemblies, WORKING-NOTES
-"Assemblies in the plugin"). The estimates are safe, not exact: on the 86 assemblies measured 8 parts
-in 8 assemblies are still left out that the limits would have held (the budget switched off,
-the same assemblies import whole under the limits): 3 for the fuel estimate, 5 for the
-memory one (WORKING-NOTES "Assemblies in the plugin").
+"Assemblies in the plugin").
 
 `autodesk2sc X.iam --as-plugin [-o DIR]` writes the same design and `NAME.plugin.json` (`gives`:
 assembly / assembly unchecked / nothing placed; the report as the user gets it);
@@ -3832,7 +3710,7 @@ sense) name them by their full names in the items the opened assembly's use.
 *The plugin* writes the joints of sub-assemblies as it writes the opened assembly's (as
 SolidCraft saves them, sides named by the occurrences inside the component; proved on the
 stand-in design, where each side's occurrence stands where the first placement puts it), in
-the same proof and its budget; the constraints are `not written by the plugin`, counted in
+the same proof; the constraints are `not written by the plugin`, counted in
 `assembly-constraints-nested`.
 
 *Found* on 80 assemblies whose sub-assembly files hold constraints or joints (601 such files:
@@ -4093,8 +3971,8 @@ check keeps the parts as their stored solids. `assembly_design::Content`:
 
 | `content` | plugin's title | each part |
 |---|---|---|
-| `checked` (default) | Keep if shape is correct | its feature history when the rule of a part opened alone keeps it (the history equals the stored solid, or is within its tolerance, and no lost feature counts), the limits pay for it, and it builds the same bodies beside the other parts; else its stored solid |
-| `history` | Always keep | its history also when it does not give the stored solid, named per part (`part-history-kept`); its stored solid only when the history cannot be read or the limits do not pay |
+| `checked` (default) | Keep if shape is correct | its feature history when the rule of a part opened alone keeps it (the history equals the stored solid, or is within its tolerance, and no lost feature counts) and it builds the same bodies beside the other parts; else its stored solid |
+| `history` | Always keep | its history also when it does not give the stored solid, named per part (`part-history-kept`); its stored solid only when the history cannot be read |
 | `exact` | Leave out (faster) | its stored solid; no history is read |
 
 `autodesk2sc X.iam --as-plugin` is the plugin's default; `--exact-only` is `exact`, `--keep-history`
@@ -4102,12 +3980,10 @@ is `history`. Without `--as-plugin` (the command line route, which writes the co
 every part stays its stored solid.
 
 **Two readings** (`inventor_core::assembly_history::read`, called by `assembly_design::read`).
-First every part's stored solid is read, the smallest file first, within
-`budget::Assembly`: the history never changes what an assembly places.
-Then each placed part with a solid is read once more, again the smallest file first (the most
-parts have their history when the limits end it): the whole file is opened, the history
-converted with the part's parameter prefix, its document written, its beginnings built
-(below), and `selfcheck::check` asked with the part alone, exactly as for a part opened alone (the
+First every part's stored solid is read: the history never changes what an assembly places.
+Then each placed part with a solid is read once more, the smallest file first (the most
+parts have their history when the user ends it): the whole file is opened, the history
+converted with the part's parameter prefix, its document written, and `selfcheck::check` asked with the part alone, exactly as for a part opened alone (the
 same helps, the same `oracle::given`). The stored solid's STEP text read before is lent to the check as the
 reference and stays held, so a part can go back to its solid at any time. Host: the plugin
 stages the part's design through `evaluate` (`Evaluate` of a part); `autodesk2sc` runs
@@ -4118,19 +3994,10 @@ from the conversion alone). The rule gives the exact solid for it whatever its h
 measures, so SolidCraft is not asked (`part-history-lost-features`); with `history` it is
 asked, since the history is kept.
 
-**The beginnings first** (`assembly_history::in_prefixes`). SolidCraft cannot be stopped
-inside a command, a design is built whole when it is opened (WORKING-NOTES "A design cannot
-be opened unbuilt"), and one part's history can take it minutes where the assembly of the
-solids opens in seconds. What follows a slow feature is rarely faster. So before the whole
-document of a part, shorter ones are opened: cut off after a fillet, chamfer, shell, mirror,
-pattern, sweep or loft in the second half of its features that are no sketches (not after
-the last), the last three such places, the shortest first; only the features' times are
-read (`Host::timeline`: `document.inspect`). The part is given up
-(`part-history-over-budget`, with the feature and the times) when the features of one of
-them took more than the part may (half the check's time: 15 s of the features' own time,
-less when little is left), or those it adds to the one before more than a third of that.
-What it cannot prevent: a single feature that takes minutes with nothing slow before it,
-or in the first half.
+One part's history can take SolidCraft minutes where the assembly of the solids opens in
+seconds, and a design handed to it cannot be stopped (WORKING-NOTES "A design cannot be
+opened unbuilt"): nothing is estimated and no part is given up for it; Cancel is asked
+between the parts.
 
 What becomes of a part (`PartDef::kept`, code of the report item when it is its solid):
 
@@ -4139,10 +4006,9 @@ What becomes of a part (`PartDef::kept`, code of the report item when it is its 
 | `part-history-differs` | dropped | the rebuilt history does not give the stored solid (with the differences), or gives it in another number of bodies (`assembly_history::other_bodies`: alone that counts as equal, `oracle::verdict`, but each placed body is compared where it stands) |
 | `part-history-lost-features` | dropped | a lost feature counts (named) |
 | `part-history-combined` | dropped | alone the history gives the solid, in the assembled design it does not (below) |
-| `part-history-over-budget` | dropped | time, fuel, memory or the host's read limit did not pay for it (with the numbers) |
 | `part-history-unchecked` | dropped | SolidCraft could not check it, or the assembled design was not opened with it |
 | `part-history-bodies` | dropped | its features name bodies (a part of several bodies, a split): body names are the design's |
-| `part-history-unread` | dropped | the file cannot be read again or converted |
+| `part-history-unread` | dropped | the file cannot be read again (also: it would pass the 1 GiB the host lets a plugin read in one import, `Folder::left`) or converted |
 | `part-history-none` | info | its own history is a body brought in whole, which is the stored solid |
 | `part-history-cancelled` | info | the user ended the import |
 
@@ -4180,7 +4046,7 @@ relative, the centre of mass within 1e-4 mm of the alone one moved by the placem
    or more): the design without its import features is opened and measured. It builds the
    histories as the whole design does (a body brought in whole neither changes a history nor
    is changed by one, and the histories stand first), in the time of the histories and not
-   of the solids, which is what makes it affordable for a large assembly. A part with a
+   of the solids. A part with a
    feature that fails there, or with a body that is not there, goes back to its solid
    (`part-history-combined`) and the rest is opened again, four times at most
    (`MOST_HISTORY_PROOFS`), then every part is its solid.
@@ -4190,37 +4056,10 @@ relative, the centre of mass within 1e-4 mm of the alone one moved by the placem
    designs every part is its solid (`MOST_HISTORY_ROUNDS`).
 
 Bodies no part accounts for, or no answer: every history goes. A design whose histories were
-not proved (no time, no host, no answer) is never handed over with them
+not proved (no host, no answer) is never handed over with them
 (`part-history-unchecked`): the user then gets the design of the solids, as without the
 option. With `history` nothing goes back and step 1 is not asked; a part that differs beside
 the others is named (`part-history-combined`, degraded).
-
-**The budget.** Time: of the `assembly_check::Budget` (400 s of SolidCraft's time in the
-plugin) are kept back 60 s for a check that takes far longer than its size tells
-(`HISTORY_SURPRISE_MS`: one part in a hundred is a single design that SolidCraft builds for
-a minute, and a design once handed to it cannot be stopped) and two openings of the design of
-the solids (3 ms a KB of STEP text each: the design with the histories and, should they not
-hold there, the one of the solids). From the rest each part's check is taken as SolidCraft's
-own times say afterwards (`selfcheck::Spent::ms`, and the beginnings built before it), and for a history kept the time to build
-it twice more (alone with the others, and in the whole design). Before a part is asked, its
-check is taken to need `budget::history_ms`: twice the solid's time, 20 ms a KB of its file
-and 300 ms; a part whose estimate does not fit three times is not asked (`part-history-over-budget`), nor are the larger
-ones after it unless theirs fits. The time the checks took counts in `assembly_check`'s
-budget (`Plan::checks_ms`). There the design of the histories alone is opened only when the
-time left pays for it, the whole design and the design of the solids after that, and a whole
-design with histories only when the time pays for it and for the design of the solids; if not, every history goes
-(`part-history-over-budget`) and the design of the solids is opened as it would be without
-them. So a second design with histories (after one whose histories did not all hold) is
-opened only when the time is there, and a design opened for the histories is none of the
-three the check may open for refused solids.
-Fuel and memory (`budget::Assembly::admit_history`, `history`): the file opened whole and
-converted as a part alone (400 units a byte of file and solid, 100 a byte of solid for the
-proofs, the designs staged, the counted work at most a tenth of what is left, the helps
-500 million at most); memory 2 bytes a byte of the file, 4.3 a byte of the solid unpacked
-and 2.2 a byte of its STEP text, within what `part_room` leaves of the 128 MiB beside
-everything held; a history kept is held as 8 bytes a byte of its features. The host's read
-limit (1 GiB an import): a part whose file would pass it is not read again
-(`Folder::left`). None of this can cost a part its solid: the first reading is paid before.
 
 **The report.** Summary: "N parts with their feature history, M as exact solids". Items:
 `assembly-part-histories` (how many, and the parameter names), one item per code above with
@@ -4260,9 +4099,9 @@ assembly and every sub-assembly that is placed, each file once):
 | Item | Severity | When |
 |---|---|---|
 | `assembly-feature-as-solid`, subject the feature's name | degraded | an extrusion, revolution, hole, fillet, chamfer, or a pattern or mirror of them, every occurrence it changes placed (in every placement) with the solid the assembly stores: "its result is placed as the exact solid the assembly stores (the occurrences); the feature itself is not imported and cannot be edited", in the plugin with content other than `exact` also that the occurrence is that solid whatever the option "Feature history" says, and always that the solid is the occurrence as the assembly was saved last (it can lag the part's file: one such case known, `Motor_Bracket.iam`) |
-| `assembly-feature-not-imported`, subject the feature's name (`Hole 3`, the user's name when renamed) | dropped | such a feature whose result is missing for some or all of its occurrences: with the kind, the assembly file, the weldment's folder (preparations, machining), the occurrences placed with the stored solid, those placed as their part files hold them (`sub:1/pin:1`; five, then the count) and why for the first of them: the solid is not carried over (the reader's reason: releases 2011 to 2013; the plugin's limits; SolidCraft does not import it), an outer assembly stores it changed again and that solid is not carried over, the occurrence is not placed, or the assembly stores no solid for it |
+| `assembly-feature-not-imported`, subject the feature's name (`Hole 3`, the user's name when renamed) | dropped | such a feature whose result is missing for some or all of its occurrences: with the kind, the assembly file, the weldment's folder (preparations, machining), the occurrences placed with the stored solid, those placed as their part files hold them (`sub:1/pin:1`; five, then the count) and why for the first of them: the solid is not carried over (the reader's reason: releases 2011 to 2013; the host's read limit; SolidCraft does not import it), an outer assembly stores it changed again and that solid is not carried over, the occurrence is not placed, or the assembly stores no solid for it |
 | `assembly-weld-as-solid`, subject the weld's name | degraded | a fillet or groove weld whose weldment's bead solid is placed ("Assemblies: the weld beads placed"): "its bead is placed as part of Welds (the one solid the weldment file stores for all its fillet and groove welds, where the file has it, N bodies); the weld itself is not imported and cannot be edited", and that the solid is the beads as the weldment was saved last |
-| `assembly-feature-not-imported` | dropped | a fillet or groove weld whose bead solid is not placed, with why: the weldment is not placed, the solid does not read (the reader's reason), the plugin's limits, SolidCraft does not import it, the weldment has no single occurrence without a document at its origin to stand for the beads |
+| `assembly-feature-not-imported` | dropped | a fillet or groove weld whose bead solid is not placed, with why: the weldment is not placed, the solid does not read (the reader's reason), the host's read limit, SolidCraft does not import it, the weldment has no single occurrence without a document at its origin to stand for the beads |
 | the same code | info | a cosmetic weld: it marks edges and has no body |
 | `assembly-reference-geometry`, one per assembly file | info | what of its reference geometry is not imported: UCS, sketches, welding symbols, finishes, and work planes, axes and points that do not read: counts by kind and the first names. The work planes, axes and points beyond the origin's are construction geometry (`assembly-work-geometry`, "Assemblies: the assembly's own work planes, axes and points") |
 | `assembly-features` | dropped | the features of an assembly file do not read (a release before 2011, a segment that does not parse, an item that does not read): whether it has any is not known |
@@ -4322,14 +4161,12 @@ histories). Each assembly file with changed occurrences is read once more (`AmBR
 only, `assembly_features::stored_within`: the bodies of the wanted body node indices), each
 solid written as STEP with its occurrence's name as the product's, so that SolidCraft names
 the body after the occurrence. The command line reads every one (the report gives them all,
-also of occurrences not placed). Within the plugin's limits (`budget::Assembly`) only those
-whose part is placed are read, the smallest assembly file first, after every part's solid is
-paid: `admit` with the file's size (as a part's file; the host's read limit counted), the
-segment unpacked within the allowance's limit, the work and memory counted as a part's
-(`allow_at_most`), each STEP text held only while `holds` says the design still fits, and
-`read` after the file. What the limits do not pay for stays `Err` with "the limits SolidCraft
-sets the plugin did not pay for reading it: …" (`CHANGED_OVER_BUDGET`), and its occurrence is
-placed as its part, named. No new option, permission or limit.
+also of occurrences not placed). The plugin (`Reading::placed_only`) reads only those
+whose part is placed, the smallest assembly file first: a file that would pass the 1 GiB the
+host lets a plugin read in one import is not read again, its solids stay `Err` ("reading the
+assembly file NAME again would pass the 1024 MB SolidCraft lets a plugin read in one
+import"), and their occurrences are placed as their parts, named. No new option or
+permission.
 
 **The design** (`assembly_design::write`):
 
@@ -4399,11 +4236,9 @@ is the weldment's one occurrence that places no document and stands at the ident
 (`bead_occurrence`; else the beads are not read and the reason is kept: none or several such
 occurrences, no placement, not at the origin). The solid is read from `AmBREPSegment` as a
 changed solid is (`read_stored`, the same code), as STEP whose product is the beads' name.
-Within the plugin's limits only weldments that are placed are read, the smallest file first,
-after every part's solid and every changed solid: `admit`, `holds` and `read` as for a
-changed solid; what the limits do not pay for stays `Err` ("the limits SolidCraft sets the
-plugin did not pay for reading it: ..."). The option `content` does not change it. No new
-option, permission or limit.
+The plugin reads only weldments that are placed, the smallest file first, within the host's
+read limit as for a changed solid. The option `content` does not change it. No new option
+or permission.
 
 **The design** (`assembly_design::write`):
 
