@@ -8,10 +8,9 @@
   Open Autodesk <b><a href="#fusion">Fusion</a></b> and <b><a href="#inventor">Inventor</a></b> files in <a href="https://github.com/tangency-labs/solidcraft">SolidCraft</a>.
 </p>
 
-| | Files | Opens as |
-|---|---|---|
-| [**Fusion**](#fusion) | `.f3d` `.f3z` | exact solids (history in work) |
-| [**Inventor**](#inventor) | `.ipt` `.iam` | editable feature history |
+<p align="center">
+  <img src="docs/img/systems.svg" alt="Fusion designs (.f3d, .f3z): exact solids and components in place, yes; editable feature history, in work. Inventor parts and assemblies (.ipt, .iam): exact solids, parts in place and editable feature history, yes." width="760">
+</p>
 
 Never a wrong model: every file stores its finished solid, and the plugin checks what it builds
 against it. Anything it cannot carry over is listed in the import report.
