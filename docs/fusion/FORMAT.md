@@ -472,7 +472,8 @@ none is left that no occurrence places.
 ### The history: features, parameters, sketches, extrude
 
 Read with `tools/fusion_history.py FILE` (features in order, parameters, each sketch's
-placement and entities, each extrude's header). Nothing of it is imported yet. Class
+placement and entities, each extrude's header). `fusion_core::history` reads the part that
+is imported ([MAPPING.md](MAPPING.md) "History"). Class
 versions are those of `MetaStream.dat`; "stream" is the stream version. Short GUIDs are
 the first group; the classes are of the modules `Fusion`, `MSketch` and `Geometry`.
 
@@ -825,7 +826,25 @@ deleted features or those of other lists). Sample fully walked: object 374 of de
   are copies of one design: `4-3` = `4-5 Sample File.f3d`, design 13 of
   `641992bb91ff0366c027` = 48 of `a26a26d5165a618d0db8` = 13 of `cf946d50375d1a5db81a`).
   The sum is only the volume when a join does not overlap what is there and a cut lies
-  wholly in it. Not matched:
+  wholly in it.
+- **Checked by the solids** (`fusion_core::history`, each design alone through
+  `autodesk2sc FILE -o DIR` and through the plugin, the same on both): SolidCraft builds
+  from the sketches and extrudes exactly the stored solids (body count; volume, area,
+  bounding box and centre of mass of each body) in 28 of the 49. That holds the sketch's
+  placement, the direction rule (the header's direction times the distance's sign), the
+  three operations and the profile's regions together, which the volume sum does not.
+  The other 21, by the first thing that stops them: 9 whose solids are not carried over
+  when the member design is opened alone (`root-occurrence`: nothing to check against;
+  all members of a `.f3z`), 5 with a profile of faces, 3 with a header that is not read
+  (`Design 2 v1.f3d`, `Design 22 v1.f3d`, design 37 of `be3fb4177f31d1bea2e2`),
+  2 with a line of subclass `16DEFC4D` (designs 2 and 5 of `946b88961450785ccaed`; what the
+  subclass adds is not read), 1 with a line that leaves its sketch's plane (design 7 of
+  `cdd00e3067bc49fe6fc5`), and design 3
+  of `33077559a6a90050cd05`, whose history builds the 20 mm square of its stale profile
+  and not the stored 40 mm one. 3 more designs hold sketches and no extrude. 14 of the
+  52 are `.f3d` files (9 come in as history); the others are members of `.f3z` archives,
+  which open as designs of several components.
+- Not matched by volume:
   - design 3 of `33077559a6a90050cd05`: the profile is a square of 2 cm (curves 103,
     105, 107, 108), the stored body 40 × 40 × 1.6 mm; lines 302 to 324 have object ids
     above the extrude's 255. The sketch was changed after the extrude and the pieces
@@ -1104,12 +1123,12 @@ were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
 4. The history ("The history": the feature list, the parameters, a sketch's placement,
    points, lines, circles and arcs, an extrude's operation (new body, join, cut), sides,
    direction, distance with its sign, the symmetric measure, and its profile as outlines of
-   loops of curve pieces are read). **Within reach of a first implementation** (parameters,
-   sketches of lines, circles and arcs, extrudes of one side by a distance with a new
-   body, join or cut, checked against the stored solids): of the 49 designs whose
-   features are sketches and extrudes only, the 34 whose profiles are read, less the
-   sketch points of class version 10 (item 2); 28 of them already give the stored volume
-   as a sum. What is open, in the order to answer it:
+   loops of curve pieces are read). **Imported** (parameters, sketches of lines, circles
+   and arcs, extrudes of one side by a distance with a new body, join or cut): 28 of the
+   49 designs whose features are sketches and extrudes only give exactly the stored
+   solids in SolidCraft ("Checked by the solids"). The feature kinds beside sketch and
+   extrude stop far more designs than anything below (`tools/check_fusion.py`, "What
+   blocks the most designs (history)"). What is open, in the order to answer it:
    1. Lines that overlap in part in a profile, the loops that do not chain and the cut
       counts that differ (`BooleanOverlap3Way.f3d`, `BooleanSeparate.f3d`; 1332 of 12203
       profiles), and the 661 curve ids that are not among the sketch's entities.
