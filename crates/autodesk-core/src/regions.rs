@@ -1,4 +1,5 @@
-//! The regions of a sketch that make up a profile (docs/inventor/MAPPING.md "Profiles").
+//! The regions of a sketch that make up a profile (docs/inventor/MAPPING.md "Profiles";
+//! Fusion's profiles: docs/fusion/MAPPING.md "History").
 //!
 //! The curves of a sketch cut its plane into regions. A profile is given by closed loops of
 //! curve pieces; this module finds the regions that lie in it and a point inside each.
@@ -46,7 +47,8 @@ fn dist(a: V2, b: V2) -> f64 {
 }
 
 impl Piece {
-    fn of(shape: &Shape) -> Piece {
+    /// The whole curve, run as it is drawn (an arc and a circle counter-clockwise).
+    pub fn of(shape: &Shape) -> Piece {
         match *shape {
             Shape::Segment(a, b) => Piece::Line(a, b),
             Shape::Circle(c, r) => Piece::Arc {
@@ -146,6 +148,59 @@ impl Piece {
                 from: from + (to - from) * t0,
                 to: from + (to - from) * t1,
             },
+        }
+    }
+
+    /// The parts the curves `others` cut it into, in order along it: it is cut where one of
+    /// them crosses it, touches it or ends on it (within `tol`). A full circle cut n times
+    /// has n parts (one cut: the one part from that cut round to it); the first is the one
+    /// that holds its start, unless a cut lies there.
+    pub fn parts(&self, others: &[Piece], tol: f64) -> Vec<Piece> {
+        let len = self.length();
+        if len <= 0.0 {
+            return vec![self.clone()];
+        }
+        let slack = 2.0 * tol / len;
+        let mut cuts: Vec<f64> = Vec::new();
+        for q in others {
+            let mut points = meet(self, q, tol);
+            if !q.full() {
+                points.extend([q.at(0.0), q.at(1.0)]);
+            }
+            for x in points {
+                if q.param(x, 2.0 * tol).is_none() {
+                    continue;
+                }
+                if let Some(t) = self.param(x, 2.0 * tol) {
+                    cuts.push(t);
+                }
+            }
+        }
+        let full = self.full();
+        if full {
+            cuts.iter_mut().filter(|t| **t > 1.0 - slack).for_each(|t| *t = 0.0);
+        } else {
+            cuts.retain(|&t| t > slack && t < 1.0 - slack);
+        }
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup_by(|b, a| *b - *a <= slack);
+        if !full {
+            let mut ends = vec![0.0];
+            ends.extend(cuts);
+            ends.push(1.0);
+            return ends.windows(2).map(|w| self.part(w[0], w[1])).collect();
+        }
+        match cuts.len() {
+            0 => vec![self.clone()],
+            _ if cuts[0] <= slack => {
+                cuts.push(1.0 + cuts[0]);
+                cuts.windows(2).map(|w| self.part(w[0], w[1])).collect()
+            }
+            n => {
+                let mut ends = vec![cuts[n - 1] - 1.0];
+                ends.extend(cuts);
+                ends.windows(2).map(|w| self.part(w[0], w[1])).collect()
+            }
         }
     }
 
@@ -923,5 +978,39 @@ mod tests {
             },
         ];
         assert_eq!(picks(&curves, &loops).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_curve_is_cut_where_others_meet_it() {
+        let line = Piece::Line([0.0, 0.0], [10.0, 0.0]);
+        // one crosses it, one ends on it, one only shares its end
+        let others = [
+            Piece::Line([2.0, -1.0], [2.0, 1.0]),
+            Piece::Line([7.0, 0.0], [7.0, 5.0]),
+            Piece::Line([10.0, 0.0], [10.0, 5.0]),
+        ];
+        let parts = line.parts(&others, 1e-6);
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[1], Piece::Line([2.0, 0.0], [7.0, 0.0]));
+        assert_eq!(line.parts(&others[2..], 1e-6), vec![line.clone()]);
+        // a full circle: n cuts, n parts; the first holds its start
+        let circle = Piece::of(&Shape::Circle([0.0, 0.0], 5.0));
+        let chord = [Piece::Line([-10.0, 3.0], [10.0, 3.0])];
+        let parts = circle.parts(&chord, 1e-6);
+        assert_eq!(parts.len(), 2);
+        let (a, b) = (parts[0].at(0.0), parts[0].at(1.0));
+        assert!(dist(a, [-4.0, 3.0]) < 1e-9 && dist(b, [4.0, 3.0]) < 1e-9, "{a:?} {b:?}");
+        assert!(dist(parts[0].at(0.5), [0.0, -5.0]) < 1e-9);
+        assert!(dist(parts[1].at(0.5), [0.0, 5.0]) < 1e-9);
+        // a cut at its start: the parts begin there
+        let through = [Piece::Line([-10.0, 0.0], [10.0, 0.0])];
+        let parts = circle.parts(&through, 1e-6);
+        assert_eq!(parts.len(), 2);
+        assert!(dist(parts[0].at(0.5), [0.0, 5.0]) < 1e-9);
+        // touched once: one part, from the touching point round to it
+        let tangent = [Piece::Line([-10.0, 5.0], [10.0, 5.0])];
+        let parts = circle.parts(&tangent, 1e-6);
+        assert_eq!(parts.len(), 1);
+        assert!(dist(parts[0].at(0.0), [0.0, 5.0]) < 1e-3);
     }
 }
