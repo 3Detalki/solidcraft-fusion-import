@@ -171,5 +171,54 @@
    "error": 0
   },
   "seconds": 6696
+ },
+ {
+  "run": 6,
+  "date": "2026-12-05",
+  "time": "11:53",
+  "commit": "460cacb",
+  "change": "The plugin sets itself no limit: no file refused for its size, no body left out for its work",
+  "designs": 2383,
+  "files": 691,
+  "solids": 2155,
+  "incomplete": 37,
+  "no_reference": 80,
+  "no_solid": 97,
+  "timeout": 13,
+  "error": 1,
+  "bodies": 52942,
+  "not_solids": 2961,
+  "solidcraft": "0.54.1-349848-1796240985",
+  "opened": {
+   "files": 691,
+   "exact": 525,
+   "incomplete": 137,
+   "differs": 0,
+   "no_reference": 8,
+   "no_solid": 7,
+   "timeout": 13,
+   "error": 1,
+   "bodies": {
+    "distinct": 43366,
+    "places": 68688
+   },
+   "occurrences": {
+    "read": 39839,
+    "placed": 35081
+   }
+  },
+  "plugin": {
+   "files": 691,
+   "exact": 520,
+   "incomplete": 120,
+   "unchecked": 0,
+   "differs": 0,
+   "no_reference": 7,
+   "no_solid": 7,
+   "refused": 1,
+   "timeout": 36,
+   "error": 0
+  },
+  "seconds": 8391
  }
 ]
