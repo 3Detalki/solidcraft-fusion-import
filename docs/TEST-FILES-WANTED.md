@@ -85,3 +85,29 @@ Settles which bodies are in the design as the user sees it ("Open questions", 1 
 3. From `shown.f3d`: drag the timeline's marker before the fillet. Export as
    `rolled-back.f3d`.
 4. From `shown.f3d`: suppress the fillet. Export as `suppressed.f3d`.
+
+### 7. The four operations of an extrude
+
+Settles what an extrude's `a` = 3 is and confirms join and cut on a design made for it
+(`docs/fusion/FORMAT.md` "Extrude").
+
+1. A box 40 × 40 × 10 mm from a sketch on XY (new body). Export as `op-new.f3d`.
+2. A second sketch on XY: a circle of 20 mm diameter at the box's centre. Extrude it 25 mm
+   upwards with the operation Join. Export as `op-join.f3d`.
+3. From `op-new.f3d`: the same circle, extruded 25 mm with Cut: `op-cut.f3d`; with
+   Intersect: `op-intersect.f3d`; with New Body: `op-new-body.f3d`.
+4. Give the volume Fusion shows for each.
+
+### 8. Profiles of one sketch
+
+Settles how a profile names its regions where lines overlap and where the sketch changes
+after the extrude ("Extrude", "Profile" and "Checked by volume").
+
+1. One sketch on XY: a rectangle 40 × 20 mm from the origin and a second rectangle 30 × 20
+   mm that starts at x = 20 mm, so their long sides overlap in part. Extrude only the
+   region where both overlap by 5 mm. Export as `profile-overlap.f3d`.
+2. From the same sketch: extrude the two outer regions (not the overlap) in one extrude,
+   5 mm. Export as `profile-two-regions.f3d`.
+3. From `profile-overlap.f3d`: edit the sketch, delete one line of the first rectangle and
+   draw it again; let the extrude recompute. Export as `profile-redrawn.f3d`.
+4. Give the volume Fusion shows for each.
