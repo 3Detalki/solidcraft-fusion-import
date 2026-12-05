@@ -1162,6 +1162,10 @@ have at most 4 files, 90 % at most 18, a few more than 500 (largest 1485); none 
   `X (2)`, `X (3)`, `X)` → `X)(2)`).
 - **Hidden** construction items are the document's `visibility.hidden_origin` (by name,
   design-wide; the object may hold that key alone).
+- **Hidden occurrences** (0.54.1) are `visibility.hidden_occurrences`: a list of paths, each
+  the occurrence ids from the design down (the top occurrence first); a path hides that
+  placement with all below it. `browser.visibility {visible: false, paths: [[ids]]}` makes
+  it. `solidcraft-cli eval` and `inspect.measure` still give the hidden bodies.
 - **Sketches** (0.54.1): a sketch that a feature of the design uses is hidden, any other is
   shown. `visibility.hidden_sketches` and `visibility.shown_sketches` (feature ids) overrule
   that per sketch; an id that names no feature is ignored. `document.inspect` gives each
