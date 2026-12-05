@@ -21,9 +21,10 @@ counts are the run's own fields, as in every run before; the assemblies' are the
 record (check-assemblies.run.json) names the same importer binary and SolidCraft build as the
 parts' report. A run without the block did not measure them (runs 1 to 41: parts only); it is
 not a run with none. A report of a sample (--sample, --assembly-sample) is not recorded into
-docs/. --docs DIR writes results.json, RESULTS.md and img/status.svg there instead (a scratch
-record; the progress page then goes beside the report). docs/img/status.png is rendered beside
-the chart (tools/svgpng.py).
+docs/. --docs DIR writes results.json, RESULTS.md and the pictures there instead (a scratch
+record; the progress page then goes beside the report). The README's pictures are
+docs/img/status-fusion.svg and status-inventor.svg, one per system, each with its PNG beside it
+(tools/svgpng.py).
 """
 import argparse, collections, datetime, json, os, subprocess, sys
 import svgpng                               # the PNG beside each chart of docs/img
@@ -31,7 +32,9 @@ import svgpng                               # the PNG beside each chart of docs/
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "docs", "results.json")
 TABLE = os.path.join(ROOT, "docs", "RESULTS.md")
-CHART = os.path.join(ROOT, "docs", "img", "status.svg")
+CHART = os.path.join(ROOT, "docs", "img", "status-inventor.svg")
+# Fusion's picture, beside Inventor's (the README shows each system's apart).
+fusion_chart_path = lambda: os.path.join(os.path.dirname(CHART), "status-fusion.svg")
 # Fusion's runs: a system's numbers are its own (tools/check_fusion.py; --system fusion).
 FUSION_DATA = os.path.join(ROOT, "docs", "results-fusion.json")
 FUSION_VERDICTS = [("solids", "SOLIDS"), ("incomplete", "INCOMPLETE"), ("no_reference", "NO REFERENCE"),
@@ -383,12 +386,13 @@ def render(runs):
     open(TABLE, "w").write("".join(out))
     if runs:
         svgpng.write_svg(CHART, chart(runs[-1], next((x for x in reversed(runs) if "assemblies" in x), None)))
+    svgpng.write_svg(fusion_chart_path(), fusion_chart())
 
 
-# The README's picture: the last run as one bar per kind of file, in three groups as the user sees
+# The README's pictures, one per system: the last run as one bar, in three groups as the user sees
 # them. A file with no solid body counts as correct (owner's decision, 2026-11-21): the user gets
-# all it holds. Parts and assemblies share the picture and the colours, each with its own bar,
-# share and count, never added together.
+# all it holds. Inventor's bar adds its parts and assemblies (chart()); everywhere else they are
+# counted apart. Fusion's picture uses the same colours.
 # (key, label, verdicts, fill light, fill dark, text in fill light, text in fill dark)
 GROUPS = [("good", "Correct", ["exact", "within_tolerance", "import_only", "no_solid"], "#0ca30c", "#0ca30c", "#fff", "#fff"),
           ("solid", "Exact solid, no history", ["differs"], "#c3c2b7", "#5d5c58", "#0b0b0b", "#f0efec"),
@@ -400,6 +404,7 @@ ASSEMBLY_GROUPS = [("good", "Exact", ["exact"]), ("solid", "Incomplete (parts le
 # The legend: one line for both bars.
 LEGEND = {"good": "Opens correctly", "solid": "Exact solid without history", "bad": "Not yet"}
 LEGEND_WITH_ASSEMBLIES = {"solid": "Exact solid without history, or parts left out"}
+FUSION_LEGEND = {"good": "Opens correctly", "solid": "Bodies left out", "bad": "Not yet"}
 # The systems whose files do not open yet: a row with no bar (title, its files, where it stands).
 NOT_MEASURED = [("Fusion designs", ".f3d and .f3z files", "In work: the solids are read, designs do not open yet")]
 
@@ -462,37 +467,56 @@ def not_open():
 
 
 def chart(r, a=None):
-    """The picture of run `r`; with `a` (the latest run that measured the assemblies) a second bar
-    for them below the parts'."""
-    W, PAD, GAP, ROW, BAR_H = 760, 24, 2, 54, 26
-    BAR_X = 296
-    rows = [("Inventor parts", f"{r['parts']:,} .ipt files", "parts", r["parts"],
-             [(k, name, sum(r.get(v, 0) for v in verdicts)) for k, name, verdicts, *_ in GROUPS])]
+    """The Inventor picture of run `r`: one bar for its files, parts and, with `a` (the latest run
+    that measured the assemblies), the assemblies added in (owner, 2026-12-05: the README shows
+    one bar per system; RESULTS.md keeps them apart)."""
+    count = lambda run, groups: {k: sum(run.get(v, 0) for v in verdicts) for k, _name, verdicts, *_ in groups}
+    segs, n = count(r, GROUPS), r["parts"]
+    sub, when = f"{n:,} .ipt files", f"Inventor run {r['run']}, {day(r)}"
+    label = f"Inventor run {r['run']}: {segs['good']} of {n} Inventor parts open correctly"
     if a:
         b = a["assemblies"]
-        rows.append(("Inventor assemblies", f"{b['assemblies']:,} .iam files", "assemblies", b["assemblies"],
-                     [(k, name, sum(b.get(v, 0) for v in verdicts)) for k, name, verdicts in ASSEMBLY_GROUPS]))
-    fusion = fusion_row()
+        more = count(b, ASSEMBLY_GROUPS)
+        label += f"; with the assemblies (run {a['run']}): {segs['good'] + more['good']} of {n + b['assemblies']} files"
+        segs = {k: segs[k] + more[k] for k in segs}
+        n += b["assemblies"]
+        sub = f"{r['parts']:,} .ipt and {b['assemblies']:,} .iam files"
+        if a["run"] != r["run"]:
+            when += f" · assemblies: run {a['run']}, {day(a)}"
+    names = dict(LEGEND, **(LEGEND_WITH_ASSEMBLIES if a else {}))
+    row = ("Inventor files", sub, "files", n, [(k, names[k], segs[k]) for k, *_ in GROUPS])
+    return picture("Inventor: opens correctly", [row], [], when, label, names)
+
+
+def fusion_chart():
+    """The Fusion picture: its latest run as a bar once a release's plugin opens Fusion files,
+    before that a row that says where it stands."""
+    fusion, pending = fusion_row(), not_open()
+    rows, label, when = [], "Fusion designs", "no run yet"
     if fusion:
-        rows.append(fusion[1])
+        rows = [fusion[1]]
+        label = f"Fusion run {fusion[0]['run']}: {good(rows[0][4])} of {rows[0][3]} files open exact through the plugin"
+        when = f"Fusion run {fusion[0]['run']}, {day(fusion[0])}"
+    elif fusion_runs():
+        when = f"Fusion run {fusion_runs()[-1]['run']}, {day(fusion_runs()[-1])}"
+    label += "".join(f"; {title}: {where[0].lower() + where[1:]}" for title, _sub, where in pending)
+    return picture("Fusion: opens correctly", rows, pending, when, label, FUSION_LEGEND)
+
+
+good = lambda segs: segs[0][2] if segs and segs[0][0] == "good" else 0
+day = lambda x: datetime.date.fromisoformat(x["date"]).strftime("%-d %B %Y")
+
+
+def picture(title, rows, pending, when, label, names):
+    """One system's picture under `title`: a bar per kind of file (title, files, unit, count, segments), a row
+    with no bar for each of `pending`, the legend `names` for the groups the bars use."""
+    W, PAD, GAP, ROW, BAR_H = 760, 24, 2, 54, 26
+    BAR_X = 250
     rows = [(t, sub, unit, n, [s for s in segs if s[2]]) for t, sub, unit, n, segs in rows]
     used = [g for g in GROUPS if any(s[0] == g[0] for *_, segs in rows for s in segs)]
     var = lambda i: "".join(f"--{g[0]}:{g[3 + i]};--{g[0]}-t:{g[5 + i]};" for g in used)
-    good = lambda segs: segs[0][2] if segs and segs[0][0] == "good" else 0
-    day = lambda x: datetime.date.fromisoformat(x["date"]).strftime("%-d %B %Y")
-    label = f"Test run {r['run']}: {good(rows[0][4])} of {r['parts']} Inventor parts open correctly"
-    when = f"test run {r['run']}, {day(r)}"
-    if a:
-        label += f"; assemblies, counted apart: {good(rows[1][4])} of {rows[1][3]} exact (run {a['run']})"
-        if a["run"] != r["run"]:
-            when += f" · assemblies: test run {a['run']}, {day(a)}"
-    if fusion:
-        label += f"; Fusion, counted apart: {good(rows[-1][4])} of {rows[-1][3]} files exact through the plugin (its run {fusion[0]['run']})"
-        when += f" · Fusion: its run {fusion[0]['run']}, {day(fusion[0])}"
-    pending = not_open()
-    label += "".join(f"; {title}: {where[0].lower() + where[1:]}" for title, _sub, where in pending)
     top, head = 36, 76          # the title's baseline; the rows start below the header's rule
-    H = head + ROW * (len(rows) + len(pending)) + 30
+    H = head + ROW * (len(rows) + len(pending)) + (30 if used else 0)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
            f'role="img" aria-label="{label}">',
            "<style>",
@@ -503,15 +527,13 @@ def chart(r, a=None):
            ".s{fill:var(--ink2);font-size:13px}",
            "</style>",
            f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="8" fill="var(--bg)" stroke="var(--line)"/>',
-           f'<text x="{PAD}" y="{top}" font-size="20" font-weight="700" letter-spacing="-.2">Opens correctly</text>',
+           f'<text x="{PAD}" y="{top}" font-size="20" font-weight="700" letter-spacing="-.2">{title}</text>',
            f'<text x="{W - PAD}" y="{top}" class="s" text-anchor="end">{when}</text>',
            f'<line x1="{PAD}" y1="{top + 18}" x2="{W - PAD}" y2="{top + 18}" stroke="var(--line)"/>']
     y = head
     for title, sub, unit, n, segs in rows:
-        hero = f"{100 * good(segs) / n:.0f} %"
         out += [f'<text x="{PAD}" y="{y + 12}" font-size="15" font-weight="600">{title}</text>',
-                f'<text x="{PAD}" y="{y + 30}" class="s">{sub}</text>',
-                f'<text x="{BAR_X - 16}" y="{y + 25}" font-size="30" font-weight="600" text-anchor="end">{hero}</text>']
+                f'<text x="{PAD}" y="{y + 30}" class="s">{sub}</text>']
         usable = W - PAD - BAR_X - GAP * (len(segs) - 1)
         x = BAR_X
         for k, name, v in segs:
@@ -527,12 +549,10 @@ def chart(r, a=None):
     for title, sub, where in pending:
         out += [f'<text x="{PAD}" y="{y + 12}" font-size="15" font-weight="600">{title}</text>',
                 f'<text x="{PAD}" y="{y + 30}" class="s">{sub}</text>',
-                f'<text x="{BAR_X - 16}" y="{y + 25}" font-size="30" font-weight="600" text-anchor="end" style="fill:var(--ink2)">–</text>',
                 f'<rect x="{BAR_X + .5}" y="{y + .5}" width="{W - PAD - BAR_X - 1}" height="{BAR_H - 1}" rx="4" fill="none" '
                 f'stroke="var(--ink2)" stroke-opacity=".45" stroke-dasharray="4 4"/>',
                 f'<text x="{BAR_X + 10}" y="{y + 17.5}" class="s">{where}</text>']
         y += ROW
-    names = dict(LEGEND, **(LEGEND_WITH_ASSEMBLIES if a else {}))
     lx, ly = PAD, y + 8         # the legend flows: each entry takes the room its text needs
     for g in used:
         out.append(f'<rect x="{lx:.1f}" y="{ly - 10}" width="12" height="12" rx="3" fill="var(--{g[0]})"/>'
@@ -549,13 +569,13 @@ def main():
     ap.add_argument("--commit")
     ap.add_argument("--date")
     ap.add_argument("--render", action="store_true", help="only rewrite RESULTS.md from results.json")
-    ap.add_argument("--docs", help="the folder of results.json, RESULTS.md and img/status.svg (default docs/)")
+    ap.add_argument("--docs", help="the folder of results.json, RESULTS.md and the pictures in img/ (default docs/)")
     ap.add_argument("--system", choices=("inventor", "fusion"), default="inventor",
                     help="the system whose run is recorded: fusion reads out/fusion/check-fusion.json and writes docs/results-fusion.json")
     a = ap.parse_args()
     global DATA, TABLE, CHART, FUSION_DATA
     if a.docs:
-        DATA, TABLE, CHART, FUSION_DATA = (os.path.join(os.path.abspath(a.docs), *f) for f in (["results.json"], ["RESULTS.md"], ["img", "status.svg"], ["results-fusion.json"]))
+        DATA, TABLE, CHART, FUSION_DATA = (os.path.join(os.path.abspath(a.docs), *f) for f in (["results.json"], ["RESULTS.md"], ["img", "status-inventor.svg"], ["results-fusion.json"]))
     runs = json.load(open(DATA)) if os.path.exists(DATA) else []
     if a.system == "fusion" and not a.render:
         if not a.change:

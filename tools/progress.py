@@ -218,7 +218,7 @@ def milestone_state(milestone):
     return 'in progress' if any(s != 'not started' for s in states) else 'not started'
 
 
-GOOD = '#0ca30c'                            # the green of docs/img/status.svg and compare.svg
+GOOD = '#0ca30c'                            # the green of docs/img/status-*.svg and compare-inventor.svg
 
 
 def wrap(text, width):
@@ -257,7 +257,7 @@ def summary_text(rm):
 def roadmap_svg(rm):
     """The roadmap for the README, drawn from docs/roadmap.json alone: one node per milestone
     in order (its "short" name, else its title), done / in progress (with the share of its steps
-    done) / next / later; the look of docs/img/status.svg."""
+    done) / next / later; the look of docs/img/status-inventor.svg."""
     ms = rm['milestones']
     W, PAD, R, top = 760, 24, 13, 36
     col = (W - 2 * PAD) / max(len(ms), 1)

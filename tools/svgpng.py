@@ -3,9 +3,9 @@
 
     python3 tools/svgpng.py [FILE.svg ...]     (default: every image in docs/img but the icon)
 
-tools/record_run.py (status.svg) and tools/progress.py (roadmap.svg) call write_svg(), which
+tools/record_run.py (status-fusion.svg, status-inventor.svg) and tools/progress.py (roadmap.svg) call write_svg(), which
 writes the SVG and, for a chart in this repository's docs/img, renders NAME.png beside it at
-twice its size, in the light theme. A hand-drawn image (compare.svg, social-preview.svg: the
+twice its size, in the light theme. A hand-drawn image (compare-inventor.svg, social-preview.svg: the
 repository's GitHub social preview, uploaded by hand in Settings; workshop-cover.svg: the cover
 of the SolidCraft Workshop listing) is rendered with this command
 after each edit. Rendering uses a headless Chrome or Chromium (CHROME names another);
@@ -15,7 +15,7 @@ import os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = os.path.join(ROOT, "docs", "img")
-CHARTS = ("status.svg", "compare.svg", "roadmap.svg", "social-preview.svg", "workshop-cover.svg")
+CHARTS = ("status-fusion.svg", "status-inventor.svg", "compare-inventor.svg", "roadmap.svg", "social-preview.svg", "workshop-cover.svg")
 SCALE = 2
 
 

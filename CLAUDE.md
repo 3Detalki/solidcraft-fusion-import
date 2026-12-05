@@ -213,7 +213,7 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
   tools/progress.py` says how far it is. Read only the summary at the top of
   `out/check-report.md`.
 - It checks the parts, then every assembly; the two kinds are counted and reported apart, never
-  in one total. `--no-assemblies` leaves them out; `--plugin` adds what the plugin would give
+  in one total (only the README's picture shows them in one bar: owner, 2026-12-05). `--no-assemblies` leaves them out; `--plugin` adds what the plugin would give
   for assemblies (costly, not part of the full run).
 - A quick look: `--sample N`, or `--percent P` after a small change (the same files every time,
   10 holds every file of 5; `--seed S` is another draw). Neither is ever recorded; give
@@ -226,7 +226,7 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
 - SolidCraft's answers are kept in `out/cache/`, so a run after a small change is short; the
   results are the same either way (`--no-cache` asks everything again).
 - After every full run: `python3 tools/record_run.py "what changed"` (writes
-  `docs/results.json`, `docs/RESULTS.md` and `docs/img/status.svg`; commit all three), then
+  `docs/results.json`, `docs/RESULTS.md` and the pictures `docs/img/status-*.svg`; commit them all), then
   replace `docs/STATUS.md`. The owner's page `out/progress.html` keeps itself current.
 
 ## Improving the importer

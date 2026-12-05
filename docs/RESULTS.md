@@ -269,7 +269,7 @@ composed placement (docs/inventor/MAPPING.md "Checking an assembly").
 - **Constraints**: read from the file, written as SolidCraft constraints, refused by SolidCraft,
   and not imported (refused counted apart).
 - **Plugin exact**: the same check on the design the plugin would give (only the files below the
-  opened assembly's folder, within its limits); a dash when it was not measured.
+  opened assembly's folder); a dash when it was not measured.
 
 Runs 1 to 41 measured parts only.
 

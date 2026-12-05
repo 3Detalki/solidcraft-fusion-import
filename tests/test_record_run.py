@@ -113,8 +113,8 @@ class RecordRun(unittest.TestCase):
             self.assertIn('| 2 | 2026-11-21 | 4 | **50.0 %** | 25.0 % | 0.0 % | 0.0 % | 25.0 % | 25.0 % | 25.0 % | – |', table)
             self.assertIn('| 1 | 2026-11-20 | 4 | **25.0 %** | 25.0 % | 0.0 % | 0.0 % | 50.0 % | – | 25.0 % | – |', table)
             chart = open(os.path.join(tmp, 'status.svg')).read()
-            self.assertIn('Unchecked or failed: 2 parts', chart)
-            self.assertIn('Correct: 2 parts', chart)                  # a file with no solid body counts as correct
+            self.assertIn('Not yet: 2 files', chart)
+            self.assertIn('Opens correctly: 2 files', chart)          # a file with no solid body counts as correct
 
 
 def assembly(name, result, placed=3, left=None, constraints=None, plugin=None):
@@ -187,7 +187,7 @@ class Kinds(unittest.TestCase):
         table, chart = self.render([old])
         self.assertIn('### Parts (.ipt)', table)
         self.assertIn('No run has measured the assemblies yet', table)
-        self.assertNotIn('assemblies', chart)                         # the picture as before
+        self.assertNotIn('.iam', chart)                              # the parts alone
         new = dict(parts, run=2, date='2026-11-21', commit='def', change='with assemblies', assemblies=record_run.beside(self.report)['assemblies'])
         table, chart = self.render([old, new])
         self.assertIn('| 2 | 2026-11-21 | 2 | **50.0 %** |', table)    # the parts' row as before
@@ -197,13 +197,16 @@ class Kinds(unittest.TestCase):
         self.assertNotIn('| 1 |', asm)                                # an old run has no assemblies: absent, not zero
         self.assertIn('| **Exact** | **1** | **25.0 %** |', table)
         self.assertIn('Constraints: 5 read, 3 written, 1 refused by SolidCraft, 1 not imported.', table)
-        self.assertIn('4 .iam files', chart)
-        self.assertIn('Exact: 1 assemblies', chart)
-        self.assertIn('Correct: 1 parts', chart)                      # each panel its own count
+        self.assertIn('2 .ipt and 4 .iam files', chart)          # one bar for both kinds
+        fusion = open(os.path.join(self.tmp.name, 'status-fusion.svg')).read()   # each system its own picture
+        self.assertIn('Fusion: opens correctly', fusion)
+        self.assertNotIn('Fusion', chart)
+        self.assertIn('Opens correctly: 2 files', chart)              # 1 part correct, 1 assembly exact
+        self.assertIn('Not yet: 2 files', chart)
         later = dict(parts, run=3, date='2026-11-22', commit='ghi', change='parts only again')
         table, chart = self.render([old, new, later])
         self.assertIn('Measured in run 2, not in run 3.', table)
-        self.assertIn('test run 2,', chart)
+        self.assertIn('assemblies: run 2,', chart)
 
 
 if __name__ == '__main__':
