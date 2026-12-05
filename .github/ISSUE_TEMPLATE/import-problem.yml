@@ -1,24 +1,24 @@
 name: Import problem
-description: A part opens with the wrong shape, as a plain body, or not at all.
+description: A Fusion design or an Inventor part or assembly opens with the wrong shape, as a plain body, or not at all.
 labels: ["import"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Only give a `.ipt` or `.iam` that you made yourself or are allowed to share.
+        Thanks for reporting. Only give a `.f3d`, `.f3z`, `.ipt` or `.iam` that you made yourself or are allowed to share (zip it: GitHub does not take these as attachments; an assembly with all its parts).
         A file attached here is public at once: if it must stay private, do not attach it and say so below.
         Terms for parts: see CONTRIBUTING.md.
   - type: input
     id: release
     attributes:
-      label: Inventor release
-      description: The release that saved the file, if you know it.
-      placeholder: "2024"
+      label: Fusion or Inventor release
+      description: The system and release that saved the file, if you know it.
+      placeholder: "Inventor 2024"
   - type: input
     id: versions
     attributes:
       label: SolidCraft and plugin version
-      placeholder: "SolidCraft 0.52.0, Autodesk Import 0.2.0"
+      placeholder: "SolidCraft 0.54.1, Autodesk Import 0.3.0"
     validations:
       required: true
   - type: textarea
@@ -37,10 +37,10 @@ body:
   - type: dropdown
     id: terms
     attributes:
-      label: Terms for the part
-      description: Only if you give a part (attached or sent privately). See CONTRIBUTING.md.
+      label: Terms for the file
+      description: Only if you give a file (attached or sent privately). See CONTRIBUTING.md.
       options:
-        - No part given
+        - No file given
         - Testing only, never published
         - Testing, and it may be published in tests/fixtures/ under MIT OR Apache-2.0
         - Not attached here, please arrange a private way
@@ -52,4 +52,4 @@ body:
     attributes:
       label: Rights
       options:
-        - label: If I give a part, I made it myself or I am allowed to share it.
+        - label: If I give a file, I made it myself or I am allowed to share it.
