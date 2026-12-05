@@ -51,7 +51,14 @@ volume, area, centre of mass at R·c + t, the number of bodies, and the box as "
   TIMEOUT, ERROR     as above, for the file
 
 The two stages are counted apart; the row of a file's root design carries the second as `opened`.
-No history is compared. Fusion's numbers are its own, never added to Inventor's.
+Fusion's numbers are its own, never added to Inventor's.
+
+The history is counted apart again and changes no verdict (`opened.history`, and
+`opened.plugin.history` with --plugin): whether the file comes in as its feature history, which
+the importer gives only when SolidCraft built it and it equals the stored solids (body count,
+volume, area, bounding box, centre of mass: docs/fusion/MAPPING.md "History"), or as its exact
+solids, with the importer's first reason. "What blocks the most designs (history)" counts those
+reasons, a timeline's unread feature kinds each on its own.
 
 --plugin adds a third stage, counted apart again (`opened.plugin` of the row): the plugin
 (out/autodesk-import.zip, or --plugin-zip FILE) is installed headless in a plugins folder of
@@ -268,6 +275,7 @@ def _open_design(row, path, folder, checker, clock):
     except (OSError, ValueError, IndexError):
         row['differences'] = [autodesk2sc._last_line(ran[2], ran[1]).replace(path + ': ', '')[:300] or 'no report']; return
     totals = rep['totals']
+    if rep.get('history'): row['history'] = history_of(rep['history'])
     row.update(root=rep.get('root') or '', write_s=round(seconds, 1), document_bytes=rep['document']['bytes'],
                totals={k: totals.get(k) for k in ('designs', 'components', 'occurrences', 'placed', 'bodies', 'bodies_placed', 'not_solids', 'step_bytes')},
                left_out=dict(totals.get('left_out') or {}), refused=dict(totals.get('bodies_refused') or {}),
@@ -520,6 +528,7 @@ def plugin_judged(told, count, measured, expected, line_left_out=None):
     row = {'result': 'ERROR', 'differences': [], 'left_out': left_out, 'summary': told.get('summary') or '',
            'bodies': {'reported': shown, 'in_design': count}, 'check': details.get('check') or {}, 'memory_mib': details.get('memory_mib'), 'step_bytes': totals.get('step_bytes'),
            'unchecked': codes[:1] == [UNCHECKED]}
+    if details.get('history'): row['history'] = history_of(details['history'])
     if UNCHECKED in codes and not row['unchecked']:
         row.update(result='PLUGIN DIFFERS', differences=['the report names %s, but not as its first item' % UNCHECKED]); return row
     if count != shown:
@@ -646,6 +655,76 @@ def plugin_markdown(rows):
     return out
 
 
+# --- the history: counted apart, no verdict ---
+
+def history_of(about):
+    """What a row keeps of the importer's `history` (fusion_core::selfcheck::history)."""
+    return {k: about[k] for k in ('outcome', 'checked', 'reason', 'what', 'message', 'sketches', 'extrudes', 'params', 'stored', 'built') if about.get(k) not in (None, '')}
+
+
+def is_history(h):
+    """The file came in as its feature history, checked equal to the stored solids."""
+    return bool(h) and h.get('outcome') == 'history' and h.get('checked') is True and not h.get('reason')
+
+
+def history_reasons(h):
+    """Why a file has no checked history: the importer's reason, with what it names; the unread
+    feature kinds of a timeline each on its own."""
+    code, what = h.get('reason') or 'no reason given', h.get('what') or ''
+    if code == 'feature-kind': return ['feature kind: ' + k for k in what.split(', ') if k] or [code]
+    return ['%s: %s' % (code, what) if what else code]
+
+
+def history_blockers(rows, of=lambda o: o.get('history')):
+    by = collections.defaultdict(list)
+    for r in rows:
+        h = of(r.get('opened') or {})
+        if h and not is_history(h):
+            for why in history_reasons(h): by[why].append(r)
+    size = lambda r: r['opened'].get('file_bytes') or r['bytes']
+    return sorted(((why, len(rs), min(rs, key=size)) for why, rs in by.items()), key=lambda x: (-x[1], x[0]))
+
+
+def history_counts(rows, of=lambda o: o.get('history')):
+    these = [h for h in (of(r.get('opened') or {}) for r in rows) if h]
+    return len(these), sum(1 for h in these if is_history(h))
+
+
+def history_summary(rows):
+    n, yes = history_counts(rows)
+    text = 'Fusion files with their feature history: %d files: %d as checked history, %d as exact solids' % (n, yes, n - yes)
+    pn, pyes = history_counts(rows, plugin_history)
+    if pn: text += '; through the plugin: %d files: %d as checked history, %d as exact solids' % (pn, pyes, pn - pyes)
+    return text
+
+
+plugin_history = lambda o: (o.get('plugin') or {}).get('history')
+
+
+def history_markdown(rows):
+    """The report's part on the history; empty when no file's history was asked."""
+    if not history_counts(rows)[0]: return []
+    out = ['## Feature history', '', history_summary(rows), '']
+    out += ['A file comes in as its feature history (parameters, sketches, extrudes) only when SolidCraft built that history and it gives exactly the solids the '
+            'file stores: body count, volume, area, bounding box and centre of mass. Every other file comes in as its exact solids, with the first reason '
+            'the importer found. This part changes no verdict above.', '']
+    found = history_blockers(rows)
+    if found:
+        out += ['### What blocks the most designs (history)', '', '| Reason | Files | Smallest file that shows it |', '|---|---:|---|']
+        out += ['| %s | %d | `%s` (%d KB) |' % (why.replace('|', '/'), n, r['file'].replace('|', '/'), (r['opened'].get('file_bytes') or r['bytes']) // 1024) for why, n, r in found[:60]]
+        out += ['']
+    got = sorted((r for r in rows if is_history((r.get('opened') or {}).get('history'))), key=key)
+    if got:
+        out += ['### Files that come in as checked history (%d)' % len(got), '']
+        out += ['- `%s`: %s sketches, %s extrudes, %s parameters' % (r['file'], r['opened']['history'].get('sketches', 0), r['opened']['history'].get('extrudes', 0), r['opened']['history'].get('params', 0)) for r in got] + ['']
+    apart = sorted((r for r in rows if plugin_history(r.get('opened') or {}) and is_history(r['opened'].get('history')) != is_history(plugin_history(r['opened']))), key=key)
+    if apart:
+        out += ['### Files where the plugin and the command line differ (%d)' % len(apart), '']
+        say = lambda h: 'history' if is_history(h) else 'exact solids (%s)' % '; '.join(history_reasons(h or {}))
+        out += ['- `%s`: command line %s, plugin %s' % (r['file'], say(r['opened'].get('history')), say(plugin_history(r['opened']))) for r in apart] + ['']
+    return out
+
+
 def attach(rows, file, opened, size):
     """Puts the second stage's result of `file` into the row of its root design (the file's own
     row for a .f3d, or when the root is not among the rows: the file's first)."""
@@ -712,7 +791,7 @@ def markdown(rows, nfiles, before, note):
         out += [note, '']
     out += ['SOLIDS: every solid body of the design carried over and read by SolidCraft as written. INCOMPLETE: solid bodies left out. '
             'NO REFERENCE: SolidCraft does not read a blob as written, or a blob cannot be read. NO SOLID: the design holds no solid body. '
-            'Whether the file opens as a design is the second stage ("Opened as designs"); no history is compared.', '']
+            'Whether the file opens as a design is the second stage ("Opened as designs"); the history is counted apart ("Feature history").', '']
     found = blockers(rows)
     if found:
         out += ['## What blocks the most designs', '', '| Reason | Designs | Smallest file that shows it |', '|---|---:|---|']
@@ -734,6 +813,7 @@ def markdown(rows, nfiles, before, note):
             out += ['']
     out += opened_markdown(rows)
     out += plugin_markdown(rows)
+    out += history_markdown(rows)
     return '\n'.join(out)
 
 
@@ -858,6 +938,7 @@ def main(argv):
     say(summary(rows, nfiles))
     if any(r.get('opened') for r in rows): say(opened_summary(rows))
     if plugin: say(plugin_summary(rows))
+    if history_counts(rows)[0]: say(history_summary(rows))
     if before is not None:
         gained, lost, _ = changes(rows, before)
         say('against the run before: %d became SOLIDS, %d no longer SOLIDS' % (len(gained), len(lost)))

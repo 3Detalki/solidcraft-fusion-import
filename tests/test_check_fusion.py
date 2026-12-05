@@ -281,6 +281,38 @@ class Plugin(unittest.TestCase):
         self.assertNotIn('## Through the plugin', check_fusion.markdown([row('a.f3d', 'SOLIDS')], 1, None, ''))
 
 
+class History(unittest.TestCase):
+    """The history is counted apart and changes no verdict."""
+
+    def test_a_file_is_history_only_when_checked_and_the_reasons_are_counted(self):
+        yes = {'outcome': 'history', 'checked': True, 'sketches': 2, 'extrudes': 3, 'params': 1, 'loss': [{'code': 'sketch-fixed'}]}
+        kinds = {'outcome': 'solids', 'checked': False, 'reason': 'feature-kind', 'what': 'Fillet, Hole', 'message': 'm'}
+        differs = {'outcome': 'solids', 'checked': True, 'reason': 'history-differs', 'what': 'volume', 'message': 'm'}
+        kept = {'outcome': 'history', 'checked': True, 'reason': 'history-differs', 'what': 'volume'}     # the option `content` = `history`
+        self.assertEqual([check_fusion.is_history(h) for h in (yes, kinds, differs, kept, None)], [True, False, False, False, False])
+        self.assertNotIn('loss', check_fusion.history_of(yes))
+        self.assertEqual(check_fusion.history_reasons(kinds), ['feature kind: Fillet', 'feature kind: Hole'])
+        self.assertEqual(check_fusion.history_reasons(differs), ['history-differs: volume'])
+        rows = [row(f, 'SOLIDS') for f in ('a.f3d', 'b.f3d', 'c.f3d', 'd.f3d', 'e.f3d')]
+        for r, h, p, size in zip(rows, (yes, kinds, differs, dict(kinds, what='Hole')), (yes, kinds, yes, None), (4000, 3000, 2000, 1000)):
+            o = opened('DESIGN EXACT', history=check_fusion.history_of(h))
+            if p: o['plugin'] = {'result': 'PLUGIN EXACT', 'differences': [], 'left_out': {}, 'bodies': {}, 'history': check_fusion.history_of(p)}
+            check_fusion.attach(rows, r['file'], o, size)
+        check_fusion.attach(rows, 'e.f3d', opened('ERROR'), 500)                # no report: not counted
+        self.assertEqual(check_fusion.history_summary(rows), 'Fusion files with their feature history: 4 files: 1 as checked history, 3 as exact solids; '
+                         'through the plugin: 3 files: 2 as checked history, 1 as exact solids')
+        self.assertEqual([(why, n, r['file']) for why, n, r in check_fusion.history_blockers(rows)],
+                         [('feature kind: Hole', 2, 'd.f3d'), ('feature kind: Fillet', 1, 'b.f3d'), ('history-differs: volume', 1, 'c.f3d')])
+        text = check_fusion.markdown(rows, 5, None, '')
+        self.assertIn('### What blocks the most designs (history)', text)
+        self.assertIn('| feature kind: Hole | 2 | `d.f3d` (0 KB) |', text)
+        self.assertIn('- `a.f3d`: 2 sketches, 3 extrudes, 1 parameters', text)
+        self.assertIn('- `c.f3d`: command line exact solids (history-differs: volume), plugin history', text)
+        # the stages keep their numbers
+        self.assertIn('Fusion files opened as designs: 5 files: 4 DESIGN EXACT, 1 ERROR', text)
+        self.assertNotIn('## Feature history', check_fusion.markdown([row('a.f3d', 'SOLIDS')], 1, None, ''))
+
+
 SOLIDS = {'designs': [{'result': 'SOLIDS', 'reasons': [], 'solids': 1, 'others': 0, 'blobs': [], 'blobs_in_file': 1}]}
 KILLED = "no result: SolidCraft's process was ended by signal 9 (out of memory at the run's cap?)"
 
