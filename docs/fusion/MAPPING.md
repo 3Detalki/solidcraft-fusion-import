@@ -338,10 +338,26 @@ as in "Checking the opened design"; otherwise the exact solids, as now.
   radius and angles; fixed geometry, no constraints or dimensions (a loss item until they
   are decoded). A sketch with an entity that is not read (spline, ellipse, a point of
   class version 10, z ≠ 0) is not written: the design stays its solids.
-- **Extrude** → an extrude of the sketch's profile, one side (`b` = 1), by AlongDistance
-  along the header's direction (the plane's normal or its opposite), taper 0, operation
-  new body (`a` = 4). Join and cut, the other extents, a taper and a profile of chosen
-  loops wait for their questions.
+- **Profile** → the regions the extrude takes, from the pieces object (FORMAT.md
+  "Extrude", "Profile"): every entry's outline; each loop built from its records (the
+  piece of the curve cut by the loop's other curves, run by its sense, chained by end
+  points), pieces that lie on each other once, equal loops of an outline once; outer
+  loops are material, the others holes in it. SolidCraft gets the outline as the
+  profile's loops (or one point inside each region where it selects regions by a point:
+  a point inside the outer loop and outside every hole). A profile with a record this
+  does not follow (a curve not read or not in the sketch, a cut count that differs, a
+  loop that does not close) is not written: the design stays its solids.
+- **Extrude** → an extrude of that profile when `b` = 1, `c` = 2 and its parameters are
+  AlongDistance and TaperAngle with taper 0: from the sketch plane by the distance with
+  its sign along the header's direction (a negative distance is the other way: flip the
+  side, the length is the absolute value). Operation by `a`: 4 new body, 1 join, 2 cut.
+  Which bodies a join or cut acts on is not read (`9716F783`): every body it meets, and
+  the check decides.
+- **Symmetric extrude** (`b` = 3, `c` = 2, AlongDistance and taper 0), once its turn
+  comes: symmetric about the plane, the whole length = the distance when the measure
+  field is 1, twice the distance when it is 2; any other value is not written.
+- Not written, the design stays its solids: `a` = 3, two sides, an extent to an object or
+  through all, a start offset, a taper, a profile of faces.
 
 The rules that hold for every system (the reference is the solid stored in the file, nothing is
 dropped silently, the design SolidCraft gets) are in `CLAUDE.md` and

@@ -550,6 +550,8 @@ the first group; the classes are of the modules `Fusion`, `MSketch` and `Geometr
   `8DBAF917` (no name, 11).
 - **Within reach**: the feature list holds only Sketch and Extrude in 49 designs (all of
   one component; streams 3: 9, 4: 10, 5: 9, 8: 21; 13 are one sketch and one extrude);
+  in 34 of them every extrude is one side by a distance with a profile that is read
+  ("Extrude", "Checked by volume");
   with Fillet and Chamfer 128; with WorkPlane, Hole, Revolve, Shell, the patterns, Mirror
   and Combine 191. 1079 designs have an extrude; 380 of them also a BaseFeature. Smallest
   samples: stream 3 design 15 of `out/fusion-extracted/641992bb91ff0366c027` (230 objects)
@@ -700,19 +702,52 @@ deleted features or those of other lists). Sample fully walked: object 374 of de
   (extents to an object, a start offset from an object). `tools/fusion_history.py` reads
   a, b, c in 15280 of the 16186 and the direction in 13221.
 - **a, the operation**: 4 = a new body (a body record `D26351F0` names the extrude in 4393
-  of 4395); 1 and 2 = join and cut, **which is which not settled** (a body record in 25 of
-  4566 and 87 of 6298); 3 (21) probably intersect. Samples: (1) `Lego.f3d` objects 429
-  (direction +Z, 1.7 mm) and 685 (−Z, 8.1 mm); (2)
-  `Roof+Mounted+Solar+Panel+Array+IND.f3d` 7568; (4) the same file 7124, `Lego.f3d` 316;
-  (3) `Powersports Water Pump Assembly.f3d` 18299. The `Boolean*` test files of the
-  gallery dataset are the place to settle it: a body's volume against the profile.
-- **b, the sides**: 1 = one side (roles AlongDistance, TaperAngle), 2 = two sides
-  (AgainstDistance or Side2Offset with Side2TaperAngle; design 7 of
-  `a1509ac8f21d558b353d`, object 5470), 3 = symmetric by the look (one AlongDistance;
-  `Micro Class Drone.f3d` 64732; design 3 of `43c180f4a9531a95f395`, object 270). Whether
-  a symmetric distance is the whole or the half is open.
-- **c**: 2 in most, 0 with every two-sided one and some one-sided ones, 1 in about 1100.
-  Not understood (the kind of the extent or of the start are candidates).
+  of 4395), **1 = join, 2 = cut**, 3 not proved (intersect by elimination). Over the 15193
+  listed extrudes: 4: 3666, 1: 4560, 2: 6088, 3: 20, header not read 859 (nearly all with
+  a ProfileOffset). Join and cut are settled by volume ("Checked by volume" below): in the
+  designs of sketches and one-side distance extrudes whose profiles are read, the sum of
+  profile area × distance with + for 4 and 1 and − for 2 is the stored volume in 12 of the
+  16 files that hold a 1 or a 2 (9 different designs; 3 of them hold cuts, 5 cut extrudes),
+  and with the signs of 1 and 2 swapped in none. Samples: `extrude tool v1.f3d` (4, 2, 1:
+  235.619 − 90 + 3.534 = 149.153 cm³), design 14 of `edf9aa4b088a5212c9fc` (4, 1, 2, 2),
+  design 29 of `4c2028a7ea375de7ae2f` (4, 1, 2, 2), design 4 of `946b88961450785ccaed`
+  (4, 1). The `Boolean*` files of the gallery dataset hold only 4. 3: the smallest designs
+  that hold one have 13 features and more (`DecorativeVase.f3d`, `Exercise11 Vase.f3d`,
+  `Powersports Water Pump Assembly.f3d` 18299): no volume could decide it
+  (`docs/TEST-FILES-WANTED.md`).
+- **The distance's sign and the direction**: the body of a one-side extrude lies from the
+  sketch plane to plane + distance × direction, the distance with its sign. Checked on the
+  box of the stored body in the designs of one sketch and one new-body extrude: 13 of 13,
+  and the direction is the sketch's normal (the placement's third column, or +Z with no
+  placement) in all 13. A negative distance: design 4 of `946b88961450785ccaed` (−4 mm
+  along +Z: the body is z −4 to 0; the join of 9 mm then z 0 to 9), design 7 of
+  `33077559a6a90050cd05`. In the validated designs: new body d > 0 in 37, < 0 in 2; join
+  d > 0 in 17, < 0 in 2; cut d < 0 in 5 of 5 (a cut made from a face of the body goes
+  against the normal).
+- **b, the sides**: 1 = one side (13430; roles AlongDistance, TaperAngle), 2 = two sides
+  (456; AgainstDistance or Side2Offset with Side2TaperAngle; design 7 of
+  `a1509ac8f21d558b353d`, object 5470), 3 = symmetric (448; one AlongDistance, or the
+  TaperAngle alone in 29: symmetric through all).
+- **Symmetric (b = 3): the distance is the whole length or the half, a field says which.**
+  The reference that stands 34 bytes behind the header's end (to the extent object) stands
+  a second time 69 bytes behind it; the u32 12 bytes after the start of that second
+  reference (offset 152 of the object in class version 8 with a 52-byte header; 2 bytes
+  later in class version 5) is **1 = the distance is the whole length** (plane ± d/2) or
+  **2 = the distance is each side's** (plane ± d, the body 2·d long). Checked on the
+  stored box of designs with one extrude: 1 → the box is d long in 5 of 5 (design 3 of
+  `43c180f4a9531a95f395`, d 79 mm; `Railstops_x6`, `mini12864_spacer`, designs 7 and 103 of
+  `fc149a5a...`), 2 → 2·d in 5 of 5 (`probe_retainer_bracket`,
+  `rail_installation_guide_center_x2`, `Design 10 v1.f3d`, `exhaust_filter_mount_x2`,
+  `belt_clamp_x2`); class version 5 with 1 → d in 4 of 4 (`7-2`, `7-3`, `7-4 Example
+  File`, `6-9 example file`). Over the symmetric extrudes with c = 2: 1: 137, 2: 247, 0:
+  17, not found at that place 18. A one-side extrude has no such field at that place.
+- **c**: 2: 12340, 1: 1184, 0: 810. With b = 1 it goes with the roles: 2 ↔ AlongDistance
+  (11482: the plain distance), 1 ↔ Side1Offset (about 1100: to an object), 0 ↔ the
+  TaperAngle alone (241: all) or Side1Offset (108). With b = 2 mostly 0. So **the kind of
+  the first side's extent: 2 a distance, 1 to an object, 0 all** fits; not checked against
+  a solid, and the 108 and the two-sided ones are not explained. An implementation takes
+  b = 1, c = 2 with the roles AlongDistance + TaperAngle and nothing else as "one side,
+  distance".
 - **Roles of an extrude's parameters**, over all: AlongDistance + TaperAngle 12793;
   Side1Offset + TaperAngle 1306 (an extent to an object, with an offset); AlongDistance +
   ProfileOffset + TaperAngle 952 (start offset); AgainstDistance + AlongDistance +
@@ -724,25 +759,92 @@ deleted features or those of other lists). Sample fully walked: object 374 of de
   `D3937028`, one to the extrude), an s8 GUID, the list of its parts, the name, states
   and times. With no body record there is `9716F783` (6148; the bodies it changes would
   fit: not read).
-- **Profile**: `2CA5A1CD` → the selection `4BD53E5A` (the sketch's id text, a reference
-  to `0D57BD2F`, a reference to `C46D3EEB`). `0D57BD2F` is a list of 36-byte records: u32
-  3, u64 **a curve's `crv_primary_id`**, u64 0, three u32, u64 0: the pieces of sketch
-  curves that bound the profile. What the three u32 say (which piece of a curve cut by
-  others, the loop, the sense) is **not decoded**, nor how several loops and several
-  profiles are told apart. `5662F619` (2211) stands in for or beside it when the profile
-  is not sketch curves (faces).
-- **Checked against the stored solid** on the designs with one sketch, one extrude and
-  one body (53): the box of the sketch's lines and circles, placed by the placement
-  matrix and swept from the plane by AlongDistance along the header's direction (all of
-  them b = 1), against the box of the body (`702B9CD2`, "Bodies"). Equal within 1e-6 cm
-  in 26 of the 32 that reach the comparison, 1e-6 off in one, 5 differ (designs 33 of
-  `968bf7af111cbf3b6328`, 12 of `a1509ac8f21d558b353d`, 29 of `b5492214701c95e8efee`, 21
-  of `b697c35e3c816fd2ad83`, 11 of `be3fb4177f31d1bea2e2`: sketch curves outside the
-  profile would explain them, not looked at); 10 were not compared for header lengths the
-  check did not know (the tool reads them now), 11 for a body box object whose end is not
-  at −49. The direction is the placement's normal or its opposite in every one compared.
-  A box says nothing about which loops are material: the volume through SolidCraft is
-  the real check and is the next step's.
+- **Profile**: `2CA5A1CD` → the selection `4BD53E5A` → the pieces `0D57BD2F`. `5662F619`
+  (2211) stands in for or beside it when the profile is not sketch curves (faces): not
+  read.
+  - **Which sketch**: the selection holds, after its GUID text, an s16 of digits (the
+    sketch's id text, `1_198`): the number after the `_` is the object id of the sketch
+    `44A64366`. The curves a piece names are those whose last reference is that sketch
+    (a `crv_primary_id` is unique in a sketch only).
+  - **Pieces object**, after the s8 name: `00 00`; a reference to the selection; **u32
+    the number of entries**; each entry = one **outline** (the selected regions merged),
+    u32 n, n **regions** (the outline's single faces); after the last entry 19 bytes (the
+    second header). An outline or a region = u32 the number of loops, the loops; a loop =
+    u32 the number of records, the records, **one byte: 01 an outer loop, 00 a hole**.
+    All 13168 pieces objects of the 2382 designs parse so to their end.
+  - **Record, 40 bytes**: u32 kind (3: 277489; 2: 19695, streams 3 and 4 only; 0: 17: no
+    difference in meaning found), u64 the curve's `crv_primary_id`, u64 the curve's
+    `crv_secondary_id` or 0 (0 in 278610, set in 18591), **u32 sense, u32 piece, u32
+    pieces**, u64 0.
+  - **Piece and pieces**: the curve is cut where the other curves named in the same loop
+    meet it (crossing, touching or end on it); the parts are numbered from 1 along the
+    curve's parameter (a line from its start; an arc counter-clockwise about its normal
+    from its start angle); `pieces` is their number and `piece` the one meant. A full
+    circle cut n times has n parts and part 1 is the one that holds its angle 0, unless a
+    cut lies at angle 0. An uncut curve has 1 of 1.
+  - **Sense**: 1 = the piece is run along the curve's parameter, 0 = against it (0:
+    156360, 1: 140841). The records of a loop are **not in order**: chain them by their
+    end points. Run so, **the material is to the right**: an outer loop runs clockwise
+    and a hole counter-clockwise seen from the sketch's +z (7 of the 9721 read
+    profiles hold an outer loop that runs the other way: take the flag, not the turn).
+  - **Counts**: entries in an object 1: 9815, 2: 1744, 3: 380, 4: 628, more: 601;
+    regions in an entry 0: 22397, 2: 2290, 3: 935, more: 1567, never 1 (an outline of one
+    region stores none); loops in an outline 1: 22223, 2: 3813, 3: 314, more: 839; outer
+    flags in an outline exactly 1: 26978, more: 211 (regions that do not touch), none 0;
+    in a region 1: 23324, 0: 6 (all in object 235181 of design 8 of
+    `e9f0e066150def5c563b`); the outer loop is first in 26946 outlines and later in 650.
+  - **What a profile is**: the sum of its entries' outlines; an outline is its outer
+    loops less its holes. **Several profiles of one extrude are several entries**; a
+    region bounded by curves of several sketch loops is one loop whose records name
+    pieces of each (the cut numbers above); circles inside a selected plate are hole
+    loops (a plate with 7 holes: object 381 of design 1 of `c548c7cd1103f0e1a0e4`, 1
+    entry, 8 loops, 3 regions, 653.2008 mm³ = stored).
+  - **Traps found**: (1) sketch curves lying exactly on each other give a record each in
+    one loop (`BooleanAdjacent.f3d`: 5 records for a rectangle): keep one of pieces with
+    the same ends and middle. (2) An outline can hold the same loop twice (design 33 of
+    `968bf7af111cbf3b6328`: outer loop and hole each twice; counted once the area is
+    1.0134352 cm², × 6 mm = 608.06 mm³ = stored; 121 read profiles hold one): count
+    equal loops once. (3) The regions say the same as the outline: their areas sum to
+    the outline's in 2090 of the 2264 profiles where both are read (174 differ: not
+    looked at; the outline is what the volumes confirm).
+  - **Over the 12203 profiles of the listed extrudes** (lines, circles and arcs in the
+    plane, the rules above): 9721 give an area. The others: the loop does not chain 892;
+    a curve id not among the sketch's entities 661 (projected geometry or a curve of a
+    class not read: not looked at); a spline or an ellipse 443; the loop is not closed
+    176; the cut count differs from the record's 264; a curve off the plane 46.
+    **Not worked out**: lines that overlap in part (`BooleanOverlap3Way.f3d`: one curve
+    twice in a loop with opposite senses; `BooleanSeparate.f3d` object 713), which is
+    the first lead for "does not chain" and for the differing cut counts (cuts by curves
+    outside the loop would be the second); samples: design 4 of `21f736adf7a654743a23`
+    (4 profiles), design 2 of `946b88961450785ccaed` (552), design 7 of
+    `be3fb4177f31d1bea2e2` (621). A profile that fails any of this is not written.
+- **Checked by volume** on the 49 designs whose feature list is sketches and extrudes
+  only (`autodesk2sc FILE --check` gives the stored volume): in 34 every extrude is one
+  side, a distance, with its profile read; Σ ± area × |distance| is the stored volume to
+  1e-6 in 28 (16 of the 18 with new bodies only, 12 of the 16 with joins or cuts; some
+  are copies of one design: `4-3` = `4-5 Sample File.f3d`, design 13 of
+  `641992bb91ff0366c027` = 48 of `a26a26d5165a618d0db8` = 13 of `cf946d50375d1a5db81a`).
+  The sum is only the volume when a join does not overlap what is there and a cut lies
+  wholly in it. Not matched:
+  - design 3 of `33077559a6a90050cd05`: the profile is a square of 2 cm (curves 103,
+    105, 107, 108), the stored body 40 × 40 × 1.6 mm; lines 302 to 324 have object ids
+    above the extrude's 255. The sketch was changed after the extrude and the pieces
+    kept the old ids by the look: **a profile may be stale**; not explained.
+  - design 24 of `641992bb91ff0366c027` (= 17 of `a26a...`, 25 of `cf94...`; stream 3,
+    2 entries): stored 1264.27 cm³ = 1254 + 34.2329 × 0.3, the profile read gives
+    6.846571 (a fifth) and the distance 0.2. Not explained.
+  - design 37 of `be3fb4177f31d1bea2e2`: joins that overlap; the sum is not the test.
+  - design 33 of `968bf7af111cbf3b6328`: the repeated loops above (matches once they
+    are counted once).
+  The 15 others: a profile not read (8) or of faces (6) in most; else a start offset, a
+  symmetric extent or an extent through all.
+- **Checked by box** on the designs with one sketch, one extrude and one body (53): the
+  box of the sketch's lines and circles swept by the distance against the body's box is
+  equal in 27 of 32. The 5 others: design 21 of `b697c35e3c816fd2ad83` has sketch curves
+  outside the profile (the profile's 636.167 cm² × 3 mm is the stored volume); design 33
+  of `968bf...` likewise (above); designs 12 of `a1509ac8f21d558b353d` (Fillet,
+  OffsetFaces), 29 of `b5492214701c95e8efee` (Fillet) and 11 of `be3fb4177f31d1bea2e2`
+  (Thread, modelled) have features after the extrude that change the body.
 
 ### Other designs (a `.f3z`)
 
@@ -970,8 +1072,9 @@ second witness of where a body is; not decoded beyond this.
 ### Not decoded
 
 Of the history ("The history" has each with its leads): every feature but the extrude's
-header; an extrude's profile pieces and its extents other than a distance; sketch points of
-class version 10, splines, ellipses, constraints, dimensions, construction geometry;
+header and profile; an extrude's extents other than one distance and the symmetric one, its
+`a` = 3, a profile of faces or of lines that overlap in part; sketch points of class
+version 10, splines, ellipses, constraints, dimensions, construction geometry;
 suppression and the marker; base features; joints. The other segments
 (`FusionACTSegmentType1`, `FusionBrowserSegmentType1`, `ACT1`) have the same two streams and
 were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
@@ -999,24 +1102,35 @@ were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
    whose design folder is not the active one; a `BulkStream.dat` above 512 MiB (one design:
    the archive reader's limit). Joints are not looked at.
 4. The history ("The history": the feature list, the parameters, a sketch's placement,
-   points, lines, circles and arcs, and an extrude's operation, sides, direction and
-   distance are read). What is open, in the order to answer it for "parameters, sketches
-   and extrude of the 49 designs of sketches and extrudes as history, checked against the
-   stored solids":
-   1. Which of an extrude's `a` = 1 and 2 is join and which is cut (the `Boolean*` test
-      files; a volume decides).
-   2. The profile: the three u32 of a piece record, loops, several profiles of one
-      extrude; until then only an extrude whose sketch holds one closed loop, or loops
-      that are all material by even-odd, can be written, and the check says whether it
-      was right.
-   3. Sketch points of class version 10 (stream 3; 9 of the 49 designs).
+   points, lines, circles and arcs, an extrude's operation (new body, join, cut), sides,
+   direction, distance with its sign, the symmetric measure, and its profile as outlines of
+   loops of curve pieces are read). **Within reach of a first implementation** (parameters,
+   sketches of lines, circles and arcs, extrudes of one side by a distance with a new
+   body, join or cut, checked against the stored solids): of the 49 designs whose
+   features are sketches and extrudes only, the 34 whose profiles are read, less the
+   sketch points of class version 10 (item 2); 28 of them already give the stored volume
+   as a sum. What is open, in the order to answer it:
+   1. Lines that overlap in part in a profile, the loops that do not chain and the cut
+      counts that differ (`BooleanOverlap3Way.f3d`, `BooleanSeparate.f3d`; 1332 of 12203
+      profiles), and the 661 curve ids that are not among the sketch's entities.
+   2. Sketch points of class version 10 (stream 3; 9 of the 49 designs). Lines and
+      circles carry their own coordinates, so a sketch can be written without its
+      points; only free points are lost, as a named loss.
+   3. A stale profile (design 3 of `33077559a6a90050cd05`) and design 24 of
+      `641992bb91ff0366c027` ("Checked by volume"): until explained the check against the
+      stored solid is what keeps a wrong history from the user.
    4. Suppression and the marker (a design made on purpose settles them; without them a
       history is given only when it equals the stored solids, which the check ensures).
-   5. The extents other than one distance: `b` = 3 whole or half, two sides, to an object,
-      start offset, taper's sign, `c`.
-   6. Splines, ellipses, construction geometry, entities with z ≠ 0, a sketch on a face
-      (the 6146 sketch features with no plane selection found).
+   5. The extents other than one distance: two sides, to an object, start offset, taper's
+      sign, `c` against a solid; `a` = 3 (`docs/TEST-FILES-WANTED.md`); a profile of
+      faces `5662F619`. The symmetric extent is read and waits only for its turn.
+   6. Splines, ellipses, construction geometry (the attribute `EntityGenesis` and the
+      subclasses of line and point are the leads), entities with z ≠ 0, a sketch on a
+      face (the 6146 sketch features with no plane selection found).
    7. Constraints and dimensions as rules (a dimension's parameter is known through its
       item), then the next kinds by count: Fillet, Chamfer, WorkPlane, Combine, Hole.
    Ruled out: the plane frame's u and v as the sketch's axes; the owner's table of kinds
-   as a count of features; the u64 of `12D00AC0` as a plain marker position.
+   as a count of features; the u64 of `12D00AC0` as a plain marker position; a piece
+   record of 36 bytes with three free u32; `a` = 1 as cut and 2 as join (0 of 16 files by
+   volume); the gallery's `Boolean*` files for join and cut (new bodies only); one fixed
+   meaning of a symmetric distance.
