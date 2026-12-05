@@ -197,9 +197,12 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
 
 ### The full corpus run is a measurement, not a test
 
-- Each system has its own corpus, run and numbers, never one total. A change in a system's
-  crate is followed by that system's run only; a change in `crates/autodesk-core` by the run
-  of every system. Inventor's run is described below; Fusion's is `python3 tools/corpus.py run
+- **One full run per release, samples in between** (owner, 2026-12-05). After a finished task:
+  the fixed sample (`--percent 10`) of the system whose crate changed, of every system after
+  a change in `crates/autodesk-core`; several tasks then share the one full run of the
+  release round (`docs/RELEASING.md`). A sample is never recorded; a result that fell in it
+  is looked into before the next task.
+- Each system has its own corpus, run and numbers, never one total. Inventor's run is described below; Fusion's is `python3 tools/corpus.py run
   --system fusion --jobs 6` (`tools/check_fusion.py`: each design's solids as SolidCraft reads
   them, then each file written as a design and opened; report `out/fusion/check-fusion.md`, numbers its own; `--only-timeouts --jobs 2` measures its
   TIMEOUT designs again; a full run is then recorded with
@@ -208,14 +211,14 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
   --user --scope -p MemoryMax=14G -p MemorySwapMax=2G python3 tools/corpus.py run ...`. A run
   without the cap filled the machine's memory and took every session down (2026-12-02). A run
   with a plugin stage (`--plugin`) takes `--jobs 4`: six reached the cap (Fusion, 2026-12-03).
-- `python3 tools/corpus.py run --jobs 6` (6 of the 8 cores, never more), in the background, after
-  a task is finished, not after each edit. Never wait for it inside an agent turn; `python3
+- `python3 tools/corpus.py run --jobs 6` (6 of the 8 cores, never more), in the background,
+  never after a single edit. Never wait for it inside an agent turn; `python3
   tools/progress.py` says how far it is. Read only the summary at the top of
   `out/check-report.md`.
 - It checks the parts, then every assembly; the two kinds are counted and reported apart, never
   in one total (only the README's picture shows them in one bar: owner, 2026-12-05). `--no-assemblies` leaves them out; `--plugin` adds what the plugin would give
   for assemblies (costly, not part of the full run).
-- A quick look: `--sample N`, or `--percent P` after a small change (the same files every time,
+- The sample: `--percent P`, or `--sample N` (the same files every time,
   10 holds every file of 5; `--seed S` is another draw). Neither is ever recorded; give
   `--out DIR` to keep the last full report.
 - Each file has `--timeout` seconds (default 300); a slower one is TIMEOUT. After a full run,
