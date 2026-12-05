@@ -45,7 +45,11 @@ const USAGE: &str =
               written, what was left out and why, where each body stands) and NAME.sc.
               SolidCraft measures each body's STEP alone first, and a body it does not read
               as written is left out and named; --check-only stops before NAME.sc, --no-run
-              asks SolidCraft nothing (docs/fusion/MAPPING.md \"Writing a design\").
+              asks SolidCraft nothing (docs/fusion/MAPPING.md \"Writing a design\"). A
+              design of sketches and one-side distance extrudes whose history gives exactly
+              those solids in SolidCraft gets NAME.sc with that history, written as
+              NAME.history.json too; the report's history says which it is and why
+              (docs/fusion/MAPPING.md \"History\").
               --as-plugin imports the file as the plugin does it: within the plugin's
               limits, the bodies confirmed by SolidCraft staged together; the plugin's loss
               report is NAME.plugin.json (\"The plugin's loop\"). --emit step writes, for each
@@ -147,7 +151,8 @@ kernel's at a memory cap): it gave no answer, and none is made of its silence
               body, or with no stored solid to give the history unchecked; for an assembly:
               every part as its stored solid, no history read
   --keep-history with --as-plugin for an assembly: as the plugin with its option content set
-              to history (\"Always keep\")
+              to history (\"Always keep\"); for a Fusion design with -o: the history that was
+              read although it does not give the stored solids or was not checked
   --cache-key for each FILE asked as WHAT (run script, run document, eval): the key --cache
               keeps the answer under (what cannot change the answer, the file properties,
               left out), the key of the whole input (as keys were made up to run 36), the file
@@ -400,7 +405,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--as-plugin for an assembly goes with neither --references nor --occurrences".into(),
         );
     }
-    if out.keep_history && !(out.as_plugin && assembly && !out.exact_only) {
+    if out.keep_history && !fusion && !(out.as_plugin && assembly && !out.exact_only) {
         return Err(
             "--keep-history goes with --as-plugin for an assembly, without --exact-only".into(),
         );
@@ -3571,6 +3576,9 @@ mod tests {
                 Some("--keep-history goes with --as-plugin for an assembly, without --exact-only")
             );
         }
+        // a Fusion design has a history to keep on both of its routes
+        assert!(args(&["d.f3d", "--keep-history"]).unwrap().keep_history);
+        assert!(args(&["d.f3z", "--as-plugin", "--keep-history"]).unwrap().keep_history);
     }
 
     /// `--option file_properties=VALUE` is the plugin's option, read by the plugin's code; the

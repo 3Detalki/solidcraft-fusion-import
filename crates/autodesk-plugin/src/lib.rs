@@ -720,9 +720,18 @@ impl Guest for Plugin {
             serde_json::from_str(&options).map_err(|e| refuse("options", e.to_string()))?
         };
         // the system by the file's name; a name of no system is read as Inventor's. A
-        // Fusion design has one option, `status_colors` (its entry of the manifest)
+        // Fusion design has two options, `content` without Inventor's `exact` and
+        // `status_colors` (its entry of the manifest)
         if autodesk_core::System::of_file_name(&file.name) == Some(fusion_core::SYSTEM) {
-            return fusion::import(&file, status_colors(&options)?);
+            let keep_history = match options.get("content").filter(|v| !v.is_null()) {
+                None => false,
+                Some(v) => match v.as_str() {
+                    Some("checked") => false,
+                    Some("history") => true,
+                    _ => return Err(refuse("options.content", "must be one of checked, history")),
+                },
+            };
+            return fusion::import(&file, status_colors(&options)?, keep_history);
         }
         // the layout of the release the file names (`autodesk2sc --year` reads it as another)
         let year = None;
@@ -990,8 +999,9 @@ mod tests {
         );
         // one entry for each system that imports, in their order, each with its
         // extensions; Inventor's opens parts and assemblies, and an assembly's report names
-        // the option its parts follow by its title. Fusion's asks only for the one that
-        // applies to exact solids, the same field as Inventor's
+        // the option its parts follow by its title. Fusion's asks for the
+        // history when it gives the stored solids (or always) and for the colours, the same
+        // fields as Inventor's
         let entries = manifest["runtime"]["entries"].as_array().unwrap();
         let systems: Vec<autodesk_core::System> = autodesk_core::System::ALL
             .into_iter()
@@ -1003,7 +1013,10 @@ mod tests {
             assert_eq!(entry["kind"], "importer");
         }
         let fusion = entries[1]["input_schema"]["properties"].as_object().unwrap();
-        assert_eq!(fusion.keys().collect::<Vec<_>>(), ["status_colors"], "Fusion's options");
+        assert_eq!(fusion.keys().collect::<Vec<_>>(), ["content", "status_colors"], "Fusion's options");
+        assert_eq!((&fusion["content"]["default"], &fusion["content"]["title"]), (&json!("checked"), &json!(IMPORT_AS_TITLE)));
+        let choices: Vec<&Value> = fusion["content"]["oneOf"].as_array().unwrap().iter().map(|c| &c["const"]).collect();
+        assert_eq!(choices, [&json!("checked"), &json!("history")]);
         assert_eq!(fusion["status_colors"]["type"], "boolean");
         assert_eq!(fusion["status_colors"]["default"], false);
         let all: Vec<&str> = entries

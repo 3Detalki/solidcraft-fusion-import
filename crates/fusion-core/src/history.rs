@@ -1,0 +1,1161 @@
+//! The history of a Fusion design as SolidCraft features (docs/fusion/FORMAT.md "The
+//! history", docs/fusion/MAPPING.md "History"): the user parameters, the sketches (lines,
+//! circles and arcs, fixed) and the extrudes of one side by a distance, of a design whose
+//! feature list holds nothing else. Whatever is not read by a rule of the docs is a
+//! [`Refusal`]: the design then stays its exact solids, and the refusal says why. Whether
+//! the history gives the stored solids is not decided here (`selfcheck::history`).
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::f64::consts::TAU;
+
+use autodesk_core::geom::{num, Shape, V2};
+use autodesk_core::regions::{self, Loop, Piece};
+use serde_json::{json, Value};
+
+use crate::structure::{self, Cursor, Loss, Meta, Ref};
+
+const FEATURES: &str = "2F4C1849";
+const PARAMETER: &str = "7A6A3D31";
+const ITEM: &str = "D91D429C";
+const SKETCH_FEATURE: &str = "8DA771B7";
+const SKETCH: &str = "44A64366";
+const PLACEMENT: &str = "7B6C3C2D";
+const LINE: &str = "DCA267ED";
+const CIRCLE: &str = "F0130424";
+const EXTRUDE: &str = "DD405BC2";
+const PROFILE: &str = "2CA5A1CD";
+const SELECTION: &str = "4BD53E5A";
+const PIECES: &str = "0D57BD2F";
+const FACES_PROFILE: &str = "5662F619";
+/// Sketch curves that are not read: (class, what it is).
+const CURVES_NOT_READ: [(&str, &str); 10] = [
+    ("D82E012F", "spline"),
+    ("FF23079A", "ellipse"),
+    ("111A78C2", "curve of class 111A78C2"),
+    ("EE518F9E", "curve of class EE518F9E"),
+    ("CC039B2C", "curve of class CC039B2C"),
+    ("16DEFC4D", "line of subclass 16DEFC4D"),
+    ("F279874A", "line of subclass F279874A"),
+    ("AE42BAB6", "line of subclass AE42BAB6"),
+    ("EA3B930A", "line of subclass EA3B930A"),
+    ("58751243", "line of subclass 58751243"),
+];
+/// The feature kinds a refusal names (FORMAT.md "Kinds in the feature lists").
+const KINDS: [(&str, &str); 44] = [
+    ("54F9ACE8", "component made or placed"),
+    ("D7015B81", "BaseFeature"),
+    ("8DFDD543", "Joint"),
+    ("A07D5F17", "Fillet"),
+    ("D57B1A22", "PasteInstance"),
+    ("F757D611", "Chamfer"),
+    ("428B5C6E", "component inserted from another design"),
+    ("8EE00B00", "Position snapshot"),
+    ("64E40C8E", "Move"),
+    ("29EF07D3", "DeleteFace"),
+    ("D869265F", "WorkPlane"),
+    ("2A94257F", "Combine"),
+    ("AA8B3D40", "As-built joint"),
+    ("66E375EA", "DerivedInstance"),
+    ("D087EFE5", "OffsetFaces"),
+    ("A917FE80", "timeline group"),
+    ("D3DC9613", "RemoveInstance"),
+    ("BA3059E4", "PasteBodies"),
+    ("AE12AD3F", "RectangularPattern"),
+    ("1C037A07", "Hole"),
+    ("56225BC7", "ComponentFromBodies"),
+    ("4A782808", "RemoveBody"),
+    ("65CA3206", "Split"),
+    ("D1728651", "Mirror"),
+    ("584D9526", "Thread"),
+    ("21B67709", "MoveFace"),
+    ("E3849A15", "Revolve"),
+    ("11F1A5CE", "CircularPattern"),
+    ("21E03EC1", "Ground"),
+    ("71BBEDD5", "MirrorComponent"),
+    ("F4163A07", "Draft"),
+    ("E8063467", "Shell"),
+    ("FCBB1707", "Sweep"),
+    ("99F6967E", "base mesh feature"),
+    ("02E8AA49", "JointOrigin"),
+    ("D45FD6C4", "Scale"),
+    ("0EE4A83E", "Canvas"),
+    ("C3A9ECCE", "Emboss"),
+    ("F193B033", "Box"),
+    ("B6678572", "Loft"),
+    ("8ACBA2E5", "ExternalDerived"),
+    ("6AA4C36C", "Cylinder"),
+    ("803DEC43", "WorkAxis"),
+    ("5F40832C", "WorkPoint"),
+];
+const ATTRIBUTE: &[u8] = b"IntrinsicMetaTypeuint64";
+/// File lengths are cm.
+const MM: f64 = 10.0;
+/// Units SolidCraft reads in an expression as Fusion does (tried on 0.54.1: `2 cm` is 20 mm,
+/// `1 in` 25.4 mm, `1 ft` 304.8 mm, `30 deg` 30 degrees).
+const UNITS: [&str; 6] = ["mm", "cm", "m", "in", "ft", "deg"];
+/// Fusion's units of a length.
+const LENGTHS: [&str; 5] = ["mm", "cm", "m", "in", "ft"];
+/// Names not given to a parameter. SolidCraft 0.54.1 takes any name, these too, but in an
+/// expression they would stand for a unit, a constant or a function.
+const RESERVED: [&str; 22] = [
+    "mm", "cm", "m", "in", "ft", "deg", "rad", "pi", "e", "sin", "cos", "tan", "asin", "acos",
+    "atan", "sqrt", "abs", "min", "max", "floor", "ceil", "round",
+];
+
+/// Why a design's history is not written: the design stays its exact solids.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Refusal {
+    /// The kind of the reason.
+    pub code: &'static str,
+    /// What of that kind, short, the same text for the same case in every design (the
+    /// feature kinds, the curve's kind); may be empty.
+    pub what: String,
+    pub message: String,
+}
+
+fn refusal(code: &'static str, what: &str, message: String) -> Refusal {
+    Refusal {
+        code,
+        what: what.to_string(),
+        message,
+    }
+}
+
+/// A feature of the history.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Feature {
+    Sketch {
+        name: String,
+        /// (origin, x axis, y axis) in mm; none: the origin's XY plane.
+        plane: Option<[[f64; 3]; 3]>,
+        /// The sketch's tables: points, curves, no constraints.
+        sketch: Value,
+    },
+    Extrude {
+        name: String,
+        /// The sketch feature, by its place among the features.
+        sketch: usize,
+        /// One point inside each region of the profile, sketch coordinates in mm.
+        points: Vec<V2>,
+        /// The length as an expression (a parameter's name or a length).
+        distance: String,
+        /// Along the sketch's normal.
+        positive: bool,
+        operation: &'static str,
+    },
+}
+
+/// The history of a design, ready to write.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct History {
+    /// SolidCraft parameters: `{"name", "expr", "unit"}`.
+    pub params: Vec<Value>,
+    pub features: Vec<Feature>,
+    /// Each parameter's value in the file, as SolidCraft says a value (mm, radians, or the
+    /// plain number): the check compares them.
+    pub values: Vec<(String, f64)>,
+    /// What the history does not carry over (it gives the same solids all the same).
+    pub losses: Vec<Loss>,
+}
+
+impl History {
+    pub fn sketches(&self) -> usize {
+        let is = |f: &&Feature| matches!(f, Feature::Sketch { .. });
+        self.features.iter().filter(is).count()
+    }
+
+    /// The features as the design document holds them, with the ids `first`, `first` + 1,
+    /// ... and in the component `component`.
+    pub fn written(&self, first: u64, component: u64) -> Vec<Value> {
+        let mut out = Vec::with_capacity(self.features.len());
+        for (k, feature) in self.features.iter().enumerate() {
+            let id = first + k as u64;
+            out.push(match feature {
+                Feature::Sketch { name, plane, sketch } => json!({
+                    "type": "sketch", "id": id, "name": name,
+                    "plane": match plane {
+                        None => json!({ "type": "origin", "name": "XY" }),
+                        Some([o, x, y]) => json!({ "type": "custom", "plane": { "origin": o, "x_dir": x, "y_dir": y } }),
+                    },
+                    "sketch": sketch, "component": component,
+                }),
+                Feature::Extrude { name, sketch, points, distance, positive, operation } => json!({
+                    "type": "extrude", "id": id, "name": name, "sketch": first + *sketch as u64,
+                    "profiles": { "type": "points", "points": points },
+                    "extent": { "distance": distance, "convention": "total_distance",
+                                "direction": if *positive { "positive" } else { "negative" } },
+                    "operation": operation, "component": component,
+                }),
+            });
+        }
+        out
+    }
+}
+
+/// The objects of a design's streams.
+struct Design<'a> {
+    version: u32,
+    objects: HashMap<u64, &'a [u8]>,
+    /// The first group of each object's class GUID and the class version.
+    class: HashMap<u64, (&'a str, u32)>,
+    ids: BTreeSet<u64>,
+}
+
+impl<'a> Design<'a> {
+    fn new(meta: &'a Meta, bulk: &'a [u8]) -> Result<Self, String> {
+        let objects = structure::objects(meta, bulk)?;
+        let mut class = HashMap::with_capacity(objects.len());
+        for c in &meta.classes {
+            let group = c.guid.split('-').next().unwrap_or_default();
+            for id in &c.objects {
+                class.insert(*id, (group, c.version));
+            }
+        }
+        let ids = objects.keys().copied().collect();
+        Ok(Design {
+            version: meta.version,
+            objects,
+            class,
+            ids,
+        })
+    }
+
+    fn group(&self, id: u64) -> &'a str {
+        self.class.get(&id).map_or("", |c| c.0)
+    }
+
+    fn class_version(&self, id: u64) -> u32 {
+        self.class.get(&id).map_or(0, |c| c.1)
+    }
+
+    fn bytes(&self, id: u64) -> &'a [u8] {
+        self.objects.get(&id).copied().unwrap_or_default()
+    }
+
+    /// The objects of exactly the class `group`, by id.
+    fn of(&self, group: &str) -> Vec<u64> {
+        let mut out: Vec<u64> = self.class.iter().filter(|(_, c)| c.0 == group).map(|(id, _)| *id).collect();
+        out.retain(|id| self.objects.contains_key(id));
+        out.sort_unstable();
+        out
+    }
+
+    /// The objects `id` holds a reference to, each once, in order.
+    fn refs(&self, id: u64) -> Vec<u64> {
+        let mut seen = BTreeSet::new();
+        let found = structure::references_at(self.bytes(id), &self.ids, self.version);
+        found.into_iter().map(|(to, _)| to).filter(|to| seen.insert(*to)).collect()
+    }
+
+    fn refs_of(&self, id: u64, group: &str) -> Vec<u64> {
+        self.refs(id).into_iter().filter(|r| self.group(*r) == group).collect()
+    }
+
+    fn reference(&self, c: &mut Cursor) -> Option<Ref> {
+        structure::reference(c, self.version)
+    }
+
+    fn owner(&self, id: u64) -> Option<u64> {
+        structure::last_reference(self.bytes(id), self.version)?.id()
+    }
+}
+
+fn find(d: &[u8], what: &[u8], from: usize) -> Option<usize> {
+    let d = d.get(from..)?;
+    d.windows(what.len()).position(|w| w == what).map(|p| p + from)
+}
+
+fn rfind(d: &[u8], what: &[u8]) -> Option<usize> {
+    d.windows(what.len()).rposition(|w| w == what)
+}
+
+fn f64s<const N: usize>(c: &mut Cursor) -> Option<[f64; N]> {
+    let mut out = [0.0; N];
+    for v in &mut out {
+        *v = c.f64()?;
+    }
+    out.iter().all(|v| v.is_finite()).then_some(out)
+}
+
+/// The features in order: the one list that holds any.
+fn feature_list(design: &Design) -> Result<Vec<u64>, Refusal> {
+    for id in design.of(FEATURES) {
+        let d = design.bytes(id);
+        let read = || -> Option<Vec<u64>> {
+            let (_, p) = structure::header(d, id)?;
+            let mut c = Cursor { d, p };
+            c.take(2)?;
+            design.reference(&mut c)?;
+            let n = c.count(11)?;
+            (0..n).map(|_| design.reference(&mut c)?.id()).collect()
+        };
+        match read() {
+            None => return Err(refusal("feature-list", "", format!("the feature list (object {id}) is not read"))),
+            Some(list) if list.is_empty() => {}
+            Some(list) => return Ok(list),
+        }
+    }
+    Err(refusal("no-features", "", "the design has no feature list that holds a feature".into()))
+}
+
+/// (the kind's name, its number, the user's name) of the feature `d`: the last text of
+/// letters that a number and a text follow.
+fn feature_name(d: &[u8]) -> Option<(String, u64, String)> {
+    let mut best = None;
+    for p in 19..d.len().saturating_sub(16) {
+        let mut c = Cursor { d, p };
+        let n = u32::from_le_bytes([d[p], d[p + 1], d[p + 2], d[p + 3]]) as usize;
+        if !(3..=40).contains(&n) {
+            continue;
+        }
+        let Some(text) = c.s16() else { continue };
+        if !text.chars().all(|c| c.is_alphabetic() || c == ' ') {
+            continue;
+        }
+        let (Some(number), Some(user)) = (c.u64(), c.s16()) else {
+            continue;
+        };
+        if number < 100000 {
+            best = Some((text, number, user));
+        }
+    }
+    best
+}
+
+/// The name a feature gets: the user's, else the kind's name with its number.
+fn named(d: &[u8], kind: &str, place: usize) -> String {
+    match feature_name(d) {
+        Some((_, _, user)) if !user.trim().is_empty() => user,
+        Some((kind, number, _)) => format!("{kind}{number}"),
+        None => format!("{kind}{}", place + 1),
+    }
+}
+
+/// A parameter as its object says it.
+#[derive(Debug, Clone, PartialEq)]
+struct Parameter {
+    name: String,
+    expression: String,
+    /// cm, or radians.
+    value: f64,
+    unit: String,
+    role: String,
+    /// The parameter item it belongs to; none: a user parameter.
+    item: Option<u64>,
+}
+
+/// (bytes in front of the comment, bytes behind the expression, one more text) by the
+/// class version.
+fn parameter_layout(version: u32) -> Option<(usize, usize, bool)> {
+    Some(match version {
+        5 => (3, 5, false),
+        6 => (7, 5, false),
+        7 => (8, 9, true),
+        8 => (8, 10, true),
+        9 => (12, 10, true),
+        10 => (12, 11, true),
+        _ => return None,
+    })
+}
+
+fn parameter(design: &Design, id: u64) -> Option<Parameter> {
+    let d = design.bytes(id);
+    let (lead, mid, extra) = parameter_layout(design.class_version(id))?;
+    let (_, p) = structure::header(d, id)?;
+    let mut c = Cursor { d, p };
+    c.take(lead)?;
+    c.s16()?;
+    c.u32()?;
+    let item = design.reference(&mut c)?.id();
+    let expression = c.s16()?;
+    c.take(mid)?;
+    let role = c.s16()?;
+    if extra {
+        c.s16()?;
+    }
+    let unit = c.s16()?;
+    let name = c.s16()?;
+    let value = c.f64()?;
+    c.take(1)?;
+    design.reference(&mut c)?;
+    (c.p == d.len() && !name.is_empty() && value.is_finite()).then_some(Parameter {
+        name,
+        expression,
+        value,
+        unit,
+        role,
+        item,
+    })
+}
+
+/// A sketch curve in mm, run as the file runs it.
+#[derive(Debug, Clone, PartialEq)]
+struct Curve {
+    object: u64,
+    primary: Option<u64>,
+    secondary: Option<u64>,
+    piece: Piece,
+}
+
+fn attribute(d: &[u8], name: &[u8]) -> Option<u64> {
+    let p = find(d, name, 0)?;
+    let p = find(d, ATTRIBUTE, p)? + ATTRIBUTE.len();
+    Some(u64::from_le_bytes(d.get(p..p + 8)?.try_into().ok()?))
+}
+
+/// Where an entity's fields start: behind its last attribute.
+fn fields(d: &[u8]) -> Option<usize> {
+    Some(rfind(d, ATTRIBUTE)? + ATTRIBUTE.len() + 8)
+}
+
+/// How far a length may be from zero and count as zero, in cm.
+const FLAT: f64 = 1e-9;
+
+/// A line or a circle of a sketch: `Ok(None)` when it has no length.
+fn curve(design: &Design, id: u64) -> Result<Option<Curve>, String> {
+    let d = design.bytes(id);
+    let unread = || format!("object {id} is not read");
+    let mut c = Cursor { d, p: fields(d).ok_or_else(unread)? };
+    let piece = if design.group(id) == LINE {
+        let v: [f64; 6] = f64s(&mut c).ok_or_else(unread)?;
+        c.take(if design.class_version(id) >= 2 { 48 } else { 24 }).ok_or_else(unread)?;
+        for _ in 0..2 {
+            design.reference(&mut c).ok_or_else(unread)?;
+        }
+        if v[2].abs() > FLAT || v[5].abs() > FLAT {
+            return Err(format!("the line {id} leaves the sketch's plane"));
+        }
+        let a = [v[0] * MM, v[1] * MM];
+        Piece::Line(a, [a[0] + v[3] * MM, a[1] + v[4] * MM])
+    } else {
+        let v: [f64; 12] = f64s(&mut c).ok_or_else(unread)?;
+        design.reference(&mut c).ok_or_else(unread)?;
+        let flat = v[2].abs() <= FLAT && v[3].abs() <= FLAT && v[4].abs() <= FLAT && v[8].abs() <= FLAT;
+        let unit = ((v[5].abs() - 1.0).abs() <= FLAT) && ((v[6] * v[6] + v[7] * v[7]).sqrt() - 1.0).abs() <= 1e-6;
+        if !flat || !unit {
+            return Err(format!("the circle {id} is not in the sketch's plane"));
+        }
+        let mut sweep = v[11] - v[10];
+        if sweep <= 0.0 {
+            sweep += TAU;
+        }
+        if !(sweep > 0.0 && sweep <= TAU + 1e-9) {
+            return Err(format!("the angles of the arc {id} are not read"));
+        }
+        // counter-clockwise about its normal: clockwise in the sketch when that is -z
+        let turn = v[5].signum();
+        Piece::Arc {
+            c: [v[0] * MM, v[1] * MM],
+            r: v[9] * MM,
+            from: v[7].atan2(v[6]) + turn * v[10],
+            sweep: turn * sweep.min(TAU),
+        }
+    };
+    let long = match piece {
+        Piece::Line(a, b) => (a[0] - b[0]).hypot(a[1] - b[1]) > 1e-7,
+        Piece::Arc { r, sweep, .. } => r > 1e-7 && r * sweep.abs() > 1e-7,
+        Piece::Free { .. } => false,
+    };
+    Ok(long.then(|| Curve {
+        object: id,
+        primary: attribute(d, b"crv_primary_id"),
+        secondary: attribute(d, b"crv_secondary_id"),
+        piece,
+    }))
+}
+
+fn full(piece: &Piece) -> bool {
+    matches!(piece, Piece::Arc { sweep, .. } if sweep.abs() >= TAU - 1e-9)
+}
+
+fn shape(piece: &Piece) -> Shape {
+    match *piece {
+        Piece::Line(a, b) => Shape::Segment(a, b),
+        Piece::Arc { c, r, .. } if full(piece) => Shape::Circle(c, r),
+        Piece::Arc { c, r, from, sweep } if sweep > 0.0 => Shape::Arc(c, r, from, from + sweep),
+        Piece::Arc { c, r, from, sweep } => Shape::Arc(c, r, from + sweep, from),
+        Piece::Free { ref c, .. } => Shape::Free(c.clone()),
+    }
+}
+
+/// The sketch's tables for the curves: every point fixed where the file has it.
+fn tables(curves: &[Curve]) -> Value {
+    let mut points = vec![json!({ "id": "origin", "pos": [0.0, 0.0], "fixed": true })];
+    let mut at: BTreeMap<(i64, i64), usize> = BTreeMap::new();
+    at.insert((0, 0), 0);
+    let mut point = |p: V2| -> usize {
+        let key = ((p[0] * 1e6).round() as i64, (p[1] * 1e6).round() as i64);
+        *at.entry(key).or_insert_with(|| {
+            points.push(json!({ "id": format!("p{}", points.len()), "pos": [num(p[0]), num(p[1])], "fixed": true }));
+            points.len() - 1
+        })
+    };
+    let mut written = Vec::new();
+    let (mut lines, mut circles, mut arcs) = (0, 0, 0);
+    for curve in curves {
+        let piece = &curve.piece;
+        written.push(match *piece {
+            Piece::Line(a, b) => {
+                lines += 1;
+                json!({ "type": "line", "a": point(a), "b": point(b), "id": format!("l{lines}"), "construction": false })
+            }
+            Piece::Arc { c, r, .. } if full(piece) => {
+                circles += 1;
+                json!({ "type": "circle", "c": point(c), "r": num(r), "id": format!("c{circles}"), "construction": false })
+            }
+            Piece::Arc { c, sweep, .. } => {
+                arcs += 1;
+                let (start, end) = (point(piece.at(0.0)), point(piece.at(1.0)));
+                // stored counter-clockwise; `reversed` keeps start and end as drawn
+                match sweep > 0.0 {
+                    true => json!({ "type": "arc", "c": point(c), "a": start, "b": end, "id": format!("a{arcs}"), "construction": false }),
+                    false => json!({ "type": "arc", "c": point(c), "a": end, "b": start, "reversed": true, "id": format!("a{arcs}"), "construction": false }),
+                }
+            }
+            Piece::Free { .. } => continue,
+        });
+    }
+    json!({ "points": points, "curves": written, "constraints": [] })
+}
+
+/// The 16 numbers of a sketch feature's placement, by rows; none stored: the identity.
+fn placement(design: &Design, feature: u64) -> Option<[f64; 16]> {
+    for id in design.refs_of(feature, PLACEMENT) {
+        let d = design.bytes(id);
+        for p in 19..d.len().saturating_sub(128).min(90) {
+            let Some(m) = f64s::<16>(&mut Cursor { d, p }) else { continue };
+            let column = |a: usize, b: usize| (0..3).map(|k| m[4 * k + a] * m[4 * k + b]).sum::<f64>();
+            let orthonormal = (0..3).all(|a| (0..3).all(|b| (column(a, b) - f64::from(a == b)).abs() < 1e-9));
+            if m[12..] == [0.0, 0.0, 0.0, 1.0] && orthonormal {
+                return Some(m);
+            }
+        }
+    }
+    None
+}
+
+/// A sketch as read: its feature, its sketch object, its plane and its curves.
+struct Sketch {
+    place: usize,
+    normal: [f64; 3],
+    curves: Vec<Curve>,
+}
+
+/// A record of a profile's loop.
+struct Record {
+    primary: u64,
+    secondary: u64,
+    along: bool,
+    piece: usize,
+    pieces: usize,
+}
+
+/// The loops of an outline or a region: (outer, records).
+fn loops_at(c: &mut Cursor) -> Option<Vec<(bool, Vec<Record>)>> {
+    let n = c.count(5)?;
+    let mut loops = Vec::with_capacity(n);
+    for _ in 0..n {
+        let k = c.count(40)?;
+        let mut records = Vec::with_capacity(k);
+        for _ in 0..k {
+            let kind = c.u32()?;
+            let (primary, secondary) = (c.u64()?, c.u64()?);
+            let (sense, piece, pieces, zero) = (c.u32()?, c.u32()?, c.u32()?, c.u64()?);
+            if kind >= 16 || zero != 0 || sense > 1 || piece < 1 || piece > pieces {
+                return None;
+            }
+            records.push(Record {
+                primary,
+                secondary,
+                along: sense == 1,
+                piece: piece as usize,
+                pieces: pieces as usize,
+            });
+        }
+        let outer = c.u8()?;
+        if outer > 1 {
+            return None;
+        }
+        loops.push((outer == 1, records));
+    }
+    Some(loops)
+}
+
+/// The outlines of a pieces object, one for each entry.
+fn outlines(design: &Design, id: u64) -> Option<Vec<Vec<(bool, Vec<Record>)>>> {
+    let d = design.bytes(id);
+    let (_, p) = structure::header(d, id)?;
+    let mut c = Cursor { d, p };
+    if c.take(2)? != [0, 0] {
+        return None;
+    }
+    design.reference(&mut c)?;
+    let n = c.count(8)?;
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        out.push(loops_at(&mut c)?);
+        for _ in 0..c.count(4)? {
+            loops_at(&mut c)?;
+        }
+    }
+    (d.len() - c.p == 19).then_some(out)
+}
+
+/// The object id of the sketch a selection names: the number that ends its text of digits
+/// and `_` (`1_198`).
+fn selection_sketch(d: &[u8]) -> Option<u64> {
+    for p in 19..d.len().saturating_sub(6) {
+        let n = u32::from_le_bytes([d[p], d[p + 1], d[p + 2], d[p + 3]]) as usize;
+        if !(1..=40).contains(&n) {
+            continue;
+        }
+        let Some(text) = (Cursor { d, p }).s16() else { continue };
+        if text.chars().all(|c| c.is_ascii_digit() || c == '_') {
+            if let Some(Ok(id)) = text.rsplit('_').next().map(str::parse) {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
+fn near(a: V2, b: V2, tol: f64) -> bool {
+    (a[0] - b[0]).hypot(a[1] - b[1]) <= tol
+}
+
+/// The loop of the records, its pieces end to end.
+fn chained(records: &[Record], sketch: &Sketch, tol: f64) -> Result<Vec<Piece>, Refusal> {
+    let mut curves: Vec<usize> = Vec::with_capacity(records.len());
+    for r in records {
+        let mut found: Vec<usize> = (0..sketch.curves.len()).filter(|&k| sketch.curves[k].primary == Some(r.primary)).collect();
+        if found.len() > 1 {
+            found.retain(|&k| sketch.curves[k].secondary.unwrap_or(0) == r.secondary);
+        }
+        match found[..] {
+            [one] => curves.push(one),
+            [] => return Err(refusal("profile-curve", "", format!("the profile names the curve {}, which is none of its sketch's lines, circles and arcs", r.primary))),
+            _ => return Err(refusal("profile-curve", "", format!("the profile names the curve {}, which several curves of its sketch are", r.primary))),
+        }
+    }
+    let named: BTreeSet<usize> = curves.iter().copied().collect();
+    let mut pieces: Vec<Piece> = Vec::with_capacity(records.len());
+    for (r, &k) in records.iter().zip(&curves) {
+        let others: Vec<Piece> = named.iter().filter(|&&o| o != k).map(|&o| sketch.curves[o].piece.clone()).collect();
+        let parts = sketch.curves[k].piece.parts(&others, tol);
+        if parts.len() != r.pieces {
+            return Err(refusal("profile-pieces", "", format!(
+                "the curve {} is cut into {} pieces by the curves of its loop, the profile says {}",
+                r.primary, parts.len(), r.pieces
+            )));
+        }
+        let part = &parts[r.piece - 1];
+        let part = if r.along { part.clone() } else { part.reversed() };
+        // curves lying on each other give a record each: one of them
+        let same = |q: &Piece| {
+            let ends = (near(q.at(0.0), part.at(0.0), tol) && near(q.at(1.0), part.at(1.0), tol))
+                || (near(q.at(0.0), part.at(1.0), tol) && near(q.at(1.0), part.at(0.0), tol));
+            ends && near(q.at(0.5), part.at(0.5), tol)
+        };
+        if !pieces.iter().any(same) {
+            pieces.push(part);
+        }
+    }
+    let open = || refusal("profile-open", "", "a loop of the profile does not chain to a closed loop".into());
+    let mut left = pieces;
+    let mut out = vec![left.remove(0)];
+    while !left.is_empty() {
+        let end = out[out.len() - 1].at(1.0);
+        let next = left.iter().position(|q| near(q.at(0.0), end, tol)).ok_or_else(open)?;
+        out.push(left.remove(next));
+    }
+    match near(out[out.len() - 1].at(1.0), out[0].at(0.0), tol) {
+        true => Ok(out),
+        false => Err(open()),
+    }
+}
+
+/// One point inside each region of the profile the pieces object `pieces` holds.
+fn profile(design: &Design, pieces: u64, sketch: &Sketch) -> Result<Vec<V2>, Refusal> {
+    let entries = outlines(design, pieces)
+        .ok_or_else(|| refusal("profile-pieces", "", format!("the profile's pieces (object {pieces}) are not read")))?;
+    let size = sketch.curves.iter().flat_map(|c| [c.piece.at(0.0), c.piece.at(0.5)]).flatten().fold(1.0, |m: f64, v| m.max(v.abs()));
+    let tol = 1e-6 * size;
+    let mut loops: Vec<Loop> = Vec::new();
+    for (outer, records) in entries.iter().flatten() {
+        if records.is_empty() {
+            return Err(refusal("profile-open", "", "a loop of the profile holds no curve".into()));
+        }
+        let pieces = chained(records, sketch, tol)?;
+        // an outline can hold the same loop twice: once
+        let same = |l: &Loop| {
+            l.pieces.len() == pieces.len()
+                && pieces.iter().all(|p| l.pieces.iter().any(|q| near(p.at(0.5), q.at(0.5), tol) && near(p.at(0.0), q.at(0.0), tol)))
+        };
+        if !loops.iter().any(same) {
+            loops.push(Loop { pieces, outer: *outer });
+        }
+    }
+    if loops.is_empty() {
+        return Err(refusal("profile-open", "", "the profile holds no loop".into()));
+    }
+    let shapes: Vec<Shape> = sketch.curves.iter().map(|c| shape(&c.piece)).collect();
+    match regions::picks_and_slivers(&shapes, &loops) {
+        Ok((points, 0)) if !points.is_empty() => Ok(points.into_iter().map(|p| [num(p[0]), num(p[1])]).collect()),
+        Ok(_) => Err(refusal("profile-regions", "", "a region of the profile is too thin to be told from its neighbours".into())),
+        Err(why) => Err(refusal("profile-regions", "", format!("the profile's regions are not found: {why}"))),
+    }
+}
+
+/// An extrude's header: (operation, sides, extent kind, direction).
+fn extrude_header(design: &Design, id: u64) -> Option<(u32, u32, u32, [f64; 3])> {
+    let d = design.bytes(id);
+    let first = (19..d.len().saturating_sub(11).min(240)).find(|&p| {
+        d[p] == 1 && design.reference(&mut Cursor { d, p }).and_then(Ref::id).is_some_and(|to| design.group(to) == ITEM)
+    })?;
+    let mut lead = match design.class_version(id) {
+        5 => 3,
+        6 | 7 => 4,
+        8 => 5,
+        _ => return None,
+    };
+    match d.get(20)? {
+        0 => {}
+        1 => lead += 4,
+        _ => return None,
+    }
+    let mut c = Cursor { d, p: 19 + lead };
+    let (a, b, kind) = (c.u32()?, c.u32()?, c.u32()?);
+    if !(1..=4).contains(&a) || !(1..=3).contains(&b) || kind > 2 {
+        return None;
+    }
+    let direction = [2usize, 1].iter().find_map(|end| {
+        let v: [f64; 3] = f64s(&mut Cursor { d, p: first.checked_sub(end + 24)? })?;
+        ((v.iter().map(|x| x * x).sum::<f64>() - 1.0).abs() < 1e-9).then_some(v)
+    })?;
+    Some((a, b, kind, direction))
+}
+
+/// The expression `text` as SolidCraft reads it, when it is made of numbers with the units
+/// it knows, the parameters `names`, `+ - * /` and brackets only; with the names it uses.
+fn expression(text: &str, names: &BTreeSet<&str>) -> Option<(String, Vec<String>)> {
+    let chars: Vec<char> = text.chars().collect();
+    let (mut k, mut used, mut after_value, mut any, mut after_number) = (0, Vec::new(), false, false, false);
+    while k < chars.len() {
+        let c = chars[k];
+        if c == ' ' {
+            k += 1;
+        } else if c.is_ascii_digit() || c == '.' {
+            let start = k;
+            while k < chars.len() && (chars[k].is_ascii_digit() || chars[k] == '.') {
+                k += 1;
+            }
+            let number: String = chars[start..k].iter().collect();
+            if after_value || number.parse::<f64>().is_err() || number.starts_with('.') || number.ends_with('.') {
+                return None;
+            }
+            (after_value, any, after_number) = (true, true, true);
+        } else if c.is_ascii_alphabetic() || c == '_' {
+            let start = k;
+            while k < chars.len() && (chars[k].is_ascii_alphanumeric() || chars[k] == '_') {
+                k += 1;
+            }
+            let word: String = chars[start..k].iter().collect();
+            if std::mem::take(&mut after_number) && UNITS.contains(&word.as_str()) {
+                continue;
+            }
+            if after_value || !names.contains(word.as_str()) {
+                return None;
+            }
+            used.push(word);
+            (after_value, any) = (true, true);
+        } else if "+-*/(".contains(c) {
+            (after_value, after_number) = (false, false);
+            k += 1;
+        } else if c == ')' {
+            after_number = false;
+            k += 1;
+        } else {
+            return None;
+        }
+    }
+    any.then(|| (text.trim().to_string(), used))
+}
+
+/// A parameter's value as an expression in SolidCraft's units, and its unit there.
+fn value_of(p: &Parameter) -> (String, &'static str, f64) {
+    match p.unit.as_str() {
+        "deg" | "rad" => (format!("{} deg", num(p.value.to_degrees())), "deg", p.value),
+        "" => (format!("{}", num(p.value)), "", p.value),
+        _ => (format!("{} mm", num(p.value * MM)), "mm", p.value * MM),
+    }
+}
+
+/// A unit whose values are carried over: a length, an angle or none.
+fn known_unit(unit: &str) -> bool {
+    unit.is_empty() || unit == "deg" || unit == "rad" || LENGTHS.contains(&unit)
+}
+
+fn valid_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !RESERVED.contains(&name)
+}
+
+/// The SolidCraft parameters for `wanted` (user parameters, then those of the features),
+/// each before those that name it; what is not kept as typed is a loss.
+fn parameters(wanted: &[&Parameter], losses: &mut Vec<Loss>) -> (Vec<Value>, Vec<(String, f64)>) {
+    let mut lose = |code: &'static str, message: String| match losses.iter_mut().find(|l| l.code == code) {
+        Some(l) => l.count += 1,
+        None => losses.push(Loss { code, count: 1, message }),
+    };
+    let mut kept: Vec<&Parameter> = Vec::new();
+    for p in wanted {
+        if p.unit == "Text" {
+            lose("parameter-text", format!("text parameters are not imported (the first: {})", p.name));
+        } else if !known_unit(&p.unit) {
+            lose("parameter-unit", format!("parameters of a unit that is neither a length nor an angle are not imported (the first: {} in {})", p.name, p.unit));
+        } else if !valid_name(&p.name) || kept.iter().any(|k| k.name == p.name) {
+            lose("parameter-name", format!("parameters whose name SolidCraft does not take, or that another parameter has, are not imported (the first: {})", p.name));
+        } else {
+            kept.push(p);
+        }
+    }
+    let names: BTreeSet<&str> = kept.iter().map(|p| p.name.as_str()).collect();
+    let mut rows: Vec<(&Parameter, Option<(String, Vec<String>)>)> =
+        kept.iter().map(|p| (*p, expression(&p.expression, &names).filter(|(_, used)| !used.contains(&p.name)))).collect();
+    let mut out = Vec::new();
+    let mut done: BTreeSet<String> = BTreeSet::new();
+    let mut values = Vec::new();
+    while !rows.is_empty() {
+        // the first whose names are all written; none: one of a circle, by its value
+        let ready = rows.iter().position(|(_, e)| e.as_ref().is_none_or(|(_, used)| used.iter().all(|u| done.contains(u))));
+        let (p, typed) = rows.remove(ready.unwrap_or(0));
+        let (value, unit, measure) = value_of(p);
+        values.push((p.name.clone(), measure));
+        let expr = match typed.filter(|_| ready.is_some()) {
+            Some((text, _)) => text,
+            None => {
+                lose("parameter-value", format!("parameters whose expression SolidCraft does not read get their value (the first: {} = {}, now {value})", p.name, p.expression));
+                value
+            }
+        };
+        out.push(json!({ "name": p.name, "expr": expr, "unit": unit }));
+        done.insert(p.name.clone());
+    }
+    (out, values)
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+/// The history of the design whose streams are `meta_stream` and `bulk`, or why it is not
+/// written.
+pub fn read(meta_stream: &[u8], bulk: &[u8]) -> Result<History, Refusal> {
+    let unread = |why: String| refusal("streams", "", why);
+    let meta = structure::meta(meta_stream).map_err(unread)?;
+    let design = Design::new(&meta, bulk).map_err(unread)?;
+    let list = feature_list(&design)?;
+    // every feature a sketch or an extrude
+    let mut others: Vec<String> = Vec::new();
+    for &f in &list {
+        let group = design.group(f);
+        if group != SKETCH_FEATURE && group != EXTRUDE {
+            let kind = KINDS.iter().find(|k| k.0 == group).map_or(group, |k| k.1);
+            let kind = if kind.is_empty() { "an object of no class" } else { kind };
+            if !others.iter().any(|o| o == kind) {
+                others.push(kind.to_string());
+            }
+        }
+    }
+    if !others.is_empty() {
+        others.sort();
+        let what = others.join(", ");
+        return Err(refusal("feature-kind", &what, format!("the timeline holds features that are not read yet: {what}")));
+    }
+    // the parameters, by their item
+    let mut all: Vec<Parameter> = Vec::new();
+    let mut unread_parameters = 0;
+    for id in design.of(PARAMETER) {
+        match parameter(&design, id) {
+            Some(p) => all.push(p),
+            None => unread_parameters += 1,
+        }
+    }
+    let by_item: HashMap<u64, &Parameter> = all.iter().filter_map(|p| Some((p.item?, p))).collect();
+    // the curves of each sketch object
+    let mut curves: HashMap<u64, Vec<Curve>> = HashMap::new();
+    let mut unread_curves: HashMap<u64, String> = HashMap::new();
+    let mut degenerate = 0;
+    let mut sketch_of: HashMap<u64, u64> = HashMap::new();
+    for &f in list.iter().filter(|f| design.group(**f) == SKETCH_FEATURE) {
+        match design.refs_of(f, SKETCH)[..] {
+            [sketch] => sketch_of.insert(f, sketch),
+            _ => return Err(refusal("sketch-not-found", "", format!("the sketch of the sketch feature {f} is not found"))),
+        };
+    }
+    let used: BTreeSet<u64> = sketch_of.values().copied().collect();
+    if used.len() != sketch_of.len() {
+        return Err(refusal("sketch-not-found", "", "two sketch features name one sketch".into()));
+    }
+    for group in [LINE, CIRCLE] {
+        for id in design.of(group) {
+            let Some(sketch) = design.owner(id).filter(|s| design.group(*s) == SKETCH) else {
+                return Err(refusal("sketch-curve", "curve without its sketch", format!("the sketch of the curve {id} is not found")));
+            };
+            if !used.contains(&sketch) {
+                continue;
+            }
+            match curve(&design, id) {
+                Ok(Some(c)) => curves.entry(sketch).or_default().push(c),
+                Ok(None) => degenerate += 1,
+                Err(why) => {
+                    unread_curves.entry(sketch).or_insert(why);
+                }
+            }
+        }
+    }
+    for (group, what) in CURVES_NOT_READ {
+        for id in design.of(group) {
+            match design.owner(id) {
+                Some(sketch) if design.group(sketch) == SKETCH && !used.contains(&sketch) => {}
+                _ => return Err(refusal("sketch-curve", what.split(" of ").next().unwrap_or(what), format!("a sketch holds a {what} (object {id}), which is not read"))),
+            }
+        }
+    }
+    if let Some((_, why)) = unread_curves.iter().min_by_key(|(sketch, _)| **sketch) {
+        let what = if why.contains("plane") { "curve off the sketch's plane" } else { "curve not read" };
+        return Err(refusal(if why.contains("plane") { "sketch-3d" } else { "sketch-curve" }, what, why.clone()));
+    }
+    // feature by feature
+    let mut out = History::default();
+    let mut sketches: HashMap<u64, Sketch> = HashMap::new();
+    let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
+    let mut distances: Vec<(usize, &Parameter)> = Vec::new();
+    let mut names: BTreeSet<String> = BTreeSet::new();
+    let mut unique = |name: String| -> String {
+        let mut own = name.clone();
+        let mut k = 2;
+        while !names.insert(own.clone()) {
+            own = format!("{name} ({k})");
+            k += 1;
+        }
+        own
+    };
+    for (place, &f) in list.iter().enumerate() {
+        let d = design.bytes(f);
+        if design.group(f) == SKETCH_FEATURE {
+            let object = sketch_of[&f];
+            let mut own = curves.remove(&object).unwrap_or_default();
+            own.sort_by_key(|c| c.object);
+            let m = placement(&design, f);
+            let plane = m.map(|m| [[m[3] * MM, m[7] * MM, m[11] * MM], [m[0], m[4], m[8]], [m[1], m[5], m[9]]]);
+            let normal = plane.map_or([0.0, 0.0, 1.0], |p| cross(p[1], p[2]));
+            out.features.push(Feature::Sketch {
+                name: unique(named(d, "Sketch", place)),
+                plane: plane.map(|p| p.map(|v| v.map(num))),
+                sketch: tables(&own),
+            });
+            sketches.insert(object, Sketch { place, normal, curves: own });
+            continue;
+        }
+        let me = |what: &str| format!("the extrude {} (object {f}) {what}", named(d, "Extrude", place));
+        let Some((a, b, kind, direction)) = extrude_header(&design, f) else {
+            return Err(refusal("extrude-header", "", me("has a header that is not read (an extent to an object, a start from an object, or another layout)")));
+        };
+        let operation = match a {
+            4 => "new_body",
+            1 => "join",
+            2 => "cut",
+            _ => return Err(refusal("extrude-operation", "", me("has the operation 3, whose meaning is not proved"))),
+        };
+        let refs = design.refs(f);
+        if refs.iter().any(|r| design.group(*r) == FACES_PROFILE) {
+            return Err(refusal("profile-faces", "", me("has a profile that is not sketch curves (faces)")));
+        }
+        let own: Vec<&Parameter> = refs.iter().filter_map(|r| by_item.get(r).copied()).collect();
+        let roles: BTreeSet<&str> = own.iter().map(|p| p.role.as_str()).collect();
+        if b != 1 {
+            let what = if b == 3 { "symmetric" } else { "two sides" };
+            return Err(refusal("extrude-sides", what, me(&format!("is {what}, not one side"))));
+        }
+        if roles.contains("ProfileOffset") {
+            return Err(refusal("extrude-start", "", me("starts at an offset from its profile's plane")));
+        }
+        let one = |role: &str| match own.iter().filter(|p| p.role == role).collect::<Vec<_>>()[..] {
+            [p] => Some(*p),
+            _ => None,
+        };
+        let (Some(distance), Some(taper), 2, 2) = (one("AlongDistance"), one("TaperAngle"), own.len(), kind) else {
+            let what = if kind == 2 { "parameters" } else if kind == 1 { "to an object" } else { "all" };
+            let roles: Vec<&str> = roles.into_iter().collect();
+            return Err(refusal("extrude-extent", what, me(&format!("is not by a distance alone (extent kind {kind}, parameters {})", roles.join(", ")))));
+        };
+        if taper.value.abs() > 1e-12 {
+            return Err(refusal("extrude-taper", "", me("has a taper angle")));
+        }
+        if distance.value.abs() * MM < 1e-7 {
+            return Err(refusal("extrude-extent", "no length", me("has no length")));
+        }
+        // its profile: profile -> selection -> pieces, of one sketch earlier in the list
+        let mut found: Vec<(u64, u64)> = Vec::new();
+        for p in design.refs_of(f, PROFILE) {
+            for s in design.refs_of(p, SELECTION) {
+                let sketch = selection_sketch(design.bytes(s));
+                for q in design.refs_of(s, PIECES) {
+                    match sketch {
+                        Some(sketch) => found.push((sketch, q)),
+                        None => return Err(refusal("profile-sketch", "", me("has a profile whose sketch is not named"))),
+                    }
+                }
+            }
+        }
+        let Some(&(object, _)) = found.first() else {
+            return Err(refusal("profile-sketch", "", me("has no profile of sketch curves")));
+        };
+        if found.iter().any(|x| x.0 != object) {
+            return Err(refusal("profile-sketch", "", me("has a profile of several sketches")));
+        }
+        let Some(sketch) = sketches.get(&object) else {
+            return Err(refusal("profile-sketch", "", me(&format!("has a profile of the sketch {object}, which is no sketch before it in the timeline"))));
+        };
+        let along: f64 = (0..3).map(|k| direction[k] * sketch.normal[k]).sum();
+        if (along.abs() - 1.0).abs() > 1e-9 {
+            return Err(refusal("extrude-direction", "", me("does not run along its sketch's normal")));
+        }
+        let mut points: Vec<V2> = Vec::new();
+        for (_, q) in &found {
+            let named = |mut r: Refusal| {
+                r.message = me(&format!("has a profile that is not read: {}", r.message));
+                r
+            };
+            for p in profile(&design, *q, sketch).map_err(named)? {
+                if !points.iter().any(|o| near(*o, p, 1e-6)) {
+                    points.push(p);
+                }
+            }
+        }
+        if !wanted.iter().any(|p| std::ptr::eq(*p, distance)) {
+            wanted.push(distance);
+        }
+        distances.push((out.features.len(), distance));
+        out.features.push(Feature::Extrude {
+            name: unique(named(d, "Extrude", place)),
+            sketch: sketch.place,
+            points,
+            distance: String::new(),
+            positive: along * distance.value > 0.0,
+            operation,
+        });
+    }
+    if !out.features.iter().any(|f| matches!(f, Feature::Extrude { .. })) {
+        return Err(refusal("no-extrude", "", "the timeline holds no extrude".into()));
+    }
+    let (params, values) = parameters(&wanted, &mut out.losses);
+    let written: BTreeSet<&str> = values.iter().map(|v| v.0.as_str()).collect();
+    out.params = params;
+    for (k, p) in distances {
+        if let Feature::Extrude { distance, .. } = &mut out.features[k] {
+            // the side says the sign: the length is the distance without it
+            *distance = match (written.contains(p.name.as_str()), p.value < 0.0) {
+                (true, false) => p.name.clone(),
+                (true, true) => format!("-{}", p.name),
+                (false, _) => format!("{} mm", num(p.value.abs() * MM)),
+            };
+        }
+    }
+    let sketches = out.sketches();
+    let rest = all.len() - wanted.len();
+    let mut lose = |code: &'static str, count: usize, message: &str| {
+        if count > 0 {
+            out.losses.push(Loss { code, count, message: message.to_string() });
+        }
+    };
+    lose("sketch-fixed", sketches, "the constraints, dimensions and free points of sketches are not read: each sketch holds its lines, circles and arcs fixed where the file has them");
+    lose("parameters-of-sketches", rest, "the parameters of sketch dimensions and of taper angles are not imported: nothing in the design would follow them");
+    lose("parameters-unread", unread_parameters, "parameter objects of a layout that is not read");
+    lose("sketch-curves-without-length", degenerate, "sketch curves without a length are left out");
+    Ok(out)
+}
+
+/// The history of the design in the archive `data` (a `.f3d`).
+pub fn of_design(data: &[u8]) -> Result<History, Refusal> {
+    let (_, meta, bulk) = structure::streams(data).map_err(|e| refusal("streams", "", e.to_string()))?;
+    read(&meta, &bulk)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parameter(name: &str, expression: &str, value: f64, unit: &str) -> Parameter {
+        Parameter { name: name.into(), expression: expression.into(), value, unit: unit.into(), role: String::new(), item: None }
+    }
+
+    #[test]
+    fn an_expression_is_kept_when_it_is_numbers_units_names_and_arithmetic() {
+        let names: BTreeSet<&str> = ["width", "d1"].into();
+        let kept = |text: &str| expression(text, &names).map(|e| e.1);
+        assert_eq!(kept("20 mm"), Some(vec![]));
+        assert_eq!(kept("2.5 in + 1 cm"), Some(vec![]));
+        assert_eq!(kept("( width - 2 * d1 ) / 2"), Some(vec!["width".to_string(), "d1".to_string()]));
+        assert_eq!(kept("-d1"), Some(vec!["d1".to_string()]));
+        // a name that is not a parameter written, a function, a unit SolidCraft may read
+        // another way, two values in a row, no value
+        for text in ["height / 2", "sqrt(d1)", "5 mil", "2 3", "d1 mm", "1e3 mm", "3.", "", "d1 ^ 2", "mm"] {
+            assert_eq!(kept(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn parameters_come_in_mm_and_degrees_each_before_those_that_name_it() {
+        let all = [
+            parameter("half", "width / 2", 1.0, "mm"),
+            parameter("width", "20 mm", 2.0, "mm"),
+            parameter("angle", "pi / 4", std::f64::consts::FRAC_PI_4, "deg"),
+            parameter("count", "3", 3.0, ""),
+            parameter("note", "'text'", 0.0, "Text"),
+            parameter("mm", "1 mm", 0.1, "mm"),
+            parameter("width", "1 mm", 0.1, "mm"),
+            parameter("face", "2 mm * 2 mm", 0.04, "mm^2"),
+        ];
+        let wanted: Vec<&Parameter> = all.iter().collect();
+        let mut losses = Vec::new();
+        let (params, values) = parameters(&wanted, &mut losses);
+        assert_eq!(params, vec![
+            json!({ "name": "width", "expr": "20 mm", "unit": "mm" }),
+            json!({ "name": "half", "expr": "width / 2", "unit": "mm" }),
+            json!({ "name": "angle", "expr": "45 deg", "unit": "deg" }),
+            json!({ "name": "count", "expr": "3", "unit": "" }),
+        ]);
+        let quarter = std::f64::consts::FRAC_PI_4;
+        assert_eq!(values, vec![("width".to_string(), 20.0), ("half".to_string(), 10.0), ("angle".to_string(), quarter), ("count".to_string(), 3.0)]);
+        let lost: Vec<(&str, usize)> = losses.iter().map(|l| (l.code, l.count)).collect();
+        assert_eq!(lost, vec![("parameter-text", 1), ("parameter-name", 2), ("parameter-unit", 1), ("parameter-value", 1)]);
+    }
+
+    #[test]
+    fn the_features_are_written_with_their_ids_in_the_component() {
+        let h = History {
+            features: vec![
+                Feature::Sketch { name: "Sketch1".into(), plane: Some([[0.0, 0.0, 5.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]]), sketch: json!({ "points": [] }) },
+                Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![[1.0, 2.0]], distance: "5 mm".into(), positive: false, operation: "cut" },
+            ],
+            ..History::default()
+        };
+        let written = h.written(10, 3);
+        assert_eq!(written[0], json!({ "type": "sketch", "id": 10, "name": "Sketch1", "component": 3, "sketch": { "points": [] },
+            "plane": { "type": "custom", "plane": { "origin": [0.0, 0.0, 5.0], "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 0.0, -1.0] } } }));
+        assert_eq!(written[1], json!({ "type": "extrude", "id": 11, "name": "Extrude1", "sketch": 10, "component": 3, "operation": "cut",
+            "profiles": { "type": "points", "points": [[1.0, 2.0]] },
+            "extent": { "distance": "5 mm", "convention": "total_distance", "direction": "negative" } }));
+        assert_eq!(h.sketches(), 1);
+    }
+
+    #[test]
+    fn streams_that_are_not_a_design_are_refused_by_name() {
+        assert_eq!(read(b"", b"").unwrap_err().code, "streams");
+        assert_eq!(of_design(b"not a zip").unwrap_err().code, "streams");
+    }
+}

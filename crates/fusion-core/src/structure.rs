@@ -38,7 +38,7 @@ const MAX_S16: usize = 65536;
 /// How many UTF-16 units a component's name is looked for.
 const MAX_NAME: usize = 400;
 /// Where an object's name starts: after the u32 3, three digits and its id.
-const HEADER: usize = 15;
+pub(crate) const HEADER: usize = 15;
 /// The segment folders that hold the design, below the active asset folder.
 const SEGMENTS: [&str; 2] = ["/Design1", "/FusionDesignSegmentType1"];
 /// The file stores centimetres.
@@ -163,42 +163,42 @@ pub struct Structure {
 }
 
 /// Reads at a place of a stream, every read checked against its end.
-struct Cursor<'a> {
-    d: &'a [u8],
-    p: usize,
+pub(crate) struct Cursor<'a> {
+    pub(crate) d: &'a [u8],
+    pub(crate) p: usize,
 }
 
 impl<'a> Cursor<'a> {
-    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+    pub(crate) fn take(&mut self, n: usize) -> Option<&'a [u8]> {
         let out = self.d.get(self.p..self.p.checked_add(n)?)?;
         self.p += n;
         Some(out)
     }
-    fn u8(&mut self) -> Option<u8> {
+    pub(crate) fn u8(&mut self) -> Option<u8> {
         Some(self.take(1)?[0])
     }
-    fn u32(&mut self) -> Option<u32> {
+    pub(crate) fn u32(&mut self) -> Option<u32> {
         Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?))
     }
-    fn u64(&mut self) -> Option<u64> {
+    pub(crate) fn u64(&mut self) -> Option<u64> {
         Some(u64::from_le_bytes(self.take(8)?.try_into().ok()?))
     }
-    fn f64(&mut self) -> Option<f64> {
+    pub(crate) fn f64(&mut self) -> Option<f64> {
         Some(f64::from_le_bytes(self.take(8)?.try_into().ok()?))
     }
     /// A count of things of `size` bytes each that the rest of the stream can hold.
-    fn count(&mut self, size: usize) -> Option<usize> {
+    pub(crate) fn count(&mut self, size: usize) -> Option<usize> {
         let n = self.u32()? as usize;
         (n.checked_mul(size)? <= self.d.len() - self.p).then_some(n)
     }
-    fn s8(&mut self) -> Option<String> {
+    pub(crate) fn s8(&mut self) -> Option<String> {
         let n = self.u32()? as usize;
         if n > MAX_S8 {
             return None;
         }
         Some(self.take(n)?.iter().map(|&b| b as char).collect())
     }
-    fn s16(&mut self) -> Option<String> {
+    pub(crate) fn s16(&mut self) -> Option<String> {
         let n = self.u32()? as usize;
         if n > MAX_S16 {
             return None;
@@ -314,14 +314,14 @@ fn read_meta(data: &[u8]) -> Option<Meta> {
 
 /// A reference as the stream of `version` writes it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Ref {
+pub(crate) enum Ref {
     Null,
     Here(u64),
     Other { id: u64, key: u64 },
 }
 
 impl Ref {
-    fn id(self) -> Option<u64> {
+    pub(crate) fn id(self) -> Option<u64> {
         match self {
             Ref::Null => None,
             Ref::Here(id) | Ref::Other { id, .. } => Some(id),
@@ -329,7 +329,7 @@ impl Ref {
     }
 }
 
-fn reference(c: &mut Cursor, version: u32) -> Option<Ref> {
+pub(crate) fn reference(c: &mut Cursor, version: u32) -> Option<Ref> {
     match c.u8()? {
         0 => return Some(Ref::Null),
         1 => {}
@@ -356,7 +356,7 @@ fn reference(c: &mut Cursor, version: u32) -> Option<Ref> {
 const REFERENCE_LENGTHS: [usize; 3] = [11, 51, 60];
 
 /// The reference the object `d` ends with: its owner.
-fn last_reference(d: &[u8], version: u32) -> Option<Ref> {
+pub(crate) fn last_reference(d: &[u8], version: u32) -> Option<Ref> {
     REFERENCE_LENGTHS.iter().find_map(|&back| {
         let p = d.len().checked_sub(back).filter(|&p| p > HEADER)?;
         let mut c = Cursor { d, p };
@@ -366,7 +366,7 @@ fn last_reference(d: &[u8], version: u32) -> Option<Ref> {
 }
 
 /// The name of the object `d` (empty except for roots) and where its fields start.
-fn header(d: &[u8], id: u64) -> Option<(String, usize)> {
+pub(crate) fn header(d: &[u8], id: u64) -> Option<(String, usize)> {
     let mut c = Cursor { d, p: 0 };
     let three = c.u32()?;
     let digits = c.take(3)?;
@@ -547,7 +547,7 @@ fn blob_object(d: &[u8], id: u64, model: bool, version: u32) -> Option<(String, 
 }
 
 /// The references of `d` to objects of `ids`, in order: the id and where the reference starts.
-fn references_at(d: &[u8], ids: &BTreeSet<u64>, version: u32) -> Vec<(u64, usize)> {
+pub(crate) fn references_at(d: &[u8], ids: &BTreeSet<u64>, version: u32) -> Vec<(u64, usize)> {
     let mut out = Vec::new();
     let mut p = HEADER.min(d.len());
     while let Some(step) = d[p..].iter().position(|&b| b == 1) {
@@ -663,22 +663,7 @@ impl Structure {
     pub fn of(meta_stream: &[u8], bulk: &[u8]) -> Result<Structure, String> {
         let meta = meta(meta_stream)?;
         let version = meta.version;
-        // each object's bytes: from its offset to the next
-        let mut offsets: Vec<usize> = Vec::with_capacity(meta.index.len() + 1);
-        for &(_, at) in &meta.index {
-            match usize::try_from(at).ok().filter(|&at| at <= bulk.len()) {
-                Some(at) => offsets.push(at),
-                None => return Err("BulkStream.dat is shorter than its directory says".into()),
-            }
-        }
-        offsets.push(bulk.len());
-        offsets.sort_unstable();
-        let mut objects: HashMap<u64, &[u8]> = HashMap::with_capacity(meta.index.len());
-        for &(id, at) in &meta.index {
-            let at = at as usize;
-            let next = offsets[offsets.partition_point(|&o| o <= at).min(offsets.len() - 1)];
-            objects.insert(id, &bulk[at..next.max(at)]);
-        }
+        let objects = objects(&meta, bulk)?;
         let of = |guid: &str| -> Vec<(u64, &[u8])> {
             let classes = meta.classes.iter().filter(|c| c.guid == guid);
             let ids: BTreeSet<u64> = classes.flat_map(|c| c.objects.iter().copied()).collect();
@@ -876,8 +861,9 @@ fn design_folder<'a>(names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
         .min()
 }
 
-/// The structure of the design in the archive `data` (a `.f3d`).
-pub fn of_design(data: &[u8]) -> Result<Structure, Error> {
+/// The segment folder and the two streams (`MetaStream.dat`, `BulkStream.dat`) of the design
+/// in the archive `data` (a `.f3d`).
+pub(crate) fn streams(data: &[u8]) -> Result<(String, Vec<u8>, Vec<u8>), Error> {
     let unreadable = Error::Unreadable;
     let members = zip::members(data).map_err(unreadable)?;
     let folder = design_folder(members.iter().map(|m| m.name.as_str())).ok_or_else(|| {
@@ -889,8 +875,33 @@ pub fn of_design(data: &[u8]) -> Result<Structure, Error> {
         let member = member.ok_or_else(|| Error::Unreadable(format!("{path} is missing")))?;
         zip::read(data, member).map_err(unreadable)
     };
-    let mut out =
-        Structure::of(&read("MetaStream.dat")?, &read("BulkStream.dat")?).map_err(unreadable)?;
+    Ok((folder.to_string(), read("MetaStream.dat")?, read("BulkStream.dat")?))
+}
+
+/// Each object's bytes in the bulk stream, from its offset to the next object's.
+pub(crate) fn objects<'a>(meta: &Meta, bulk: &'a [u8]) -> Result<HashMap<u64, &'a [u8]>, String> {
+    let mut offsets: Vec<usize> = Vec::with_capacity(meta.index.len() + 1);
+    for &(_, at) in &meta.index {
+        match usize::try_from(at).ok().filter(|&at| at <= bulk.len()) {
+            Some(at) => offsets.push(at),
+            None => return Err("BulkStream.dat is shorter than its directory says".into()),
+        }
+    }
+    offsets.push(bulk.len());
+    offsets.sort_unstable();
+    let mut objects: HashMap<u64, &[u8]> = HashMap::with_capacity(meta.index.len());
+    for &(id, at) in &meta.index {
+        let at = at as usize;
+        let next = offsets[offsets.partition_point(|&o| o <= at).min(offsets.len() - 1)];
+        objects.insert(id, &bulk[at..next.max(at)]);
+    }
+    Ok(objects)
+}
+
+/// The structure of the design in the archive `data` (a `.f3d`).
+pub fn of_design(data: &[u8]) -> Result<Structure, Error> {
+    let (folder, meta_stream, bulk) = streams(data)?;
+    let mut out = Structure::of(&meta_stream, &bulk).map_err(Error::Unreadable)?;
     out.folder = folder.split('/').next().unwrap_or_default().to_string();
     Ok(out)
 }

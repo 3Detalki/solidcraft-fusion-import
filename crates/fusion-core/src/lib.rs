@@ -8,6 +8,7 @@
 //! body confirmed by SolidCraft before it is handed over.
 
 pub mod check;
+pub mod history;
 pub mod import;
 pub mod selfcheck;
 pub mod status_colors;

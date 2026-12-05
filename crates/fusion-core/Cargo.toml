@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "Reads Autodesk Fusion designs for SolidCraft (not importing yet)"
+description = "Reads Autodesk Fusion designs for SolidCraft"
 
 [dependencies]
 autodesk-core = { path = "../autodesk-core" }

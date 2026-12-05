@@ -97,7 +97,7 @@ fn look_once(folder: &Path, input: &str) -> (Value, bool) {
     let ran = run.status.code().is_some();
     match replies {
         Some(Value::Array(mut r)) if r.len() == 2 && r[0].get("timeline").is_some() => (
-            json!({ "reply": { "timeline": r[0]["timeline"].take(), "bodies": r[1]["bodies"].take() } }),
+            json!({ "reply": { "timeline": r[0]["timeline"].take(), "parameters": r[0]["parameters"].take(), "bodies": r[1]["bodies"].take() } }),
             ran,
         ),
         _ => (json!({ "error": crate::failure(&run.stderr, &run.stdout) }), ran),
@@ -152,6 +152,7 @@ pub fn as_plugin(args: &Args) -> Result<u8, String> {
             off: "",
             progress: &mut |_, _| true,
             colors: false,
+            keep_history: args.keep_history,
         },
     )
     .map_err(|e| format!("{shown}: {e}"))?;
@@ -218,12 +219,29 @@ pub fn design(args: &Args) -> Result<u8, String> {
         }
     }
     let confirm_s = started.elapsed().as_secs_f64();
+    let read_history = read.history.take();
     let import::Imported { json, mut report, .. } = read.write();
     let input = format!("{name}.document.json");
     for feature in json["features"].as_array().into_iter().flatten() {
         if let (Some(file), Some(step)) = (feature["file"].as_str(), feature["step"].as_str()) {
             std::fs::write(args.outdir.join(file), step).map_err(|e| format!("{file}: {e}"))?;
         }
+    }
+    // the design as its history, when SolidCraft builds exactly the stored solids from it
+    let mut host = CliHost {
+        folder: &args.outdir,
+        cache: args.cache.as_deref(),
+        seconds: 0.0,
+    };
+    let host: Option<&mut dyn selfcheck::Host> = if args.no_run { None } else { Some(&mut host) };
+    let keep = args.keep_history;
+    let selfcheck::Historied { report: about, document } = selfcheck::history(read_history, &json, &report, host, keep);
+    report["history"] = about;
+    let mut opened = input.clone();
+    if let Some(document) = document {
+        opened = format!("{name}.history.json");
+        std::fs::write(args.outdir.join(&opened), pretty(&document)).map_err(|e| format!("{opened}: {e}"))?;
+        report["history"]["document"] = json!(opened);
     }
     let bytes = pretty(&json);
     drop(json);
@@ -242,7 +260,7 @@ pub fn design(args: &Args) -> Result<u8, String> {
     let totals = report["totals"].clone();
     if !(args.no_run || args.check_only) && totals["bodies"].as_u64().unwrap_or(0) > 0 {
         let design = format!("{name}.sc");
-        let (answer, _) = rebuild_once(&args.outdir, &input, &design, Emit::Document);
+        let (answer, _) = rebuild_once(&args.outdir, &opened, &design, Emit::Document);
         let bodies = answer["reply"]
             .as_str()
             .and_then(|r| serde_json::from_str::<Value>(r).ok())
@@ -265,6 +283,15 @@ pub fn design(args: &Args) -> Result<u8, String> {
             loss["count"],
             loss["message"].as_str().unwrap_or_default()
         );
+    }
+    let about = &report["history"];
+    match about["outcome"] == "history" {
+        true => println!(
+            "feature history ({} sketches, {} extrudes, {} parameters): {}",
+            about["sketches"], about["extrudes"], about["params"],
+            about["message"].as_str().unwrap_or("it gives exactly the stored solids")
+        ),
+        false => println!("exact solids, no feature history ({}): {}", about["reason"].as_str().unwrap_or_default(), about["message"].as_str().unwrap_or_default()),
     }
     for (why, count) in ["bodies_refused", "bodies_not_confirmed"]
         .iter()

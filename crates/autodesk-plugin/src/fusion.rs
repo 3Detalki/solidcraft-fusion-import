@@ -30,7 +30,7 @@ impl selfcheck::Host for Evaluate {
         pieces.end()?;
         let mut features = run("document.inspect", r#"{"bodies":false,"sketches":false}"#)?;
         let mut measured = run("inspect.measure", "{}")?;
-        Ok(json!({ "timeline": features["timeline"].take(), "bodies": measured["bodies"].take() }))
+        Ok(json!({ "timeline": features["timeline"].take(), "parameters": features["parameters"].take(), "bodies": measured["bodies"].take() }))
     }
 
     fn cancelled(&mut self) -> bool {
@@ -39,8 +39,9 @@ impl selfcheck::Host for Evaluate {
 }
 
 /// Imports the Fusion file `file` (the file SolidCraft opened): the design goes to the
-/// host, the loss report is returned. `colors`: the option `status_colors`.
-pub fn import(file: &FileInfo, colors: bool) -> Result<String, PluginError> {
+/// host, the loss report is returned. `colors`: the option `status_colors`; `keep_history`:
+/// the option `content` = `history`.
+pub fn import(file: &FileInfo, colors: bool, keep_history: bool) -> Result<String, PluginError> {
     if let Some(why) = beyond_memory(&file.name, file.size) {
         return Err(PluginError::Unsupported(why));
     }
@@ -62,6 +63,7 @@ pub fn import(file: &FileInfo, colors: bool) -> Result<String, PluginError> {
             off: "",
             progress: &mut progress,
             colors,
+            keep_history,
         },
     )
     .map_err(|e| match e {

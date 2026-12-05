@@ -15,6 +15,7 @@ use autodesk_core::measure::Tolerance;
 use autodesk_core::step;
 use serde_json::{json, Value};
 
+use crate::history::{History, Refusal};
 use crate::structure::{self, Placed, Structure};
 use crate::{check, Error};
 
@@ -387,6 +388,9 @@ pub struct Read {
     /// Per component (by its place in the plan), the solid bodies the reader left out of
     /// it before the check (`status_colors`).
     pub short: BTreeMap<usize, usize>,
+    /// The root design's history as SolidCraft features, or why it is not written
+    /// (`crate::history`); whether it gives the stored solids is `selfcheck::history`'s.
+    pub history: Option<Result<History, Refusal>>,
 }
 
 /// The code of the bodies of components that are not placed, and what it says.
@@ -446,6 +450,7 @@ fn read_designs(
     let mut out = Read {
         root: structures[root].0.clone(),
         plan: plan(&structures, root, name),
+        history: Some(crate::history::of_design(&designs[root].1)),
         ..Read::default()
     };
     // design by design: the blobs of one are held at a time
@@ -579,7 +584,7 @@ impl Read {
 
     /// The design document and the report. The STEP texts move into the document.
     pub fn write(self) -> Imported {
-        let Read { root, plan, bodies, refused, mut short } = self;
+        let Read { root, plan, bodies, refused, mut short, .. } = self;
         let mut kept = vec![0usize; plan.components.len()];
         let mut losses = plan.losses;
         let mut tree = Tree::default();
