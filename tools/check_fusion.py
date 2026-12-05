@@ -54,11 +54,13 @@ The two stages are counted apart; the row of a file's root design carries the se
 Fusion's numbers are its own, never added to Inventor's.
 
 The history is counted apart again and changes no verdict (`opened.history`, and
-`opened.plugin.history` with --plugin): whether the file comes in as its feature history, which
-the importer gives only when SolidCraft built it and it equals the stored solids (body count,
-volume, area, bounding box, centre of mass: docs/fusion/MAPPING.md "History"), or as its exact
-solids, with the importer's first reason. "What blocks the most designs (history)" counts those
-reasons, a timeline's unread feature kinds each on its own.
+`opened.plugin.history` with --plugin): whether each component with solid bodies comes in as its
+feature history, which the importer gives only when SolidCraft built it and it equals the solids
+stored for the component (body count, volume, area, bounding box, centre of mass:
+docs/fusion/MAPPING.md "History"), or as its exact solids, with the importer's first reason. A
+file is checked history when every such component is, and is counted apart when some are. "What
+blocks the most designs (history)" counts the files each reason holds back, a timeline's unread
+feature kinds each on its own.
 
 --plugin adds a third stage, counted apart again (`opened.plugin` of the row): the plugin
 (out/autodesk-import.zip, or --plugin-zip FILE) is installed headless in a plugins folder of
@@ -659,20 +661,46 @@ def plugin_markdown(rows):
 
 def history_of(about):
     """What a row keeps of the importer's `history` (fusion_core::selfcheck::history)."""
-    return {k: about[k] for k in ('outcome', 'checked', 'reason', 'what', 'message', 'sketches', 'extrudes', 'params', 'stored', 'built') if about.get(k) not in (None, '')}
+    keys = ('outcome', 'checked', 'reason', 'what', 'message', 'sketches', 'extrudes', 'params', 'stored', 'built')
+    out = {k: about[k] for k in keys if about.get(k) not in (None, '')}
+    parts = [{k: c[k] for k in ('name',) + keys[:4] if c.get(k) not in (None, '')} for c in about.get('components') or []]
+    if parts: out['components'] = parts
+    return out
 
 
-def is_history(h):
-    """The file came in as its feature history, checked equal to the stored solids."""
+def checked_history(h):
     return bool(h) and h.get('outcome') == 'history' and h.get('checked') is True and not h.get('reason')
 
 
+def history_components(h):
+    """(components with solid bodies, those that hold their checked history) of a file."""
+    parts = (h or {}).get('components')
+    if parts is None: return (1, 1) if checked_history(h) else (1, 0) if h else (0, 0)
+    return len(parts), sum(1 for c in parts if checked_history(c))
+
+
+def is_history(h):
+    """The file came in as its feature history, checked equal to the stored solids: every
+    component with solid bodies holds its own."""
+    return checked_history(h) and history_components(h)[1] == history_components(h)[0]
+
+
+def is_partly(h):
+    """Some components of the file hold their checked history, the others their exact solids."""
+    return bool(h) and not is_history(h) and history_components(h)[1] > 0
+
+
 def history_reasons(h):
-    """Why a file has no checked history: the importer's reason, with what it names; the unread
-    feature kinds of a timeline each on its own."""
-    code, what = h.get('reason') or 'no reason given', h.get('what') or ''
-    if code == 'feature-kind': return ['feature kind: ' + k for k in what.split(', ') if k] or [code]
-    return ['%s: %s' % (code, what) if what else code]
+    """Why a file, or components of it, have no checked history: the importer's reason for each
+    such component (each reason once for the file), with what it names; the unread feature
+    kinds of a timeline each on its own."""
+    out = []
+    for c in [c for c in h.get('components') or [] if not checked_history(c)] or [h]:
+        code, what = c.get('reason') or 'no reason given', c.get('what') or ''
+        if code == 'feature-kind': whys = ['feature kind: ' + k for k in what.split(', ') if k] or [code]
+        else: whys = ['%s: %s' % (code, what) if what else code]
+        out += [w for w in whys if w not in out]
+    return out
 
 
 def history_blockers(rows, of=lambda o: o.get('history')):
@@ -686,15 +714,19 @@ def history_blockers(rows, of=lambda o: o.get('history')):
 
 
 def history_counts(rows, of=lambda o: o.get('history')):
+    """(files, as checked history, with the checked history of some components, components with
+    solid bodies, components with their checked history)."""
     these = [h for h in (of(r.get('opened') or {}) for r in rows) if h]
-    return len(these), sum(1 for h in these if is_history(h))
+    parts = [history_components(h) for h in these]
+    return len(these), sum(1 for h in these if is_history(h)), sum(1 for h in these if is_partly(h)), sum(p[0] for p in parts), sum(p[1] for p in parts)
 
 
 def history_summary(rows):
-    n, yes = history_counts(rows)
-    text = 'Fusion files with their feature history: %d files: %d as checked history, %d as exact solids' % (n, yes, n - yes)
-    pn, pyes = history_counts(rows, plugin_history)
-    if pn: text += '; through the plugin: %d files: %d as checked history, %d as exact solids' % (pn, pyes, pn - pyes)
+    say = lambda c: ('%d files: %d as checked history, %d with the checked history of some components, %d as exact solids '
+                     '(%d of their %d components with solid bodies hold their history)' % (c[0], c[1], c[2], c[0] - c[1] - c[2], c[4], c[3]))
+    text = 'Fusion files with their feature history: ' + say(history_counts(rows))
+    plugin = history_counts(rows, plugin_history)
+    if plugin[0]: text += '; through the plugin: ' + say(plugin)
     return text
 
 
@@ -705,9 +737,10 @@ def history_markdown(rows):
     """The report's part on the history; empty when no file's history was asked."""
     if not history_counts(rows)[0]: return []
     out = ['## Feature history', '', history_summary(rows), '']
-    out += ['A file comes in as its feature history (parameters, sketches, extrudes) only when SolidCraft built that history and it gives exactly the solids the '
-            'file stores: body count, volume, area, bounding box and centre of mass. Every other file comes in as its exact solids, with the first reason '
-            'the importer found. This part changes no verdict above.', '']
+    out += ['A component with solid bodies comes in as its feature history (parameters, sketches, extrudes) only when SolidCraft built that history and it '
+            'gives exactly the solids the file stores for it: body count, volume, area, bounding box and centre of mass; every other component comes in as '
+            'its exact solids, with the first reason the importer found. A file is counted as checked history when every such component of it is. '
+            'This part changes no verdict above.', '']
     found = history_blockers(rows)
     if found:
         out += ['### What blocks the most designs (history)', '', '| Reason | Files | Smallest file that shows it |', '|---|---:|---|']
@@ -717,10 +750,16 @@ def history_markdown(rows):
     if got:
         out += ['### Files that come in as checked history (%d)' % len(got), '']
         out += ['- `%s`: %s sketches, %s extrudes, %s parameters' % (r['file'], r['opened']['history'].get('sketches', 0), r['opened']['history'].get('extrudes', 0), r['opened']['history'].get('params', 0)) for r in got] + ['']
-    apart = sorted((r for r in rows if plugin_history(r.get('opened') or {}) and is_history(r['opened'].get('history')) != is_history(plugin_history(r['opened']))), key=key)
+    some = sorted((r for r in rows if is_partly((r.get('opened') or {}).get('history'))), key=key)
+    if some:
+        out += ['### Files with the checked history of some components (%d)' % len(some), '']
+        out += ['- `%s`: %d of %d components; the others: %s' % ((r['file'],) + history_components(r['opened']['history'])[::-1] + ('; '.join(history_reasons(r['opened']['history'])),)) for r in some] + ['']
+    held = lambda h: (is_history(h), history_components(h))
+    apart = sorted((r for r in rows if plugin_history(r.get('opened') or {}) and held(r['opened'].get('history')) != held(plugin_history(r['opened']))), key=key)
     if apart:
         out += ['### Files where the plugin and the command line differ (%d)' % len(apart), '']
-        say = lambda h: 'history' if is_history(h) else 'exact solids (%s)' % '; '.join(history_reasons(h or {}))
+        say = lambda h: ('history' if is_history(h) else 'history of %d of %d components (the others: %s)' % (history_components(h)[::-1] + ('; '.join(history_reasons(h)),)) if is_partly(h)
+                         else 'exact solids (%s)' % '; '.join(history_reasons(h or {})))
         out += ['- `%s`: command line %s, plugin %s' % (r['file'], say(r['opened'].get('history')), say(plugin_history(r['opened']))) for r in apart] + ['']
     return out
 

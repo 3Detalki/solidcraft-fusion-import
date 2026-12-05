@@ -299,8 +299,10 @@ class History(unittest.TestCase):
             if p: o['plugin'] = {'result': 'PLUGIN EXACT', 'differences': [], 'left_out': {}, 'bodies': {}, 'history': check_fusion.history_of(p)}
             check_fusion.attach(rows, r['file'], o, size)
         check_fusion.attach(rows, 'e.f3d', opened('ERROR'), 500)                # no report: not counted
-        self.assertEqual(check_fusion.history_summary(rows), 'Fusion files with their feature history: 4 files: 1 as checked history, 3 as exact solids; '
-                         'through the plugin: 3 files: 2 as checked history, 1 as exact solids')
+        self.assertEqual(check_fusion.history_summary(rows), 'Fusion files with their feature history: 4 files: 1 as checked history, '
+                         '0 with the checked history of some components, 3 as exact solids (1 of their 4 components with solid bodies hold their history); '
+                         'through the plugin: 3 files: 2 as checked history, 0 with the checked history of some components, 1 as exact solids '
+                         '(2 of their 3 components with solid bodies hold their history)')
         self.assertEqual([(why, n, r['file']) for why, n, r in check_fusion.history_blockers(rows)],
                          [('feature kind: Hole', 2, 'd.f3d'), ('feature kind: Fillet', 1, 'b.f3d'), ('history-differs: volume', 1, 'c.f3d')])
         text = check_fusion.markdown(rows, 5, None, '')
@@ -311,6 +313,29 @@ class History(unittest.TestCase):
         # the stages keep their numbers
         self.assertIn('Fusion files opened as designs: 5 files: 4 DESIGN EXACT, 1 ERROR', text)
         self.assertNotIn('## Feature history', check_fusion.markdown([row('a.f3d', 'SOLIDS')], 1, None, ''))
+
+    def test_a_file_of_several_components_is_counted_by_its_components(self):
+        part = lambda name, **more: dict({'name': name, 'outcome': 'history', 'checked': True}, **more)
+        solid = lambda name, reason, what='': dict({'name': name, 'outcome': 'solids', 'checked': False, 'reason': reason, 'what': what, 'message': 'm'})
+        whole = {'outcome': 'history', 'checked': True, 'sketches': 2, 'extrudes': 2, 'params': 0, 'components': [part('a'), part('b')]}
+        some = {'outcome': 'partly', 'checked': True, 'reason': 'feature-kind', 'what': 'Fillet', 'message': 'm', 'sketches': 1, 'extrudes': 1,
+                'components': [solid('top', 'feature-kind', 'Fillet'), part('a'), solid('b', 'feature-kind', 'Fillet, Hole'), solid('c', 'solids-left-out')]}
+        none = {'outcome': 'solids', 'checked': False, 'reason': 'several-components', 'message': 'm', 'components': [solid('a', 'several-components'), solid('b', 'several-components')]}
+        self.assertEqual([(check_fusion.is_history(h), check_fusion.is_partly(h), check_fusion.history_components(h)) for h in (whole, some, none)],
+                         [(True, False, (2, 2)), (False, True, (4, 1)), (False, False, (2, 0))])
+        self.assertEqual(check_fusion.history_reasons(some), ['feature kind: Fillet', 'feature kind: Hole', 'solids-left-out'])
+        self.assertEqual(check_fusion.history_of(some)['components'][1], {'name': 'a', 'outcome': 'history', 'checked': True})
+        rows = [row(f, 'SOLIDS') for f in ('a.f3z', 'b.f3z', 'c.f3z')]
+        for r, h, p in zip(rows, (whole, some, none), (whole, none, none)):
+            o = opened('DESIGN EXACT', history=check_fusion.history_of(h))
+            o['plugin'] = {'result': 'PLUGIN EXACT', 'differences': [], 'left_out': {}, 'bodies': {}, 'history': check_fusion.history_of(p)}
+            check_fusion.attach(rows, r['file'], o, 1000)
+        self.assertEqual(check_fusion.history_counts(rows), (3, 1, 1, 8, 3))
+        text = check_fusion.markdown(rows, 3, None, '')
+        self.assertIn('3 files: 1 as checked history, 1 with the checked history of some components, 1 as exact solids (3 of their 8 components with solid bodies hold their history)', text)
+        self.assertIn('| several-components | 1 | `c.f3z` (0 KB) |', text)
+        self.assertIn('- `b.f3z`: 1 of 4 components; the others: feature kind: Fillet; feature kind: Hole; solids-left-out', text)
+        self.assertIn('- `b.f3z`: command line history of 1 of 4 components (the others: feature kind: Fillet; feature kind: Hole; solids-left-out), plugin exact solids (several-components)', text)
 
 
 SOLIDS = {'designs': [{'result': 'SOLIDS', 'reasons': [], 'solids': 1, 'others': 0, 'blobs': [], 'blobs_in_file': 1}]}
