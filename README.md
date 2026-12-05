@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/systems.svg" alt="Fusion designs (.f3d, .f3z): exact solids and components in place, yes; editable feature history, in work. Inventor parts and assemblies (.ipt, .iam): exact solids, parts in place and editable feature history, yes." width="760">
+  <img src="docs/img/systems.svg" alt="Fusion designs (.f3d, .f3z): exact solids and components in place, yes; editable feature history, next step. Inventor parts and assemblies (.ipt, .iam): exact solids, parts in place and editable feature history, yes." width="760">
 </p>
 
 Never a wrong model: every file stores its finished solid, and the plugin checks what it builds
