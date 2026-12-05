@@ -122,8 +122,12 @@ differs".
 
 Parts:
 
-- Work planes, axes, points, UCS and the annotations folder of a part are skipped with no loss
-  item (owner to decide: report them, or carry them over as construction geometry).
+- A part's work planes, axes and points are fixed construction geometry, hidden as the file
+  hides them, when the part is opened alone; inside an assembly they are counted and left
+  out, and a part that comes in there as its stored solid does not say how many it has. A
+  UCS is named and not carried over. A part's active design view (89 parts have one) is
+  presumed to hide what it names, as an assembly's does: a pair of files would settle it.
+- The annotations folder of a part is skipped with no loss item.
 - `dish-shaped.ipt` `max_losses` was raised 10 → 11 (honest order shows a hidden loss); owner
   may revert.
 - Fixture files embed the save paths of the owner's machine; decide before publishing.

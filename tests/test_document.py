@@ -2,7 +2,7 @@
 
 For every starter part both are rebuilt headless and measured: body count, volume, area and
 bounding box must agree, and both designs must carry the same metadata (the file properties,
-docs/inventor/MAPPING.md "File properties") and the same structure: the part as one component that holds
+docs/inventor/MAPPING.md "File properties"), the same work planes, axes and points and the same structure: the part as one component that holds
 every feature, with its properties, placed once and grounded (docs/inventor/MAPPING.md "Output"). Needs the built `autodesk2sc`, solidcraft-cli and the corpus files (a part
 whose file is missing is skipped)."""
 import json, os, subprocess, sys, tempfile, unittest, zipfile
@@ -38,7 +38,11 @@ def metadata(design):
     every = all(f.get('component') == ids[0] for f in d['features']) if len(ids) == 1 else None
     shown = [{k: v for k, v in c.items() if k not in ('id', 'identification_color_index')} for c in components]
     placed = [(o['name'], o.get('grounded'), o.get('parent'), o.get('transform')) for o in d.get('occurrences') or []]
-    return d.get('metadata'), shown, placed, every
+    # the part's work planes, axes and points: the same construction features under the same
+    # names, the same ones hidden (docs/inventor/MAPPING.md "Work planes, axes and points")
+    work = [(f['type'], f['name']) for f in d['features'] if f['type'].startswith('construction_')]
+    hidden = sorted((d.get('visibility') or {}).get('hidden_origin') or [])
+    return d.get('metadata'), shown, placed, every, work, hidden
 
 
 class Document(unittest.TestCase):

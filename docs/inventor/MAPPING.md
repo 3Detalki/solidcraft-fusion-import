@@ -444,9 +444,74 @@ is the normal state and is not said: a part with only such sketches has no item.
 
 Not done: the command script (`script::write`, the route of the check) does not set
 visibility; a design built from it shows a hidden sketch that no feature uses. The sketches
-of an assembly file are not imported (`assembly-reference-geometry`). A part's own work
-planes, axes and points are not written ("Features", the open decision): FORMAT.md has what
-was found about their shown bit.
+of an assembly file are not imported (`assembly-reference-geometry`).
+
+## Work planes, axes and points
+
+A part's own work planes, axes and points (FORMAT.md "A part's own work planes, axes and
+points", "Shown or hidden in a part"; `part_work::read` into `Part::work`) are construction
+geometry of the design, written as an assembly's own are ("Assemblies: the assembly's own
+work planes, axes and points": the same features, names and `hidden_origin`). They add no
+body and no parameter, so no verdict depends on them.
+
+- **Which.** Every `ce52df42`, `8ef06c89` and `ce52df3e` with a label that the labels reach
+  from the root, in the browser's order: at the top, and inside a feature, a derived part, a
+  client feature, a 3D sketch or another work item (the input it consumed). Not the origin
+  folder's seven (the identity: SolidCraft's own origin of the component) and not a UCS's,
+  wherever else a label lists them.
+- **A part opened alone** (the plugin, `--as-plugin`, `--emit document`, and the command
+  script): one feature each, after all the part's steps (ids after the steps', in the
+  part's component), **fixed where the file has it**. It does not follow the face, edge,
+  plane or parameter it was defined on (the definition is not read), and it comes after the
+  features although Inventor made it before the sketch that lies on it: a sketch is placed
+  by its own stored plane, not by the work plane.
+
+  | Inventor | Design document (`document::write`) | Command script (`script::write`, its last commands) |
+  |---|---|---|
+  | work plane | `construction_plane`, `plane: {type: custom, plane: {origin, x_dir, y_dir}}` | `construct.plane.three_points {a: origin, b: origin + 100 mm · u, c: origin + 100 mm · v, name}` |
+  | work axis | `construction_axis`, `def: {type: two_points, a, b: a + 100 mm · direction}` | `construct.axis.two_points {a, b, name}` |
+  | work point | `construction_point`, `def: {type: at, point}` | `construct.point {refs: [point], with: {name}}` |
+  | hidden | its name in `visibility.hidden_origin` | one `browser.visibility {visible: false, items: [names]}` for all of them |
+
+  The two give the same plane, axis and point under the same names with the same ones
+  hidden (`tests/test_document.py` compares them); the script's plane is stored by its
+  three points.
+- **Names** (`document::work_names`): the browser's, made unique by `NAME (2)`, ... against
+  the part's features, its component's name, SolidCraft's origin names (`XY`, `Top`, ...
+  in any case), a name of digits only (a command reads `4` as a feature's id) and each
+  other (`assembly_design::work_name`; an assembly's own are named by the same rule).
+- **Hidden or shown as the file has it**: shown when the node has flag `0x4000` and, in the
+  few parts whose `DesignViewSegment` names an active view (89 of 17678), that view neither
+  names the item nor hides its kind (`assembly_features::view_hides`, presumed to hold for a
+  part as for an assembly). Nine in ten work planes of the corpus's parts are hidden.
+- **The exact body in place of the history** (`with_exact_body`) keeps them, hidden as
+  they were: they are fixed, so they stand right beside the stored solid.
+- **Inside an assembly** (`Source::import_named` with a parameter prefix, the assembly's
+  part histories) **none is written**, shown or hidden: an assembly would get every plane of
+  every part (the corpus's parts with any have 4.4 on average), under names changed to be
+  unique over the whole design, and whether Inventor shows a part's work plane in an
+  assembly is per occurrence and not decoded. A part kept with its history says how many it
+  has (`part-work-geometry-left-out`, among the part's own items: `part-history-items`); a
+  part that comes in as its stored solid says nothing (its design segment is not converted).
+  Opening the part alone gives them.
+- **Not carried over**: a UCS (SolidCraft has no coordinate system feature; its three
+  planes, three axes and point are not written one by one either), and an item whose
+  numbers do not read (`work_of`: not finite, a plane without two directions, an axis
+  without a direction; none in the corpus). Never a guessed place.
+
+**Report items** (the document writer's, `Document::losses`: the plugin, `--as-plugin`,
+`--emit document`; none of them counts as a lost feature, `oracle::lost_that_count`):
+
+| Item | Severity | Says |
+|---|---|---|
+| `part-work-geometry` | info | "2 work planes, 1 work axis of the part are construction geometry, fixed where the file has them: they do not follow the faces, edges, planes or parameters they were defined on in Inventor", how many are hidden as the file hides them, and the names that were changed |
+| `part-work-geometry-unread` | dropped | how many of each kind are not carried over because where they stand does not read, why, and the first names |
+| `part-ucs` | dropped | how many user coordinate systems are not carried over |
+| `part-work-geometry-left-out` | info | in an assembly: how many work planes, axes, points and coordinate systems of the part are not carried over; open the part alone for them |
+| `work-geometry-refused` | dropped | the command script only (`autodesk2sc`'s run): SolidCraft refused a `construct.*` command or the `browser.visibility`; that one command is left out, the body is not touched |
+
+The command script's own report (the check's losses, `max_losses` of the starter) has none
+of the first four: they describe the design, not a loss of the history.
 
 ## Features
 
@@ -498,7 +563,8 @@ before that entry (it acts where its parent stands). Every entry ends as one of:
   drawn in place), the parameters of their dimensions are named and keep their values
   (`d19`; in the file the dimension measured the member's length between the projected
   start and end planes, and `G_L = d19` stays an expression), and its work features are
-  named as not carried over (the open decision below, here said out loud). A client feature
+  named as construction geometry fixed in place ("Work planes, axes and points"; in an
+  assembly as not carried over). A client feature
   that holds anything else and no feature stays `feature-kind` (none in the corpus).
   SolidCraft has folders in the timeline (`timeline.group {name, features}`; in a design
   document `timeline_groups: [{id, name, features: [ids], parent}]`, tried headless on
@@ -506,11 +572,10 @@ before that entry (it acts where its parent stands). Every entry ends as one of:
 - an entry of a node type not listed here: `feature-kind`, dropped, counts as lost;
 - nothing: the folders `Solid Bodies` / `Surface Bodies`, the origin, the end marker, 2D
   sketches (converted with the feature that uses them), entries that only hold nested
-  features (those are reported one by one), and, **an open decision**, work planes, work
-  axes, work points, UCS and the annotations folder. They make no geometry (FORMAT.md), but
-  they are not carried over and are not reported either: reporting them would add loss
-  items to nearly every part. SolidCraft has `construct.plane/axis/point` to carry them
-  over; until that is done this is a known gap in "nothing is dropped silently".
+  features (those are reported one by one), work planes, work axes, work points and UCS
+  (no step of the history: "Work planes, axes and points" carries them over or names
+  them), and the annotations folder: it makes no geometry (FORMAT.md) and is not reported,
+  a known gap in "nothing is dropped silently".
 - Feature nodes that the tree of the first root does not reach (a part without a labelled
   root; the flat pattern under a second root) follow in node order and are treated as
   features.
@@ -678,8 +743,9 @@ The points are then converted into the frame of the SolidCraft sketch. No region
     the face) and would follow a slanted one.
   - So the relation to the plane or face is not kept: loss `extrude-extent` (degraded), "NAME
     ends at WHAT (D mm from sketch S); it is given as the plane through a fixed point and no
-    longer follows the plane | that face". Work planes are not carried over at all yet, and
-    SolidCraft's `to` takes a face, vertex or point, not a plane.
+    longer follows the plane | that face". A work plane is carried over fixed and after the
+    features ("Work planes, axes and points"), and SolidCraft's `to` takes a face, vertex or
+    point, not a plane.
   - direction follows the side the plane lies on, not the *reversed* boolean (FORMAT.md); the
     range along the normal is from the start plane (the sketch plane for 7) to the end plane.
   - **Extent 7 whose plane is not read** (a surface that is no plane, a plane or face that
@@ -4351,8 +4417,8 @@ document, its id after the rigid group's (the joints follow it):
   decides for its own work geometry, in the opened assembly and in every sub-assembly
   (presumed for a sub-assembly: which of its views the parent shows is not decoded). A file
   whose root names no view (about 6 % of the corpus's assemblies) has the flag alone.
-  A part's own work planes, axes and points are not written at all ("Features": an open
-  decision), so nothing of them shows in an assembly either.
+  A part's own work planes, axes and points are not written into an assembly ("Work
+  planes, axes and points"), so nothing of them shows there.
 - Not written: the three planes, three axes and point of a UCS (a coordinate system of its
   own; SolidCraft has none), sketches, welding symbols, finishes, and a work plane, axis or
   point whose numbers do not read (not finite, a plane without two directions, an axis

@@ -724,6 +724,43 @@ pub fn write(part: &Part, name: &str) -> Vec<Value> {
             }
         }
     }
+    out.extend(work_commands(part, &name));
+    out
+}
+
+/// The part's own work planes, axes and points as construction geometry fixed where the
+/// file has them, under the names the document gives them, and those the file hides hidden
+/// (MAPPING.md "Work planes, axes and points"). The last commands of the script.
+fn work_commands(part: &Part, name: &str) -> Vec<Value> {
+    use crate::assembly_features::WorkGeometry as G;
+    let point = |p: [f64; 3]| json!({ "type": "point", "p": p });
+    let far = crate::assembly_design::AXIS_SECOND_POINT_MM;
+    let along = |p: [f64; 3], d: [f64; 3]| point([p[0] + far * d[0], p[1] + far * d[1], p[2] + far * d[2]]);
+    let mut out = Vec::new();
+    let mut hidden = Vec::new();
+    for (k, given) in crate::document::work_names(part, name) {
+        let Ok(work) = &part.work.items[k].work else { continue };
+        out.push(match work.geometry {
+            G::Plane { origin, x_dir, y_dir } => command(
+                "construct.plane.three_points",
+                json!({ "a": point(origin), "b": along(origin, x_dir), "c": along(origin, y_dir), "name": given }),
+            ),
+            G::Axis { point: p, direction } => command(
+                "construct.axis.two_points",
+                json!({ "a": point(p), "b": along(p, direction), "name": given }),
+            ),
+            G::Point(p) => command(
+                "construct.point",
+                json!({ "refs": [point(p)], "with": { "name": given } }),
+            ),
+        });
+        if !work.shown {
+            hidden.push(given);
+        }
+    }
+    if !hidden.is_empty() {
+        out.push(command("browser.visibility", json!({ "visible": false, "items": hidden })));
+    }
     out
 }
 
@@ -1414,5 +1451,29 @@ mod tests {
                     "direction": [0.0, 0.0, -1.0], "diameter": "d209", "type": "simple",
                     "name": "Hole2" })
         );
+    }
+
+    /// The work planes, axes and points are the script's last commands, under the names the
+    /// document gives them, and one command hides those the file hides.
+    #[test]
+    fn work_geometry_is_constructed_last() {
+        let part = crate::document::tests::with_work();
+        let plain = super::write(&crate::model::tests::sample(), "plate");
+        let script = super::write(&part, "plate");
+        assert_eq!(script[..plain.len()], plain[..]);
+        let taken = part.steps[0].name().to_string();
+        let p = |p: [f64; 3]| json!({ "type": "point", "p": p });
+        assert_eq!(
+            script[plain.len()..],
+            [
+                json!({ "command": "construct.plane.three_points", "params": { "a": p([0.0, 0.0, 5.0]), "b": p([100.0, 0.0, 5.0]), "c": p([0.0, 100.0, 5.0]), "name": "Work Plane1" } }),
+                json!({ "command": "construct.axis.two_points", "params": { "a": p([1.0, 2.0, 3.0]), "b": p([1.0, 2.0, 103.0]), "name": format!("{taken} (2)") } }),
+                json!({ "command": "construct.point", "params": { "refs": [p([4.0, 5.0, 6.0])], "with": { "name": "XY (2)" } } }),
+                json!({ "command": "browser.visibility", "params": { "visible": false, "items": ["Work Plane1", "XY (2)"] } }),
+            ]
+        );
+        let mut inside = part.clone();
+        inside.work = inside.work.counted();
+        assert_eq!(super::write(&inside, "plate"), plain);
     }
 }

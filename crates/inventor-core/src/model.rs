@@ -35,6 +35,8 @@ pub struct Part {
     pub component: serde_json::Map<String, serde_json::Value>,
     /// The part's Inventor appearance (`appearance`); none when it was not asked for.
     pub appearance: Option<crate::appearance::Found>,
+    /// The part's own work planes, axes and points (`part_work`).
+    pub work: crate::part_work::PartWork,
 }
 
 /// The bodies of one step in a part of several bodies (MAPPING.md "Several bodies").
@@ -213,6 +215,10 @@ impl Loss {
             "assembly-work-geometry" => {
                 "Work geometry of the assembly as fixed construction geometry"
             }
+            "part-work-geometry" => "Work geometry of the part as fixed construction geometry",
+            "part-work-geometry-unread" => "Work geometry of the part that cannot be read",
+            "part-work-geometry-left-out" => "Work geometry of a part inside an assembly",
+            "part-ucs" => "User coordinate systems of the part",
             "sketches-hidden" => "Sketches hidden or shown as in Inventor",
             "assembly-properties" => "Assembly properties not imported",
             _ => "Not carried over",
@@ -1104,6 +1110,7 @@ pub(crate) mod tests {
             metadata: Default::default(),
             component: Default::default(),
             appearance: None,
+            work: Default::default(),
         }
     }
 

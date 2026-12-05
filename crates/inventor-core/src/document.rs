@@ -936,8 +936,17 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
     if let Some(item) = visibility_item(unused, shown.len()) {
         losses.push(item);
     }
+    // the part's own work planes, axes and points, after every other feature (MAPPING.md
+    // "Work planes, axes and points")
+    let hidden_work = work_features(part, name, base, &mut features, &mut losses);
     let mut json = json!({ "format": FORMAT, "name": name, "units": "mm", "params": params, "features": features });
     set_sketch_visibility(&mut json, &hidden, &shown);
+    if !hidden_work.is_empty() {
+        if !json["visibility"].is_object() {
+            json["visibility"] = json!({});
+        }
+        json["visibility"]["hidden_origin"] = json!(hidden_work);
+    }
     if !part.text_parameters.is_empty() {
         json["text_params"] = part
             .text_parameters
@@ -960,6 +969,143 @@ pub fn write_from(part: &Part, name: &str, base: u64) -> Document {
         crate::appearance::apply(&mut json, &[(id, look)]);
     }
     Document { json, losses }
+}
+
+/// The name each work plane, axis and point of `part` that reads gets as a construction
+/// feature of the part `name`, by its place in `part.work.items`: its own, or the first free
+/// `NAME (2)`, ... when a feature, the part's component or SolidCraft's origin has it
+/// (`assembly_design::work_name`).
+pub fn work_names(part: &Part, name: &str) -> Vec<(usize, String)> {
+    let mut taken: Vec<String> = part.steps.iter().map(|s| s.name().to_string()).collect();
+    taken.push(component_name(name).0);
+    let mut out = Vec::new();
+    for (k, item) in part.work.items.iter().enumerate() {
+        if item.work.is_ok() {
+            let given = crate::assembly_design::work_name(&item.name, &taken);
+            taken.push(given.clone());
+            out.push((k, given));
+        }
+    }
+    out
+}
+
+/// Adds the work planes, axes and points of `part` to `features` as construction features,
+/// fixed where the file has them, with the ids after the steps'; says in `losses` what was
+/// carried over and what was not. Gives the names of those the file hides.
+fn work_features(
+    part: &Part,
+    name: &str,
+    base: u64,
+    features: &mut Vec<Value>,
+    losses: &mut Vec<Loss>,
+) -> Vec<String> {
+    let work = &part.work;
+    let plural = |n: usize, one: &'static str, more: &'static str| if n == 1 { one } else { more };
+    if let Some(n) = work.in_assembly {
+        losses.push(Loss {
+            severity: "info",
+            subject: "work geometry".into(),
+            message: format!(
+                "{n} {} of the part {} not carried over into an assembly: open the part alone for {}",
+                plural(n, "work plane, axis, point or coordinate system", "work planes, axes, points or coordinate systems"),
+                plural(n, "is", "are"),
+                plural(n, "it", "them"),
+            ),
+            code: "part-work-geometry-left-out",
+        });
+    }
+    let names = work_names(part, name);
+    let mut hidden = Vec::new();
+    let mut id = base + part.steps.len() as u64;
+    for (k, given) in &names {
+        let Ok(w) = &work.items[*k].work else { continue };
+        id += 1;
+        features.push(crate::assembly_design::work_feature(id, given, 0, w));
+        if !w.shown {
+            hidden.push(given.clone());
+        }
+    }
+    if !names.is_empty() {
+        let n = names.len();
+        let hidden = match hidden.len() {
+            0 => String::new(),
+            h if h == n => format!(
+                "; {} hidden as the file hides {}",
+                plural(n, "it is", "they are"),
+                plural(n, "it", "them")
+            ),
+            h => format!("; {h} of them hidden as the file hides them"),
+        };
+        let renamed: Vec<String> = names
+            .iter()
+            .filter(|(k, given)| work.items[*k].name.trim() != given)
+            .map(|(k, given)| format!("{} as {given}", work.items[*k].name.trim()))
+            .collect();
+        let renamed = match renamed.len() {
+            0 => String::new(),
+            r => format!(
+                "; named apart from other features of the design: {}{}",
+                renamed[..r.min(5)].join(", "),
+                if r > 5 { format!(", and {} more", r - 5) } else { String::new() }
+            ),
+        };
+        losses.push(Loss {
+            severity: "info",
+            subject: "work geometry".into(),
+            message: format!(
+                "{} of the part {} construction geometry, fixed where the file has {}: {} not follow the faces, edges, planes or parameters {} defined on in Inventor{hidden}{renamed}",
+                crate::part_work::counted(names.iter().map(|(k, _)| &work.items[*k])),
+                plural(n, "is", "are"),
+                plural(n, "it", "them"),
+                plural(n, "it does", "they do"),
+                plural(n, "it was", "they were"),
+            ),
+            code: "part-work-geometry",
+        });
+    }
+    let unread: Vec<&crate::part_work::Item> =
+        work.items.iter().filter(|i| i.work.is_err()).collect();
+    if !unread.is_empty() {
+        let mut why: Vec<(&str, usize)> = Vec::new();
+        for i in &unread {
+            let e = i.work.as_ref().err().map_or("", String::as_str);
+            match why.iter_mut().find(|w| w.0 == e) {
+                Some(w) => w.1 += 1,
+                None => why.push((e, 1)),
+            }
+        }
+        let why: Vec<String> = why.iter().map(|(e, n)| format!("{n}: {e}")).collect();
+        let named: Vec<&str> = unread.iter().take(5).map(|i| i.name.trim()).collect();
+        losses.push(Loss {
+            severity: "dropped",
+            subject: "work geometry".into(),
+            message: format!(
+                "{} of the part {} not carried over, where {} does not read ({}): {}{}",
+                crate::part_work::counted(unread.iter().copied()),
+                plural(unread.len(), "is", "are"),
+                plural(unread.len(), "it stands", "they stand"),
+                why.join("; "),
+                named.join(", "),
+                if unread.len() > 5 { ", ..." } else { "" },
+            ),
+            code: "part-work-geometry-unread",
+        });
+    }
+    if work.ucs > 0 {
+        losses.push(Loss {
+            severity: "dropped",
+            subject: "work geometry".into(),
+            message: format!(
+                "{} user coordinate system{} of the part {} not carried over, with {} planes, axes and point",
+                work.ucs,
+                plural(work.ucs, "", "s"),
+                plural(work.ucs, "is", "are"),
+                plural(work.ucs, "its", "their"),
+            ),
+            code: "part-ucs",
+        });
+    }
+    hidden
 }
 
 /// The ids of the sketches that a feature of `features` uses (its profile, path or section,
@@ -1202,7 +1348,10 @@ pub fn with_exact_body(document: &Value, step: &str, name: &str) -> Value {
         body["component"] = component.clone();
     }
     let mut kept = vec![body];
-    kept.extend(features.into_iter().filter(|f| f["type"] == "sketch"));
+    // (and the part's work planes, axes and points)
+    kept.extend(features.into_iter().filter(|f| {
+        f["type"].as_str().is_some_and(|t| t == "sketch" || t.starts_with("construction_"))
+    }));
     out["features"] = Value::Array(kept);
     out
 }
@@ -2297,6 +2446,97 @@ pub(crate) mod tests {
         let hidden = listed(&d, "hidden_sketches");
         assert!(!hidden.contains(&"Sketch12".to_string()));
         assert_eq!(hidden.len(), found.iter().filter(|s| s.1 == Some(false)).count());
-        assert!(d["visibility"].get("hidden_origin").is_none());
+        // (its one work plane is switched off)
+        assert_eq!(d["visibility"]["hidden_origin"], json!(["Work Plane1"]));
+    }
+
+    /// A sample part with a work plane, a shown axis named like a feature, a point named
+    /// like an origin plane, one that does not read and a coordinate system.
+    pub(crate) fn with_work() -> crate::model::Part {
+        use crate::assembly_features::{Work, WorkGeometry as G};
+        use crate::part_work::{Item, PartWork};
+        let mut part = crate::model::tests::sample();
+        let taken = part.steps[0].name().to_string();
+        let item = |what, name: &str, geometry, shown| Item {
+            what,
+            name: name.to_string(),
+            work: Ok(Work { geometry, shown, by_kind: false }),
+        };
+        part.work = PartWork {
+            items: vec![
+                item(
+                    "work plane",
+                    "Work Plane1",
+                    G::Plane { origin: [0.0, 0.0, 5.0], x_dir: [1.0, 0.0, 0.0], y_dir: [0.0, 1.0, 0.0] },
+                    false,
+                ),
+                item("work axis", &taken, G::Axis { point: [1.0, 2.0, 3.0], direction: [0.0, 0.0, 1.0] }, true),
+                item("work point", "XY", G::Point([4.0, 5.0, 6.0]), false),
+                Item { what: "work plane", name: "Work Plane2".into(), work: Err("its plane does not read".into()) },
+            ],
+            ucs: 1,
+            in_assembly: None,
+        };
+        part
+    }
+
+    /// A part's work planes, axes and points are construction features after its steps, in
+    /// its component, those the file hides hidden; what is left out is named.
+    #[test]
+    fn work_geometry_is_construction_geometry() {
+        let part = with_work();
+        let plain = write(&crate::model::tests::sample(), "plate");
+        let full = super::write(&part, "plate");
+        let d = write(&part, "plate");
+        let (before, after) = (plain.json["features"].as_array().unwrap(), d.json["features"].as_array().unwrap());
+        assert_eq!(after[..before.len()], before[..], "the steps are as without");
+        let taken = part.steps[0].name().to_string();
+        let last = before.iter().filter_map(|f| f["id"].as_u64()).max().unwrap();
+        assert_eq!(
+            after[before.len()..],
+            [
+                json!({ "type": "construction_plane", "plane": { "type": "custom", "plane": { "origin": [0.0, 0.0, 5.0], "x_dir": [1.0, 0.0, 0.0], "y_dir": [0.0, 1.0, 0.0] } }, "id": last + 1, "name": "Work Plane1" }),
+                json!({ "type": "construction_axis", "def": { "type": "two_points", "a": { "type": "point", "p": [1.0, 2.0, 3.0] }, "b": { "type": "point", "p": [1.0, 2.0, 3.0 + crate::assembly_design::AXIS_SECOND_POINT_MM] } }, "id": last + 2, "name": format!("{taken} (2)") }),
+                json!({ "type": "construction_point", "def": { "type": "at", "point": { "type": "point", "p": [4.0, 5.0, 6.0] } }, "id": last + 3, "name": "XY (2)" }),
+            ]
+        );
+        assert_eq!(d.json["visibility"]["hidden_origin"], json!(["Work Plane1", "XY (2)"]));
+        assert_eq!(d.json["parameters"], plain.json["parameters"]);
+        let said = |code: &str| {
+            let l = d.losses.iter().find(|l| l.code == code).unwrap_or_else(|| panic!("{code}"));
+            (l.severity, l.message.clone())
+        };
+        let (severity, message) = said("part-work-geometry");
+        assert_eq!(severity, "info");
+        assert!(message.starts_with("1 work plane, 1 work axis, 1 work point of the part are construction geometry"), "{message}");
+        assert!(message.contains("2 of them hidden") && message.contains(&format!("{taken} as {taken} (2)")), "{message}");
+        let (severity, message) = said("part-work-geometry-unread");
+        assert_eq!(severity, "dropped");
+        assert!(message.contains("1 work plane") && message.contains("its plane does not read") && message.contains("Work Plane2"), "{message}");
+        assert_eq!(said("part-ucs").0, "dropped");
+        assert!(plain.losses.iter().all(|l| !l.code.starts_with("part-")));
+        assert!(plain.json.get("visibility").is_none());
+        // none of them is a lost feature
+        assert!(part.losses.iter().all(|l| !l.code.starts_with("part-")));
+
+        // the exact body in place of the history keeps them, hidden as they were
+        let exact = super::with_exact_body(&full.json, "AAAA", "plate");
+        let kinds: Vec<&str> = exact["features"].as_array().unwrap().iter().filter_map(|f| f["type"].as_str()).filter(|t| t.starts_with("construction_")).collect();
+        assert_eq!(kinds, ["construction_plane", "construction_axis", "construction_point"]);
+        assert_eq!(exact["visibility"]["hidden_origin"], d.json["visibility"]["hidden_origin"]);
+    }
+
+    /// A part read for an assembly gets none of them, and says how many.
+    #[test]
+    fn work_geometry_stays_out_of_an_assembly() {
+        let mut part = with_work();
+        part.work = part.work.counted();
+        let d = super::write(&part, "plate");
+        assert!(d.json["features"].as_array().unwrap().iter().all(|f| !f["type"].as_str().unwrap().starts_with("construction_")));
+        assert!(d.json.get("visibility").is_none());
+        let l = d.losses.iter().find(|l| l.code == "part-work-geometry-left-out").unwrap();
+        assert_eq!(l.severity, "info");
+        assert!(l.message.starts_with("5 work planes, axes, points or coordinate systems of the part are not carried over into an assembly"), "{}", l.message);
+        assert_eq!(d.losses.iter().filter(|l| l.code.starts_with("part-")).count(), 1);
     }
 }

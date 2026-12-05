@@ -32,6 +32,7 @@ pub mod model;
 pub mod nodes;
 pub mod occurrences;
 pub mod oracle;
+pub mod part_work;
 pub mod pick;
 pub mod regions;
 pub mod script;
@@ -363,6 +364,15 @@ impl Source {
         let (metadata, component, said) =
             iprops::metadata(&self.properties, &self.properties_options);
         losses.extend(said);
+        // the part's own work planes, axes and points; a part inside an assembly brings none
+        // (MAPPING.md "Work planes, axes and points")
+        let work = {
+            let year = file.release.year;
+            let view = file.segment(assembly_features::VIEW_SEGMENT).ok().flatten();
+            let view = view.and_then(|dv| assembly_features::view_hides(&dv, year));
+            let work = part_work::read(&raw, view.as_ref(), year);
+            if prefix.is_empty() { work } else { work.counted() }
+        };
         Ok(model::Part {
             release: file.release.clone(),
             layout: file.layout.status.clone(),
@@ -379,6 +389,7 @@ impl Source {
             component,
             // (a part inside an assembly: the assembly's writer gives its component the look)
             appearance: prefix.is_empty().then(|| self.appearance()),
+            work,
         })
     }
 

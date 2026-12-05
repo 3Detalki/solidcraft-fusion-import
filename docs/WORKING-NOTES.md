@@ -1167,6 +1167,16 @@ have at most 4 files, 90 % at most 18, a few more than 500 (largest 1485); none 
   that per sketch; an id that names no feature is ignored. `document.inspect` gives each
   sketch's `visible`: the headless way to check. `browser.visibility {visible, items}` is the
   command that makes the lists.
+- **As commands, fixed and without a parameter** (0.54.1): `construct.plane.three_points {a,
+  b, c, name}`, `construct.axis.two_points {a, b, name}`, `construct.point {refs: [point],
+  with: {name}}`, each point `{type: point, p}`; saved as `plane: {type: three_points}`, `def:
+  {type: two_points}`, `def: {type: at}`. In a part's script they land in its component.
+  `browser.visibility {visible: false, items: [names]}` writes `hidden_origin`.
+- **Names the commands do not take**: `construct.plane*` refuses `Top`, `Front` and `Right` in
+  any case, as it does `XY`, `XZ`, `YZ` ("reserved for an origin plane"), and
+  `browser.visibility` reads an item of digits only (`"4"`) as the feature with that id: it
+  hides another item without a word, or refuses when that feature cannot be hidden.
+  `work_name` counts both as taken (`TOP (2)`, `4 (2)`).
 - To see where an item stands headless: `browser.find {kinds: ["construction"]}` (one match per
   placement, with its path), then `select.set {items: [{type: plane | axis | construction_point,
   name}]}` and `selection.get` (world geometry). `select.set` takes no `path`: it gives one
