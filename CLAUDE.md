@@ -257,7 +257,9 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
 5. Run `tools/check.py` again. Stop and report after one blocker: parts EXACT before and after,
    what was added, what is next.
 
-Assemblies: `tools/check.py --only-assemblies` (`--assembly-sample N`) checks every `.iam`: each
+### Assemblies
+
+`tools/check.py --only-assemblies` (`--assembly-sample N`) checks every `.iam`: each
 placed body against its part's stored solid moved by its placement, or against the changed solid
 the assembly stores for that occurrence. Verdicts ASSEMBLY EXACT / INCOMPLETE (occurrences left
 out, by reason) / DIFFERS / NO REFERENCE / TIMEOUT / ERROR, in `out/check-assemblies.md`. Take
@@ -266,26 +268,34 @@ of `check-assemblies.run.json`. `autodesk2sc X.iam --references | --occurrences 
 --features [--check]` print what the readers give. The check's rules are in `docs/inventor/MAPPING.md`
 "Checking an assembly".
 
-Fusion, the same loop on its own check: `python3 tools/check_fusion.py [DIR...] [--sample N |
---percent P]` (default `corpus/fusion/files`), then read the top of
-`out/fusion/check-fusion.md`. Each design is SOLIDS (every solid body carried over and read by
-SolidCraft as written), INCOMPLETE (solid bodies left out), NO REFERENCE (SolidCraft does not
-read a blob as written, or a blob cannot be read), NO SOLID, TIMEOUT or ERROR
-(`docs/fusion/MAPPING.md` "Checking a design"). Counted apart, by files: each file written as a
-design (`autodesk2sc FILE -o DIR`), opened and compared body by body is DESIGN EXACT, DESIGN
-INCOMPLETE (bodies or occurrences left out, by reason), DESIGN DIFFERS, NO REFERENCE, NO SOLID,
-TIMEOUT or ERROR ("Checking the opened design"; `--no-design` leaves that stage out). Take the
-top entry of "What blocks the most designs", or of "What blocks the most designs (opened)",
-and the smallest file it names; work out the bytes (`tools/fusion_solids.py`,
-`autodesk2sc FILE --emit step | --check`), write the finding into `docs/fusion/FORMAT.md` and
-the rule into `docs/fusion/MAPPING.md`, then the code; run the check again and report designs
-SOLIDS and files DESIGN EXACT before and after. `--plugin` adds, counted apart again, what the
-installed plugin gives for each file (`out/autodesk-import.zip` imported headless: PLUGIN EXACT,
-INCOMPLETE, UNCHECKED, DIFFERS or REFUSED beside the command line's verdict, and each file
-where the plugin gives less, with its reason; "Checking the plugin"). A reason the shared
-reader gives is Inventor's too: its sample follows.
-While no blocker is the next step, take the first open step of the roadmap's Fusion milestone
-or the first of `docs/fusion/FORMAT.md` "Open questions".
+### Fusion
+
+The same loop on its own check:
+
+1. `python3 tools/check_fusion.py [DIR...] [--sample N | --percent P]` (default
+   `corpus/fusion/files`), then read the top of `out/fusion/check-fusion.md`. Three stages,
+   each counted apart:
+   - Each design's solids as SolidCraft reads them: SOLIDS (every solid body carried over and
+     read as written), INCOMPLETE (solid bodies left out), NO REFERENCE (SolidCraft does not
+     read a blob as written, or a blob cannot be read), NO SOLID, TIMEOUT or ERROR
+     (`docs/fusion/MAPPING.md` "Checking a design").
+   - Each file written as a design (`autodesk2sc FILE -o DIR`), opened and compared body by
+     body: DESIGN EXACT, DESIGN INCOMPLETE (bodies or occurrences left out, by reason), DESIGN
+     DIFFERS, NO REFERENCE, NO SOLID, TIMEOUT or ERROR ("Checking the opened design";
+     `--no-design` leaves the stage out).
+   - With `--plugin`, what the installed plugin gives for each file (`out/autodesk-import.zip`
+     imported headless): PLUGIN EXACT, INCOMPLETE, UNCHECKED, DIFFERS or REFUSED beside the
+     command line's verdict, and each file where the plugin gives less, with its reason
+     ("Checking the plugin").
+2. Take the top entry of "What blocks the most designs", or of "What blocks the most designs
+   (opened)", and the smallest file it names. While no blocker is the next step, take the
+   first open step of the roadmap's Fusion milestone or the first of `docs/fusion/FORMAT.md`
+   "Open questions".
+3. Work out the bytes (`tools/fusion_solids.py`, `autodesk2sc FILE --emit step | --check`),
+   write the finding into `docs/fusion/FORMAT.md` and the rule into `docs/fusion/MAPPING.md`,
+   then the code.
+4. Run the check again and report designs SOLIDS and files DESIGN EXACT before and after. A
+   reason the shared reader gives is Inventor's too: its sample follows.
 
 ## Stages
 
