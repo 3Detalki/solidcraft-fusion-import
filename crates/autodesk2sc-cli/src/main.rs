@@ -1139,7 +1139,9 @@ fn import_only(output: &Value, emit: Emit) -> bool {
     let import = |k: &&str| matches!(*k, "import" | "file.insert_step");
     kinds.iter().any(import)
         && !kinds.iter().any(|k| {
-            !import(k) && (emit == Emit::Document && *k != "sketch" || k.starts_with("solid."))
+            !import(k)
+                && (emit == Emit::Document && *k != "sketch" && !k.starts_with("construction_")
+                    || k.starts_with("solid."))
         })
 }
 
@@ -1238,6 +1240,18 @@ fn refused(script: &Value, r: &Rebuilt) -> Option<(std::ops::Range<usize>, Value
         let message =
             format!("feature {name} is left out: SolidCraft could not build it ({reason})");
         (at..at + 1 + more, name, message, "feature-refused")
+    } else if command.starts_with("construct.") || command == "browser.visibility" {
+        // a work plane, axis or point of the part, or the command that hides them
+        let name = match command {
+            "construct.point" => &commands[at]["params"]["with"]["name"],
+            _ => &commands[at]["params"]["name"],
+        };
+        let name = name.as_str().unwrap_or("work geometry").to_string();
+        let message = match command {
+            "browser.visibility" => format!("the part's hidden work planes, axes and points are shown: SolidCraft refused to hide them ({reason})"),
+            _ => format!("{name} is left out: SolidCraft refused it ({reason})"),
+        };
+        (at..at + 1, name, message, "work-geometry-refused")
     } else {
         return None;
     };

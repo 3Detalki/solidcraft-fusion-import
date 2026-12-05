@@ -4576,7 +4576,15 @@ impl<'a> Converter<'a> {
                 if measured.len() == 1 { "it" } else { "they" },
             ));
         }
-        if !work.is_empty() {
+        if !work.is_empty() && self.param_prefix.is_empty() {
+            // (MAPPING.md "Work planes, axes and points")
+            message.push_str(&format!(
+                "; {} {} construction geometry fixed in place, where {} a work plane, axis or point",
+                list(&work),
+                if work.len() == 1 { "is" } else { "are" },
+                if work.len() == 1 { "it is" } else { "they are" },
+            ));
+        } else if !work.is_empty() {
             message.push_str(&format!(
                 "; {} {} not carried over",
                 list(&work),

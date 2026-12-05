@@ -30,10 +30,10 @@ const WELD_FOLDER: &str = "26445303";
 const WELDING_SYMBOL: &str = "d1de893f";
 const FINISHES: &str = "39ddc933";
 const FINISH: &str = "cba26fc8";
-const UCS: &str = "4aca204d";
-const WORK_PLANE: &str = "ce52df42";
-const WORK_AXIS: &str = "8ef06c89";
-const WORK_POINT: &str = "ce52df3e";
+pub(crate) const UCS: &str = "4aca204d";
+pub(crate) const WORK_PLANE: &str = "ce52df42";
+pub(crate) const WORK_AXIS: &str = "8ef06c89";
+pub(crate) const WORK_POINT: &str = "ce52df3e";
 #[cfg(test)]
 const PARTICIPANT: &str = "7f614712";
 const PARTICIPANT_BODY: &str = "659be14e";
@@ -330,13 +330,13 @@ impl<'a> R<'a> {
     }
 }
 
-struct Nodes<'a> {
-    nodes: &'a [RawNode],
-    l: FeatureItemLayout,
+pub(crate) struct Nodes<'a> {
+    pub(crate) nodes: &'a [RawNode],
+    pub(crate) l: FeatureItemLayout,
 }
 
 impl<'a> Nodes<'a> {
-    fn get(&self, number: u32) -> Option<&'a RawNode> {
+    pub(crate) fn get(&self, number: u32) -> Option<&'a RawNode> {
         let n = self.nodes.get((number as usize).checked_sub(1)?)?;
         (n.number == number).then_some(n)
     }
@@ -344,7 +344,7 @@ impl<'a> Nodes<'a> {
         self.get(number).map_or("", |n| n.type_id.as_str())
     }
     /// Header A: (first attribute, flags, parent, index).
-    fn head(&self, n: &RawNode) -> Option<(u32, u32, u32, u32)> {
+    pub(crate) fn head(&self, n: &RawNode) -> Option<(u32, u32, u32, u32)> {
         let mut r = R::at(&n.data, 6);
         let first = r.reference()?;
         let flags = r.u32()?;
@@ -352,7 +352,7 @@ impl<'a> Nodes<'a> {
         Some((first, flags, r.reference()?, r.u32()?))
     }
     /// The label of `n`: (children, name); none when it has no label.
-    fn label(&self, n: &RawNode) -> Option<(Vec<u32>, String)> {
+    pub(crate) fn label(&self, n: &RawNode) -> Option<(Vec<u32>, String)> {
         let label = self.get(self.head(n)?.0).filter(|l| l.type_id == LABEL)?;
         let mut r = R::at(&label.data, layouts::LABEL_POSITION_AT + self.l.content_pad);
         r.u32()?;
@@ -378,7 +378,7 @@ impl<'a> Nodes<'a> {
 
 /// The geometry of a work plane, axis or point of the assembly itself (the layout of a
 /// constraint side's copy whose context is 0), saved by the release `year`.
-fn work_of(
+pub(crate) fn work_of(
     n: &RawNode,
     (flags, index): (u32, u32),
     view: Option<&ViewHides>,

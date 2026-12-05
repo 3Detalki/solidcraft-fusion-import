@@ -919,19 +919,23 @@ fn bead_name(plan: &Plan, a: usize) -> String {
 }
 
 /// The names of the origin's items, which a construction feature must not take (SolidCraft
-/// shows and hides those by them).
-const ORIGIN_NAMES: [&str; 7] = ["O", "X", "Y", "Z", "XY", "XZ", "YZ"];
+/// shows and hides those by them; `construct.plane` refuses the last three in any case).
+pub(crate) const ORIGIN_NAMES: [&str; 10] =
+    ["O", "X", "Y", "Z", "XY", "XZ", "YZ", "Top", "Front", "Right"];
 
 /// How far the second point of a work axis stands from its first along it, mm.
-const AXIS_SECOND_POINT_MM: f64 = 100.0;
+pub(crate) const AXIS_SECOND_POINT_MM: f64 = 100.0;
 
 /// The name of a work plane, axis or point as a construction feature: its own, or, when a
 /// feature of the design has it, the first free `NAME (2)`, `NAME (3)`, ... (SolidCraft's
-/// rule for a copy: no space after a closing parenthesis).
-fn work_name(name: &str, taken: &[String]) -> String {
+/// rule for a copy: no space after a closing parenthesis). An origin item's name and a name
+/// of digits only (`browser.visibility` reads `4` as the feature with that id) count as taken.
+pub(crate) fn work_name(name: &str, taken: &[String]) -> String {
     let name = name.trim();
     let free = |n: &str| {
-        !taken.iter().any(|t| t == n) && !ORIGIN_NAMES.iter().any(|o| o.eq_ignore_ascii_case(n))
+        !taken.iter().any(|t| t == n)
+            && !ORIGIN_NAMES.iter().any(|o| o.eq_ignore_ascii_case(n))
+            && !n.bytes().all(|b| b.is_ascii_digit())
     };
     if free(name) {
         return name.to_string();
@@ -945,7 +949,7 @@ fn work_name(name: &str, taken: &[String]) -> String {
 
 /// A work plane, axis or point of an assembly file as a construction feature of the component
 /// `component`, fixed where the file has it.
-fn work_feature(id: u64, name: &str, component: u64, work: &assembly_features::Work) -> Value {
+pub(crate) fn work_feature(id: u64, name: &str, component: u64, work: &assembly_features::Work) -> Value {
     use assembly_features::WorkGeometry as G;
     let point = |p: [f64; 3]| json!({ "type": "point", "p": p });
     let mut f = match work.geometry {
@@ -3398,6 +3402,8 @@ mod tests {
             w.json.get("visibility").is_none() && w.json["features"].as_array().unwrap().len() == 2
         );
         assert_eq!(work_name("Cube (2)", &["Cube (2)".into()]), "Cube (2)(2)");
+        assert_eq!(work_name("TOP", &[]), "TOP (2)");
+        assert_eq!(work_name("4", &[]), "4 (2)");
     }
 
     /// A changed occurrence is placed with the solid its assembly stores: a component of its
