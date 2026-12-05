@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "autodesk-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "inventor-core",
  "serde_json",
@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "autodesk-plugin"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "autodesk-core",
  "fusion-core",
@@ -47,7 +47,7 @@ dependencies = [
 
 [[package]]
 name = "autodesk2sc-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "autodesk-core",
  "fusion-core",
@@ -167,7 +167,7 @@ dependencies = [
 
 [[package]]
 name = "fusion-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "autodesk-core",
  "miniz_oxide 0.8.9",
@@ -330,7 +330,7 @@ dependencies = [
 
 [[package]]
 name = "inventor-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "autodesk-core",
  "miniz_oxide 0.8.9",

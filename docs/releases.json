@@ -98,5 +98,19 @@
    "assemblies exact": 5840
   },
   "accepted_drop": "SolidCraft 0.54.1 takes more time and memory for large assemblies: 4 assemblies that were exact on 0.52.0 now get no result in 300 s (57 assemblies time out, 7 before). No assembly became wrong."
+ },
+ {
+  "version": "0.3.1",
+  "solidcraft": "0.54.1",
+  "about": "design document `solidcraft/77`, plugin interface `craft:plugin@0.2.0`, capabilities `formats@0.2` and `evaluate@0.2`",
+  "run": 69,
+  "run_commit": "460cacb",
+  "date": "2026-12-05",
+  "counts": {
+   "parts exact": 7224,
+   "parts within tolerance": 72,
+   "distinct parts exact": 4507,
+   "assemblies exact": 5842
+  }
  }
 ]

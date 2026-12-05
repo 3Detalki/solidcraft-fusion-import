@@ -3,7 +3,7 @@
   "id": "autodesk-import",
   "name": "Autodesk Import",
   "kind": "plugin",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "licence": "Apache-2.0",
   "min_app_version": "0.54.1",
   "summary": "Opens Autodesk Inventor parts (.ipt) and assemblies (.iam) with their feature history, or as the exact solid.",
