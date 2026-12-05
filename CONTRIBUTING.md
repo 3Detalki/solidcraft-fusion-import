@@ -14,6 +14,9 @@ releases still fail. Files of any kind help, simple or complex, from any release
 - **Inventor** parts (`.ipt`) and assemblies (`.iam`). An assembly needs the files it places:
   give the assembly's folder with all its parts and sub-assemblies.
 
+Files saved to answer one open question are worth the most: [docs/TEST-FILES-WANTED.md](docs/TEST-FILES-WANTED.md)
+lists them, each with its steps.
+
 Only give a file that you made yourself or that you are allowed to share (for a file made at
 work, that is usually your employer's decision).
 

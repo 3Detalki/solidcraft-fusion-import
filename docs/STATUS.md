@@ -112,8 +112,8 @@ differs".
 - The assembly's features as editable features: stage 6.
 - The grounded flag (presumed), suppression, flexible sub-assemblies and whether a parent
   shows what a sub-assembly's own view hides (FORMAT.md "Which occurrences a view hides":
-  the pair of files it takes) need files saved for the purpose or the owner's look in
-  Inventor. Until then such occurrences are shown and named.
+  the pair of files it takes) need files saved for the purpose (`docs/TEST-FILES-WANTED.md`) or the owner's
+  look in Inventor. Until then such occurrences are shown and named.
 - Patterns of occurrences as patterns (placing does not need them).
 - Constraints: mate of a line and a plane, sides on work geometry, the directed angle (no bit
   found for its sense).
