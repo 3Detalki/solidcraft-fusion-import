@@ -2784,7 +2784,8 @@ running number, reference to its `90874d60`.
 | 0x04000000 | element of a component pattern | 512 of 512 occurrences named by a pattern element have it, 0 of 5509 others |
 | 0x01000000, 0x40000000 | not understood | 119 and 45 of 8847; the second only on occurrences for which no document was found |
 
-Visibility is not in these flags (view representations hold it; not looked at). Flexible
+Visibility is not in these flags: the design view holds it ("Which occurrences a view
+hides"). Flexible
 sub-assemblies and positional overrides inside a sub-assembly were not identified.
 
 **`90874d60` component record:** header B; a list (empty); u32; a list (kind 2) of one
@@ -3633,7 +3634,7 @@ the view segment:
 | view `9dc2a241` | at 6 a text16 (its name), a list of its member nodes, a tail (first byte `0x35`, `0x31`, `0x15`, `0x11` or `0x01`, not decoded) |
 | kind `8902b593` | 10 bytes: 4 zero, u16 the node's index, at 6 a u32 with one bit: **a kind of object the view hides** |
 | entry `d9980532` | header (6 bytes), a reference (4 bytes; 8 from release 2024, `content_pad`), a zero byte, at 11 (+ pad) the u16 form, a u32 (1 to 33 seen, open), then by form: `0x0501` the u32 header `index` of a node of `AmDcSegment` (and a u32 0 from release 2018): **that node is hidden in the view**; other forms a text `PmDCSegment::<id>:<id>:<node>` for something inside a part, or an occurrence `90874d61` |
-| others | camera `08823621`, value nodes `71c22321` and `47c98a81` (one byte, 0 or 1), `9b043321` (an appearance name), `d4dde1f5` (a view's name): overrides of occurrences |
+| others | camera `08823621`, value nodes `71c22321` (an occurrence shown or hidden), `47c98a81` and `f2e6bc0b` (one byte, 0 or 1), `9b043321` (an appearance name), `d4dde1f5` (a view of a sub-assembly's file): overrides of occurrences, "Which occurrences a view hides" |
 
 - **An item switched off** is an entry of form `0x0501` with its index, in each view that
   hides it. Both files of the pair have one such entry in their one view, naming the first
@@ -3674,9 +3675,89 @@ the view segment:
   sample sets has entries for its three planes (not drawn), of 2019 and 2022 none (drawn);
   `4-VacuumDust7-Disk38.iam` draws its one plane with the flag and without an entry.
 - **Open.** The exact kind of each bit beyond the three supported ones; the entry's small
-  u32 and the view's tail; which view of a sub-assembly its parent shows (an occurrence
-  names a view of its file; not decoded: the reader takes each file's own active view);
+  u32 and the view's tail; which view of a sub-assembly its parent shows for work geometry (the reader takes each
+  file's own active view; for occurrences see the open question below);
   the files whose root names no view. A part's segment: "Shown or hidden in a part" ("Sketch").
+
+**Which occurrences a view hides** (2026-12-05; no controlled pair: the 8572 `.iam` of the
+corpus, 8463 with a `DesignViewSegment` and 8855 views, releases 2012 to 2027; the evidence
+and how far it carries is at the end.)
+
+| Node | Holds |
+|---|---|
+| visibility `71c22321` | header (6 bytes), at 6 (`VIEW_PATH_AT`) the **path**, then one byte: **0 the occurrence is hidden in this view, 1 it is shown** |
+| path `216b3a55` (to release 2023) | header (6 bytes), a list (kind 2) of occurrence ids (the `90874d61` nodes' `index`): the first an occurrence of this assembly, each next one of the sub-assembly the one before places; then optionally a u32 `0x0203`, the type id `2184de7b`, 8 zero bytes and a GUID twice |
+| sub-assembly's view `d4dde1f5` | header, the path of a sub-assembly occurrence, a text16 (the name of a view of that occurrence's own file), then from release 2014 a list of child nodes and one byte (1 in 7707, 0 in 157; 332 nodes end after the name) |
+
+- **The path** is, to release 2023, a u32 reference to a path node (every visibility node
+  is 11 bytes); from release 2024 (`VIEW_PATH_INLINE_FROM`) the list itself stands in the
+  node, kind 2, and the path node type is gone. Each release was looked at: 2012 to 2023
+  only the reference, 2024 to 2027 only the list.
+- **Where the nodes stand.** As members of a view, or as children of a `d4dde1f5`, which
+  can hold further `d4dde1f5` (a sub-assembly inside the sub-assembly), entries `d9980532`,
+  `301d4138` and `9b043321`. A child's path is the full path from the opened assembly, not
+  one relative to the node above.
+- **One node per changed occurrence.** Of the 16035 visibility nodes to release 2023,
+  14158 have the value 0 and 1877 the value 1. At depth 1 (an occurrence of the file
+  itself) about 8084 are 0 and 9 are 1, all 9 in one file (`Engine MKII.iam`): an
+  occurrence of the file that is shown has no node, hiding makes one and showing again
+  removes it. The value 1 is a thing of the deeper paths (661 at depth 2 with no node for
+  the occurrence above them): it reads as "shown here although something else says
+  hidden", see the open question.
+- **A sub-assembly's occurrence without a `d4dde1f5`**: 4798 such occurrences; which view
+  of their file they show is not stored there.
+- **Same layout, other properties, not decoded:** `47c98a81` and `f2e6bc0b` (path, one
+  byte), `301d4138` (something inside the part of an occurrence), `eba31e2e`, `9b043321`.
+  None of them is visibility of an occurrence by the evidence below (the files named there
+  are explained by `71c22321` alone).
+- **Corpus, active views** (the importer's reader, `assembly_features::occurrence_hides`,
+  over all 8572 files): 669 files have no segment or a root that names no view (`Master`,
+  `[Primary]`, an empty name): nothing is known there and nothing is hidden. In the rest
+  **364 files hide occurrences in their active view, 1919 paths** (depth 1: 1089, 2: 564,
+  3: 228, 4: 36, 5: 2), and no visibility node fails to read. Files by release: 2012 2,
+  2013 13, 2014 55, 2015 7, 2016 15, 2017 44, 2018 25, 2019 55, 2020 23, 2021 6, 2022 8,
+  2023 48, 2024 25, 2025 17, 2026 17, 2027 4.
+
+**The evidence that 0 means hidden, and its strength.** Three independent kinds agree and
+none contradicts; no file of a known state was made for it.
+
+1. *View names* (strong, many files): views whose name says what they leave out hide just
+   that. `OBG-Antrieb.iam` (2023): `Ohne Rad` has value 0 for `UBG-Rad:1`, its nut and
+   washer, `Neues Rad` for `UBG-Rad:1`, the default view for none. `penguin.iam` (2027):
+   `Shells off` for `BODY_FRONT`, `BODY_BACK`, `HEAD_FRONT`, `HEAD_BACK`.
+   `_Fishing Rod Assembly.iam`: `Gear` for the covers and housings, by paths of depth 2 and
+   3. `LETU-Maker_Base_LM3032.iam`: `Base` for the extruder and the hot bed.
+   `1-PlateGocator2.iam`: `View1-without FoW` for `Shaft:1`.
+2. *Thumbnails* (strong, few files; a thumbnail is the picture of the active view at the
+   save): `Engine MKII.iam` (2023, active view `Internals`, about 43 paths with value 0, among
+   them the nested `[25,3]` and `[71,1]`) draws the piston, the crank and the gears and
+   none of the hidden housings: value 0 hides, at depth 1 and deeper. `OBG-Antrieb.iam`
+   (active view without a node) draws the wheel.
+3. *Counts* (supporting): the 8084 to 9 at depth 1 fits a state that is the exception and
+   is stored only when set; with the work geometry of "What a design view hides" it is the
+   same scheme (an entry in each view that hides the item, nothing when it is shown).
+
+**Open: a sub-assembly's own view inside its parent.** Not settled by the corpus, and so
+not applied by the importer. A sub-assembly's file has views of its own that hide
+occurrences; does the parent show them hidden when it has no node for them?
+
+- For: the value-1 nodes at depths 2 and more look like overrides ("shown here") of a
+  state that comes from elsewhere, since at depth 1 a shown occurrence has no node.
+  `TR2.iam`: `Body.iam`'s active view hides `Cover` (34), `Chassis` (36) and others; TR2
+  has value 1 for `[3,34]`, value 0 for `[3,44]`, nothing for `[3,36]`.
+- Against, or at least not for: where the parent has a `d4dde1f5` (last byte 1) naming a
+  view of the sub-assembly that hides an occurrence, the parent has its own value-0 node
+  for that occurrence in 187 cases and none in 4633; without a `d4dde1f5`, with the
+  sub-assembly's active view hiding it: value 0 in 48, value 1 in 7, nothing in 140. If
+  the state were inherited, the copies would not be needed; if it were not, the 4633
+  would be shown. The thumbnails looked at (`TR2.iam` / `Body.iam`,
+  `ARM_033_IntakeFULLAssembly.iam` / `ARM_031_TwoPieceIntake.iam`) do not tell.
+- What a pair of files has to settle: a sub-assembly with one part hidden in its own
+  active view, placed in a parent in which nothing is touched, saved (a) as placed and (b)
+  with the occurrence's view representation set to another view of the sub-assembly; the
+  parent's thumbnail and its view segment then say whether the part is hidden with no
+  node, what the `d4dde1f5` and its last byte do, and when a value-1 node is written.
+- Also open: `47c98a81`, `f2e6bc0b`, `301d4138`; the files whose root names no view.
 
 ### Surveys of the corpus
 
@@ -3811,8 +3892,8 @@ The stored box of each occurrence against its document (`--check`):
 Names: all but 13 occurrences with a document have a browser entry, which the reader takes;
 a second source in the file agrees with it in 63018 and differs in 3146 (MAPPING.md).
 
-**Open after a3 and a4:** the grounded flag stays presumed and visibility is not found
-(a7); the 1449 larger boxes without a known cause; releases 2007 and 2009 (4 files).
+**Open after a3 and a4:** the grounded flag stays presumed (visibility: "Which occurrences
+a view hides"); the 1449 larger boxes without a known cause; releases 2007 and 2009 (4 files).
 
 ### Survey: the constraints as the reader gives them
 
