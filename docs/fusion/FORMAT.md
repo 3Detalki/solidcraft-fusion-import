@@ -403,9 +403,8 @@ All of module `Fusion`. Only what decides which occurrences exist is decoded; 18
   `DcCreateComponentMetaType`, `DcPlaceComponentInstanceMetaType`,
   `DcPasteInstanceMetaType`, `DcDerivedPlaceComponentInstancesMetaType`,
   `DcMirrorComponentMetaType`, `DcDeleteInstanceMetaType` (the Remove feature),
-  `DcDeleteBodyMetaType`, `DcSketchMetaType`, `DcExtrudeFeatureMetaType`, ...; then a u64
-  not understood (21 in `Shifter_Cover v6.f3d`, whose kinds add up to 19; 477 against 869
-  in design 5 of `out/fusion-extracted/ee21fb41775594f51cd7`), a list of references to the
+  `DcDeleteBodyMetaType`, `DcSketchMetaType`, `DcExtrudeFeatureMetaType`, ...; then a u64, the counter of parameter
+  names ("The history"), a list of references to the
   occurrence paths, and at the end its timeline, its item list and its component.
 - **Creation item** (87 bytes, 88 with three flag bytes, 247 in stream version 3): header;
   `00 00`; a reference to **the occurrence**; **the flags**; a reference to its state
@@ -469,6 +468,281 @@ occurrences: in the 73 files of the corpus that left such components out (317, w
 bodies), 271 are placed by removed occurrences alone, directly or through removed
 components, and the other 46 by mirrored occurrences, which the importer does not write;
 none is left that no occurrence places.
+
+### The history: features, parameters, sketches, extrude
+
+Read with `tools/fusion_history.py FILE` (features in order, parameters, each sketch's
+placement and entities, each extrude's header). Nothing of it is imported yet. Class
+versions are those of `MetaStream.dat`; "stream" is the stream version. Short GUIDs are
+the first group; the classes are of the modules `Fusion`, `MSketch` and `Geometry`.
+
+| Class | GUID (first group) | Base |
+|---|---|---|
+| the features in order | `2F4C1849` | |
+| parameter | `7A6A3D31` | |
+| parameter item (a feature's or dimension's slot for one parameter) | `D91D429C`; `A085449A` (counts and distances of a sketch pattern), `E5460B7B` | |
+| a component's parameters by name | `E276745D` | |
+| container of the parameters | `B0556F58` | |
+| sketch feature | `8DA771B7` | |
+| sketch (`MSketch`) | `44A64366`, listed by `3A7E4411` (`SketchesRoot`) | |
+| a sketch's placement | `7B6C3C2D` | |
+| plane selection of a sketch | `5A1BF548` → frame `CC54ECAD` → `CB4F4CC2` → `90055C05` (u64 at 21: the plane's object id) | |
+| origin plane | `8D424E29` (s16 `XY`, `XZ`, `YZ`) | |
+| sketch point | `C2CEDAE7`; subclass `00D157C2` | |
+| what meets at a point | `362B7EC3` | |
+| sketch line | `DCA267ED`; subclasses `16DEFC4D`, `F279874A`, `AE42BAB6`, `EA3B930A`, `58751243` | |
+| sketch circle and arc | `F0130424` | |
+| sketch spline | `D82E012F` | `EE518F9E` |
+| sketch ellipse and elliptic arc | `FF23079A` | |
+| sketch constraint | `60403D47`; subclass `40800FB9` | |
+| sketch dimension | `8C780195` (linear), `664AD49F` (diameter) | |
+| extrude | `DD405BC2` | `3FED63D9` |
+| an extrude's profile | `2CA5A1CD` → selection `4BD53E5A` → pieces `0D57BD2F`; `5662F619` (a profile that is not sketch curves) | |
+| record of a body a feature makes | `D26351F0` | |
+| timeline group | `A917FE80` | `CB844AB6` |
+| base feature | `D7015B81` | `2FCB0587` |
+
+#### The features in order
+
+- **Feature list** `2F4C1849`: header; `00 00`; a reference to the owner (`C3423E04`,
+  "The timeline"); u32 count; that many references, the features in the order of the
+  timeline, without their parts. Each component has one; exactly one of a design holds
+  entries (1864 designs; 480 of the 2344 surveyed have none) and it covers every
+  component. 99016 features in all. The timeline's list holds the same features with their
+  parts between them (parameter items, selections, placements); its count is at least the
+  feature list's in 1837 of 1838 designs.
+- **The owner's table of kinds** (s8 `Dc<Kind>MetaType`, u64) counts names given, not
+  features alive: at least the list's count in every design (extrudes: 20254 in the
+  tables, 15179 in the lists). The u64 after the table is the counter of parameter names
+  (11 in a design whose parameters are `d1` to `d11`).
+- **A feature's name**, near its end: `ff ff ff ff` in a sketch feature (a u32 in an
+  extrude: meaning open), s16 the kind's name in the language it was made in (`Sketch`,
+  `Extrude`, `Esboço`, `Extrusão`), u64 its number (1, 2, ...: `Sketch1`), s16 the user's
+  name (empty when not renamed: `extrude base`, `Link`), then flag bytes and the state
+  objects. Read by search in the tool, not by layout.
+- **Kinds in the feature lists** (features, designs), named by their s16 name:
+  `54F9ACE8` component made or placed 24955/661; `DD405BC2` Extrude 15179/1079;
+  `8DA771B7` Sketch 10112/1133; `D7015B81` BaseFeature 7352/999; `8DFDD543` Joint 4823/304;
+  `A07D5F17` Fillet 4340/673; `D57B1A22` PasteInstance 3169/217; `F757D611` Chamfer
+  2617/541; `428B5C6E` component inserted from another design 2504/269; `8EE00B00` Position
+  snapshot 2301/284; `64E40C8E` Move 2275/251; `29EF07D3` DeleteFace 2207/160; `D869265F`
+  WorkPlane 1612/367; `2A94257F` Combine 1341/262; `AA8B3D40` As-built joint 1313/230;
+  `66E375EA` DerivedInstance 1244/78; `D087EFE5` OffsetFaces 1173/222; `A917FE80` timeline
+  group 1061/344; `D3DC9613` RemoveInstance 822/105; `BA3059E4` PasteBodies 731/115;
+  `AE12AD3F` RectangularPattern 675/71; `1C037A07` Hole 667/194; `56225BC7`
+  ComponentFromBodies 663/158; `4A782808` RemoveBody 593/120; `65CA3206` Split 485/180;
+  `D1728651` Mirror 467/191; `584D9526` Thread 416/124; `21B67709` MoveFace 397/96;
+  `E3849A15` Revolve 388/152; `11F1A5CE` CircularPattern 326/135; `21E03EC1` Ground
+  305/162; `71BBEDD5` MirrorComponent 163/58; `F4163A07` Draft 137/54; `E8063467` Shell
+  125/72; `FCBB1707` Sweep 97/46; `99F6967E` base mesh feature 93/23; `02E8AA49`
+  JointOrigin 93/40; `D45FD6C4` Scale 90/39; `0EE4A83E` Canvas 88/44; `C3A9ECCE` Emboss
+  85/59; `F193B033` Box 85/35; `B6678572` Loft 83/53; `8ACBA2E5` ExternalDerived 81/42;
+  `2C122D9F` SurfaceDeleteFace 80/7; `E8816367` RectangularComponentPattern 78/17;
+  `6AA4C36C` Cylinder 76/32; `1339A425` Decal 75/14; `B1E5B971` DerivedBaseFeature 69/30;
+  `73615646` Pipe 69/24; `6C90740C` Form 66/32; `359F7902` Align 65/22; `803DEC43` WorkAxis
+  54/31; `5F40832C` WorkPoint 47/15; `D0F69AAA` GeometricRelationship 44/10; `B0EEF272` PCB
+  40/36; `7C5886AE` SplitFace 37/8; `85B1FC69` CircularComponentPattern 36/13; `29098FE8`
+  MotionLink 30/16. Rarer (26 and fewer), by their name text: `1589BC73` SurfaceOffset,
+  `D2BCAE08` SurfaceExtend, `FF1741AE` SurfaceTrim, `BB4EDD5D` SurfaceRuled, `82824A10`
+  CopyPasteMeshes, `1CF7B9E3` sheet-metal bend, `E9290048` SnapFit, `13BE0EF0` Torus,
+  `49004167` BoundaryFill, `68691143` MeshRepair, `74479086` MoveBody, `04CA8901` Lip,
+  `BE693D4C` MeshReduce, `99F375B3` unfold group, `827B3935` a package's custom feature,
+  `8DBAF917` (no name, 11).
+- **Within reach**: the feature list holds only Sketch and Extrude in 49 designs (all of
+  one component; streams 3: 9, 4: 10, 5: 9, 8: 21; 13 are one sketch and one extrude);
+  with Fillet and Chamfer 128; with WorkPlane, Hole, Revolve, Shell, the patterns, Mirror
+  and Combine 191. 1079 designs have an extrude; 380 of them also a BaseFeature. Smallest
+  samples: stream 3 design 15 of `out/fusion-extracted/641992bb91ff0366c027` (230 objects)
+  and 16 of `a26a26d5165a618d0db8`; stream 4 `BooleanAdjacent.f3d` of
+  `AutodeskAILab__Fusion360GalleryDataset/tools/testdata/common` (13 `Boolean*` files
+  there); stream 5 design 21 of `09a07846423dc09621de`; stream 8 design 1 of
+  `c548c7cd1103f0e1a0e4` (351 objects) and 13 of `43c180f4a9531a95f395`.
+- **Timeline group** `A917FE80`: `00 00`, u32 its number, `00`, u32 count and references
+  to its features (which the feature list also holds, so the list is flat), a byte and a
+  u32, its name. Seen on `Lego.f3d` and `PrintNC-V3.0.f3d` only; the byte may say
+  collapsed.
+- **State of an item** `6CCF41D5`: after a reference, pairs of (reference to an item or
+  part, u64); the u64 are times in microseconds since 1970 (`78 b5 3b c0 c4 3b 06 00` =
+  August 2025), by the look of it when each was last computed.
+- **Open: suppression and the marker.** Leads: of the 19 bytes after a sketch feature's
+  name (u64 number, u32 0 of the empty name, 7 bytes) the bytes 16 and 17 are 0 in nearly
+  all and 1 in a few (byte 16: objects 8888, 191446 of design 1 of `1ee532c776f0d6cff8ab`;
+  byte 17: 7639 of design 7 of `946b88961450785ccaed`, the folder whose creation items
+  showed "not in effect" flags; `kbd67-case-minimalist-v7.f3d` 372137); the item flags of
+  "The timeline" (`01 01`). The object `12D00AC0` of the owner (40 bytes: `00 00`, a u64,
+  a reference to the owner) holds 0 in 1259 designs and a large value in 579
+  (154618822666 = u32 10 and u32 36 in `Roof+Mounted+Solar+Panel+Array+IND.f3d` with 48
+  features): not a plain position. No design known to be rolled back is in the corpus;
+  one made on purpose (a feature suppressed, the marker moved) would settle both.
+- **Base feature** `D7015B81` (7352): not read. It is what a body that no feature
+  computes hangs on (imports, direct edits); a design with one cannot be all history.
+
+#### Parameters
+
+One object `7A6A3D31` for each parameter, user or model: 128,993 read, 25 not (samples of
+the misses: design 54 of `641992bb91ff0366c027` object 703, `Afterburner_Assembly.f3d`
+30338). 1334 designs have parameters, 317 have user parameters.
+
+After the header (19 bytes): `lead` bytes; s16 the comment; u32 the number N; a reference
+to its parameter item (**null = a user parameter**, 4272); s16 **the expression** as typed
+(`6 mm`, `35 °`, `0.5 * d21`, `Panel_Width - ( 50 mm + 50.8 mm )`, `0.10 "`, `'text'`);
+`mid` bytes; s16 the role; from class version 7 one more s16 (empty in all but 365); s16
+**the unit** (`mm` 87592, `deg` 27481, empty 9076, `in` 3849, `cm` 551, `Text` 365, `m`
+51, `rad` 10); s16 **the name**; f64 **the value**; `00`; a reference to the container
+`B0556F58`. The object ends there.
+
+| Class version | `lead` | `mid` |
+|---|---|---|
+| 5 | 3 | 5 |
+| 6 | 7 | 5 |
+| 7 | 8 | 9 |
+| 8 | 8 | 10 |
+| 9 | 12 | 10 |
+| 10 | 12 | 11 |
+
+- **Value**: in cm for a length and in radians for an angle, whatever the unit text
+  (`35 °` → 0.6108...); a `Text` parameter has 0. Checked: value = number × the unit's
+  factor for every expression that is a plain number with its unit (mm 78667, deg 26885,
+  in 3342, cm 551, m 51, none 8624: all). 10,809 expressions are not plain numbers (567
+  designs); the value is still the evaluated one.
+- **Name**: a model parameter is `dN` with N the number field (115368) unless renamed
+  (9348); a user parameter has its name and the role `User Parameter` (in the language of
+  the design: `Benutzerparameter`, `Parámetro de usuario`).
+- **Role** says what the parameter drives, with a counter at its end in sketches
+  (`Linear Dimension-2`): Linear Dimension 23324, TaperAngle 16281, AlongDistance 15672,
+  Diameter Dimension 8152, alignAngle and alignOffsetX/Y/Z about 4814 each, Radius 4754,
+  TangencyWeight 4236, Distance 2345, Radial Dimension 1649, countU 1647, Side1Offset
+  1626, Angular Dimension 1283, ProfileOffset 1274, AngleZ 1258, HoleDiameter 743,
+  TipAngle 743, HoleDepth 676, AgainstDistance 572, Side2TaperAngle 470, AlongAngle 393,
+  TotalAngle 363.
+- `lead` and `mid` are zeros in nearly all; `lead` holds a small number (0 to 6) from
+  class version 6 and `mid` a 1 in its last or second-last byte on user parameters. Not
+  understood (favourite, or shown in the list, would fit).
+- **Parameter item** `D91D429C` (120648; `A085449A` 3829, `E5460B7B` 235): a reference to
+  the feature that owns it, f64 the value again, a reference to the parameter, u64 the
+  number, then references to feature, state and item list. **A feature or a sketch
+  dimension names its parameter through its item**: the feature's object holds references
+  to its items, each item one to its parameter, and the parameter's role says which input
+  it is. A sketch feature lists the items of its dimensions.
+- **Table** `E276745D`, one for each component: after a list of references, (s16 name,
+  reference to the parameter) for each. Samples with user parameters and expressions:
+  `Wallet_Exercise Challenge_CAD.f3d` (object 178), `PrintNC V4 Metalcutter
+  V4.0.39-B1.f3d` (190, 2758), `Roof+Mounted+Solar+Panel+Array+IND.f3d` (197, 202, 203).
+
+#### Sketches
+
+- **Sketch feature** `8DA771B7`: the list of its parameter items, a reference to the
+  sketch `44A64366`, a reference to its placement `7B6C3C2D`, an s8 GUID, the list of its
+  parts (the plane selection `5A1BF548`, the placement, the items), its name (above), its
+  states, and an f64 that looks like the seconds it took to compute.
+- **Sketch** `44A64366`: attributes; s16 an id text (`1_198`); the list of its
+  constraints; the list of its dimensions; a reference to the sketch feature; the list of
+  its entities (points, curves, dimensions); a reference to `5275CBA4`.
+- **Placement** `7B6C3C2D`: 16 f64, a matrix by rows (world = M · (x, y, z, 1): the
+  origin is M[3], M[7], M[11], the x axis M[0], M[4], M[8], the y axis M[1], M[5], M[9]).
+  **Absent as bytes when it is the identity** (the object is 128 or 129 bytes shorter:
+  231 against 360 in stream 8), as an occurrence's transform is. It starts at offset 49
+  to 51 in streams 3 to 5 and at 55 in stream 8; the tool finds it by its last row and
+  its orthonormal axes. Sample on XZ: design 3 of `43c180f4a9531a95f395`, object 214:
+  x = (1, 0, 0), y = (0, 0, −1), so the normal is +Y.
+- **The plane it was made on**: the selection `5A1BF548` (s16 `$`, s8 GUIDs of the
+  component, a reference to the frame). The frame `CC54ECAD` holds at offset 22 nine f64:
+  origin, u, v of the selected plane (orthonormal in 4251 of 4251), and leads through
+  `CB4F4CC2` to `90055C05`, whose u64 at 21 is the object id of the plane. Origin planes:
+  XY u (1,0,0) v (0,1,0) 1938; XZ u (0,0,1) v (1,0,0) 581; YZ u (0,1,0) v (0,0,1) 393; 1292
+  other planes (construction planes: the same class with an origin). **The frame's u and
+  v are not the sketch's axes** (on XZ the sketch's x is (1,0,0)): the placement matrix
+  is. Open: 487 sketch features have a selection without a frame and 6146 none that the
+  walk over references found (a sketch on a face would be one case; not looked at).
+- **Entities** carry attributes (s8 name, s8 `IntrinsicMetaTypeuint64`, u64); the fields
+  start after the last attribute. Coordinates are cm in the sketch's system.
+  - **Point** `C2CEDAE7` (783,779; subclass 1798): attributes `EntityGenesis`, `pt_tag`;
+    a reference to `362B7EC3` (which lists the curves at the point); 8 bytes; 3 f64 x, y,
+    z. Holds for class version 11 on every stream. **Class version 10 (stream 3 only,
+    19663 points) has another layout, not found** (offsets 0, 4, 5, 8, 9, 12, 16 after
+    the reference tried against the lines).
+  - **Line** `DCA267ED` (313,358): attributes `crv_primary_id`, `crv_secondary_id`; class
+    version 2: 12 f64 = start, end − start, unit direction, normal (0, 0, ±1); class
+    version 1: 9 f64 (no normal); then a reference to its end point and one to its start
+    point. Checked against the points (start = start point, start + vector = end point):
+    version 2 301,323 of 301,323; version 1 3788 of 3788 on stream 3 with points of
+    version 11 and 3481 of 3486 on stream 4.
+  - **Circle and arc** `F0130424` (224,853): 12 f64 = centre, normal, reference
+    direction, radius, start angle, end angle (0 and 2π: a full circle, 71,189; arcs
+    157,956; counter-clockwise about the normal from the reference direction, not checked
+    against a solid), then a reference to its centre point. Centre = centre point in
+    219,033 of 219,033 on streams 4 to 8.
+  - Not read: spline `D82E012F` (42,354; a knot list is visible), ellipse `FF23079A`
+    (2746; centre, axes, two radii and angles by the look), `111A78C2` (22), `EE518F9E`
+    (10), `CC039B2C` (1), the subclasses of line and point (which may be construction or
+    projected geometry: open), and the extra attributes `PCBCurve`, `PCBLayer`, `PCBLoop`.
+  - 172,741 of the 532,757 points of stream 8 have z ≠ 0: projected or 3D geometry, not
+    looked at. Which entity is construction geometry is not found.
+- **Constraint** `60403D47`: a list of references to its entities, a u64 attribute, a
+  reference to the sketch, a kind code (`40`, `80`, `01` seen; not settled), the
+  references again. **Dimension** (`8C780195`, `664AD49F`): f64 the value, a text (`Ø`,
+  `6 mm`), a reference to its parameter item, references to what it measures. Neither is
+  decoded to a rule: a sketch can be written from its entities' coordinates, fixed.
+
+#### Extrude
+
+`DD405BC2`, 16186 in the corpus (15193 in a feature list; the other 993 are not explained:
+deleted features or those of other lists). Sample fully walked: object 374 of design 1 of
+`c548c7cd1103f0e1a0e4` (class version 8).
+
+- **Header**, from offset 19: `00`; a byte F; when F = 1 four more bytes (zeros); then 1
+  byte (class version 5), 2 (6 and 7) or 3 (8: `00 00 01`, the last two also `00 00` and
+  `01 00`); **u32 a, u32 b, u32 c**; 5 or 6 bytes (`00 01 00 00 00 00`); **3 f64, a unit
+  vector: the direction** in the coordinates of the component; 1 or 2 bytes; then the
+  reference to the first parameter item. The header is 53 bytes in most of class version
+  8 (10,051), 52 in versions 6 and 7, 51 or 47 in version 5; longer ones (59 to 104
+  bytes) hold a reference or a GUID text before a, b, c or between c and the direction
+  (extents to an object, a start offset from an object). `tools/fusion_history.py` reads
+  a, b, c in 15280 of the 16186 and the direction in 13221.
+- **a, the operation**: 4 = a new body (a body record `D26351F0` names the extrude in 4393
+  of 4395); 1 and 2 = join and cut, **which is which not settled** (a body record in 25 of
+  4566 and 87 of 6298); 3 (21) probably intersect. Samples: (1) `Lego.f3d` objects 429
+  (direction +Z, 1.7 mm) and 685 (−Z, 8.1 mm); (2)
+  `Roof+Mounted+Solar+Panel+Array+IND.f3d` 7568; (4) the same file 7124, `Lego.f3d` 316;
+  (3) `Powersports Water Pump Assembly.f3d` 18299. The `Boolean*` test files of the
+  gallery dataset are the place to settle it: a body's volume against the profile.
+- **b, the sides**: 1 = one side (roles AlongDistance, TaperAngle), 2 = two sides
+  (AgainstDistance or Side2Offset with Side2TaperAngle; design 7 of
+  `a1509ac8f21d558b353d`, object 5470), 3 = symmetric by the look (one AlongDistance;
+  `Micro Class Drone.f3d` 64732; design 3 of `43c180f4a9531a95f395`, object 270). Whether
+  a symmetric distance is the whole or the half is open.
+- **c**: 2 in most, 0 with every two-sided one and some one-sided ones, 1 in about 1100.
+  Not understood (the kind of the extent or of the start are candidates).
+- **Roles of an extrude's parameters**, over all: AlongDistance + TaperAngle 12793;
+  Side1Offset + TaperAngle 1306 (an extent to an object, with an offset); AlongDistance +
+  ProfileOffset + TaperAngle 952 (start offset); AgainstDistance + AlongDistance +
+  Side2TaperAngle + TaperAngle 389; TaperAngle alone 271 (to or through all);
+  ProfileOffset + Side1Offset 259; Side1WallThickness in a thin extrude.
+- **After the header**: the reference to the distance's item, a reference to `0897AF07`,
+  `00`, the taper's item, ..., a reference to **the profile** `2CA5A1CD`, a reference to
+  the body record `D26351F0` when it makes a body (s8 GUID, a reference to the body
+  `D3937028`, one to the extrude), an s8 GUID, the list of its parts, the name, states
+  and times. With no body record there is `9716F783` (6148; the bodies it changes would
+  fit: not read).
+- **Profile**: `2CA5A1CD` → the selection `4BD53E5A` (the sketch's id text, a reference
+  to `0D57BD2F`, a reference to `C46D3EEB`). `0D57BD2F` is a list of 36-byte records: u32
+  3, u64 **a curve's `crv_primary_id`**, u64 0, three u32, u64 0: the pieces of sketch
+  curves that bound the profile. What the three u32 say (which piece of a curve cut by
+  others, the loop, the sense) is **not decoded**, nor how several loops and several
+  profiles are told apart. `5662F619` (2211) stands in for or beside it when the profile
+  is not sketch curves (faces).
+- **Checked against the stored solid** on the designs with one sketch, one extrude and
+  one body (53): the box of the sketch's lines and circles, placed by the placement
+  matrix and swept from the plane by AlongDistance along the header's direction (all of
+  them b = 1), against the box of the body (`702B9CD2`, "Bodies"). Equal within 1e-6 cm
+  in 26 of the 32 that reach the comparison, 1e-6 off in one, 5 differ (designs 33 of
+  `968bf7af111cbf3b6328`, 12 of `a1509ac8f21d558b353d`, 29 of `b5492214701c95e8efee`, 21
+  of `b697c35e3c816fd2ad83`, 11 of `be3fb4177f31d1bea2e2`: sketch curves outside the
+  profile would explain them, not looked at); 10 were not compared for header lengths the
+  check did not know (the tool reads them now), 11 for a body box object whose end is not
+  at −49. The direction is the placement's normal or its opposite in every one compared.
+  A box says nothing about which loops are material: the volume through SolidCraft is
+  the real check and is the next step's.
 
 ### Other designs (a `.f3z`)
 
@@ -695,9 +969,10 @@ second witness of where a body is; not decoded beyond this.
 
 ### Not decoded
 
-The features of the timeline beyond "The timeline" above, sketches, parameters and joints
-(classes of the modules `Fusion`, `MSketch`, `Geometry`); texts seen in them: `NsCommonData`, `edge_recipe_data`, `pt_tag`,
-`crv_primary_id`, `CreateComponent`, parameter names (`d24`). The other segments
+Of the history ("The history" has each with its leads): every feature but the extrude's
+header; an extrude's profile pieces and its extents other than a distance; sketch points of
+class version 10, splines, ellipses, constraints, dimensions, construction geometry;
+suppression and the marker; base features; joints. The other segments
 (`FusionACTSegmentType1`, `FusionBrowserSegmentType1`, `ACT1`) have the same two streams and
 were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
 
@@ -723,4 +998,25 @@ were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
    of another design in stream versions 2 to 4 (797 occurrences not read); the 36 designs
    whose design folder is not the active one; a `BulkStream.dat` above 512 MiB (one design:
    the archive reader's limit). Joints are not looked at.
-4. Where the timeline, the sketches and the parameters are in the design streams.
+4. The history ("The history": the feature list, the parameters, a sketch's placement,
+   points, lines, circles and arcs, and an extrude's operation, sides, direction and
+   distance are read). What is open, in the order to answer it for "parameters, sketches
+   and extrude of the 49 designs of sketches and extrudes as history, checked against the
+   stored solids":
+   1. Which of an extrude's `a` = 1 and 2 is join and which is cut (the `Boolean*` test
+      files; a volume decides).
+   2. The profile: the three u32 of a piece record, loops, several profiles of one
+      extrude; until then only an extrude whose sketch holds one closed loop, or loops
+      that are all material by even-odd, can be written, and the check says whether it
+      was right.
+   3. Sketch points of class version 10 (stream 3; 9 of the 49 designs).
+   4. Suppression and the marker (a design made on purpose settles them; without them a
+      history is given only when it equals the stored solids, which the check ensures).
+   5. The extents other than one distance: `b` = 3 whole or half, two sides, to an object,
+      start offset, taper's sign, `c`.
+   6. Splines, ellipses, construction geometry, entities with z ≠ 0, a sketch on a face
+      (the 6146 sketch features with no plane selection found).
+   7. Constraints and dimensions as rules (a dimension's parameter is known through its
+      item), then the next kinds by count: Fillet, Chamfer, WorkPlane, Combine, Hole.
+   Ruled out: the plane frame's u and v as the sketch's axes; the owner's table of kinds
+   as a count of features; the u64 of `12D00AC0` as a plain marker position.

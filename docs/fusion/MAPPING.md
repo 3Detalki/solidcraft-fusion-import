@@ -321,6 +321,28 @@ occurrences the reader read place it. It does not prove the reader's transforms 
 choice of bodies and occurrences against Fusion: no export from Fusion stands behind them
 ([FORMAT.md](FORMAT.md) "Open questions").
 
+## History (not implemented)
+
+What [FORMAT.md](FORMAT.md) "The history" holds firmly enough to map; the open questions
+there say what stops the rest. The rule above all is Inventor's: a design gets its history
+only when SolidCraft builds from it exactly the solids the file stores, each body compared
+as in "Checking the opened design"; otherwise the exact solids, as now.
+
+- **Parameter** → a SolidCraft parameter: its name, its expression as typed when SolidCraft
+  reads it (a number with `mm`, `cm`, `m`, `in`, `deg` or none; another parameter's name;
+  arithmetic), otherwise the stored value (cm × 10 = mm, radians × 180/π = degrees) and a
+  loss item naming the expression. A user parameter (no item) comes first; a model
+  parameter is written where its feature uses it. `Text` parameters are a loss item.
+- **Sketch** → a sketch on the plane of its placement matrix (the identity: XY at the
+  origin), lengths × 10; a line from its start and vector, a circle or arc from centre,
+  radius and angles; fixed geometry, no constraints or dimensions (a loss item until they
+  are decoded). A sketch with an entity that is not read (spline, ellipse, a point of
+  class version 10, z ≠ 0) is not written: the design stays its solids.
+- **Extrude** → an extrude of the sketch's profile, one side (`b` = 1), by AlongDistance
+  along the header's direction (the plane's normal or its opposite), taper 0, operation
+  new body (`a` = 4). Join and cut, the other extents, a taper and a profile of chosen
+  loops wait for their questions.
+
 The rules that hold for every system (the reference is the solid stored in the file, nothing is
 dropped silently, the design SolidCraft gets) are in `CLAUDE.md` and
 [the Inventor mapping](../inventor/MAPPING.md); what Fusion shares with them moves to a shared
