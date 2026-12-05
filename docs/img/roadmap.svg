@@ -7,7 +7,7 @@ text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;fill:var(--ink)}
 </style>
 <rect x="0.5" y="0.5" width="759" height="240" rx="8" fill="var(--bg)" stroke="var(--line)"/>
 <text x="24" y="36" font-size="20" font-weight="700" letter-spacing="-.2">Roadmap</text>
-<text x="736" y="36" class="s" text-anchor="end">3 December 2026</text>
+<text x="736" y="36" class="s" text-anchor="end">5 December 2026</text>
 <line x1="24" y1="54" x2="736" y2="54" stroke="var(--line)"/>
 <line x1="85.5" y1="100" x2="140.5" y2="100" stroke="var(--good)" stroke-width="2"/>
 <line x1="174.5" y1="100" x2="229.5" y2="100" stroke="var(--good)" stroke-width="2"/>

@@ -5,7 +5,9 @@ history when it gives exactly the solids the file stores, otherwise those solids
 solids alone. In force: the command line writes a file as a design of its exact solids
 ("Writing a design"), the plugin opens a `.f3d` or `.f3z` as the same design
 ("The plugin's loop"), and the check opens both ("Checking the opened design",
-"Checking the plugin"). No history is read: a rule is written here once
+"Checking the plugin"). A design of one component whose timeline holds only sketches and
+one-side distance extrudes comes in as that history when it gives the stored solids
+("History"); every other design as its exact solids. A rule is written here once
 [FORMAT.md](FORMAT.md) holds the bytes it needs.
 
 For measuring only: `autodesk2sc FILE --emit step -o DIR` writes, for each design of the file
@@ -189,15 +191,20 @@ importer, and other values add an approval step or fail `plugin check`.
    answered at all (two bodies alone, or `evaluate` not there), nothing is left out for it:
    the design is handed over with every body read, and the report's first item says that
    they are unchecked (`solids-unchecked`).
-5. **The design** is written as on the command line and handed to the host in pieces.
+5. **The history** ("History"): when the design's history was read, it is staged once more
+   in place of the import features and compared with the bodies of step 3; equal, it is the
+   design.
+6. **The design** is written as on the command line and handed to the host in pieces.
 
 **The loss report** (`selfcheck::told`), in Inventor's style: the summary (bodies, places,
 and in brackets the solids when bodies of several pieces make them more: the number of
 bodies SolidCraft shows; components, occurrences placed; whether SolidCraft confirmed them; how much is left out);
 then the items: `solids-unchecked` first when it holds; `exact-solids` (what was imported,
-and that the timeline's features are not); one item for each loss code with its count and
-reasons; and one item, no loss, for what the timeline removed (`removed-by-timeline`).
-`details` holds the totals, every loss, `check` (designs staged, bytes, the outcome),
+and why the timeline's features are not: the reason of "History"), or in its place
+`history-checked` with one item for each loss of the history; one item for each loss code
+with its count and reasons; and one item, no loss, for what the timeline removed (`removed-by-timeline`).
+`details` holds the totals, every loss, `history` (the outcome and its reason, as in the
+command line's report), `check` (designs staged, bytes, the outcome),
 `memory_mib` (the plugin's memory at its end, read) and the first 200 bodies
 left out by name.
 
@@ -207,9 +214,12 @@ staged for the check cannot be interrupted. `PrintNC-V3.0.f3d` (30 MB, 632 bodie
 minutes.
 
 **Options.** The manifest has an importer entry for each system; Fusion's (`open-fusion`)
-asks only for `status_colors` ("Colours by import result"), Inventor's field. `content` does
-not apply (there is no history to choose), nor `file_properties` (a design's properties are
-not decoded).
+asks for `content` (Inventor's field without `exact`: `checked`, the default, gives the
+history only when it gives the stored solids; `history` gives a history that was read all
+the same, said in the report's first item `history-kept`, or `history-unchecked` when
+SolidCraft was not asked) and `status_colors` ("Colours by import result"). `file_properties`
+does not apply (a design's properties are not decoded). `autodesk2sc --keep-history` is
+`content` = `history`.
 
 **Colours by import result** (`status_colors`, off by default; `fusion_core::status_colors`):
 each component in the design that holds or lost a solid body gets an appearance, written as
@@ -321,43 +331,86 @@ occurrences the reader read place it. It does not prove the reader's transforms 
 choice of bodies and occurrences against Fusion: no export from Fusion stands behind them
 ([FORMAT.md](FORMAT.md) "Open questions").
 
-## History (not implemented)
+## History
 
-What [FORMAT.md](FORMAT.md) "The history" holds firmly enough to map; the open questions
-there say what stops the rest. The rule above all is Inventor's: a design gets its history
-only when SolidCraft builds from it exactly the solids the file stores, each body compared
-as in "Checking the opened design"; otherwise the exact solids, as now.
+`fusion_core::history` reads it, `fusion_core::selfcheck::history` decides, the same code on
+both routes. The rule above all is Inventor's: a design is its history only when SolidCraft
+builds from it exactly the solids the file stores; otherwise it is its exact solids, and the
+report says why.
 
-- **Parameter** → a SolidCraft parameter: its name, its expression as typed when SolidCraft
-  reads it (a number with `mm`, `cm`, `m`, `in`, `deg` or none; another parameter's name;
-  arithmetic), otherwise the stored value (cm × 10 = mm, radians × 180/π = degrees) and a
-  loss item naming the expression. A user parameter (no item) comes first; a model
-  parameter is written where its feature uses it. `Text` parameters are a loss item.
-- **Sketch** → a sketch on the plane of its placement matrix (the identity: XY at the
-  origin), lengths × 10; a line from its start and vector, a circle or arc from centre,
-  radius and angles; fixed geometry, no constraints or dimensions (a loss item until they
-  are decoded). A sketch with an entity that is not read (spline, ellipse, a point of
-  class version 10, z ≠ 0) is not written: the design stays its solids.
-- **Profile** → the regions the extrude takes, from the pieces object (FORMAT.md
-  "Extrude", "Profile"): every entry's outline; each loop built from its records (the
-  piece of the curve cut by the loop's other curves, run by its sense, chained by end
-  points), pieces that lie on each other once, equal loops of an outline once; outer
-  loops are material, the others holes in it. SolidCraft gets the outline as the
-  profile's loops (or one point inside each region where it selects regions by a point:
-  a point inside the outer loop and outside every hole). A profile with a record this
-  does not follow (a curve not read or not in the sketch, a cut count that differs, a
-  loop that does not close) is not written: the design stays its solids.
-- **Extrude** → an extrude of that profile when `b` = 1, `c` = 2 and its parameters are
-  AlongDistance and TaperAngle with taper 0: from the sketch plane by the distance with
-  its sign along the header's direction (a negative distance is the other way: flip the
-  side, the length is the absolute value). Operation by `a`: 4 new body, 1 join, 2 cut.
-  Which bodies a join or cut acts on is not read (`9716F783`): every body it meets, and
-  the check decides.
-- **Symmetric extrude** (`b` = 3, `c` = 2, AlongDistance and taper 0), once its turn
-  comes: symmetric about the plane, the whole length = the distance when the measure
-  field is 1, twice the distance when it is 2; any other value is not written.
-- Not written, the design stays its solids: `a` = 3, two sides, an extent to an object or
-  through all, a start offset, a taper, a profile of faces.
+**When a history is written** (`history::read`; anything else is a `Refusal` with a code,
+and the design stays its solids):
+
+- Every feature of the feature list is a sketch or an extrude, and one is an extrude
+  (`feature-kind` with the kinds named, `no-extrude`, `no-features`, `feature-list`).
+- Every sketch is found by its feature and holds only lines, circles and arcs that lie in
+  its plane (`sketch-not-found`, `sketch-curve` with the curve's kind, `sketch-3d`). A curve
+  without a length is left out (loss `sketch-curves-without-length`).
+- Every extrude has the header that is read, operation new body, join or cut, one side, no
+  start offset, a distance, taper 0 and its direction along the sketch's normal
+  (`extrude-header`, `extrude-operation`, `extrude-sides`, `extrude-start`, `extrude-extent`,
+  `extrude-taper`, `extrude-direction`).
+- Its profile is pieces of curves of one sketch that was read, every loop closes, and the
+  loops give regions (`profile-faces`, `profile-sketch`, `profile-curve`, `profile-pieces`,
+  `profile-open`, `profile-regions`).
+
+**What is written**
+
+- **Parameter** → a SolidCraft parameter: the user parameters, then the distance of each
+  extrude. The expression as typed when it is made only of numbers with a unit SolidCraft
+  reads as Fusion does (`mm`, `cm`, `m`, `in`, `ft`, `deg`, or none), names of parameters
+  written, `+ - * /` and brackets; otherwise the stored value (cm × 10 = mm, radians as
+  degrees) and the loss `parameter-value`. Each parameter is written after those its
+  expression names. Not written, each a loss: a `Text` parameter (`parameter-text`), a unit
+  that is neither a length nor an angle (`parameter-unit`), a name that is not letters,
+  digits and `_`, stands for a unit or function, or is taken (`parameter-name`), a parameter
+  object of a layout not read (`parameters-unread`), and the parameters of sketch
+  dimensions and taper angles (`parameters-of-sketches`: nothing written follows them).
+- **Sketch** → a sketch feature on the plane of its placement matrix (`origin`, `x_dir`,
+  `y_dir`, lengths × 10; the identity: the origin's XY), with its lines, circles and arcs
+  between points that are all fixed, no constraints or dimensions (loss `sketch-fixed`).
+- **Extrude** → an extrude of its sketch: the profile as one point inside each region
+  (the regions of the profile's loops, FORMAT.md "Profile", found by
+  `autodesk_core::regions`; a point inside the outer loop and outside every hole), the
+  distance as the parameter's name (`-name` for a negative value, a length in mm when the
+  parameter is not written), `total_distance`, the direction `positive` when the header's
+  direction times the distance's sign is along the sketch's normal, the operation
+  `new_body`, `join` or `cut`. Which bodies a join or cut acts on is not read (`9716F783`):
+  every body it meets, and the check decides.
+- The features stand in place of the import features, in the design's one component, under
+  the names Fusion shows (made unique).
+
+**When the history is the design** (`selfcheck::history`; the first that fails is the
+reason in the report):
+
+1. The history was read (the reader's code above).
+2. The design is one component placed at the origin (`several-components`,
+   `occurrence-moved`).
+3. Every stored solid body was carried over and measured by SolidCraft, and there is one
+   (`solids-left-out`, `solids-not-checked`, `no-solid`): without them there is nothing to
+   check against.
+4. SolidCraft opens the history (`history-not-checked`: not asked or no answer) and builds
+   every feature without an error or warning (`history-rebuild`).
+5. Each parameter has the file's value in SolidCraft (`history-parameter`).
+6. The bodies are the stored ones: as many, and each stored body equal to one built body in
+   volume and area (1e-5 relative), bounding box and centre of mass (0.001 mm)
+   (`history-differs`, with what differs).
+
+The report (`history` in `NAME.report.json` and in the plugin's `details`): `outcome`
+(`history` or `solids`), `checked`, `reason`, `what`, `message`, the counts of features,
+sketches, extrudes and parameters, the losses, and the bodies built and stored. The command
+line writes `NAME.history.json` beside `NAME.document.json` (always the exact solids, which
+the check's second stage opens) and builds `NAME.sc` from the history when it is the
+outcome. `tools/check_fusion.py` counts the files that come in as checked history apart
+and lists the reasons of the others ("What blocks the most designs (history)"); it changes
+no verdict.
+
+**Not written yet** (FORMAT.md "The history" holds the bytes or the open question): a
+symmetric extrude (`b` = 3: the whole length is the distance when the measure field is 1,
+twice the distance when it is 2), two sides, an extent to an object or through all, a start
+offset, a taper, the operation `a` = 3, a profile of faces, sketch constraints and
+dimensions, splines, ellipses and points of class version 10, every other feature kind, and
+designs of several components.
 
 The rules that hold for every system (the reference is the solid stored in the file, nothing is
 dropped silently, the design SolidCraft gets) are in `CLAUDE.md` and

@@ -85,6 +85,12 @@ SolidCraft behaviour is that of the supported release (CLAUDE.md) unless a line 
   Inventor's `ul` has no word: a number without a unit is written bare (`tag_width / 2`).
 - **A bare number without `unit` is a length in a script**: `parameters.add {name: "k",
   expression: "3 / 2"}` gives 1.5 mm; with `unit: ""` it is the plain 1.5.
+- **A document's parameter may have any name** (`mm`, `sin`, `a b` open without an error,
+  0.54.1): the document is not checked as `parameters.add` is, so an importer keeps such
+  names out itself. Units read in a document's expression: `mm`, `cm`, `m`, `in`, `ft`,
+  `deg` (`2 cm` = 20, `1 ft` = 304.8, `2mm`, `1.5e1 mm`, `(2 mm)*3/2`).
+- **`document.inspect` lists the parameters** (`parameters`: `name`, `expression`, `unit`,
+  `value`, `error`), inside an importer too; the `value` of a `deg` parameter is in radians.
 - **A 3D sketch** is `sketch.create3d {name}`, then `sketch.line3d {points: [[x,y,z], ...]}`
   (2 to 500 points, one line a segment), `sketch.arc3d {start, through, end}`,
   `sketch.spline3d {points}` (through fit points; `sketch.spline3d.control_point` was not tried),

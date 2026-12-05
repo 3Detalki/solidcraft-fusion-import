@@ -48,6 +48,13 @@ the solids that assembly features changed, the weld beads, the assembly's own wo
 
 The milestone "Fusion designs (.f3d, .f3z)" of `docs/roadmap.json` comes first (owner,
 2026-12-02): the release of Fusion in the plugin as exact solids; beside it the top of "What blocks the most designs (opened)".
+Its history has begun: a design of one component whose timeline is sketches and one-side
+distance extrudes opens as that history when it gives the stored solids (28 of the corpus's 49
+such designs opened alone, the same through the plugin; 9 of them are `.f3d` files, the others
+members of `.f3z` archives, which open as several components and so as solids). Next for the
+history: the feature kinds beside sketch and extrude, by "What blocks the most designs
+(history)" of `out/fusion/check-fusion.md` after the next full run; designs of several
+components; then `docs/fusion/FORMAT.md` "Open questions" item 4.
 
 After it the milestone "Inventor parts: history that matches": the histories that differ.
 Of the parts that differ where a hole is the first feature to depart from the stored history

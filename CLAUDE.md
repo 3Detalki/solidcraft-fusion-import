@@ -1,8 +1,8 @@
 # solidcraft-autodesk-import
 
 Imports the files of Autodesk's CAD systems into SolidCraft: Inventor (parts `.ipt`, assemblies
-`.iam`: with their history) and Fusion (designs `.f3d`, `.f3z`: as their exact solids, no
-history yet).
+`.iam`: with their history) and Fusion (designs `.f3d`, `.f3z`: as their exact solids; with
+their history when it is sketches and one-side distance extrudes only).
 
 Goal, the same for every system: a design opens in SolidCraft with its feature history, editable,
 when that history gives exactly the solid the file stores; when it does not, or is not decoded
@@ -16,7 +16,8 @@ first the exact solids, then the history checked against them.
   has its own docs folder (`docs/inventor/`, `docs/fusion/`: `FORMAT.md`, `MAPPING.md`).
 - `crates/autodesk-core` holds what the systems share: the list of systems (`System`: name,
   extensions, whether it imports), the reader of the stored solid's stream (`brep`), the STEP
-  writer (`step`, `winding`), their geometry (`geom`, `curve`, `helix`), the work counters
+  writer (`step`, `winding`), their geometry (`geom`, `curve`, `helix`), the regions of a
+  sketch that make a profile (`regions`), the work counters
   (`budget`), SolidCraft's measure of a stored solid with the rule that makes it the
   reference (`measure`) and the writer of a design of components, exact solids and placed
   occurrences held by one rigid group (`design`). `inventor-core` re-exports them under
@@ -315,5 +316,9 @@ The plan in force is `docs/roadmap.json`. The docs and the code name work by the
    smaller gaps of the stored-solid reader. Until then such parts import as the exact solid.
 7. Fusion: the milestone "Fusion designs (.f3d, .f3z)" of the roadmap. A design opens as its
    exact solids through the plugin and `autodesk2sc FILE.f3d -o DIR` (`fusion_core::import`,
-   `selfcheck`), each body confirmed by SolidCraft; its corpus is `corpus/fusion/`; next is
-   the first of `docs/fusion/FORMAT.md` "Open questions" (the timeline as history).
+   `selfcheck`), each body confirmed by SolidCraft; its corpus is `corpus/fusion/`. A design
+   of one component whose timeline is sketches and one-side distance extrudes opens as that
+   history when SolidCraft builds exactly the stored solids from it (`fusion_core::history`,
+   `selfcheck::history`; `docs/fusion/MAPPING.md` "History"). Next is the top of "What
+   blocks the most designs (history)" of the check, with `docs/fusion/FORMAT.md` "Open
+   questions" item 4.

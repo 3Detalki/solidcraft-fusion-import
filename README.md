@@ -26,8 +26,9 @@ More in the [user guide](docs/GUIDE.md).
 
 ## Fusion
 
-Designs open as their exact solids, every component and body in its place. The timeline is not
-imported yet, so bodies are not editable features.
+Designs open as their exact solids, every component and body in its place. A design of one
+component made only of sketches and plain extrudes opens with that history, editable, when it
+rebuilds the stored solids exactly; the rest of the timeline is not imported yet.
 
 <p align="center">
   <img src="docs/img/status-fusion.svg" alt="Latest Fusion run: share of real Fusion designs that open correctly through the plugin" width="760">

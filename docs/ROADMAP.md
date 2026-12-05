@@ -6,7 +6,7 @@ Each milestone is usable when it is done, and they come in this order.
 
 ✅ done · 🔄 in progress · ⬜ not started
 
-Last changed 3 December 2026.
+Last changed 5 December 2026.
 
 ## 1. Inventor: parts import
 
@@ -70,7 +70,7 @@ Autodesk Fusion as the second system beside Inventor: a design opens as its exac
 - ✅ Where the design has each body: the body's place for bodies stored with a history
 - ✅ A design written by autodesk2sc as its exact solids, each body where its occurrences place it, checked as opened
 - ✅ Fusion designs open as exact solids through the plugin and autodesk2sc
-- ⬜ The timeline as feature history, checked against the stored solid
+- 🔄 The timeline as feature history, checked against the stored solid
 
 ## 5. Inventor parts: history that matches
 

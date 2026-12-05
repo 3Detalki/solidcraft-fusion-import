@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03",
+  "updated": "2026-12-05",
   "intro": "Each milestone is usable when it is done, and they come in this order.",
   "readme_link": "Every milestone with its steps: [detailed roadmap]{link}.",
   "milestones": [
@@ -175,7 +175,7 @@
         },
         {
           "text": "The timeline as feature history, checked against the stored solid",
-          "state": "not started"
+          "state": "in progress"
         }
       ]
     },
