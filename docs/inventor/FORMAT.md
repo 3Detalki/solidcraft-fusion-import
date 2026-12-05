@@ -355,26 +355,115 @@ Why `0x4000` is "shown":
 
 Not found: a second place that could overrule the bit in a part, and what the 70 used and
 shown 2D sketches have in common beyond the bit. In an assembly the active design view
-overrules a work node's flag, by item and by kind ("What a design view hides"); a part's
-`DesignViewSegment` was looked at there and its active view not found.
-**A part's own work planes, axes and points** are the same node types as the assembly's
-(`ce52df42`, `8ef06c89`, `ce52df3e`), in the same places of the history: the user's are
-children of the root's label, the origin's three planes, three axes and point children of
-the label of `2b241309`, a UCS's of its `4aca204d`. The later u32 of the node has the kind
-byte of the assembly's nodes (`00808000` a user plane, `00804200` an origin plane). Header
-flag `0x4000`, counted over the same 32904 parts:
+overrules a work node's flag, by item and by kind ("What a design view hides"); for a part
+see "Shown or hidden in a part" below.
+
+**A part's own work planes, axes and points** (2026-12-05; the 17716 parts of the corpus's
+run 69, 17678 of them open, releases 2009 to 2027; 5964 have work geometry of the user's)
+are the node types of the assembly's (`ce52df42`, `8ef06c89`, `ce52df3e`; "The assembly's
+own work planes, axes and points") with **the same bytes at the same places**: the plane's
+nine f64 72 bytes before the end, the axis's six 49 before the end, the point's three after
+the context reference (`WORK_POINT_AT`, 4 bytes more from release 2018), all in cm in the
+part's coordinates, the context reference 0. Nothing of the layout differs in a part. What
+differs is where the nodes stand and how much of them a part has:
+
+- **Where they stand.** The origin's three planes, three axes and point are children of the
+  label of `2b241309`, a UCS's of its `4aca204d` (those seven have no label of their own:
+  1077 planes, 1077 axes and 359 points in 359 UCS of 78 parts). The user's are reached
+  through the labels from the root, and not only as its children:
+
+  | Listed in the label of | planes | axes | points |
+  |---|---|---|---|
+  | the root `90874d16` (top of the browser) | 13170 | 4715 | 5436 |
+  | a derived part `255d7ed7` | 479 | 162 | 50 |
+  | a circular pattern `06977131` (its axis) | 13 | 430 | 19 |
+  | a client feature `4ef32ef0` | 215 | 105 | 105 |
+  | another work plane, axis or point (the input it consumed, up to three deep) | 359 | 317 | 93 |
+  | a mirror `fad9a9b5` (its plane) | 110 | 28 | 20 |
+  | a rectangular pattern `20673244` | 109 | 4 | 10 |
+  | `cd7c1c53` below `27ecb60f` | 40 | 64 | 41 |
+  | a 3D sketch `3ae9d8da` (below `90874d91` or at the top) or a work item inside one | 47 | 25 | 15 |
+  | `90874d91` itself | 11 | | |
+
+  Every one of the 14553 planes, 5850 axes and 5789 points so reached has a label with a
+  name (`Work Plane1`, or the user's: `Top`, `LongitudinalAlignmentPlane`, `2`), context 0
+  and finite numbers; the planes' u and v are unit and square to each other in all, no axis
+  has a direction of length 0 (the direction is not always unit: normalise it). A 3D
+  sketch's own points and lines are nodes of the same two types `ce52df3e` and `8ef06c89`
+  **without a label**: the label tells a work point from a sketch point.
+- **One node in two labels.** A feature that uses an origin plane lists it in its own label
+  again (`bar.ipt`: `YZ Plane`, child of the origin folder and of a feature). Whatever the
+  origin folder or a UCS holds is theirs wherever else it is listed.
+- **The origin is the identity** in every part: 52947 of 52947 origin planes go through 0
+  with the normals +x, +y, +z, 17649 of 17649 points are 0, and the 52947 axes are the X, Y
+  and Z lines: 52719 stored as the point at −1 on the axis with a direction of length 2
+  (as in assemblies), 228 as the point 0 with a unit direction. Their names can be changed.
+- **A UCS's point is its planes' origin** in 359 of 359 (both layouts of the point, before
+  and from release 2018): the point's offset is right in a part.
+- **Proved on geometry** (the importer's reader over the same parts; the sketch planes as
+  converted, the stored solid as `brep` reads it; within 1e-4 mm and 1e-6 rad). Counted are
+  the items that are not trivially on the origin (a plane through 0 square to an axis, an
+  axis through 0 along one, the point 0: 2976 planes, 2349 axes, 616 points):
+
+  | Release | Plane: a sketch lies on it / a planar face of the stored solid lies in it / either | Axis: the axis of a cylinder or cone of the stored solid / in a sketch's plane through its origin, or its normal there / either | Point: a sketch's origin / a vertex of the stored solid / either |
+  |---|---|---|---|
+  | to 2018 | 2974 / 1771 / 3814 of 5611 | 884 / 456 / 1123 of 2256 | 547 / 23 / 569 of 2980 |
+  | 2019 to 2021 | 1942 / 981 / 2260 of 3165 | 272 / 118 / 306 of 434 | 300 / 13 / 311 of 1531 |
+  | 2022 and newer | 1635 / 1012 / 1960 of 2801 | 647 / 99 / 681 of 811 | 135 / 3 / 138 of 662 |
+
+  The rest is not disproved: a plane no sketch was drawn on and no face ends in (a mirror
+  plane, a middle plane), a point at a centre or on an edge. Nothing reads as garbage:
+  where the part stores a solid, the box of that solid's vertices has its middle within two
+  of its own diagonals of the item for all but 38 planes, 7 axes and 9 points, and within
+  ten for all but 7 planes (construction planes far outside a small body: `ikea watering
+  can - spout.ipt`, `OP598A.ipt`, `9010191.ipt`). Fixtures: `bar.ipt` (2024) `Work Axis3`
+  and `Work Axis4` are the axes of two holes of the stored solid; NIST CTC 02 (2021) has 11
+  of its work planes under a sketch or in a face.
+- **What the node does not hold**, as in an assembly: how it was defined (offset from a
+  plane, through an edge, on a vertex). The inputs it consumed are the children of its
+  label; the definition itself was not looked for.
+
+**Shown or hidden in a part.** Header flag `0x4000` over the user's items of those parts:
 
 | | planes | axes | points |
 |---|---|---|---|
-| origin | 118 of 98712 | 163 of 98712 | 75 of 32904 |
-| the user's (children of the root's label) | 1950 of 19366 (10 %) | 559 of 7342 (8 %) | 3112 of 6797 (46 %) |
+| with `0x4000` | 1634 of 14553 (11 %) | 1089 of 5850 (19 %) | 2877 of 5789 (50 %) |
 
-In assemblies nearly every user plane has the bit (846 of 857), in parts one in ten: that
-fits a part's work plane being switched off once the feature built on it is done, but it was
-not proved (no thumbnail was compared for parts). Not done: whether the geometry reads with
-the assembly's offsets (`COPY_PLANE_BACK`, `COPY_LINE_BACK`, `WORK_POINT_AT`, context 0) in a
-part, where the node may also name what it was built from; the test is the assembly's: the
-origin's items must come out as the identity.
+The values of `flags`: `0x20200` (hidden: 12409 planes, 4648 axes, 2881 points), `0x24200`
+(shown: 1508, 954, 2761), each also with `0x40` (listed in two labels, as on a sketch:
+`0x20240`, `0x24240`), and rarely with `0x80`, `0x02`, `0x04` or `0x800` (not assigned).
+The origin's items have it in 118, 163 and 75 nodes of 32904 parts. In assemblies nearly
+every user plane has the bit (846 of 857), in parts one in nine: a part's work plane is
+switched off once the sketch or feature on it is done (Inventor does that by itself).
+
+- **The thumbnail, without a design view** (judged by eye; a thumbnail is as old as the
+  last save that made one). Parts whose user planes all have the bit: 5 of 8 thumbnails
+  draw them (`GE-13025-02.ipt`, `Ch5_tut5.ipt`, `ElbowJoint2.ipt`, `251RPM-Motor.ipt`,
+  `mounting channel.ipt`), 3 do not (`Housing.ipt` of the gantry crane, `Synchrone
+  RiemenscheibeT5_z48.ipt`, `Shoulder_basis_N24.ipt`: not explained; an older picture or a
+  setting not found). Parts with four planes or more and the bit on none: 0 of 4 draw one
+  (`16N2A12A010-(N0-cilindro).ipt`, `D-154.ipt`, `Switch Mold_MB_SA-S-BP.ipt`,
+  `474-4305.ipt`). `Carriage Skeleton.ipt` draws its one shown work plane (above).
+- **The design view of a part.** 17539 of the 17678 parts have a `DesignViewSegment`. In
+  17450 its root `328fc2ea` names no view of the segment: the text is the model state's
+  name (`Master`, `[Primary]`) and the views are `Isometric`, `Front`, `Top`, `Right`, each
+  a camera `08823621` and an `eba31e2e`, with no kind node and no entry. There the flag is
+  all there is. In **89 parts** the root names one of its views as in an assembly (`MBD_0`
+  in the NIST files, `Default`, a user's name): 34 of them have entries `d9980532` of form
+  `0x0501` naming work nodes, 2 have kind nodes `8902b593` (`474-1402.ipt` the bits
+  `0x1e37`, `6084-00.ipt` `0x3f`). An entry names a user item with the bit (30 planes, 13
+  axes, 7 points) or without it (3 planes); it also names a UCS's nodes and sketches (NIST
+  CTC 02). Thumbnails: `Branch.ipt` (2024), `472-4211.ipt` (2017) and `CHUCK JAW BASE
+  RH.ipt` (2018) draw none of their flagged and named items, which fits "named by the
+  active view = switched off" as in an assembly; `Flange electronic side.ipt` (2020) draws
+  its flagged and named `Work Plane4`, in a picture that shows a sketch being edited (an
+  older state). **Presumed**, not proved by a pair of files: a part's active view, where it
+  has one, hides what it names and the kinds of its kind nodes, as an assembly's does.
+- **Open.** A pair of one part saved with a work plane on and off (and with Object
+  Visibility off) would settle the view's part; the three thumbnails without the flagged
+  planes; the flag bits `0x80`, `0x02`, `0x04`, `0x800`; whether an assembly shows a part's
+  work geometry at all (per occurrence, in the assembly's view entries of the text form
+  `PmDCSegment::...`: not decoded).
 
 ### 3D sketches
 
@@ -3587,10 +3676,7 @@ the view segment:
 - **Open.** The exact kind of each bit beyond the three supported ones; the entry's small
   u32 and the view's tail; which view of a sub-assembly its parent shows (an occurrence
   names a view of its file; not decoded: the reader takes each file's own active view);
-  the files whose root names no view. In parts the segment exists, but its root has the
-  model state's name (`Master`, `[Primary]`) and its views are `Isometric`, `Front`, `Top`,
-  `Right` or none; kind nodes in 1 of 2595 parts looked at. A part's active view was not
-  found that way.
+  the files whose root names no view. A part's segment: "Shown or hidden in a part" ("Sketch").
 
 ### Surveys of the corpus
 
