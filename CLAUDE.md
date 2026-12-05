@@ -19,9 +19,9 @@ first the exact solids, then the history checked against them.
   writer (`step`, `winding`), their geometry (`geom`, `curve`, `helix`), the work counters
   (`budget`), SolidCraft's measure of a stored solid with the rule that makes it the
   reference (`measure`) and the writer of a design of components, exact solids and placed
-  occurrences held by one rigid group (`design`). `inventor-core` re-exports them under their old paths. Code moves there from the
-  system that has it when a second system needs it, not before; a system crate never depends
-  on another. The shared reader's tests use Inventor fixtures (a dev-dependency on
+  occurrences held by one rigid group (`design`). `inventor-core` re-exports them under
+  their old paths. Code moves there from the system that has it when a second system needs
+  it, not before; a system crate never depends on another. The shared reader's tests use Inventor fixtures (a dev-dependency on
   `inventor-core`): only bytes cross, the types of the two builds differ.
 - One command line (`autodesk2sc`) and one plugin (`autodesk-import.zip`) for all systems;
   they choose the system by the file's extension. The plugin's manifest has an importer entry
@@ -43,14 +43,17 @@ first the exact solids, then the history checked against them.
 - Every release-dependent number lives in `crates/inventor-core/src/layouts.rs`; those of the
   stored solid's stream, which Fusion shares, in `crates/autodesk-core/src/layouts.rs`.
 - Nothing is dropped silently: whatever is not carried over exactly is a loss item.
-- Third-party files (`corpus/inventor/files/`, `corpus/fusion/files/`) are never committed. Run Python on them with `-I`
-  when it is not this project's own code.
+- Third-party files (`corpus/inventor/files/`, `corpus/fusion/files/`) are never committed.
+  Run Python on them with `-I` when it is not this project's own code.
 - Test only headless with `solidcraft-cli`. Do not open or change designs in the running app.
 - Commit at sensible points without asking: after a finished step with the fast tests passing,
   one topic per commit, in the style already used (`feat(import): ...`,
   `test(inventor-core): ...`, `docs(...): ...`). Push `main` after a commit, also without
   asking (owner, 2026-11-30). A force push needs an explicit request each time; a release is
   made only by `tools/release.py publish`.
+- A fix for a GitHub issue gets its own branch and a pull request that closes it. A feature
+  a reporter or an outside pull request offers is built here from our own reading of the
+  bytes, never from their code. A comment on an issue needs the owner's word.
 - Only the newest SolidCraft release is supported (0.54.1 since 2026-12-03: design document
   `solidcraft/77`, plugin interface `craft:plugin@0.2.0`, capabilities `formats@0.2` and
   `evaluate@0.2`). `tools/release.py` reads the version and that list from this sentence. When
@@ -80,7 +83,6 @@ approval step for the user is decided with the owner first. Decided so far:
   work, except a file as large as that memory. A very large design can take many minutes and
   SolidCraft several GB; only Cancel ends it. The manifest's `runtime.limits` stay as they
   are (other values add an approval step or fail `plugin check`).
-
 - The plugin asks for the `input_folder` permission (one approval at Install): assemblies,
   drawings and the mapping file need it. An importer cannot find out whether it has the approval
   (feature request 22), and a call for a file beside the part without it ends the import with
@@ -104,7 +106,7 @@ approval step for the user is decided with the owner first. Decided so far:
 ## Plugin target
 
 - An importer plugin writes a design file, not commands: a plain `document.json`
-  (`solidcraft/75`), accepted without the derived fields (`edge_names`, `edge_refs`,
+  (the version named in "Rules"), accepted without the derived fields (`edge_names`, `edge_refs`,
   `param_names`, `body_names`, sketch `counters`); edges given as points resolve.
 - Build: Rust, `wasm32-unknown-unknown`, then `wasm-tools component new`. No WASI.
 - Test headless in a plugins folder of the test's own: `solidcraft-cli --plugins-dir DIR exec
@@ -122,14 +124,15 @@ approval step for the user is decided with the owner first. Decided so far:
     fixed); constraints and joints sit beside it and act once the user releases a part.
   - In the plugin a part keeps its feature history by the option `content` (`checked` the
     default; owner: users generally want the history) when a part opened alone would keep
-    it; otherwise it is its stored solid, named. The command
-    line without `--as-plugin` and the corpus run keep the parts as solids.
+    it; otherwise it is its stored solid, named. The command line without `--as-plugin` and
+    the corpus run keep the parts as solids.
   - Constraints and joints are written only when they hold where the file places the parts,
     proved by opening the design. Joints on both routes; constraints on the command line only
     (`evaluate` cannot make them).
   - Features made in an assembly are not imported as features; an occurrence they changed is
     placed with the solid the assembly stores for it, weld beads as the one solid stored for
-    them. The assembly's own work planes, axes and points are construction geometry.
+    them. The assembly's own work planes, axes and points are construction geometry, hidden
+    where the file hides them.
   - What cannot be read, reached or measured is left out as a named loss.
 
 ## The reference is the solid stored in the file
@@ -153,9 +156,9 @@ which of them hold the design's bodies is `fusion_core::design_blobs`,
   counts; otherwise the exact body. A lost feature counts unless the stored solid's own history
   proves that it left every solid of the part as it was; such a feature is named
   (`features-left-out`) and the history is kept. A feature SolidCraft cannot build is left out
-  and named; the helps never cost the user the design. When
-  `evaluate` fails: a lost feature that counts → exact body, none → history. With no reference
-  the history is given unchecked and the report's first item (`history-unchecked`) says so.
+  and named; the helps never cost the user the design. When `evaluate` fails: a lost feature
+  that counts → exact body, none → history. With no reference the history is given unchecked
+  and the report's first item (`history-unchecked`) says so.
 
 A part counts as done only when its rebuilt history equals the stored solid in body count, volume,
 area, bounding box and centre of mass. "Rebuilds without error" is not a result. When the stored
@@ -187,7 +190,7 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
   and stored solid go to the largest model, one such task at a time. Opus gets smaller tasks
   with one question, the evidence named and one set to measure: one extent kind, one flag, one
   refusal, tools, tests, docs. Tasks run in sequence unless the owner asks for speed.
-- **A new session for every round of work** (tasks, merge, full run, `docs/STATUS.md` updated);
+- **A new session for every round of work** (tasks, merge, their samples);
   this file and `docs/` carry the context. Progress is read from `git log` and
   `docs/results.json`, not asked of a running session.
 - **Small tests on every change:** `cargo test` and `python3 tools/run_tests.py` (the Python tests,
@@ -202,26 +205,30 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
   a change in `crates/autodesk-core`; several tasks then share the one full run of the
   release round (`docs/RELEASING.md`). A sample is never recorded; a result that fell in it
   is looked into before the next task.
-- Each system has its own corpus, run and numbers, never one total. Inventor's run is described below; Fusion's is `python3 tools/corpus.py run
-  --system fusion --jobs 6` (`tools/check_fusion.py`: each design's solids as SolidCraft reads
-  them, then each file written as a design and opened; report `out/fusion/check-fusion.md`, numbers its own; `--only-timeouts --jobs 2` measures its
-  TIMEOUT designs again; a full run is then recorded with
-  `python3 tools/record_run.py --system fusion "what changed"` into `docs/results-fusion.json`).
+- Each system has its own corpus, run and numbers, never one total. Inventor's run is
+  described below; Fusion's is `python3 tools/corpus.py run --system fusion --plugin --jobs 4`
+  (`tools/check_fusion.py`: each design's solids as SolidCraft reads them, each file written
+  as a design and opened, each file through the plugin; report `out/fusion/check-fusion.md`;
+  `--only-timeouts --plugin --jobs 2` measures its TIMEOUT files again; a full run is then
+  recorded with `python3 tools/record_run.py --system fusion "what changed"` into
+  `docs/results-fusion.json`).
 - Every run starts in a memory-capped scope of its own, never as a plain command: `systemd-run
   --user --scope -p MemoryMax=14G -p MemorySwapMax=2G python3 tools/corpus.py run ...`. A run
   without the cap filled the machine's memory and took every session down (2026-12-02). A run
-  with a plugin stage (`--plugin`) takes `--jobs 4`: six reached the cap (Fusion, 2026-12-03).
+  with a plugin stage (`--plugin`) and Inventor's assemblies take `--jobs 4`: six reached the
+  cap.
 - `python3 tools/corpus.py run --jobs 6` (6 of the 8 cores, never more), in the background,
   never after a single edit. Never wait for it inside an agent turn; `python3
   tools/progress.py` says how far it is. Read only the summary at the top of
   `out/check-report.md`.
 - It checks the parts, then every assembly; the two kinds are counted and reported apart, never
-  in one total (only the README's picture shows them in one bar: owner, 2026-12-05). `--no-assemblies` leaves them out; `--plugin` adds what the plugin would give
-  for assemblies (costly, not part of the full run).
-- The sample: `--percent P`, or `--sample N` (the same files every time,
-  10 holds every file of 5; `--seed S` is another draw). Neither is ever recorded; give
-  `--out DIR` to keep the last full report.
-- Each file has `--timeout` seconds (default 300); a slower one is TIMEOUT. After a full run,
+  in one total (only the README's picture shows them in one bar: owner, 2026-12-05).
+  `--no-assemblies` and `--only-assemblies` take one kind; `--plugin` adds what the plugin
+  would give for assemblies (costly, not part of the full run).
+- The sample: `--percent P`, or `--sample N` (the same files every time, 10 holds every file
+  of 5; `--seed S` is another draw). Give it `--out DIR` to keep the last full report.
+- Each file has `--timeout` seconds (default 300); a slower one is TIMEOUT, and so is one
+  whose process a signal ended (the kernel at the cap; counted apart). After a full run,
   `python3 tools/corpus.py run --only-timeouts --jobs 2` measures those again on a machine that
   does nothing else; read a TIMEOUT count only after that. What runs out again there is kept:
   the next full run does not start that file, and the passes after it do not ask SolidCraft a
@@ -229,8 +236,8 @@ two must agree) and on hand-calculated volumes (`seitenteil` 257026.85 mm³, `ve
 - SolidCraft's answers are kept in `out/cache/`, so a run after a small change is short; the
   results are the same either way (`--no-cache` asks everything again).
 - After every full run: `python3 tools/record_run.py "what changed"` (writes
-  `docs/results.json`, `docs/RESULTS.md` and the pictures `docs/img/status-*.svg`; commit them all), then
-  replace `docs/STATUS.md`. The owner's page `out/progress.html` keeps itself current.
+  `docs/results.json`, `docs/RESULTS.md` and the pictures `docs/img/status-*.svg`; commit
+  them all), then replace `docs/STATUS.md`. The owner's page `out/progress.html` keeps itself current.
 
 ## Improving the importer
 
@@ -275,8 +282,8 @@ the rule into `docs/fusion/MAPPING.md`, then the code; run the check again and r
 SOLIDS and files DESIGN EXACT before and after. `--plugin` adds, counted apart again, what the
 installed plugin gives for each file (`out/autodesk-import.zip` imported headless: PLUGIN EXACT,
 INCOMPLETE, UNCHECKED, DIFFERS or REFUSED beside the command line's verdict, and each file
-where the plugin gives less, with its reason; "Checking the plugin"): run it after a change to
-the plugin's route. A reason the shared reader gives is Inventor's too: its run follows.
+where the plugin gives less, with its reason; "Checking the plugin"). A reason the shared
+reader gives is Inventor's too: its sample follows.
 While no blocker is the next step, take the first open step of the roadmap's Fusion milestone
 or the first of `docs/fusion/FORMAT.md` "Open questions".
 
@@ -284,13 +291,13 @@ or the first of `docs/fusion/FORMAT.md` "Open questions".
 
 The plan in force is `docs/roadmap.json`. The docs and the code name work by these stage numbers:
 
-1. Parts: core, plugin, stored-solid reader, the check. Closed 2026-11-22.
+1. Parts: core, plugin, stored-solid reader, the check. Closed.
 2. Assemblies: (a) occurrences placed, (b) constraints and joints, (c) the results of assembly
-   features. Closed 2026-11-27 with run 56; what stays open is in `docs/STATUS.md`.
+   features. Closed; what stays open is in `docs/STATUS.md`.
 3. iProperties as SolidCraft design properties, through the mapping file. Done.
 4. Publishing: the milestone "Release pipeline: ..." of the roadmap. Done; releases follow
    `docs/RELEASING.md`.
-5. Drawings (`.idw`, Inventor's `.dwg`): not started; after publishing. First find out what the
+5. Drawings (`.idw`, Inventor's `.dwg`): not started. First find out what the
    file holds and whether an importer may write drawings into the design it returns. Whatever
    is not carried over is a loss item; a check for drawings does not exist yet.
 6. Parts, more history: sheet metal, surface features, emboss, coil, sweep kinds, face draft,
