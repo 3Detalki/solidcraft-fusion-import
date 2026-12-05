@@ -34,13 +34,12 @@ pub mod occurrences;
 pub mod oracle;
 pub mod part_work;
 pub mod pick;
-pub mod regions;
 pub mod script;
 pub mod selfcheck;
 pub mod sketch3d;
 pub mod status_colors;
 
-pub use autodesk_core::{curve, geom, helix, step, winding};
+pub use autodesk_core::{curve, geom, helix, regions, step, winding};
 
 use std::cell::OnceCell;
 
