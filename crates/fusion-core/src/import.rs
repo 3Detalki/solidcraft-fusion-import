@@ -388,9 +388,29 @@ pub struct Read {
     /// Per component (by its place in the plan), the solid bodies the reader left out of
     /// it before the check (`status_colors`).
     pub short: BTreeMap<usize, usize>,
-    /// The root design's history as SolidCraft features, or why it is not written
-    /// (`crate::history`); whether it gives the stored solids is `selfcheck::history`'s.
-    pub history: Option<Result<History, Refusal>>,
+    /// Per component (by its place in the plan), the history of its design as SolidCraft
+    /// features, or why it is not written (`crate::history`): a design's timeline is its
+    /// one component's; which component of a design of several a feature is in is not
+    /// read. Whether a history gives the stored solids is `selfcheck::history`'s.
+    pub history: BTreeMap<usize, Result<History, Refusal>>,
+}
+
+/// A component whose design's history was read or refused, for `selfcheck::history`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Candidate {
+    /// The component's id in the design document.
+    pub component: u64,
+    pub name: String,
+    pub history: Result<History, Refusal>,
+    /// The solid bodies written into it.
+    pub bodies: usize,
+    /// Solid bodies of it were not carried over, or which bodies are its own is not read.
+    pub left_out: bool,
+    /// Its bodies as SolidCraft measured each alone (the bodies of every `alone`); `None`:
+    /// not every one was measured.
+    pub stored: Option<Vec<Value>>,
+    /// Where the design has it: rotation and translation (mm) of each of its placements.
+    pub placements: Vec<([[f64; 3]; 3], [f64; 3])>,
 }
 
 /// The code of the bodies of components that are not placed, and what it says.
@@ -450,13 +470,27 @@ fn read_designs(
     let mut out = Read {
         root: structures[root].0.clone(),
         plan: plan(&structures, root, name),
-        history: Some(crate::history::of_design(&designs[root].1)),
         ..Read::default()
     };
     // design by design: the blobs of one are held at a time
     let mut of_design: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (c, x) in out.plan.components.iter().enumerate() {
         of_design.entry(x.design).or_default().push(c);
+    }
+    // each design's history is its one component's
+    for (&d, components) in &of_design {
+        let mut history = crate::history::of_design(&designs[d].1);
+        let several = structures[d].1.as_ref().is_ok_and(|s| s.components.len() > 1);
+        if several && history.is_ok() {
+            history = Err(Refusal {
+                code: "several-components",
+                what: String::new(),
+                message: "the design has several components: which of them holds a feature is not read".into(),
+            });
+        }
+        for &c in components {
+            out.history.insert(c, history.clone());
+        }
     }
     // a design nothing is placed from is not read
     for (d, design) in designs.iter_mut().enumerate() {
@@ -584,7 +618,8 @@ impl Read {
 
     /// The design document and the report. The STEP texts move into the document.
     pub fn write(self) -> Imported {
-        let Read { root, plan, bodies, refused, mut short, .. } = self;
+        let Read { root, plan, bodies, refused, mut short, history, .. } = self;
+        let mut stored: Vec<Option<Vec<Value>>> = vec![Some(Vec::new()); plan.components.len()];
         let mut kept = vec![0usize; plan.components.len()];
         let mut losses = plan.losses;
         let mut tree = Tree::default();
@@ -614,6 +649,11 @@ impl Read {
                 continue;
             }
             kept[b.component] += 1;
+            match (b.alone.as_ref().and_then(|a| a["bodies"].as_array()), &mut stored[b.component]) {
+                (Some(measured), Some(all)) => all.extend(measured.iter().cloned()),
+                (None, all) => *all = None,
+                _ => {}
+            }
             let solids = &mut tree.components[b.component].solids;
             place.push(Some(solids.len()));
             step_bytes += b.step.len();
@@ -687,7 +727,9 @@ impl Read {
         if written.top_occurrence.is_none() {
             stack.clear();
         }
+        let mut placements: Vec<Vec<([[f64; 3]; 3], [f64; 3])>> = vec![Vec::new(); plan.components.len()];
         while let Some((c, path, rotation, translation)) = stack.pop() {
+            placements[c].push((rotation, translation));
             for &k in &by_component[c] {
                 solids_placed += pieces[k];
                 instances.push(json!({ "path": path, "part": k, "rotation": rotation, "translation_mm": translation }));
@@ -750,10 +792,25 @@ impl Read {
             .filter_map(|(c, id)| id.map(|id| (id, kept[c], short.get(&c).copied().unwrap_or(0))))
             .filter(|&(_, kept, short)| kept + short > 0)
             .collect();
+        let histories = history
+            .into_iter()
+            .filter_map(|(c, history)| {
+                Some(Candidate {
+                    component: (*written.component_ids.get(c)?)?,
+                    name: plan.components[c].name.clone(),
+                    history,
+                    bodies: kept[c],
+                    left_out: plan.components[c].id.is_none() || short.get(&c).copied().unwrap_or(0) > 0,
+                    stored: stored[c].take(),
+                    placements: std::mem::take(&mut placements[c]),
+                })
+            })
+            .collect();
         Imported {
             json: written.json,
             report,
             components,
+            histories,
         }
     }
 }
@@ -777,6 +834,9 @@ pub struct Imported {
     /// Each component in the design that holds or lost solid bodies: its id, the bodies
     /// written into it and those left out of it (`status_colors`).
     pub components: Vec<(u64, usize, usize)>,
+    /// Each placed component whose design's history was read or refused, the design's own
+    /// component first.
+    pub histories: Vec<Candidate>,
 }
 
 #[cfg(test)]

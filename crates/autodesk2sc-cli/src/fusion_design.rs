@@ -219,8 +219,7 @@ pub fn design(args: &Args) -> Result<u8, String> {
         }
     }
     let confirm_s = started.elapsed().as_secs_f64();
-    let read_history = read.history.take();
-    let import::Imported { json, mut report, .. } = read.write();
+    let import::Imported { json, mut report, histories, .. } = read.write();
     let input = format!("{name}.document.json");
     for feature in json["features"].as_array().into_iter().flatten() {
         if let (Some(file), Some(step)) = (feature["file"].as_str(), feature["step"].as_str()) {
@@ -235,7 +234,7 @@ pub fn design(args: &Args) -> Result<u8, String> {
     };
     let host: Option<&mut dyn selfcheck::Host> = if args.no_run { None } else { Some(&mut host) };
     let keep = args.keep_history;
-    let selfcheck::Historied { report: about, document } = selfcheck::history(read_history, &json, &report, host, keep);
+    let selfcheck::Historied { report: about, document } = selfcheck::history(histories, &json, host, keep);
     report["history"] = about;
     let mut opened = input.clone();
     if let Some(document) = document {
@@ -285,13 +284,18 @@ pub fn design(args: &Args) -> Result<u8, String> {
         );
     }
     let about = &report["history"];
-    match about["outcome"] == "history" {
-        true => println!(
+    match about["outcome"].as_str() {
+        Some("history") => println!(
             "feature history ({} sketches, {} extrudes, {} parameters): {}",
             about["sketches"], about["extrudes"], about["params"],
             about["message"].as_str().unwrap_or("it gives exactly the stored solids")
         ),
-        false => println!("exact solids, no feature history ({}): {}", about["reason"].as_str().unwrap_or_default(), about["message"].as_str().unwrap_or_default()),
+        Some("partly") => println!(
+            "feature history of {} components ({} sketches, {} extrudes, {} parameters), exact solids of {} (the first, {}: {})",
+            about["components_history"], about["sketches"], about["extrudes"], about["params"], about["components_solids"],
+            about["reason"].as_str().unwrap_or_default(), about["message"].as_str().unwrap_or_default()
+        ),
+        _ => println!("exact solids, no feature history ({}): {}", about["reason"].as_str().unwrap_or_default(), about["message"].as_str().unwrap_or_default()),
     }
     for (why, count) in ["bodies_refused", "bodies_not_confirmed"]
         .iter()

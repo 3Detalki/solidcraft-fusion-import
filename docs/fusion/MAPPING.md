@@ -5,9 +5,9 @@ history when it gives exactly the solids the file stores, otherwise those solids
 solids alone. In force: the command line writes a file as a design of its exact solids
 ("Writing a design"), the plugin opens a `.f3d` or `.f3z` as the same design
 ("The plugin's loop"), and the check opens both ("Checking the opened design",
-"Checking the plugin"). A design of one component whose timeline holds only sketches and
-one-side distance extrudes comes in as that history when it gives the stored solids
-("History"); every other design as its exact solids. A rule is written here once
+"Checking the plugin"). A component whose design's timeline holds only sketches and
+one-side distance extrudes comes in as that history when it gives the solids stored for it
+("History"); every other component as its exact solids. A rule is written here once
 [FORMAT.md](FORMAT.md) holds the bytes it needs.
 
 For measuring only: `autodesk2sc FILE --emit step -o DIR` writes, for each design of the file
@@ -191,9 +191,9 @@ importer, and other values add an approval step or fail `plugin check`.
    answered at all (two bodies alone, or `evaluate` not there), nothing is left out for it:
    the design is handed over with every body read, and the report's first item says that
    they are unchecked (`solids-unchecked`).
-5. **The history** ("History"): when the design's history was read, it is staged once more
-   in place of the import features and compared with the bodies of step 3; equal, it is the
-   design.
+5. **The history** ("History"): each component whose history was read is staged alone,
+   its features in place of the import features, and compared with its bodies of step 3;
+   then the whole design with the histories that passed is staged once.
 6. **The design** is written as on the command line and handed to the host in pieces.
 
 **The loss report** (`selfcheck::told`), in Inventor's style: the summary (bodies, places,
@@ -334,12 +334,18 @@ choice of bodies and occurrences against Fusion: no export from Fusion stands be
 ## History
 
 `fusion_core::history` reads it, `fusion_core::selfcheck::history` decides, the same code on
-both routes. The rule above all is Inventor's: a design is its history only when SolidCraft
-builds from it exactly the solids the file stores; otherwise it is its exact solids, and the
-report says why.
+both routes. The rule above all is Inventor's: a component is its history only when
+SolidCraft builds from it exactly the solids the file stores for it; otherwise it is its
+exact solids, and the report says why. Each component with solid bodies is decided alone,
+as an Inventor assembly keeps a part's history only when the part alone would keep it.
 
-**When a history is written** (`history::read`; anything else is a `Refusal` with a code,
-and the design stays its solids):
+**When a history is written** (`history::read`, once for each design of the file: the one
+of a `.f3d`, each member of a `.f3z`; anything else is a `Refusal` with a code, and the
+component stays its solids):
+
+- The design's own structure is one component (`several-components`: which component of
+  a design a feature belongs to is not read). The design may be a member of an archive that
+  other designs place any number of times.
 
 - Every feature of the feature list is a sketch or an extrude, and one is an extrude
   (`feature-kind` with the kinds named, `no-extrude`, `no-features`, `feature-list`).
@@ -377,40 +383,56 @@ and the design stays its solids):
   direction times the distance's sign is along the sketch's normal, the operation
   `new_body`, `join` or `cut`. Which bodies a join or cut acts on is not read (`9716F783`):
   every body it meets, and the check decides.
-- The features stand in place of the import features, in the design's one component, under
-  the names Fusion shows (made unique).
+- The features stand in place of the component's import features, in that component,
+  under the names Fusion shows (made unique in the component). Its occurrences stay where
+  they are placed.
+- A parameter name that a component written before already has gets `_2`, `_3`, ...
+  (SolidCraft's parameters are the design's; loss `parameter-renamed`).
 
-**When the history is the design** (`selfcheck::history`; the first that fails is the
-reason in the report):
+**When the history is the component** (`selfcheck::history`; for each component with solid
+bodies the first that fails is its reason in the report):
 
-1. The history was read (the reader's code above).
-2. The design is one component placed at the origin (`several-components`,
-   `occurrence-moved`).
-3. Every stored solid body was carried over and measured by SolidCraft, and there is one
-   (`solids-left-out`, `solids-not-checked`, `no-solid`): without them there is nothing to
-   check against.
-4. SolidCraft opens the history (`history-not-checked`: not asked or no answer) and builds
-   every feature without an error or warning (`history-rebuild`).
-5. Each parameter has the file's value in SolidCraft (`history-parameter`).
-6. The bodies are the stored ones: as many, and each stored body equal to one built body in
+1. The history of its design was read (the reader's code above).
+2. Every stored solid body of the component was carried over and measured by SolidCraft,
+   and there is one (`solids-left-out`, `solids-not-checked`, `no-solid`): without them
+   there is nothing to check against.
+3. SolidCraft opens the history alone, as a design of that one component at the origin
+   (`history-not-checked`: not asked or no answer), and builds every feature without an
+   error or warning (`history-rebuild`).
+4. Each parameter has the file's value in SolidCraft (`history-parameter`).
+5. The bodies are the stored ones: as many, and each stored body equal to one built body in
    volume and area (1e-5 relative), bounding box and centre of mass (0.001 mm)
    (`history-differs`, with what differs).
 
+Then, when the design has more than that one component at the origin, the whole design
+with the histories that passed is opened once: every feature builds, and each built body
+stands at each placement of its component (volume and area 1e-5 relative, the centre of
+mass moved by the placement within 0.001 mm). When it does not, every component keeps its
+solids (`history-rebuild`, or `history-differs` with what `placed bodies`); without an
+answer `history-not-checked`.
+
 The report (`history` in `NAME.report.json` and in the plugin's `details`): `outcome`
-(`history` or `solids`), `checked`, `reason`, `what`, `message`, the counts of features,
-sketches, extrudes and parameters, the losses, and the bodies built and stored. The command
-line writes `NAME.history.json` beside `NAME.document.json` (always the exact solids, which
-the check's second stage opens) and builds `NAME.sc` from the history when it is the
-outcome. `tools/check_fusion.py` counts the files that come in as checked history apart
-and lists the reasons of the others ("What blocks the most designs (history)"); it changes
-no verdict.
+(`history`: every component with solid bodies holds its own; `partly`: some do; `solids`),
+`checked`, the `reason`, `what` and `message` of the first component that keeps its
+solids, the sums of features, sketches, extrudes and parameters, the losses, the bodies
+built and stored, `components` (each component with solid bodies: its name, outcome,
+reason and counts), `components_history`, `components_solids` and
+`timelines_without_solid` (components without a solid body whose design holds features:
+nothing of them is written). The plugin's report names the components that keep their
+solids, by reason (`exact-solids`). The command line writes `NAME.history.json` beside
+`NAME.document.json` (always the exact solids, which the check's second stage opens) and
+builds `NAME.sc` from the history when any component holds one. `tools/check_fusion.py`
+counts the files that come in as checked history, those with the history of some
+components and the components themselves, and lists the reasons of the others ("What
+blocks the most designs (history)"); it changes no verdict.
 
 **Not written yet** (FORMAT.md "The history" holds the bytes or the open question): a
 symmetric extrude (`b` = 3: the whole length is the distance when the measure field is 1,
 twice the distance when it is 2), two sides, an extent to an object or through all, a start
 offset, a taper, the operation `a` = 3, a profile of faces, sketch constraints and
 dimensions, splines, ellipses and points of class version 10, every other feature kind, and
-designs of several components.
+a design whose own structure holds several components (the features of an assembly made in
+one design).
 
 The rules that hold for every system (the reference is the solid stored in the file, nothing is
 dropped silently, the design SolidCraft gets) are in `CLAUDE.md` and

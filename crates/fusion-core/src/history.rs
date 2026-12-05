@@ -164,6 +164,87 @@ impl History {
         self.features.iter().filter(is).count()
     }
 
+    /// Gives each parameter whose name is in `taken` (another component's) a name of its
+    /// own, `NAME_2`, in every expression and feature that names it (a loss,
+    /// `parameter-renamed`), and adds this history's names to `taken`: a design's
+    /// parameters are one list for all its components.
+    pub fn distinct(&mut self, taken: &mut BTreeSet<String>) {
+        let own: BTreeSet<String> = self.params.iter().filter_map(|p| p["name"].as_str().map(str::to_string)).collect();
+        let mut new: HashMap<String, String> = HashMap::new();
+        for name in &own {
+            let mut given = name.clone();
+            let mut n = 1;
+            while taken.contains(&given) || (given != *name && own.contains(&given)) {
+                n += 1;
+                given = format!("{name}_{n}");
+            }
+            taken.insert(given.clone());
+            if given != *name {
+                new.insert(name.clone(), given);
+            }
+        }
+        if new.is_empty() {
+            return;
+        }
+        let swapped = |text: &str| {
+            let chars: Vec<char> = text.chars().collect();
+            let (mut out, mut k) = (String::with_capacity(text.len() + 8), 0);
+            while k < chars.len() {
+                let start = k;
+                if chars[k].is_ascii_digit() || chars[k] == '.' {
+                    // a number with its exponent is no name
+                    while k < chars.len() && (chars[k].is_ascii_digit() || chars[k] == '.') {
+                        k += 1;
+                    }
+                    let exponent = k + 1 < chars.len()
+                        && (chars[k] == 'e' || chars[k] == 'E')
+                        && (chars[k + 1].is_ascii_digit() || (matches!(chars[k + 1], '+' | '-') && chars.get(k + 2).is_some_and(char::is_ascii_digit)));
+                    if exponent {
+                        k += 2;
+                        while k < chars.len() && chars[k].is_ascii_digit() {
+                            k += 1;
+                        }
+                    }
+                    out.extend(&chars[start..k]);
+                } else if chars[k].is_ascii_alphabetic() || chars[k] == '_' {
+                    while k < chars.len() && (chars[k].is_ascii_alphanumeric() || chars[k] == '_') {
+                        k += 1;
+                    }
+                    let word: String = chars[start..k].iter().collect();
+                    out.push_str(new.get(&word).unwrap_or(&word));
+                } else {
+                    out.push(chars[k]);
+                    k += 1;
+                }
+            }
+            out
+        };
+        for p in &mut self.params {
+            for key in ["name", "expr"] {
+                if let Some(text) = p[key].as_str().map(swapped) {
+                    p[key] = json!(text);
+                }
+            }
+        }
+        for (name, _) in &mut self.values {
+            if let Some(given) = new.get(name) {
+                *name = given.clone();
+            }
+        }
+        for f in &mut self.features {
+            if let Feature::Extrude { distance, .. } = f {
+                *distance = swapped(distance);
+            }
+        }
+        let mut first: Vec<(&String, &String)> = new.iter().collect();
+        first.sort();
+        self.losses.push(Loss {
+            code: "parameter-renamed",
+            count: new.len(),
+            message: format!("parameters with a name another component's parameter has get a number behind it (the first: {} is {})", first[0].0, first[0].1),
+        });
+    }
+
     /// The features as the design document holds them, with the ids `first`, `first` + 1,
     /// ... and in the component `component`.
     pub fn written(&self, first: u64, component: u64) -> Vec<Value> {
@@ -1106,6 +1187,37 @@ mod tests {
         for text in ["height / 2", "sqrt(d1)", "5 mil", "2 3", "d1 mm", "1e3 mm", "3.", "", "d1 ^ 2", "mm"] {
             assert_eq!(kept(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn a_parameter_name_another_component_has_gets_a_name_of_its_own() {
+        let mut h = History {
+            params: vec![
+                json!({ "name": "d1", "expr": "2.5 mm", "unit": "mm" }),
+                json!({ "name": "d11", "expr": "( d1 + d1_2 ) / 2 - 1 mm", "unit": "mm" }),
+                json!({ "name": "d1_2", "expr": "d1 * 2", "unit": "mm" }),
+            ],
+            values: vec![("d1".into(), 2.5), ("d11".into(), 2.75), ("d1_2".into(), 5.0)],
+            features: vec![Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![], distance: "-d1".into(), positive: true, operation: "new_body" }],
+            losses: Vec::new(),
+        };
+        let mut taken: BTreeSet<String> = ["d1".to_string(), "width".to_string()].into();
+        h.distinct(&mut taken);
+        // d1 is taken, and so is d1_2 by this history itself
+        assert_eq!(h.params, vec![
+            json!({ "name": "d1_3", "expr": "2.5 mm", "unit": "mm" }),
+            json!({ "name": "d11", "expr": "( d1_3 + d1_2 ) / 2 - 1 mm", "unit": "mm" }),
+            json!({ "name": "d1_2", "expr": "d1_3 * 2", "unit": "mm" }),
+        ]);
+        assert_eq!(h.values[0].0, "d1_3");
+        assert!(matches!(&h.features[0], Feature::Extrude { distance, .. } if distance == "-d1_3"));
+        assert_eq!((h.losses[0].code, h.losses[0].count), ("parameter-renamed", 1));
+        let all: Vec<&str> = taken.iter().map(String::as_str).collect();
+        assert_eq!(all, ["d1", "d11", "d1_2", "d1_3", "width"]);
+        // nothing taken: nothing changes
+        let before = h.clone();
+        h.distinct(&mut BTreeSet::new());
+        assert_eq!(h, before);
     }
 
     #[test]
