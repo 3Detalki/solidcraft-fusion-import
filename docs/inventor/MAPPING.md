@@ -4436,3 +4436,34 @@ components) when there is any.
 
 Only assemblies with work geometry of their own beyond the origin get these (473 of the
 corpus' files, and the assemblies that place them as sub-assemblies). The features add no body: the check measures bodies only.
+
+## Assemblies: hidden occurrences
+
+What the files hold is docs/inventor/FORMAT.md "Which occurrences a view hides";
+`assembly_features::occurrence_hides` gives the paths (occurrence ids from the assembly
+down) that the file's active design view hides, and how many visibility entries do not read.
+
+**The rule**, on both routes (`assembly_design::write`):
+
+- An occurrence is hidden when the **opened** assembly's active view has a visibility entry
+  with the value 0 for its path, at any depth: an occurrence of the assembly, or one inside
+  a sub-assembly (one placement of it, not every placement of that sub-assembly).
+- It is placed, measured and held by the rigid group as before; the document's
+  `visibility.hidden_occurrences` gets its path in the document's occurrence ids, from the
+  top occurrence down. A path hides that placement with everything below it, so nothing
+  below a hidden occurrence is listed.
+- An entry with the value 1 changes nothing. A file whose root names no view hides nothing.
+- **What a sub-assembly's own file hides in its own active view is not applied**: whether
+  the parent shows it is not proved (FORMAT.md, the open question), and a wrongly hidden
+  part looks like a missing part. Such occurrences are shown and counted in a report item.
+- A hidden path whose occurrence is not placed (left out as a loss of its own) has nothing
+  to hide.
+
+| Item | Severity | Says |
+|---|---|---|
+| `occurrences-hidden` | info | how many occurrences are hidden as the assembly's design view hides them, and that Show/Hide in the Browser shows them |
+| `occurrences-hidden-in-sub-assembly` | info | how many occurrences inside sub-assemblies their own files' active views hide, per file, shown here unless the opened assembly's view hides them too |
+| `occurrences-visibility-unread` | degraded | how many visibility entries of the view cannot be read; the occurrences named there are shown (none in the corpus) |
+
+The check is not touched by it: SolidCraft measures a hidden occurrence's bodies as it does
+a shown one's ("Checking an assembly").

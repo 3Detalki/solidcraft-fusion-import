@@ -19,6 +19,9 @@ const VIEW_ROOT: &str = "328fc2ea";
 const VIEW: &str = "9dc2a241";
 const VIEW_KIND: &str = "8902b593";
 const VIEW_ENTRY: &str = "d9980532";
+const VIEW_VISIBILITY: &str = "71c22321";
+const VIEW_PATH: &str = "216b3a55";
+const VIEW_OF_OCCURRENCE: &str = "d4dde1f5";
 pub const SOLID_SEGMENT: &str = "AmBREPSegment";
 
 const LABEL: &str = "2b48a42b";
@@ -264,6 +267,97 @@ pub fn view_hides(dv: &[RawNode], year: u32) -> Option<ViewHides> {
         }
     }
     Some(out)
+}
+
+/// Which occurrences the active design view of an assembly file hides (FORMAT.md "Which
+/// occurrences a view hides").
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct OccurrenceHides {
+    /// Each hidden occurrence: ids from this assembly down through its sub-assemblies. An
+    /// occurrence below a hidden one is not listed again.
+    pub hidden: Vec<Vec<u32>>,
+    /// Visibility nodes of the view whose occurrence does not read.
+    pub unread: usize,
+}
+
+/// The occurrences the active view hides, from the nodes of the view segment of a file saved
+/// by the release `year`: its visibility nodes with the value that hides, those under its
+/// nodes for the views of sub-assemblies too. None when the root names no view of the file
+/// (the master view, a file without views): nothing is hidden as far as the file says.
+pub fn occurrence_hides(dv: &[RawNode], year: u32) -> Option<OccurrenceHides> {
+    let get = |number: u32| {
+        dv.get((number as usize).checked_sub(1)?)
+            .filter(|n| n.number == number)
+    };
+    let root = dv.iter().find(|n| n.type_id == VIEW_ROOT)?;
+    let mut r = R::at(&root.data, 6);
+    let views = r.list()?;
+    let active = r.0.text16().ok()?;
+    let members = views.iter().find_map(|&v| {
+        let v = get(v).filter(|v| v.type_id == VIEW)?;
+        let mut r = R::at(&v.data, 6);
+        (r.0.text16().ok()? == active).then(|| r.list())?
+    })?;
+    let inline = year >= layouts::VIEW_PATH_INLINE_FROM;
+    // the path at the node's place for it, and the cursor after it
+    let path = |n: &RawNode| -> Option<(Vec<u32>, usize)> {
+        let mut r = R::at(&n.data, layouts::VIEW_PATH_AT);
+        let ids = if inline {
+            r.list()?
+        } else {
+            let p = get(r.reference()?).filter(|p| p.type_id == VIEW_PATH)?;
+            R::at(&p.data, layouts::VIEW_PATH_AT).list()?
+        };
+        (!ids.is_empty()).then_some((ids, r.0.pos))
+    };
+    let mut out = OccurrenceHides::default();
+    let mut todo: Vec<(u32, usize)> = members.iter().map(|&m| (m, 0)).collect();
+    let mut seen = 0usize;
+    while let Some((m, depth)) = todo.pop() {
+        seen += 1;
+        let Some(n) = get(m) else { continue };
+        match n.type_id.as_str() {
+            VIEW_VISIBILITY => match path(n) {
+                Some((ids, at)) => match n.data.get(at) {
+                    Some(&v) if v == layouts::VIEW_OCCURRENCE_HIDDEN => out.hidden.push(ids),
+                    Some(_) => {}
+                    None => out.unread += 1,
+                },
+                None => out.unread += 1,
+            },
+            // the view of a sub-assembly's own file that an occurrence shows: after its
+            // path the view's name, then (not in the oldest releases) what is set below it
+            VIEW_OF_OCCURRENCE if depth < 64 && seen < 1_000_000 => {
+                let Some((_, at)) = path(n) else { continue };
+                let mut r = R::at(&n.data, at);
+                if r.0.text16().is_err() {
+                    continue;
+                }
+                if let Some(children) = r.list() {
+                    todo.extend(children.into_iter().map(|c| (c, depth + 1)));
+                }
+            }
+            _ => {}
+        }
+    }
+    // shortest first, each once, none below another
+    out.hidden.sort();
+    out.hidden.dedup();
+    let all = std::mem::take(&mut out.hidden);
+    for p in all {
+        if !out.hidden.iter().any(|h| p.starts_with(h)) {
+            out.hidden.push(p);
+        }
+    }
+    Some(out)
+}
+
+/// [`occurrence_hides`] of the assembly file `data`; None too when its view segment does not
+/// read.
+pub fn read_occurrence_hides(data: &[u8]) -> Option<OccurrenceHides> {
+    let file = PartFile::open_segments(data, None, &[VIEW_SEGMENT]).ok()?;
+    let dv = file.segment(VIEW_SEGMENT).ok().flatten()?;
+    occurrence_hides(&dv, file.release.year)
 }
 
 /// An occurrence that features of the assembly changed, and the solid stored for it.
@@ -1227,6 +1321,96 @@ mod tests {
             );
         }
         assert_eq!(view_hides(&[], 2019), None);
+    }
+
+    /// The nodes of a view segment whose view `Default` has, in the layout of release `year`:
+    /// visibility nodes for the occurrences `[1]` (hidden), `[2]` (shown), `[3, 7]` (hidden)
+    /// and `[1, 4]` (shown, below a hidden one), a node of another property for `[5]`, and
+    /// the node of the view `Open` of the sub-assembly `[3]` with a hidden `[3, 8]` and a
+    /// node for the view of `[3, 9]` below it that hides `[3, 9, 2]`; the view `Other`
+    /// hides `[6]`.
+    fn occurrence_views(year: u32, active: &str) -> Vec<RawNode> {
+        let head = || B::default().zeros(6);
+        let inline = year >= layouts::VIEW_PATH_INLINE_FROM;
+        let mut nodes: Vec<(&str, B)> = vec![
+            (VIEW_ROOT, head().list(2, &[2, 3]).text(active)),
+            (VIEW, B::default()),
+            (VIEW, B::default()),
+        ];
+        // a node of type `t` that names `path`, with `rest` after it
+        fn named(nodes: &mut Vec<(&'static str, B)>, inline: bool, t: &'static str, path: &[u32], rest: B) -> u32 {
+            let b = B::default().zeros(6);
+            let mut b = if inline {
+                b.list(2, path)
+            } else {
+                nodes.push((VIEW_PATH, B::default().zeros(6).list(2, path).zeros(28)));
+                b.r(nodes.len() as u32)
+            };
+            b.0.extend(rest.0);
+            nodes.push((t, b));
+            nodes.len() as u32
+        }
+        let byte = |v: u8| B(vec![v]);
+        let mut members = Vec::new();
+        for (path, value) in [(&[1u32][..], 0u8), (&[2], 1), (&[3, 7], 0), (&[1, 4], 1)] {
+            members.push(named(&mut nodes, inline, VIEW_VISIBILITY, path, byte(value)));
+        }
+        members.push(named(&mut nodes, inline, "47c98a81", &[5], byte(0)));
+        let deep = named(&mut nodes, inline, VIEW_VISIBILITY, &[3, 9, 2], byte(0));
+        let inner = named(&mut nodes, inline, VIEW_OF_OCCURRENCE, &[3, 9], B::default().text("In").list(2, &[deep]).zeros(1));
+        let below = named(&mut nodes, inline, VIEW_VISIBILITY, &[3, 8], byte(0));
+        let rest = B::default().text("Open").list(2, &[below, inner]).zeros(1);
+        members.push(named(&mut nodes, inline, VIEW_OF_OCCURRENCE, &[3], rest));
+        // a sub-assembly's view in the oldest releases: nothing after its name
+        members.push(named(&mut nodes, inline, VIEW_OF_OCCURRENCE, &[2], B::default().text("Default")));
+        let other = named(&mut nodes, inline, VIEW_VISIBILITY, &[6], byte(0));
+        nodes[1].1 = head().text("Default").list(2, &members).zeros(6);
+        nodes[2].1 = head().text("Other").list(2, &[other]).zeros(6);
+        nodes
+            .into_iter()
+            .enumerate()
+            .map(|(i, (t, b))| RawNode {
+                number: i as u32 + 1,
+                type_id: t.to_string(),
+                data: b.0,
+            })
+            .collect()
+    }
+
+    /// The active view hides the occurrences whose visibility nodes have the value 0, at any
+    /// depth and below the nodes of sub-assemblies' views, in the layout of each release;
+    /// one below a hidden occurrence is not listed again.
+    #[test]
+    fn the_active_view_says_which_occurrences_it_hides() {
+        for year in [2013, 2019, 2023, 2024, 2027] {
+            assert_eq!(
+                occurrence_hides(&occurrence_views(year, "Default"), year),
+                Some(OccurrenceHides {
+                    hidden: vec![vec![1], vec![3, 7], vec![3, 8], vec![3, 9, 2]],
+                    unread: 0
+                }),
+                "{year}"
+            );
+            assert_eq!(
+                occurrence_hides(&occurrence_views(year, "Other"), year).map(|h| h.hidden),
+                Some(vec![vec![6]]),
+                "{year}"
+            );
+            assert_eq!(occurrence_hides(&occurrence_views(year, "Master"), year), None);
+            // a visibility node cut before its value is counted, not guessed
+            let mut cut = occurrence_views(year, "Other");
+            let last = cut.len() - 1;
+            cut[last].data.pop();
+            assert_eq!(
+                occurrence_hides(&cut, year),
+                Some(OccurrenceHides {
+                    hidden: vec![],
+                    unread: 1
+                }),
+                "{year}"
+            );
+        }
+        assert_eq!(occurrence_hides(&[], 2019), None);
     }
 
     /// A work plane, axis or point is shown when it has its flag, the active view does not

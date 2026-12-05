@@ -1092,6 +1092,7 @@ mod tests {
             features: Vec::new(),
             changed: Vec::new(),
             beads: Vec::new(),
+            hides: Vec::new(),
         }
     }
 

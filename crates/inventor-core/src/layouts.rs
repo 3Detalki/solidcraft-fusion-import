@@ -339,6 +339,15 @@ pub const VIEW_HIDES_USER_POINTS: u32 = 0x20;
 pub const VIEW_ENTRY_FORM_AT: usize = 11;
 pub const VIEW_ENTRY_OWN_NODE: u16 = 0x0501;
 pub const VIEW_ENTRY_INDEX_AFTER_FORM: usize = 6;
+/// A node of a design view that names an occurrence (the visibility node `71c22321`, the
+/// node `d4dde1f5` of a sub-assembly's view; FORMAT.md "Which occurrences a view hides"):
+/// the path stands after the node's 6 bytes of head, up to release 2023 as a reference to
+/// a path node `216b3a55` (its list of occurrence ids at the same place), from this release
+/// as that list itself.
+pub const VIEW_PATH_AT: usize = 6;
+pub const VIEW_PATH_INLINE_FROM: u32 = 2024;
+/// The byte after a visibility node's path: this value hides the occurrence.
+pub const VIEW_OCCURRENCE_HIDDEN: u8 = 0;
 /// The header flag of a sketch, 2D or 3D, that is shown (FORMAT.md "Sketch", "Shown or
 /// hidden"): the same bit, in every release.
 pub const SKETCH_SHOWN: u32 = WORK_SHOWN;

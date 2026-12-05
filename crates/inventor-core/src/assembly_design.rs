@@ -246,6 +246,10 @@ pub struct Plan {
     /// The weld beads the weldment files store (one solid per weldment with fillet or groove
     /// welds; MAPPING.md "Assemblies: the weld beads placed").
     pub beads: Vec<BeadSolid>,
+    /// Per assembly of `assemblies` the occurrences its file's active design view hides
+    /// (`assembly_features::occurrence_hides`): none where the file names no view or was
+    /// not looked at (a plan written by hand).
+    pub hides: Vec<Option<assembly_features::OccurrenceHides>>,
 }
 
 /// The weld beads of a weldment file: one solid for all its fillet and groove welds, in the
@@ -586,6 +590,7 @@ pub fn read(
     let mut features: Vec<Option<Result<Features, String>>> = Vec::new();
     let mut changed: Vec<ChangedSolid> = Vec::new();
     let mut beads: Vec<BeadSolid> = Vec::new();
+    let mut hides = Vec::new();
     // the occurrences an assembly's features changed; the solids it stores for them are read
     // once the parts are ([`read_changed`])
     let report = finder::find_with(assembly, folder, wider, &mut |data| {
@@ -610,6 +615,7 @@ pub fn read(
             }
         }
         features.push(read);
+        hides.push(data.and_then(assembly_features::read_occurrence_hides));
         if reading.constraints != crate::assembly_check::Constraints::Off {
             if occurrences.is_empty() {
                 constraints = data.map(crate::assembly_constraints::read);
@@ -631,6 +637,7 @@ pub fn read(
     plan.nested = nested;
     plan.features = features;
     plan.changed = changed;
+    plan.hides = hides;
     for b in &mut beads {
         b.occurrence = bead_occurrence(&plan.assemblies[b.assembly]);
         b.name = bead_name(&plan, b.assembly);
@@ -2275,6 +2282,61 @@ pub fn write(plan: &mut Plan) -> Written {
     // every body placement, the sub-assemblies followed down; and per (assembly file,
     // occurrence path from it) that a feature may name, how many of its placements show the
     // solid that file stores (or an outer one made after it), and how many do not
+    // the occurrences the opened assembly's active design view hides, each placement by the
+    // ids of the document's occurrences from the top (MAPPING.md "Assemblies: hidden
+    // occurrences")
+    {
+        let of = |a: usize| plan.hides.get(a).and_then(Option::as_ref);
+        let n_of = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let mut paths: Vec<Vec<u64>> = Vec::new();
+        for path in of(0).map(|h| h.hidden.as_slice()).unwrap_or_default() {
+            let resolved = (|| {
+                let mut out = vec![top_occurrence?];
+                let mut v = 0usize;
+                for (i, id) in path.iter().enumerate() {
+                    let (a, ids) = variant_ids.get(v)?;
+                    let list = assemblies[*a].occurrences.as_ref().ok()?;
+                    let k = list.iter().position(|o| o.id == *id)?;
+                    let doc = (*ids.get(k)?)?;
+                    out.push(doc);
+                    if i + 1 < path.len() {
+                        v = *variant_at.get(&doc)?;
+                    }
+                }
+                Some(out)
+            })();
+            // (one that is not placed has nothing to hide)
+            paths.extend(resolved);
+        }
+        if !paths.is_empty() {
+            losses.push(loss("info", "occurrences-hidden", &top, format!("{} hidden as the assembly's design view hides {}: Show/Hide in the Browser shows {}", n_of(paths.len(), "occurrence is", "occurrences are"), if paths.len() == 1 { "it" } else { "them" }, if paths.len() == 1 { "it" } else { "them" })));
+            if !json["visibility"].is_object() {
+                json["visibility"] = json!({});
+            }
+            json["visibility"]["hidden_occurrences"] = json!(paths);
+        }
+        if let Some(n) = of(0).map(|h| h.unread).filter(|n| *n > 0) {
+            losses.push(loss("degraded", "occurrences-visibility-unread", &top, format!("{} of the assembly's design view cannot be read: the {} named there {} shown", n_of(n, "visibility entry", "visibility entries"), if n == 1 { "occurrence" } else { "occurrences" }, if n == 1 { "is" } else { "are" })));
+        }
+        // what the files of sub-assemblies hide in their own views is not applied
+        let below: Vec<(usize, &str)> = (1..assemblies.len())
+            .filter(|a| variant_ids.iter().any(|(x, ids)| x == a && ids.iter().any(Option::is_some)))
+            .filter_map(|a| {
+                let list = assemblies[a].occurrences.as_ref().ok()?;
+                let n = of(a)?
+                    .hidden
+                    .iter()
+                    .filter(|p| list.iter().any(|o| Some(&o.id) == p.first() && !matches!(o.target, Target::Left(_))))
+                    .count();
+                (n > 0).then_some((n, assemblies[a].file.as_str()))
+            })
+            .collect();
+        if !below.is_empty() {
+            let n: usize = below.iter().map(|b| b.0).sum();
+            let files: Vec<String> = below.iter().map(|(n, f)| format!("{f} ({n})")).collect();
+            losses.push(loss("info", "occurrences-hidden-in-sub-assembly", &top, format!("{} hidden in the active design view of {} own file and shown here, unless the opened assembly's view hides {} too (whether a parent assembly shows that view of a sub-assembly is not decoded): {}", n_of(n, "occurrence inside a sub-assembly is", "occurrences inside sub-assemblies are"), if n == 1 { "its sub-assembly's" } else { "their sub-assemblies'" }, if n == 1 { "it" } else { "them" }, files.join(", "))));
+        }
+    }
     let mut instances = Vec::new();
     let mut bead_instances = Vec::new();
     let mut shown: HashMap<(usize, Vec<u32>), (usize, usize)> = HashMap::new();
@@ -2796,6 +2858,7 @@ mod tests {
             features: Vec::new(),
             changed: Vec::new(),
             beads: Vec::new(),
+            hides: Vec::new(),
         };
         let w = write(&mut plan);
         let d = &w.json;
@@ -2860,6 +2923,100 @@ mod tests {
         unique.sort();
         unique.dedup();
         assert_eq!(unique.len(), ids.len(), "one id space");
+    }
+
+    /// What the opened assembly's active view hides is hidden in the design, each placement
+    /// by the document's occurrence ids from the top; an occurrence that is not placed has
+    /// nothing to hide, and what a sub-assembly's own file hides is named, not applied.
+    #[test]
+    fn hidden_occurrences_are_hidden_by_their_placement() {
+        use crate::assembly_features::OccurrenceHides;
+        let at = |id: u32, name: &str, target: Target| PlanOcc {
+            id,
+            ..occ(name, target, Placement::IDENTITY)
+        };
+        let mut plan = Plan {
+            assemblies: vec![
+                AsmDef {
+                    name: "top".into(),
+                    file: "top.iam".into(),
+                    occurrences: Ok(vec![
+                        at(1, "bar:1", Target::Part(0)),
+                        at(2, "sub:1", Target::Assembly(1)),
+                        at(3, "sub:2", Target::Assembly(1)),
+                        at(4, "gone:1", no_document("gone")),
+                    ]),
+                },
+                AsmDef {
+                    name: "sub".into(),
+                    file: "sub.iam".into(),
+                    occurrences: Ok(vec![
+                        at(5, "pin:1", Target::Part(1)),
+                        at(6, "pin:2", Target::Part(1)),
+                    ]),
+                },
+            ],
+            parts: vec![part("bar"), part("pin")],
+            content: Content::Solids,
+            ..Plan::default()
+        };
+        let plain = write(&mut plan);
+        let (plain_json, plain_losses) = (plain.json.clone(), plain.losses.clone());
+        plain.give_back(&mut plan);
+        plan.hides = vec![
+            Some(OccurrenceHides {
+                hidden: vec![vec![1], vec![3, 6], vec![4], vec![9]],
+                unread: 0,
+            }),
+            Some(OccurrenceHides {
+                hidden: vec![vec![5]],
+                unread: 0,
+            }),
+        ];
+        let w = write(&mut plan);
+        let occs = w.json["occurrences"].as_array().unwrap();
+        let name = |id: &Value| occs.iter().find(|o| &o["id"] == id).unwrap()["name"].clone();
+        let hidden: Vec<Vec<Value>> = w.json["visibility"]["hidden_occurrences"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p.as_array().unwrap().iter().map(name).collect())
+            .collect();
+        assert_eq!(
+            hidden,
+            [
+                vec![json!("top:1"), json!("bar:1")],
+                vec![json!("top:1"), json!("sub:2"), json!("pin:2")]
+            ]
+        );
+        // pin:2 of sub:2 is an occurrence of the one component of sub.iam: the path tells
+        // the placement
+        assert_eq!(w.json["occurrences"], plain_json["occurrences"]);
+        let said: Vec<(&str, &str, &str)> = w
+            .losses
+            .iter()
+            .filter(|l| l.code.starts_with("occurrences-"))
+            .map(|l| (l.severity, l.code, l.message.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("info", "occurrences-hidden", "2 occurrences are hidden as the assembly's design view hides them: Show/Hide in the Browser shows them"),
+                ("info", "occurrences-hidden-in-sub-assembly", "1 occurrence inside a sub-assembly is hidden in the active design view of its sub-assembly's own file and shown here, unless the opened assembly's view hides it too (whether a parent assembly shows that view of a sub-assembly is not decoded): sub.iam (1)"),
+            ]
+        );
+        assert!(plain_json["visibility"]["hidden_occurrences"].is_null());
+        assert!(!plain_losses.iter().any(|l| l.code.starts_with("occurrences-hidden")));
+        // a visibility entry that does not read is said
+        w.give_back(&mut plan);
+        plan.hides = vec![Some(OccurrenceHides {
+            hidden: vec![],
+            unread: 2,
+        })];
+        let w = write(&mut plan);
+        assert!(w.json["visibility"]["hidden_occurrences"].is_null());
+        let item = w.losses.iter().find(|l| l.code == "occurrences-visibility-unread").unwrap();
+        assert_eq!((item.severity, item.message.as_str()), ("degraded", "2 visibility entries of the assembly's design view cannot be read: the occurrences named there are shown"));
     }
 
     /// SolidCraft walks at most 100000 placements: a sub-assembly of 40000 pins placed three
@@ -2966,6 +3123,7 @@ mod tests {
             features: Vec::new(),
             changed: Vec::new(),
             beads: Vec::new(),
+            hides: Vec::new(),
         };
         let w = write(&mut plan);
         assert_eq!(w.totals["occurrences"], 8);
@@ -3043,6 +3201,7 @@ mod tests {
             features: Vec::new(),
             changed: Vec::new(),
             beads: Vec::new(),
+            hides: Vec::new(),
         };
         let w = write(&mut plan);
         let comps: Vec<&Value> = w.json["components"]
