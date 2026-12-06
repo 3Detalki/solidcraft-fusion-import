@@ -20,6 +20,7 @@ import json
 import os
 import re
 import time
+import math
 
 # ---- settings -------------------------------------------------------------
 OUT_DIR = os.path.expanduser("~/cad/fusion-timeline")
@@ -133,7 +134,17 @@ def expr_of(value_input_owner, *names):
         if o is None:
             continue
         try:
-            return {"expression": o.expression, "value_mm": round(o.value * MM, 9)}
+            unit = get(o, "unit")
+            value = o.value
+            result = {"expression": o.expression, "internal_value": value,
+                      "parameter_name": get(o, "name"), "parameter_unit": unit}
+            if unit in ('mm', 'cm', 'm', 'in', 'ft', 'yd'):
+                result['value_mm'] = round(value * MM, 9)
+            elif unit in ('deg', 'rad'):
+                result['value_deg'] = round(math.degrees(value), 9)
+            elif unit == '':
+                result['value'] = value
+            return result
         except Exception:
             try:
                 return {"expression": str(o.expression)}
@@ -561,17 +572,13 @@ def profile_picks(prof):
         try:
             sk = p.parentSketch
             centroid = p.areaProperties().centroid
-            local = sk.modelToSketchSpace(centroid)
-            rec = {"sketch": get(sk, "name"), "point": pt2(local)}
-            # The 2D point alone has proved unreliable off the XY plane: every profile of the
-            # a sketch built on XZ comes back with y exactly 0, and sibling profiles on one
-            # sketch all report an identical point. Whatever the conversion does, the centroid
-            # in model space is unambiguous -- it needs no sketch frame to interpret, and a
-            # consumer can project it onto the sketch plane itself.
-            #
-            # Still a centroid, so for an annulus or a crescent it lies outside its own
-            # region and is a bearing rather than a pick. Recorded as what it is.
-            rec["centroid_model"] = pt(centroid)
+            # Profile area properties are in sketch space (AreaProperties.centroid).
+            # Applying modelToSketchSpace here would transform them a second time.
+            rec = {"sketch": get(sk, "name"), "point": pt2(centroid)}
+            # A centroid may lie outside an annulus or a crescent. Preserve its identity
+            # as a centroid rather than promising that it is an interior selection point.
+            rec["centroid_sketch"] = pt(centroid)
+            rec["centroid_model"] = pt(sk.sketchToModelSpace(centroid))
             try:
                 a = p.areaProperties()
                 rec["area_mm2"] = round(a.area * MM * MM, 6)
@@ -581,7 +588,7 @@ def profile_picks(prof):
             # distinguishes two regions that happen to share an area.
             try:
                 bb = p.boundingBox
-                rec["bbox_model"] = [pt(bb.minPoint), pt(bb.maxPoint)]
+                rec["bbox_sketch"] = [pt(bb.minPoint), pt(bb.maxPoint)]
             except Exception:
                 pass
             if rec["point"] or rec.get("centroid_model"):
@@ -832,7 +839,12 @@ def sketch_dimensions(sk):
         try:
             p = d.parameter
             rec["expression"] = p.expression
-            rec["value_mm"] = round(p.value * MM, 9)
+            rec["internal_value"] = p.value
+            rec["unit"] = get(p, 'unit')
+            if rec['unit'] in ('deg', 'rad'):
+                rec['value_deg'] = round(math.degrees(p.value), 9)
+            elif rec['unit'] in ('mm', 'cm', 'm', 'in', 'ft', 'yd'):
+                rec['value_mm'] = round(p.value * MM, 9)
             rec["name"] = p.name
         except Exception:
             pass
@@ -893,8 +905,21 @@ def describe_sketch(sk):
     try:
         t = sk.transform.asArray()
         rec["transform"] = [round(v, 9) for v in t]
+        rec["transform_direction"] = "raw_Sketch.transform_use_frame_model_mm_for_forward_coordinates"
     except Exception:
         pass
+    try:
+        # Read the forward frame from API point conversion, independently of matrix layout.
+        points = [sk.sketchToModelSpace(adsk.core.Point3D.create(*p)) for p in
+                  ((0, 0, 0), (1, 0, 0), (0, 1, 0))]
+        o, x, y = points
+        rec["frame_model_mm"] = {
+            "origin": pt(o),
+            "x_dir": [x.x - o.x, x.y - o.y, x.z - o.z],
+            "y_dir": [y.x - o.x, y.y - o.y, y.z - o.z],
+        }
+    except Exception as exc:
+        rec["frame_model_error"] = str(exc)
     if SKETCH_GEOMETRY:
         rec["curves"] = sketch_curves(sk)
         rec["points"] = sketch_points(sk)
@@ -1503,6 +1528,17 @@ def probe(ent):
     return out
 
 
+def parameter_creator(parameter):
+    creator = get(parameter, 'createdBy')
+    if creator is None:
+        return None
+    sketch = get(creator, 'parentSketch')
+    timeline = get(creator, 'timelineObject') or get(sketch, 'timelineObject')
+    component = get(creator, 'parentComponent', 'component') or get(sketch, 'parentComponent')
+    return {'entity': type(creator).__name__, 'name': get(creator, 'name'),
+            'timeline_index': get(timeline, 'index'), 'component_name': get(component, 'name')}
+
+
 def describe_design(design, data_file, parts):
     doc = {
         "schema": SCHEMA,
@@ -1553,6 +1589,8 @@ def describe_design(design, data_file, parts):
                 "expression": get(p, "expression"),
                 "unit": get(p, "unit"),
                 "value": round(p.value, 9),
+                "role": get(p, "role"),
+                "created_by": parameter_creator(p),
             })
         doc["model_parameters"] = model
     except Exception as e:

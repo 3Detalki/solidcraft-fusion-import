@@ -63,7 +63,11 @@ def construction_inputs(api, entity):
         result['combine'] = api.get(entity, 'isCombine')
         result['stitch_tolerance'] = api.expr_of(entity, 'stitchTolerance')
     else:
-        for attr in ('quantityOne', 'quantityTwo', 'distanceOne', 'distanceTwo'):
+        for attr in ('quantityOne', 'quantityTwo'):
+            parameter = api.get(entity, attr)
+            result[attr] = {'expression': api.get(parameter, 'expression'),
+                            'value': api.get(parameter, 'value'), 'unit': api.get(parameter, 'unit')}
+        for attr in ('distanceOne', 'distanceTwo'):
             result[attr] = api.expr_of(entity, attr)
         for attr in ('directionOne', 'directionTwo'):
             vector = api.get(entity, attr)
@@ -79,6 +83,13 @@ def construction_inputs(api, entity):
     return result
 
 
+def body_record(api, body):
+    box = body.boundingBox
+    return {'name': body.name, 'token': token(body), 'solid': body.isSolid,
+            'volume_mm3': body.volume * 1000.0, 'area_mm2': body.area * 100.0,
+            'bbox_component_mm': [api.pt(box.minPoint), api.pt(box.maxPoint)]}
+
+
 def run(context):
     app = adsk.core.Application.get()
     ui = app.userInterface
@@ -88,7 +99,7 @@ def run(context):
     try:
         home = Path(__file__).resolve().parent
         request_path = home / 'request.json'
-        request = json.loads(request_path.read_text(encoding='utf-8')) if request_path.exists() else {}
+        request = json.loads(request_path.read_text(encoding='utf-8-sig')) if request_path.exists() else {}
         source = request.get('source')
         if not source:
             dialog = ui.createFileDialog()
@@ -101,8 +112,8 @@ def run(context):
         base = Path(request.get('out') or str(source.parent / (source.stem + '-history')))
         out = base / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8])
         out.mkdir(parents=True, exist_ok=False)
-        def status(stage):
-            (out / 'status.json').write_text(json.dumps({'stage': stage}), encoding='utf-8')
+        def status(stage, **details):
+            (out / 'status.json').write_text(json.dumps({'stage': stage, **details}), encoding='utf-8')
         status('opening_archive')
         options = app.importManager.createFusionArchiveImportOptions(str(source))
         document = app.importManager.importToNewDocument(options)
@@ -116,17 +127,30 @@ def run(context):
         api = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(api)
         scopes = set(request.get('components') or [])
+        mode = request.get('mode', 'history')
+        if mode not in ('history', 'parameters', 'sketches'):
+            raise ValueError('Unknown capture mode: ' + str(mode))
         rollback = bool(request.get('rollback_edges', False))
+        progressive = bool(request.get('progressive_timeline', False))
         api.ROLLBACK_FOR_EDGES = rollback
         api.MEASURE_EACH_STEP = False
         original_describe = api.describe_feature
         def scoped_describe(entity, index=None):
             parent_name = api.get(owner(api, entity), 'name')
-            if scopes and parent_name not in scopes:
+            if ((scopes and parent_name not in scopes) or mode == 'parameters'
+                    or (mode == 'sketches' and type(entity).__name__ != 'Sketch')):
                 return {'entity': type(entity).__name__, 'name': api.get(entity, 'name'),
                         'capture_skipped': 'outside requested component scope'}
+            status('reading_feature', index=index, component=parent_name, name=api.get(entity, 'name'))
+            # Keep the marker near the feature while reading its inputs. Restoring the end
+            # of a large assembly after every edge pick would replay thousands of steps.
+            if progressive and index is not None:
+                design.timeline.markerPosition = index + 1
+                adsk.doEvents()
             rec = original_describe(entity, index)
             if type(entity).__name__ not in ('RectangularPatternFeature', 'MirrorFeature', 'ConstructionPlane'):
+                with (out / 'features.jsonl').open('a', encoding='utf-8') as journal:
+                    journal.write(json.dumps({'index': index, **rec}, ensure_ascii=False) + '\n')
                 return rec
             try:
                 read_inputs = lambda: construction_inputs(api, entity)
@@ -137,19 +161,27 @@ def run(context):
                     rec['construction_inputs_error'] = 'Inputs unavailable at the requested timeline state.'
             except Exception as exc:
                 rec['construction_inputs_error'] = str(exc)
+            with (out / 'features.jsonl').open('a', encoding='utf-8') as journal:
+                journal.write(json.dumps({'index': index, **rec}, ensure_ascii=False) + '\n')
             return rec
         api.describe_feature = scoped_describe
         original_marker = design.timeline.markerPosition
         try:
             data = api.describe_design(design, document.dataFile, [source.stem])
         finally:
-            design.timeline.markerPosition = original_marker
+            if design.timeline.markerPosition != original_marker:
+                design.timeline.markerPosition = original_marker
         original_count = len(data['timeline'])
         data['timeline'] = [r for r in data['timeline'] if not r.get('capture_skipped')]
         data['name'] = source.stem
         data['capture'] = {'source': str(source), 'consumed_selections_rolled_back': rollback,
+                           'mode': mode, 'schema': '3detalki.fusion-api/2',
+                           'progressive_timeline': progressive,
+                           'original_marker_position': original_marker,
+                           'final_marker_position': design.timeline.markerPosition,
+                           'fusion_version': app.version,
                            'per_step_measurements': False, 'source_saved': False,
-                           'components': sorted(scopes), 'complete_timeline': not bool(scopes),
+                           'components': sorted(scopes), 'complete_timeline': not bool(scopes) and mode == 'history',
                            'source_timeline_count': original_count,
                            'captured_timeline_count': len(data['timeline'])}
         data['capture']['entity_tokens'] = 'Opaque Fusion handles: resolve with Design.findEntityByToken; do not compare token strings.'
@@ -159,12 +191,12 @@ def run(context):
         for component in design.allComponents:
             data['component_records'].append({
                 'name': component.name, 'token': token(component),
-                'bodies': [{'name': b.name, 'token': token(b), 'solid': b.isSolid,
-                            'volume_mm3': b.volume * 1000.0} for b in component.bRepBodies],
+                'bodies': [body_record(api, b) for b in component.bRepBodies],
             })
-        progress = ui.createProgressDialog()
-        progress.isCancelButtonShown = True
-        progress.show('Capture feature identities', '%v / %m', 0, max(1, len(data['timeline'])), 1)
+        if data['timeline']:
+            progress = ui.createProgressDialog()
+            progress.isCancelButtonShown = True
+            progress.show('Capture feature identities', '%v / %m', 0, len(data['timeline']), 1)
         for index, rec in enumerate(data['timeline']):
             if progress.wasCancelled:
                 raise RuntimeError('Capture cancelled. Source was not saved.')
@@ -179,14 +211,21 @@ def run(context):
                 rec['component_token'] = None
             progress.progressValue = index + 1
         data['reference'] = api.measure(design)
+        data['reference_scope'] = 'Visible solid bodies only; use component_records for hidden component bodies.'
         destination = out / 'history.json'
         destination.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
         status('complete')
+        if progress:
+            progress.hide()
+            adsk.doEvents()
+            progress = None
         ui.messageBox('History captured:\n' + str(destination) + '\nThis capture is not yet a verified editable SolidCraft model.')
     except Exception:
         error = traceback.format_exc()
         if out:
             (out / 'capture-error.txt').write_text(error, encoding='utf-8')
+        if progress:
+            progress.hide()
         ui.messageBox('History capture failed:\n' + error)
     finally:
         if progress:
