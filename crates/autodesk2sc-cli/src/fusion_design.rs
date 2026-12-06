@@ -97,7 +97,7 @@ fn look_once(folder: &Path, input: &str) -> (Value, bool) {
     let ran = run.status.code().is_some();
     match replies {
         Some(Value::Array(mut r)) if r.len() == 2 && r[0].get("timeline").is_some() => (
-            json!({ "reply": { "timeline": r[0]["timeline"].take(), "parameters": r[0]["parameters"].take(), "bodies": r[1]["bodies"].take() } }),
+            json!({ "reply": selfcheck::inspection_reply(r[0].take(), r[1].take()) }),
             ran,
         ),
         _ => (json!({ "error": crate::failure(&run.stderr, &run.stdout) }), ran),

@@ -1,0 +1,42 @@
+import copy
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from verify_fusion_plugin import verification_summary
+
+
+class PackagedPluginVerification(unittest.TestCase):
+    def results(self):
+        return [
+            {'errors': 0, 'loss_report': {'details': {'history': {
+                'components_history': 2, 'outcome': 'partly'}}}},
+            {'params': [{'name': 'depth', 'value': 2, 'error': None}]},
+            {'body_count': 2, 'bodies': [{'closed': True}, {'closed': True}]},
+        ]
+
+    def test_closed_solids_do_not_hide_lost_history(self):
+        results = self.results()
+        self.assertTrue(verification_summary(results, 2, 2)['passed'])
+        results[0]['loss_report']['details']['history']['components_history'] = 0
+        summary = verification_summary(results, 2, 2)
+        self.assertFalse(summary['passed'])
+        self.assertTrue(summary['checks']['all_solids_closed'])
+        self.assertFalse(summary['checks']['history_baseline_preserved'])
+
+    def test_parameter_errors_duplicate_names_and_wrong_body_counts_fail(self):
+        for kind in ['error', 'duplicate', 'body_count']:
+            with self.subTest(kind=kind):
+                results = self.results()
+                if kind == 'error':
+                    results[1]['params'][0]['error'] = 'undefined parameter'
+                elif kind == 'duplicate':
+                    results[1]['params'].append(copy.deepcopy(results[1]['params'][0]))
+                else:
+                    results[2]['body_count'] = 3
+                self.assertFalse(verification_summary(results, 2, 2)['passed'])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -8,6 +8,28 @@ import subprocess
 import tempfile
 
 
+def verification_summary(results, min_history_components=None, expected_bodies=None):
+    opened, inspected, measured = results
+    history = opened['loss_report']['details']['history']
+    parameters = inspected['params']
+    bodies = measured['bodies']
+    count = measured['body_count']
+    native = history['components_history']
+    checks = {
+        'no_import_errors': opened.get('errors') == 0,
+        'all_solids_closed': len(bodies) == count and all(b.get('closed') is True for b in bodies),
+        'parameters_evaluated': all(p.get('error') in (None, '') and p.get('value') is not None for p in parameters),
+        'parameter_names_unique': len({p['name'] for p in parameters}) == len(parameters),
+    }
+    if min_history_components is not None:
+        checks['history_baseline_preserved'] = native >= min_history_components
+    if expected_bodies is not None:
+        checks['body_count_matches_reference'] = count == expected_bodies
+    return {'passed': all(checks.values()), 'checks': checks, 'bodies': count,
+            'components_with_native_history': native,
+            'parameters': len(parameters), 'history_outcome': history['outcome']}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model', type=Path)
@@ -15,6 +37,10 @@ def main():
     parser.add_argument('--cli', default=shutil.which('solidcraft-cli'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--strict', action='store_true')
+    parser.add_argument('--min-history-components', type=int,
+                        help='Reject a regression below this independently verified history count.')
+    parser.add_argument('--expected-bodies', type=int,
+                        help='Compare the placed solid count with an independent reference.')
     args = parser.parse_args()
     if not args.cli:
         parser.error('Pass --cli with the SolidCraft CLI path.')
@@ -53,6 +79,11 @@ def main():
         (out / 'verification.log').write_text(result.stdout + '\n' + result.stderr, encoding='utf-8')
         if result.returncode:
             raise RuntimeError('Plugin import failed. See ' + str(out / 'verification.log'))
+        results = json.loads((out / 'results.json').read_text(encoding='utf-8-sig'))
+        summary = verification_summary(results, args.min_history_components, args.expected_bodies)
+        (out / 'verification-summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
+        if not summary['passed']:
+            raise RuntimeError('Plugin verification failed: ' + ', '.join(k for k, v in summary['checks'].items() if not v))
         print('Packaged plugin imported and measured the model; results: ' + str(out))
 
 

@@ -33,6 +33,13 @@ pub trait Host {
     }
 }
 
+/// Normalize SolidCraft 0.56's `document.inspect` and `inspect.measure` replies for
+/// the shared history check. The document inspector calls its parameter list `params`.
+pub fn inspection_reply(mut features: Value, mut measured: Value) -> Value {
+    json!({"timeline": features["timeline"].take(),
+        "parameters": features["params"].take(), "bodies": measured["bodies"].take()})
+}
+
 /// Whether SolidCraft reads a body as it was written (`reply`: its measure of the body's
 /// STEP alone, with the import feature's warning in `timeline`): what the check of the
 /// opened design compares of each of its bodies (the report's `alone`), or why not
@@ -638,6 +645,12 @@ fn not_built(reply: &Value, values: &[(String, f64)]) -> Option<(&'static str, S
     });
     if let Some((name, said)) = failed {
         return Some(("history-rebuild", format!("SolidCraft does not build the feature {name} of the history ({said})")));
+    }
+    if let Some((name, error)) = reply["parameters"].as_array().into_iter().flatten().find_map(|p| {
+        let error = p["error"].as_str().filter(|s| !s.is_empty())?;
+        Some((p["name"].as_str().unwrap_or_default(), error))
+    }) {
+        return Some(("history-parameter", format!("SolidCraft does not evaluate the parameter {name} ({error})")));
     }
     let said = |name: &str| reply["parameters"].as_array().into_iter().flatten().find(|p| p["name"] == name).and_then(|p| p["value"].as_f64());
     let off = values.iter().find(|(name, value)| !said(name).is_some_and(|v| (v - value).abs() <= 1e-9 * value.abs().max(1.0)));
@@ -1588,6 +1601,19 @@ mod tests {
             stored: Some(vec![stored()]),
             placements: vec![(UNIT, [0.0; 3])],
         }
+    }
+
+    #[test]
+    fn host_inspection_parameters_are_checked_including_errors_and_missing_values() {
+        let values = vec![("depth".into(), 2.0)];
+        let mut reply = inspection_reply(
+            json!({"timeline": [], "params": [{"name": "depth", "value": 2.0, "error": null}]}),
+            json!({"bodies": []}));
+        assert!(not_built(&reply, &values).is_none());
+        reply["parameters"][0]["error"] = json!("undefined parameter");
+        assert_eq!(not_built(&reply, &values).unwrap().0, "history-parameter");
+        reply["parameters"] = json!([]);
+        assert_eq!(not_built(&reply, &values).unwrap().0, "history-parameter");
     }
 
     #[test]

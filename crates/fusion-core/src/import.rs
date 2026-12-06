@@ -517,7 +517,6 @@ fn read_designs(
     let mut members = BTreeMap::new();
     let mut tasks: Vec<Task> = Vec::new();
     for (&d, components) in &of_design {
-        out.user_parameters.push((designs[d].0.clone(), crate::history::user_parameters(&designs[d].1)));
         let blobs = crate::blob_members(&designs[d].1)?;
         for &c in components {
             match (out.plan.components[c].id, &structures[d].1) {

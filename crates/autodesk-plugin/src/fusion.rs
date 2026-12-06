@@ -28,9 +28,9 @@ impl selfcheck::Host for Evaluate {
         let mut pieces = Pieces::new(|piece| evaluate::stage(piece).map_err(|e| format!("{e:?}")));
         design(&mut pieces).map_err(|e| e.to_string())?;
         pieces.end()?;
-        let mut features = run("document.inspect", r#"{"bodies":false,"sketches":false}"#)?;
-        let mut measured = run("inspect.measure", "{}")?;
-        Ok(json!({ "timeline": features["timeline"].take(), "parameters": features["parameters"].take(), "bodies": measured["bodies"].take() }))
+        let features = run("document.inspect", r#"{"bodies":false,"sketches":false}"#)?;
+        let measured = run("inspect.measure", "{}")?;
+        Ok(selfcheck::inspection_reply(features, measured))
     }
 
     fn cancelled(&mut self) -> bool {
