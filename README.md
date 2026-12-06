@@ -10,7 +10,7 @@
 
 ## Установка
 
-1. Возьмите опубликованный ZIP из [релиза](https://github.com/3Detalki/solidcraft-fusion-import/releases/latest). Разрабатываемая версия `fusion-import-0.1.1.zip` собирается в `dist`.
+1. Возьмите опубликованный ZIP из [релиза](https://github.com/3Detalki/solidcraft-fusion-import/releases/latest). Разрабатываемая версия `fusion-import-0.1.2.zip` собирается в `dist`.
 2. SolidCraft **Preferences → Plugins → Install plugin…** → выберите ZIP.
 3. **File → Open** → выберите F3D или F3Z, настройте импорт и откройте файл.
 4. Проверьте Import report; сохраните отчёт в JSON и модель в `.sc`.
@@ -31,7 +31,7 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-tools --locked
 cargo test -p fusion-core -p autodesk-plugin --lib
 python build.py
-solidcraft-cli plugin check dist/fusion-import-0.1.1.zip --json
+solidcraft-cli plugin check dist/fusion-import-0.1.2.zip --json
 ```
 
 Основа: [Autodesk Import](https://github.com/patrickiel/solidcraft-autodesk-import),

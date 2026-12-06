@@ -8,9 +8,18 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import re
+import zipfile
 
 
 def read(path):
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as source:
+            document = json.loads(source.read('document.json'))
+            for feature in document.get('features', []):
+                blob = feature.pop('step_blob', None)
+                if blob is not None:
+                    feature['step'] = source.read(blob).decode('utf-8')
+            return document
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
@@ -41,6 +50,9 @@ def merge(assembly, native, report, component):
     existing = {p['name'] for p in assembly.get('params', [])}
     if existing.intersection(p['name'] for p in native.get('params', [])):
         raise ValueError('Parameter names collide; automatic renaming would change dependencies.')
+    aliases = {name for feature in assembly['features'] for name in feature.get('param_names', [])}
+    if aliases.intersection(p['name'] for p in native.get('params', [])):
+        raise ValueError('Incoming parameters collide with assembly model parameter aliases.')
     offset = max(object_ids(assembly), default=0) + 1
     mapping = {f['id']: f['id'] + offset for f in native['features']}
 
@@ -68,7 +80,23 @@ def merge(assembly, native, report, component):
     result['features'][at:at + 1] = features
     result.setdefault('params', []).extend(deepcopy(native.get('params', [])))
     metadata = result.setdefault('metadata', {})
-    for key, value in native.get('metadata', {}).items():
+    incoming = deepcopy(native.get('metadata', {}))
+    root = 'io.github.threedetalki.fusion_import'
+    if root in metadata and incoming.get(root) != metadata[root]:
+        # Preserve the assembly source archive and the component's independent
+        # archive. Rewrite chunk references together with their metadata keys.
+        namespace = root + '.component_' + str(owner)
+        def namespaced(value):
+            if isinstance(value, str) and (value == root or value.startswith(root + '.')):
+                return namespace + value[len(root):]
+            if isinstance(value, list):
+                return [namespaced(v) for v in value]
+            if isinstance(value, dict):
+                return {k: namespaced(v) for k, v in value.items()}
+            return value
+        incoming = {(namespace + key[len(root):] if key == root or key.startswith(root + '.') else key):
+                    namespaced(value) for key, value in incoming.items()}
+    for key, value in incoming.items():
         if key in metadata and metadata[key] != value:
             raise ValueError('Source metadata would be overwritten: ' + key)
         metadata[key] = deepcopy(value)

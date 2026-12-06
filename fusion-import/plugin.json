@@ -1,7 +1,7 @@
 {
   "id": "fusion-import",
   "name": "Fusion Import",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Импорт Fusion F3D/F3Z с проверкой истории по компонентам. Эскизы, обычные и симметричные выдавливания, зависимости параметров. Исходные записи истории и параметров сохраняются отдельно от живых операций.",
   "min_host_version": "0.56.0",
   "updates": {"github": "3Detalki/solidcraft-fusion-import"},

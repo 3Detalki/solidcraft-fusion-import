@@ -634,6 +634,17 @@ to its parameter item (**null = a user parameter**, 4272); s16 **the expression*
 
 #### Sketches
 
+- **Current sketch frame** `F47A46FB-DA27-4AFA-8A72-1B38FA596E23`,
+  class version 0: referenced by the sketch `44A64366`. After its header:
+  `00 00`; flag `01` for identity or `00` followed by 16 f64 by rows;
+  `00`; component reference; end. In stream 8, lengths 34 (identity) and
+  162 (matrix). The 12 frames in the scoped pegboard API capture agree with
+  `sketchToModelSpace` for origin and both axes. The six symmetric extrudes
+  have obsolete in-plane translations in `7B6C3C2D`; the current frame's
+  translations are zero in those axes. Read the current frame when present,
+  not the feature's construction placement. Seven simple histories with
+  these frames match stored volume/area/bounds/COM and rebuild at 1.1 length.
+
 - **Sketch feature** `8DA771B7`: the list of its parameter items, a reference to the
   sketch `44A64366`, a reference to its placement `7B6C3C2D`, an s8 GUID, the list of its
   parts (the plane selection `5A1BF548`, the placement, the items), its name (above), its

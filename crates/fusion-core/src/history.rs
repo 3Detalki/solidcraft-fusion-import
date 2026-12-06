@@ -20,6 +20,7 @@ const ITEM: &str = "D91D429C";
 const SKETCH_FEATURE: &str = "8DA771B7";
 const SKETCH: &str = "44A64366";
 const PLACEMENT: &str = "7B6C3C2D";
+const CURRENT_FRAME: &str = "F47A46FB";
 const LINE: &str = "DCA267ED";
 const CIRCLE: &str = "F0130424";
 const EXTRUDE: &str = "DD405BC2";
@@ -627,6 +628,38 @@ fn placement(design: &Design, feature: u64) -> Option<[f64; 16]> {
     None
 }
 
+/// Current sketch coordinates, which may differ from its creation placement.
+fn current_frame(design: &Design, sketch: u64) -> Result<Option<[f64; 16]>, String> {
+    let frames = design.refs_of(sketch, CURRENT_FRAME);
+    match frames.as_slice() {
+        [] => Ok(None),
+        [id] if design.class_version(*id) == 0 => {
+            read_current_frame(design.bytes(*id), *id, design.version)
+                .map(Some).ok_or_else(|| "current sketch frame is malformed".into())
+        }
+        _ => Err("current sketch frame is ambiguous or its version is unsupported".into()),
+    }
+}
+
+fn read_current_frame(d: &[u8], id: u64, version: u32) -> Option<[f64; 16]> {
+    let (_, at) = structure::header(d, id)?;
+    let mut c = Cursor { d, p: at };
+    if c.take(2)? != [0, 0] { return None; }
+    let m = match c.u8()? {
+        1 => [1.,0.,0.,0., 0.,1.,0.,0., 0.,0.,1.,0., 0.,0.,0.,1.],
+        0 => f64s::<16>(&mut c)?,
+        _ => return None,
+    };
+    let dot = |a: usize, b: usize| (0..3).map(|k| m[4*k+a]*m[4*k+b]).sum::<f64>();
+    if !m.iter().all(|v| v.is_finite()) || m[12..] != [0.,0.,0.,1.]
+        || !(0..3).all(|a| (0..3).all(|b| (dot(a,b)-f64::from(a==b)).abs()<1e-9)) {
+        return None;
+    }
+    if c.u8()? != 0 { return None; }
+    structure::reference(&mut c, version)?.id()?;
+    (c.p == d.len()).then_some(m)
+}
+
 /// A sketch as read: its feature, its sketch object, its plane and its curves.
 struct Sketch {
     place: usize,
@@ -1081,7 +1114,9 @@ fn read_features(design: &Design<'_>, list: Vec<u64>) -> Result<History, Refusal
             let object = sketch_of[&f];
             let mut own = curves.remove(&object).unwrap_or_default();
             own.sort_by_key(|c| c.object);
-            let m = placement(&design, f);
+            let m = current_frame(&design, object)
+                .map_err(|why| refusal("sketch-frame", "current sketch frame unread", why))?
+                .or_else(|| placement(&design, f));
             let plane = m.map(|m| [[m[3] * MM, m[7] * MM, m[11] * MM], [m[0], m[4], m[8]], [m[1], m[5], m[9]]]);
             let normal = plane.map_or([0.0, 0.0, 1.0], |p| cross(p[1], p[2]));
             out.features.push(Feature::Sketch {
@@ -1309,6 +1344,23 @@ pub fn source_archive(data: &[u8]) -> Result<Value, Refusal> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn current_sketch_frame_reads_identity_and_matrix_and_refuses_bad_records() {
+        let mut head = 3u32.to_le_bytes().to_vec();
+        head.extend(b"333"); head.extend(10u64.to_le_bytes()); head.extend(0u32.to_le_bytes());
+        head.extend([0,0]);
+        let owner = [vec![0,1], 20u64.to_le_bytes().to_vec(), vec![0,0]].concat();
+        let identity = [head.clone(), vec![1], owner.clone()].concat();
+        assert_eq!(super::read_current_frame(&identity,10,8).unwrap()[3],0.);
+        let m: [f64;16] = [0.,0.,-1.,14.94, -1.,0.,0.,0., 0.,1.,0.,0., 0.,0.,0.,1.];
+        let mut matrix = head; matrix.push(0);
+        for value in m { matrix.extend(value.to_le_bytes()); }
+        matrix.extend(owner);
+        assert_eq!(super::read_current_frame(&matrix,10,8),Some(m));
+        assert!(super::read_current_frame(&matrix[..matrix.len()-1],10,8).is_none());
+        matrix[22..30].copy_from_slice(&f64::NAN.to_le_bytes());
+        assert!(super::read_current_frame(&matrix,10,8).is_none());
+    }
     use super::*;
 
     #[test]
