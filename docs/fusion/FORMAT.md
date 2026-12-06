@@ -824,6 +824,24 @@ edges by endpoints, interior sample and arc length covering the source curve's
 whole parameter interval, without gaps or overlaps; store each native edge's
 persistent name and its own interior pick. Rebase feature ids in persistent
 names when inserting the checked history into the assembly.
+For a face-selected chamfer set, the selection denotes the whole face, including
+edges that an earlier set has introduced. In pin-for-hook 453975, the second
+set selects bottom face 454003. Chamfering the four vertical corners in its
+first set changes the bottom rectangle into an octagon. The second set therefore
+needs all eight current boundary edges, not just the four original straight
+edges. A planar face may be bound by its exact supporting plane within the
+identified source body only when that native face is unique. Its current edge
+names identify the full perimeter; seams adjacent to the same face twice are
+excluded. Multiple coplanar candidates must be refused.
+This does not make sequential native chamfers equivalent to Fusion's atomic
+multi-set corner handling. A 5.4 x 4.4 x 9 mm pin with 0.2 mm vertical-edge and
+bottom-face sets gives 18 native faces when all eight current bottom edges are
+used, but volume 212.74620913899938 mm3 and area 217.24605481358884 mm2.
+Fusion stores 212.74933333333334 mm3 and 217.2657963683 mm2. Selecting only
+the four original bottom edges gives 14 native faces and 212.752 mm3 instead.
+Neither variant passes the stored-solid check; do not fit a distance or relax
+the tolerance to accept it. The current mapper retains its conservative refusal
+when the original selected curves are no longer present after an earlier set.
 
 #### Offset construction planes
 

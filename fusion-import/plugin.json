@@ -1,44 +1,71 @@
 {
   "id": "fusion-import",
   "name": "Fusion Import",
-  "version": "0.1.3",
-  "description": "Импорт Fusion F3D/F3Z с проверкой истории по компонентам. Эскизы, обычные и симметричные выдавливания, зависимости параметров. Исходные записи истории и параметров сохраняются отдельно от живых операций.",
+  "version": "0.1.4",
+  "description": "Импорт Fusion F3D/F3Z с проверкой истории по компонентам: выдавливания, рабочие плоскости, массивы операций и тел, фаски, зависимости параметров. Неподдерживаемые операции явно указаны в отчёте.",
   "min_host_version": "0.56.0",
-  "updates": {"github": "3Detalki/solidcraft-fusion-import"},
-  "capabilities": ["formats@0.2", "evaluate@0.2"],
+  "updates": {
+    "github": "3Detalki/solidcraft-fusion-import"
+  },
+  "capabilities": [
+    "formats@0.2",
+    "evaluate@0.2"
+  ],
   "runtime": {
     "module": "fusion-import.wasm",
     "permissions": {},
     "commands": [],
-    "entries": [{
-      "name": "open-fusion",
-      "label": "Autodesk Fusion",
-      "kind": "importer",
-      "extensions": ["f3d", "f3z"],
-      "file_first": true,
-      "input_schema": {
-        "type": "object",
-        "x-solidcraft-icon": "icons/fusion.svg",
-        "properties": {
-          "content": {
-            "type": "string", "title": "История построения", "default": "checked",
-            "description": "Эскизы и выдавливания становятся редактируемыми только после сравнения с сохранёнными телами. Неподдерживаемые операции остаются готовой геометрией.",
-            "oneOf": [
-              {"const": "checked", "title": "Переносить при совпадении формы"},
-              {"const": "history", "title": "Сохранить доступную историю даже при расхождении"}
-            ]
-          },
-          "require_complete": {
-            "type": "boolean", "title": "Остановить при потере геометрии", "default": false,
-            "description": "Не открывать частичный результат, если потеряны тела, компоненты или размещения. Потеря истории и ограничений показывается в отчёте."
-          },
-          "status_colors": {
-            "type": "boolean", "title": "Показать качество импорта цветом", "default": false,
-            "description": "Диагностическая окраска: проверенная геометрия, непроверенная геометрия, потери. Это не материалы из Fusion."
+    "entries": [
+      {
+        "name": "open-fusion",
+        "label": "Autodesk Fusion",
+        "kind": "importer",
+        "extensions": [
+          "f3d",
+          "f3z"
+        ],
+        "file_first": true,
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-icon": "icons/fusion.svg",
+          "properties": {
+            "content": {
+              "type": "string",
+              "title": "История построения",
+              "default": "checked",
+              "description": "Доступные операции становятся редактируемыми после сравнения с сохранёнными телами. Не восстановленные истории и ограничения перечисляются в отчёте.",
+              "oneOf": [
+                {
+                  "const": "checked",
+                  "title": "Переносить при совпадении формы"
+                },
+                {
+                  "const": "history",
+                  "title": "Сохранить доступную историю даже при расхождении"
+                }
+              ]
+            },
+            "require_complete": {
+              "type": "boolean",
+              "title": "Остановить при потере геометрии",
+              "default": false,
+              "description": "Не открывать частичный результат, если потеряны тела, компоненты или размещения. Потеря истории и ограничений показывается в отчёте."
+            },
+            "status_colors": {
+              "type": "boolean",
+              "title": "Показать качество импорта цветом",
+              "default": false,
+              "description": "Диагностическая окраска: проверенная геометрия, непроверенная геометрия, потери. Это не материалы из Fusion."
+            }
           }
         }
       }
-    }],
-    "limits": {"fuel": 100000000000, "memory_mib": 128, "deadline_ms": 600000, "stack_kib": 2048}
+    ],
+    "limits": {
+      "fuel": 100000000000,
+      "memory_mib": 128,
+      "deadline_ms": 600000,
+      "stack_kib": 2048
+    }
   }
 }

@@ -3,14 +3,15 @@
 Прямой импорт **Fusion `.f3d` / `.f3z`**, без запуска Fusion.
 
 Плагин сохраняет доступную геометрию, имена, компоненты и размещения.
-Экспериментальная история эскизов и выдавливаний принимается после проверки
+Экспериментальная история эскизов, выдавливаний, плоскостей, прямоугольных массивов
+и фасок принимается после проверки
 по сохранённым телам. При неподдерживаемой истории готовые тела остаются,
 а прочитанные пользовательские параметры сохраняются как справочные.
 Все известные потери перечислены в отчёте.
 
 ## Установка
 
-1. Возьмите опубликованный ZIP из [релиза](https://github.com/3Detalki/solidcraft-fusion-import/releases/latest). Разрабатываемая версия `fusion-import-0.1.3.zip` собирается в `dist`.
+1. Возьмите опубликованный ZIP из [релиза](https://github.com/3Detalki/solidcraft-fusion-import/releases/latest). Разрабатываемая версия `fusion-import-0.1.4.zip` собирается в `dist`.
 2. SolidCraft **Preferences → Plugins → Install plugin…** → выберите ZIP.
 3. **File → Open** → выберите F3D или F3Z, настройте импорт и откройте файл.
 4. Проверьте Import report; сохраните отчёт в JSON и модель в `.sc`.
@@ -31,7 +32,7 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-tools --locked
 cargo test -p fusion-core -p autodesk-plugin --lib
 python build.py
-solidcraft-cli plugin check dist/fusion-import-0.1.3.zip --json
+solidcraft-cli plugin check dist/fusion-import-0.1.4.zip --json
 ```
 
 Основа: [Autodesk Import](https://github.com/patrickiel/solidcraft-autodesk-import),
@@ -41,16 +42,12 @@ solidcraft-cli plugin check dist/fusion-import-0.1.3.zip --json
 
 Пользовательские модели и отчёты не входят в репозиторий.
 
-Проверки версии 0.1.0: [VALIDATION.md](docs/VALIDATION.md).
+Проверки текущей версии: [VALIDATION.md](docs/VALIDATION.md).
 
 Работа над историей: [что восстановлено и что пока не редактируется](docs/HISTORY-TRANSFER-RU.md).
 Исходные записи параметров и порядка операций сохраняются внутри `.sc` отдельно
 от живых операций. Полная редактируемость сложной сборки пока не достигнута.
 
-Через API Fusion отдельно проверена реконструкция основной панели: 16 нативных
-операций и 17 живых параметров, четыре изменения размеров успешно перестраиваются.
-Инструмент — `tools/rebuild_fusion_component.py`; это ещё отдельный экспериментальный
-путь, не автоматический импорт установленного плагина.
 Выбор текущих тел исправлен: используется каталог контейнера компонента,
 а старые тела из таблицы BREP исключаются. В тестовой сборке выбраны те же
 229 твёрдых тел, что и в Fusion API; все 207 вхождений размещены.
