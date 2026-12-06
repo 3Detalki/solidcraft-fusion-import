@@ -22,6 +22,7 @@ def run(context):
     ui = app.userInterface
     document = None
     progress = None
+    out = None
     try:
         home = Path(__file__).resolve().parent
         request_path = home / 'request.json'
@@ -38,6 +39,9 @@ def run(context):
         base = Path(request.get('out') or str(source.parent / (source.stem + '-history')))
         out = base / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8])
         out.mkdir(parents=True, exist_ok=False)
+        def status(stage):
+            (out / 'status.json').write_text(json.dumps({'stage': stage}), encoding='utf-8')
+        status('opening_archive')
         options = app.importManager.createFusionArchiveImportOptions(str(source))
         document = app.importManager.importToNewDocument(options)
         if not document:
@@ -45,17 +49,39 @@ def run(context):
         design = adsk.fusion.Design.cast(document.products.itemByProductType('DesignProductType'))
         if not design:
             raise RuntimeError('The archive holds no design.')
+        status('reading_history')
         spec = importlib.util.spec_from_file_location('fusion_capture_api', home / 'capture_api.py')
         api = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(api)
-        # First capture is read-only: no 4,000-step recomputation and no marker changes.
-        api.ROLLBACK_FOR_EDGES = False
+        scopes = set(request.get('components') or [])
+        rollback = bool(request.get('rollback_edges', False))
+        api.ROLLBACK_FOR_EDGES = rollback
         api.MEASURE_EACH_STEP = False
-        data = api.describe_design(design, document.dataFile, [source.stem])
+        original_describe = api.describe_feature
+        if scopes:
+            def scoped_describe(entity, index=None):
+                parent = api.get(entity, 'parentComponent')
+                parent_name = api.get(parent, 'name')
+                if parent_name not in scopes:
+                    return {'entity': type(entity).__name__, 'name': api.get(entity, 'name'),
+                            'capture_skipped': 'outside requested component scope'}
+                return original_describe(entity, index)
+            api.describe_feature = scoped_describe
+        original_marker = design.timeline.markerPosition
+        try:
+            data = api.describe_design(design, document.dataFile, [source.stem])
+        finally:
+            design.timeline.markerPosition = original_marker
+        original_count = len(data['timeline'])
+        data['timeline'] = [r for r in data['timeline'] if not r.get('capture_skipped')]
         data['name'] = source.stem
-        data['capture'] = {'source': str(source), 'consumed_selections_rolled_back': False,
-                           'per_step_measurements': False, 'source_saved': False}
+        data['capture'] = {'source': str(source), 'consumed_selections_rolled_back': rollback,
+                           'per_step_measurements': False, 'source_saved': False,
+                           'components': sorted(scopes), 'complete_timeline': not bool(scopes),
+                           'source_timeline_count': original_count,
+                           'captured_timeline_count': len(data['timeline'])}
         data['root_component_token'] = token(design.rootComponent)
+        status('reading_components')
         data['component_records'] = []
         for component in design.allComponents:
             data['component_records'].append({
@@ -65,11 +91,12 @@ def run(context):
             })
         progress = ui.createProgressDialog()
         progress.isCancelButtonShown = True
-        progress.show('Capture feature identities', '%v / %m', 0, max(1, design.timeline.count), 1)
+        progress.show('Capture feature identities', '%v / %m', 0, max(1, len(data['timeline'])), 1)
         for index, rec in enumerate(data['timeline']):
             if progress.wasCancelled:
                 raise RuntimeError('Capture cancelled. Source was not saved.')
-            entity = design.timeline.item(index).entity
+            source_index = rec.get('index', index)
+            entity = design.timeline.item(source_index).entity
             rec['token'] = token(entity)
             try:
                 rec['component_token'] = token(entity.parentComponent)
@@ -80,9 +107,13 @@ def run(context):
         data['reference'] = api.measure(design)
         destination = out / 'history.json'
         destination.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+        status('complete')
         ui.messageBox('History captured:\n' + str(destination) + '\nThis capture is not yet a verified editable SolidCraft model.')
     except Exception:
-        ui.messageBox('History capture failed:\n' + traceback.format_exc())
+        error = traceback.format_exc()
+        if out:
+            (out / 'capture-error.txt').write_text(error, encoding='utf-8')
+        ui.messageBox('History capture failed:\n' + error)
     finally:
         if progress:
             progress.hide()

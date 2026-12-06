@@ -28,6 +28,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let result = std::fs::write(&file, document.to_string());
                 json!({"id": c.id, "name": c.name, "status": "candidate",
                     "features": h.features.len(), "sketches": h.sketches(), "params": h.params.len(),
+                    "stored_body_motions": c.body_blobs().flat_map(|b| b.bodies.iter()).filter_map(|(_, id)| {
+                        let box_ = structure.boxes.get(id)?;
+                        Some(json!({"body": id, "motion": box_.motion}))
+                    }).collect::<Vec<_>>(),
                     "document": file, "write_error": result.err().map(|e| e.to_string())})
             }
             Some(Err(why)) => json!({"id": c.id, "name": c.name, "status": "unsupported", "code": why.code, "reason": why.message}),
