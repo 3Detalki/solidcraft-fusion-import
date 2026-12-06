@@ -603,7 +603,7 @@ fn alone_document(name: &str, h: &History) -> Value {
     json
 }
 
-/// Bind source curves before blending. A source arc can span several native edges.
+/// Bind exact source topology against each native prefix. An arc can span several edges.
 pub fn bind_edges(name:&str,h:&mut History,host:&mut dyn Host)->Result<(),String> {
     let document=alone_document(name,h);
     let first=document["features"][0]["id"].as_u64().ok_or("native feature ids unavailable")?;
@@ -622,6 +622,15 @@ fn alone_document_at(name:&str,h:&History,first:u64,component:u64)->Value {
 fn bind_edges_at(name:&str,h:&mut History,host:&mut dyn Host,first:u64,component:u64)->Result<(),String> {
     let mut verified_seeds=BTreeSet::new();
     for index in 0..h.features.len() {
+        if let Some(end)=h.extrude_ends.get(&index) {
+            let selection=end.selection.clone();let mut prefix=alone_document_at(name,h,first,component);
+            prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
+            verify_seed(h,selection.body,index,&prefix,component,host,&mut verified_seeds)?;
+            let reply=host.edges(&prefix,&format!("Fusion_{component}_{}",selection.body))?;
+            if let Some((_,why))=not_built(&reply,&h.values){return Err(why);}
+            let (face_name,at)=selection.bind_plane(reply["faces"].as_array().ok_or("native faces unavailable")?)?;
+            let end=h.extrude_ends.get_mut(&index).unwrap();end.face_name=face_name;end.at=at;end.names_first=first;
+        }
         if let Feature::Fillet {groups,..}=&h.features[index] {
             let groups=groups.clone();let mut prefix=alone_document_at(name,h,first,component);
             prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
@@ -1717,6 +1726,7 @@ mod tests {
             parameter_ids: BTreeMap::new(),
             sketch_planes: BTreeMap::new(),
             body_sources: BTreeMap::new(),
+            extrude_ends:BTreeMap::new(),
             params: vec![json!({ "name": "d2", "expr": "2 mm", "unit": "mm" })],
             values: vec![("d2".into(), 2.0)],
             features: vec![
@@ -1952,6 +1962,52 @@ mod tests {
             assert!(not_built(&reply,&[]).is_none(),"{reply}");
             let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1,"{reply}");assert_eq!(bodies[0]["closed"],true);
             let expected=height*(80.-(1.-std::f64::consts::PI/4.)*(2.*ra*ra+2.*rb*rb));
+            assert!((bodies[0]["volume_mm3"].as_f64().unwrap()-expected).abs()<1e-5,"{reply}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks To Object target motion and live signed offsets"]
+    fn to_object_follows_its_target_face_and_keeps_the_signed_offset() {
+        use crate::{history::FaceEnd,edge_binding::Geometry,face_binding::Selection};
+        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder=std::env::temp_dir().join(format!("fusion-to-object-{}-{stamp}",std::process::id()));std::fs::create_dir(&folder).unwrap();
+        let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
+        let points=[[0.,0.],[10.,0.],[10.,8.],[0.,8.]];
+        let boundary=(0..4).map(|i|Geometry::Line {a:[points[i][0],points[i][1],5.],b:[points[(i+1)%4][0],points[(i+1)%4][1],5.]}).collect();
+        let mut h=History {params:vec![json!({"name":"height","expr":"5 mm","unit":"mm"}),json!({"name":"past","expr":"1 mm","unit":"mm"})],
+            body_sources:[(900,1)].into(),extrude_ends:[(3,FaceEnd {selection:Selection {body:900,plane:[[0.,0.,5.],[1.,0.,0.],[0.,1.,0.]],boundary},
+                offset:"past".into(),face_name:String::new(),at:[0.;3],names_first:0})].into(),features:vec![
+                Feature::Sketch {name:"Base sketch".into(),plane:None,sketch:json!({
+                    "points":points.iter().enumerate().map(|(i,p)|json!({"id":format!("p{i}"),"pos":p,"fixed":true})).collect::<Vec<_>>(),
+                    "curves":(0..4).map(|i|json!({"id":format!("l{i}"),"type":"line","a":i,"b":(i+1)%4,"construction":false})).collect::<Vec<_>>(),"constraints":[]})},
+                Feature::Extrude {name:"Base".into(),sketch:0,points:vec![[5.,4.]],distance:"height".into(),positive:true,symmetric:false,operation:"new_body"},
+                Feature::Sketch {name:"Tool".into(),plane:Some([[0.,0.,8.],[1.,0.,0.],[0.,1.,0.]]),sketch:json!({
+                    "points":[{"id":"p0","pos":[5.,4.],"fixed":true}],"curves":[{"id":"c1","type":"circle","c":0,"r":1.,"construction":false}],"constraints":[]})},
+                Feature::Extrude {name:"To face cut".into(),sketch:2,points:vec![[5.,4.]],distance:"1 mm".into(),positive:false,symmetric:false,operation:"cut"}],..History::default()};
+        bind_edges("To Object",&mut h,&mut host).unwrap();
+        h.distinct(&mut ["past".to_string()].into());assert_eq!(h.extrude_ends[&3].offset,"past_2");
+        bind_edges_at("To Object",&mut h,&mut host,500,37).unwrap();assert_eq!(h.extrude_ends[&3].face_name,"F501:top");
+        for (height,past) in [(5.,1.),(7.,1.),(5.,2.)] {
+            h.params[0]["expr"]=json!(format!("{height} mm"));h.params[1]["expr"]=json!(format!("{past} mm"));
+            let document=alone_document_at("To Object",&h,500,37);
+            let reply=host.look(&mut |out|serde_json::to_writer(out,&document).map_err(std::io::Error::other)).unwrap();
+            assert!(not_built(&reply,&[]).is_none(),"{reply}");let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1,"{reply}");
+            assert_eq!(bodies[0]["closed"],true);let expected=80.*height-std::f64::consts::PI*past;
+            assert!((bodies[0]["volume_mm3"].as_f64().unwrap()-expected).abs()<1e-5,"{reply}");
+        }
+        // A negative offset stops short of the bottom face instead of passing it.
+        h.params[0]["expr"]=json!("5 mm");h.params[1]["expr"]=json!("-1 mm");
+        let end=h.extrude_ends.get_mut(&3).unwrap();end.selection.plane=[[0.,0.,0.],[1.,0.,0.],[0.,-1.,0.]];
+        end.selection.boundary=(0..4).map(|i|Geometry::Line {a:[points[i][0],points[i][1],0.],b:[points[(i+1)%4][0],points[(i+1)%4][1],0.]}).collect();
+        bind_edges_at("To Object",&mut h,&mut host,500,37).unwrap();
+        for (height,past) in [(5.,-1.),(5.,-2.),(7.,-1.)] {
+            h.params[0]["expr"]=json!(format!("{height} mm"));h.params[1]["expr"]=json!(format!("{past} mm"));
+            let document=alone_document_at("To Object",&h,500,37);
+            let reply=host.look(&mut |out|serde_json::to_writer(out,&document).map_err(std::io::Error::other)).unwrap();
+            assert!(not_built(&reply,&[]).is_none(),"{reply}");let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1,"{reply}");
+            assert_eq!(bodies[0]["closed"],true);let expected=80.*height-std::f64::consts::PI*(height+past);
             assert!((bodies[0]["volume_mm3"].as_f64().unwrap()-expected).abs()<1e-5,"{reply}");
         }
         std::fs::remove_dir_all(folder).unwrap();

@@ -1,6 +1,7 @@
 //! The history of a Fusion design as SolidCraft features (docs/fusion/FORMAT.md "The
 //! history", docs/fusion/MAPPING.md "History"): the user parameters, the sketches (lines,
-//! circles and arcs, fixed), distance extrudes and equal-distance chamfers. Component-local
+//! circles and arcs, fixed), distance/planar To Object extrudes, face profiles,
+//! equal-distance chamfers and constant-radius fillets. Component-local
 //! feature lists are checked independently. Whatever is not read by a rule of the docs is a
 //! [`Refusal`]: the design then stays its exact solids, and the refusal says why. Whether
 //! the history gives the stored solids is not decided here (`selfcheck::history`).
@@ -223,11 +224,22 @@ pub struct History {
     pub sketch_planes: BTreeMap<usize, usize>,
     /// Exact source body object -> native feature making its sole output body.
     pub body_sources: BTreeMap<u64, usize>,
+    /// Associative end faces of To Object extrudes, in their component's frame.
+    pub extrude_ends:BTreeMap<usize,FaceEnd>,
     /// Each parameter's value in the file, as SolidCraft says a value (mm, radians, or the
     /// plain number): the check compares them.
     pub values: Vec<(String, f64)>,
     /// What the history does not carry over (it gives the same solids all the same).
     pub losses: Vec<Loss>,
+}
+
+#[derive(Debug,Clone,PartialEq)]
+pub struct FaceEnd {
+    pub selection:FaceSelection,
+    pub offset:String,
+    pub face_name:String,
+    pub at:V3,
+    pub names_first:u64,
 }
 
 /// One parameter namespace for an assembled document. A shared parameter is identified
@@ -344,6 +356,7 @@ impl History {
         }
         self.parameter_ids = std::mem::take(&mut self.parameter_ids).into_iter()
             .map(|(name, id)| (new.get(&name).cloned().unwrap_or(name), id)).collect();
+        for end in self.extrude_ends.values_mut(){end.offset=swapped(&end.offset);}
         for f in &mut self.features {
             match f {
                 Feature::Extrude { distance, .. } | Feature::Chamfer { distance, .. }
@@ -406,6 +419,11 @@ impl History {
                     });
                     if let Some(Feature::FaceProfile {selection,..})=self.features.get(*sketch) {
                         if *operation!="new_body" {value["targets"]=json!([format!("Fusion_{component}_{}",selection.body)]);}
+                    }
+                    if let Some(end)=self.extrude_ends.get(&k) {
+                        value["extent"]["to"]=json!(end.at);
+                        value["face_names"]=json!([edge_binding::relocate(&end.face_name,end.names_first,first)]);
+                        value["extent"]["to_offset"]=json!(end.offset);
                     }
                     value
                 },
@@ -1172,7 +1190,7 @@ fn face_recipe(design:&Design<'_>,recipe:u64)->Option<Vec<autodesk_core::brep::F
     groups.get(root).cloned()
 }
 
-fn face_selection_input(design:&Design<'_>,selection:u64,feature:u64)->Option<(u64,u64)> {
+fn face_selection_input(design:&Design<'_>,selection:u64,feature:u64,flags:u32)->Option<(u64,u64)> {
     if design.class_version(selection)!=3 || design.refs_of(selection,EXTRUDE)!=[feature]
         || design.component_of(selection)!=design.component_of(feature) {return None;}
     let d=design.bytes(selection);let (_,p)=structure::header(d,selection)?;let mut c=Cursor {d,p};
@@ -1183,13 +1201,28 @@ fn face_selection_input(design:&Design<'_>,selection:u64,feature:u64)->Option<(u
     local_reference(design,&mut c)??; // explicit geometry/naming-query object
     if c.u32()?!=1{return None;}
     let record=local_reference(design,&mut c)??;
-    if c.u32()?!=65 || design.component_of(record)!=design.component_of(feature){return None;}
+    if c.u32()?!=flags || design.component_of(record)!=design.component_of(feature){return None;}
     let (body,_)=body_source(design,record)?;Some((recipe,body))
 }
 
-fn face_profile(design:&Design<'_>,feature:u64,inputs:Option<&RefCell<Inputs<'_>>>)->Result<Option<FaceSelection>,String> {
+fn selected_face(design:&Design<'_>,feature:u64,selection:u64,flags:u32,inputs:Option<&RefCell<Inputs<'_>>>)->Result<FaceSelection,String> {
+    let (recipe,body)=face_selection_input(design,selection,feature,flags).ok_or("face selection geometry and body ownership are not read")?;
+    let component=design.component_of(feature).ok_or("face profile component missing")?;
+    let mut input=inputs.ok_or("face profile requires source history blobs")?.borrow_mut();
+    let face=match input.selection(component,selection) {
+        Ok(autodesk_core::brep::TrackedSelection::Face(face))=>face,
+        Err(why) if why=="Fusion input selection marker missing"=>
+            input.named_face(component,body,&face_recipe(design,recipe).ok_or("bounded face naming recipe is not read")?)?,
+        Err(why)=>return Err(why),
+        Ok(_)=>return Err("face profile marker does not select a face".into()),
+    };
+    FaceSelection::of_face(body,&face).ok_or("selected face is not an exact planar face with analytic boundaries".into())
+}
+
+fn face_profile(design:&Design<'_>,feature:u64,skip:Option<u64>,inputs:Option<&RefCell<Inputs<'_>>>)->Result<Option<FaceSelection>,String> {
     let mut selections=Vec::new();
     for profile in design.refs_of(feature,PROFILE) {
+        if Some(profile)==skip{continue;}
         let faces=design.refs_of(profile,FACES_PROFILE);
         if faces.is_empty(){continue;}
         if design.class_version(profile)!=1 || design.refs_of(profile,EXTRUDE)!=[feature] {return Err("face profile ownership or version is not read".into());}
@@ -1205,17 +1238,26 @@ fn face_profile(design:&Design<'_>,feature:u64,inputs:Option<&RefCell<Inputs<'_>
     if design.refs_of(feature,PROFILE).iter().any(|&p|!design.refs_of(p,SELECTION).is_empty()) {
         return Err("mixed sketch and face profile inputs are not read".into());
     }
-    let (recipe,body)=face_selection_input(design,selection,feature).ok_or("face selection geometry and body ownership are not read")?;
-    let component=design.component_of(feature).ok_or("face profile component missing")?;
-    let mut input=inputs.ok_or("face profile requires source history blobs")?.borrow_mut();
-    let face=match input.selection(component,selection) {
-        Ok(autodesk_core::brep::TrackedSelection::Face(face))=>face,
-        Err(why) if why=="Fusion input selection marker missing"=>
-            input.named_face(component,body,&face_recipe(design,recipe).ok_or("bounded face naming recipe is not read")?)?,
-        Err(why)=>return Err(why),
-        Ok(_)=>return Err("face profile marker does not select a face".into()),
-    };
-    Ok(Some(FaceSelection::of_face(body,&face).ok_or("selected profile is not an exact planar face with analytic boundaries")?))
+    Ok(Some(selected_face(design,feature,selection,65,inputs)?))
+}
+
+fn to_face_profile(design:&Design<'_>,feature:u64,inputs:Option<&RefCell<Inputs<'_>>>)->Result<(u64,FaceSelection),String> {
+    let mut found=Vec::new();
+    for profile in design.refs_of(feature,PROFILE) {
+        let faces=design.refs_of(profile,FACES_PROFILE);
+        let [selection]=faces.as_slice()else{continue};
+        if face_selection_input(design,*selection,feature,17).is_none(){continue;}
+        if design.class_version(profile)!=1 || design.refs_of(profile,EXTRUDE)!=[feature] {
+            return Err("To Object profile ownership or version is not read".into());
+        }
+        let d=design.bytes(profile);let (_,p)=structure::header(d,profile).ok_or("To Object profile header is malformed")?;
+        let mut c=Cursor {d,p};
+        if c.take(2)!=Some(&[0,0][..]) || c.count(11)!=Some(1) || local_reference(design,&mut c).flatten()!=Some(*selection) {
+            return Err("To Object selects more than one face or an unread profile layout".into());
+        }
+        found.push((profile,selected_face(design,feature,*selection,17,inputs)?));
+    }
+    match found.len(){1=>Ok(found.remove(0)),_=>Err("To Object has no unique decoded planar target face in this component".into())}
 }
 
 fn pattern_body(design:&Design<'_>, selection:u64, feature:u64) -> Option<u64> {
@@ -1496,7 +1538,7 @@ fn profile(design: &Design, pieces: u64, sketch: &Sketch) -> Result<Vec<V2>, Ref
 fn extrude_prefix_end(design: &Design, id: u64) -> Option<usize> {
     let d = design.bytes(id);
     (19..d.len().saturating_sub(11).min(240)).find(|&p| {
-        d[p] == 1 && design.reference(&mut Cursor { d, p }).and_then(Ref::id).is_some_and(|to| design.group(to) == ITEM)
+        d[p] == 1 && design.reference(&mut Cursor { d, p }).and_then(Ref::id).is_some_and(|to| [ITEM,"0897AF07"].contains(&design.group(to)))
     })
 }
 
@@ -1529,7 +1571,8 @@ fn extrude_header(design: &Design, id: u64) -> Option<(u32, u32, u32, [f64; 3])>
     if !(1..=4).contains(&a) || !(1..=3).contains(&b) || kind > 2 {
         return None;
     }
-    let direction = [2usize, 1].iter().find_map(|end| {
+    let ends:&[usize]=if kind==1 {&[3]}else{&[2,1]};
+    let direction = ends.iter().find_map(|end| {
         let v: [f64; 3] = f64s(&mut Cursor { d, p: first.checked_sub(end + 24)? })?;
         ((v.iter().map(|x| x * x).sum::<f64>() - 1.0).abs() < 1e-9).then_some(v)
     })?;
@@ -1762,6 +1805,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     let mut sketches: HashMap<u64, Sketch> = HashMap::new();
     let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
     let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
+    let mut end_offsets:Vec<(usize,&Parameter)>=Vec::new();
     let mut chamfer_distances: Vec<(usize, &Parameter)> = Vec::new();
     let mut fillet_radii:Vec<(usize,usize,&Parameter)>=Vec::new();
     let mut plane_distances: Vec<(usize, &Parameter)> = Vec::new();
@@ -1944,18 +1988,25 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             [p] => Some(*p),
             _ => None,
         };
-        let (Some(distance), Some(taper), 2, 2) = (one("AlongDistance"), one("TaperAngle"), own.len(), kind) else {
+        let role=if kind==1 {"Side1Offset"}else{"AlongDistance"};
+        let (Some(distance), Some(taper), 2) = (one(role), one("TaperAngle"), own.len()) else {
             let what = if kind == 2 { "parameters" } else if kind == 1 { "to an object" } else { "all" };
             let roles: Vec<&str> = roles.into_iter().collect();
             return Err(refusal("extrude-extent", what, me(&format!("is not by a distance alone (extent kind {kind}, parameters {})", roles.join(", ")))));
         };
+        if !matches!(kind,1|2) || (kind==1 && b!=1) {return Err(refusal("extrude-extent","",me("has an undecoded extent or two-sided To Object")));}
         if taper.value.abs() > 1e-12 {
             return Err(refusal("extrude-taper", "", me("has a taper angle")));
         }
-        if distance.value.abs() * MM < 1e-7 {
+        if kind==2 && distance.value.abs() * MM < 1e-7 {
             return Err(refusal("extrude-extent", "no length", me("has no length")));
         }
-        if let Some(selection)=face_profile(design,f,inputs).map_err(|why|refusal("profile-faces","",me(&format!("has a face profile that is not read: {why}"))))? {
+        let target=if kind==1 {
+            let (profile,selection)=to_face_profile(design,f,inputs).map_err(|why|refusal("extrude-to-object","",me(&why)))?;
+            if !out.body_sources.contains_key(&selection.body){return Err(refusal("extrude-to-object","",me("selects a target body without an earlier native creator")));}
+            Some((profile,selection))
+        }else{None};
+        if let Some(selection)=face_profile(design,f,target.as_ref().map(|t|t.0),inputs).map_err(|why|refusal("profile-faces","",me(&format!("has a face profile that is not read: {why}"))))? {
             if b!=1 {return Err(refusal("profile-faces","",me("has a face profile with non-one-sided extent")));}
             if !out.body_sources.contains_key(&selection.body) {
                 return Err(refusal("profile-faces","",me("selects a face of a body without a decoded native creator")));
@@ -1967,7 +2018,10 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             out.features.push(Feature::FaceProfile {name:unique(format!("{} profile",named(d,"Extrude",place))),
                 at:selection.plane[0],selection,face_name:String::new(),names_first:0});
             if !wanted.iter().any(|p|std::ptr::eq(*p,distance)){wanted.push(distance);}
-            distances.push((out.features.len(),distance,factor));
+            if let Some((_,selection))=target {
+                out.extrude_ends.insert(out.features.len(),FaceEnd {at:selection.plane[0],selection,offset:String::new(),face_name:String::new(),names_first:0});
+                end_offsets.push((out.features.len(),distance));
+            }else{distances.push((out.features.len(),distance,factor));}
             if operation=="new_body" {
                 let records:Vec<_>=design.refs_of(f,"D26351F0").into_iter().filter_map(|record| {
                     let (body,creator)=body_source(design,record)?;
@@ -1976,7 +2030,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                 if let [body]=records.as_slice(){out.body_sources.insert(*body,out.features.len());}
             }
             out.features.push(Feature::Extrude {name:unique(named(d,"Extrude",place)),sketch,points:vec![],distance:String::new(),
-                positive:along*distance.value>0.,symmetric:false,operation});
+                positive:if kind==1 {along>0.}else{along*distance.value>0.},symmetric:false,operation});
             built.insert(f,vec![out.features.len()-1]);continue;
         }
         // its profile: profile -> selection -> pieces, of one sketch earlier in the list
@@ -2020,7 +2074,10 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
         if !wanted.iter().any(|p| std::ptr::eq(*p, distance)) {
             wanted.push(distance);
         }
-        distances.push((out.features.len(), distance, factor));
+        if let Some((_,selection))=target {
+            out.extrude_ends.insert(out.features.len(),FaceEnd {at:selection.plane[0],selection,offset:String::new(),face_name:String::new(),names_first:0});
+            end_offsets.push((out.features.len(),distance));
+        }else{distances.push((out.features.len(),distance,factor));}
         if operation == "new_body" {
             let records: Vec<_> = design.refs_of(f,"D26351F0").into_iter().filter_map(|record| {
                 let (body,creator) = body_source(design,record)?;
@@ -2033,7 +2090,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             sketch: sketch.place,
             points,
             distance: String::new(),
-            positive: along * distance.value > 0.0,
+            positive: if kind==1 {along>0.}else{along * distance.value > 0.0},
             symmetric: b == 3,
             operation,
         });
@@ -2063,6 +2120,10 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                 *distance = format!("2 * ({distance})");
             }
         }
+    }
+    for (k,p) in end_offsets {
+        out.extrude_ends.get_mut(&k).unwrap().offset=if written.contains(p.name.as_str()){p.name.clone()}else{format!("{} mm",num(p.value*MM))};
+        if let Feature::Extrude {distance,..}=&mut out.features[k]{*distance="1 mm".into();}
     }
     for (k,index,p) in fillet_radii {
         if let Feature::Fillet {groups,..}=&mut out.features[k] {
@@ -2254,12 +2315,30 @@ mod tests {
             class:[(10,(FACES_PROFILE,3)),(20,("7ACC2A03",3)),(30,("C46D3EEB",0)),(40,("D26351F0",2)),
                 (50,("D3937028",19)),(60,(EXTRUDE,8)),(70,(EXTRUDE,8)),(90,("C3423E04",0)),(100,("E03784ED",0))].into(),
             ids:bytes.keys().copied().collect()};
-        assert_eq!(face_selection_input(&design,10,70),Some((20,50)));
-        assert!(face_selection_input(&design,10,60).is_none());
+        assert_eq!(face_selection_input(&design,10,70,65),Some((20,50)));
+        assert!(face_selection_input(&design,10,60,65).is_none());
         let bad=selection(16);design.objects.insert(10,&bad);
-        assert!(face_selection_input(&design,10,70).is_none());
+        assert!(face_selection_input(&design,10,70,65).is_none());
+        let target=selection(17);design.objects.insert(10,&target);
+        assert!(face_selection_input(&design,10,70,65).is_none());
+        assert_eq!(face_selection_input(&design,10,70,17),Some((20,50)));
         design.objects.insert(10,&bytes[&10]);design.class.insert(10,(FACES_PROFILE,4));
-        assert!(face_selection_input(&design,10,70).is_none());
+        assert!(face_selection_input(&design,10,70,65).is_none());
+    }
+
+    #[test]
+    fn to_object_header_starts_with_the_extent_before_its_taper_item() {
+        let mut fields=vec![0,1,0,0,0,0,0,0,1];
+        for n in [2u32,1,1]{fields.extend(n.to_le_bytes());}
+        fields.extend([1,1,0,0,0,0,0,0]);
+        for v in [0f64,0.,1.]{fields.extend(v.to_le_bytes());}
+        fields.extend([0;3]);fields.extend(reference(20));fields.push(0);fields.extend(reference(30));
+        let bytes=object(10,&fields);
+        let mut design=Design {version:8,objects:[(10,bytes.as_slice())].into(),
+            class:[(10,(EXTRUDE,8)),(20,("0897AF07",1)),(30,(ITEM,0))].into(),ids:[10,20,30].into()};
+        assert_eq!(extrude_header(&design,10),Some((2,1,1,[0.,0.,1.])));
+        let mut bad=bytes.clone();bad[64..72].copy_from_slice(&2f64.to_le_bytes());design.objects.insert(10,&bad);
+        assert!(extrude_header(&design,10).is_none());
     }
 
     #[test]
@@ -2560,6 +2639,7 @@ mod tests {
             parameter_ids: BTreeMap::new(),
             sketch_planes: BTreeMap::new(),
             body_sources: BTreeMap::new(),
+            extrude_ends:BTreeMap::new(),
         };
         let mut taken: BTreeSet<String> = ["d1".to_string(), "width".to_string()].into();
         h.distinct(&mut taken);

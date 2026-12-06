@@ -11,6 +11,16 @@ fn cross(a:V3,b:V3)->V3 {[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]
 fn point(v:&Value)->Option<V3>{let a:V3=serde_json::from_value(v.clone()).ok()?;a.iter().all(|x|x.is_finite()).then_some(a)}
 
 impl Selection {
+    /// To Object ends at the supporting plane; a later cut can change its trim.
+    pub fn bind_plane(&self,faces:&[Value])->Result<(String,V3),String> {
+        let normal=cross(self.plane[1],self.plane[2]);
+        let found:Vec<_>=faces.iter().filter_map(|face| {
+            let (p,n,name)=(point(&face["point"])?,point(&face["plane_normal"])?,face["name"].as_str()?);
+            (face["surface_type"]=="plane" && face["exact"]==true && (dot(n,normal)-1.).abs()<1e-8
+                && dot(std::array::from_fn(|i|p[i]-self.plane[0][i]),normal).abs()<1e-5).then(||(name.to_string(),p))
+        }).collect();
+        match found.as_slice(){[one]=>Ok(one.clone()),_=>Err("target plane has no unique oriented native face in its source body".into())}
+    }
     pub fn of_face(body:u64,solid:&brep::Solid)->Option<Self> {
         let [face]=solid.faces.as_slice()else{return None};
         let brep::Surface::Plane {origin,normal,u}=solid.surfaces.get(face.surface)?else{return None};
@@ -85,15 +95,19 @@ mod tests {
     #[test]
     fn face_binding_requires_the_complete_unique_oriented_planar_boundary() {
         let (selection,mut edges,face)=rectangle();
+        assert!(selection.bind_plane(&[face.clone()]).is_ok());
+        assert!(selection.bind_plane(&[face.clone(),face.clone()]).is_err());
         assert_eq!(selection.bind(&edges,&[face.clone()]).unwrap(),("F10:top".into(),[5.,4.,2.]));
         assert!(selection.bind(&edges[..3],&[face.clone()]).is_err());
         assert!(selection.bind(&edges,&[face.clone(),face.clone()]).is_err());
         let mut wrong=face.clone();wrong["plane_normal"]=json!([0.,0.,-1.]);
+        assert!(selection.bind_plane(&[wrong.clone()]).is_err());
         assert!(selection.bind(&edges,&[wrong]).is_err());
         let mut wrong=face.clone();wrong["point"]=json!([5.,4.,2.01]);
         assert!(selection.bind(&edges,&[wrong]).is_err());
         // A hole is another boundary, even when the outer perimeter matches.
         edges.push(json!({"name":"F10:top|F20:hole","start":[4.,3.,2.],"end":[6.,3.,2.],"mid":[5.,3.,2.],"length":2.}));
+        assert!(selection.bind_plane(&[face.clone()]).is_ok());
         assert!(selection.bind(&edges,&[face]).is_err());
     }
 

@@ -949,6 +949,12 @@ through `D26351F0`. Extrude 619358 selects target profile 620067 / selection
 Of 55 first unread ToEntity headers after the fillet decoder, 33 targets
 belong to the same component and 22 to another component. The latter require
 an assembly dependency; their saved target point is not a fixed distance.
+For a planar ToEntity target the dependency is its supporting plane. A later
+cut may pierce that face while its exact generic aliases and plane survive;
+its saved final boundary need not be the input boundary before the ToEntity
+operation. This differs from a face profile, which requires the entire input
+boundary. Resolving a native target therefore requires one oriented plane in
+the identified native body, never a nearest-face pick among several candidates.
 
 `DD405BC2`, 16186 in the corpus (15193 in a feature list; the other 993 are not explained:
 deleted features or those of other lists). Sample fully walked: object 374 of design 1 of

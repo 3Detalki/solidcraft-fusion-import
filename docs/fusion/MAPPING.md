@@ -443,6 +443,14 @@ component stays its solids):
   different radius expressions is ambiguous and refuses the component. Unknown
   set flags, non-unit tangency weight or unread edge geometry also refuse it.
   Automatic tangent-chain expansion and other fillet styles are not reconstructed.
+- One-sided To Object extrudes support one planar target on an identified earlier
+  body of the same component. Keep its signed Side1Offset expression in
+  `to_offset`, the native persistent target name in `face_names`, and a native
+  interior pick in `extent.to`. Re-find the target on the native prefix by the
+  unique oriented supporting plane in that exact body; later cuts may change
+  the saved target's trim without changing the terminating plane. Reject several
+  coplanar candidates. Cross-component targets need an assembly dependency and
+  are refused; the saved target point is never converted to a fixed depth.
 
 **When the history is the component** (`selfcheck::history`; for each component with solid
 bodies the first that fails is its reason in the report):
@@ -484,7 +492,7 @@ components and the components themselves, and lists the reasons of the others ("
 blocks the most designs (history)"); it changes no verdict.
 
 **Not written yet** (FORMAT.md "The history" holds the bytes or the open question):
-two different sides, an extent to an object or through all, a start offset, a taper,
+two different sides, cross-component/nonplanar To Object targets or through all, a start offset, a taper,
 the operation `a` = 3, nonplanar or multiple-face profiles, mixed sketch/face profiles,
 sketch constraints and dimensions, splines, ellipses and points of class version 10,
 other feature kinds and cross-component feature dependencies.
