@@ -30,6 +30,13 @@ def selection(api, entity):
     timeline = api.get(entity, 'timelineObject')
     if timeline is not None:
         result['timeline_index'] = api.get(timeline, 'index')
+    component = owner(api, entity)
+    if component is not None:
+        result['component_name'] = api.get(component, 'name')
+        result['component_token'] = token(component)
+    context = api.get(entity, 'assemblyContext')
+    if context is not None:
+        result['assembly_path'] = api.get(context, 'fullPathName')
     geometry = api.get(entity, 'geometry')
     if geometry is not None:
         result['geometry_type'] = type(geometry).__name__
@@ -47,6 +54,11 @@ def construction_inputs(api, entity):
     if kind not in ('RectangularPatternFeature', 'MirrorFeature', 'ConstructionPlane'):
         return None
     result = {'entity': kind}
+    component = owner(api, entity)
+    if component is not None:
+        bodies = api.get(component, 'bRepBodies')
+        if bodies is not None:
+            result['input_component_body_count'] = api.get(bodies, 'count')
     if kind == 'ConstructionPlane':
         result['plane'] = selection(api, entity)
         result['transform_internal_cm'] = api.matrix_of(entity, 'transform')
@@ -148,6 +160,8 @@ def run(context):
                 design.timeline.markerPosition = index + 1
                 adsk.doEvents()
             rec = original_describe(entity, index)
+            rec.update(component_name=parent_name, component_token=token(owner(api, entity)),
+                       token=token(entity), within_saved_marker=index is None or index < original_marker)
             if type(entity).__name__ not in ('RectangularPatternFeature', 'MirrorFeature', 'ConstructionPlane'):
                 with (out / 'features.jsonl').open('a', encoding='utf-8') as journal:
                     journal.write(json.dumps({'index': index, **rec}, ensure_ascii=False) + '\n')
@@ -175,7 +189,7 @@ def run(context):
         data['timeline'] = [r for r in data['timeline'] if not r.get('capture_skipped')]
         data['name'] = source.stem
         data['capture'] = {'source': str(source), 'consumed_selections_rolled_back': rollback,
-                           'mode': mode, 'schema': '3detalki.fusion-api/2',
+                           'mode': mode, 'schema': '3detalki.fusion-api/3',
                            'progressive_timeline': progressive,
                            'original_marker_position': original_marker,
                            'final_marker_position': design.timeline.markerPosition,
