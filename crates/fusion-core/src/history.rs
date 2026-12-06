@@ -164,6 +164,7 @@ pub enum Feature {
     RectangularPattern {
         name: String,
         features: Vec<usize>,
+        bodies: Vec<u64>,
         axes: [PatternAxis; 2],
     },
     WorkPlane {
@@ -198,6 +199,8 @@ pub struct History {
     pub features: Vec<Feature>,
     /// Native sketch -> earlier construction plane, after rebasing its curves.
     pub sketch_planes: BTreeMap<usize, usize>,
+    /// Exact source body object -> native feature making its sole output body.
+    pub body_sources: BTreeMap<u64, usize>,
     /// Each parameter's value in the file, as SolidCraft says a value (mm, radians, or the
     /// plain number): the check compares them.
     pub values: Vec<(String, f64)>,
@@ -367,9 +370,11 @@ impl History {
                     "type": "chamfer", "id": id, "name": name, "component": component,
                     "edges": edges, "distance": distance, "tangent_chain": false,
                 }),
-                Feature::RectangularPattern { name, features, axes } => json!({
+                Feature::RectangularPattern { name, features, bodies, axes } => json!({
                     "type": "pattern", "id": id, "name": name, "component": component,
                     "features": features.iter().map(|index| first + *index as u64).collect::<Vec<_>>(),
+                    "bodies": bodies.iter().map(|body| format!("Fusion_{component}_{body}")).collect::<Vec<_>>(),
+                    "join":false,
                     "pattern": {"type": "rectangular", "dir1": axes[0].direction, "dir2": axes[1].direction,
                         "count1": axes[0].count, "count2": axes[1].count,
                         "spacing1": axes[0].spacing(), "spacing2": axes[1].spacing(),
@@ -381,6 +386,9 @@ impl History {
                         "origin":origin, "x_dir":x, "y_dir":y}}, "distance":distance},
                 }),
             });
+            if let Some((&body,_)) = self.body_sources.iter().find(|(_,place)| **place == k) {
+                out.last_mut().unwrap()["body_names"] = json!([format!("Fusion_{component}_{body}")]);
+            }
         }
         out
     }
@@ -1023,7 +1031,37 @@ struct RectangularInput {
     directions: [V3;2],
     total_extent: bool,
     features: Vec<u64>,
+    bodies: Vec<u64>,
     elements: usize,
+}
+
+fn body_source(design:&Design<'_>, record:u64) -> Option<(u64,u64)> {
+    if design.group(record) != "D26351F0" || design.class_version(record) != 2 {return None;}
+    let d = design.bytes(record); let (_,p) = structure::header(d,record)?;
+    let mut c = Cursor {d,p}; if c.take(2)? != [0,0] {return None;}
+    if c.s16()?.len() != 36 || c.take(2)? != [0,1] {return None;}
+    let body = local_reference(design,&mut c)??;
+    let creator = local_reference(design,&mut c)??;
+    let (_,n) = structure::header(&d[c.p..],record)?; c.take(n)?;
+    let owner = local_reference(design,&mut c)??;
+    (c.p == d.len() && design.group(owner) == "C3423E04" && design.group(body) == "D3937028")
+        .then_some((body,creator))
+}
+
+fn pattern_body(design:&Design<'_>, selection:u64, feature:u64) -> Option<u64> {
+    if design.group(selection) != "9716F783" || design.class_version(selection) != 1
+        || design.refs_of(selection,RECTANGULAR) != [feature]
+        || design.component_of(selection) != design.component_of(feature) {return None;}
+    let d = design.bytes(selection); let (_,p) = structure::header(d,selection)?;
+    let mut c = Cursor {d,p}; if c.take(2)? != [0,0] {return None;}
+    let count = c.count(12)?; c.take(count.checked_mul(12)?)?;
+    let recipe = local_reference(design,&mut c)??;
+    if design.group(recipe) != "7ACC2A03" || c.u32()? != 1 {return None;}
+    if c.s16()?.len() != 36 || c.s16()?.len() != 36 {return None;}
+    if c.u32()? != 2 || c.u32()? != 1 || c.u32()? != 0 || c.u32()? != 1 {return None;}
+    let record = local_reference(design,&mut c)??;
+    if c.u32()? != 8 || design.component_of(record) != design.component_of(feature) {return None;}
+    Some(record)
 }
 
 fn pattern_direction(design: &Design<'_>, id: u64, feature: u64) -> Option<V3> {
@@ -1070,7 +1108,9 @@ fn rectangular_input(design: &Design<'_>, feature: u64) -> Option<RectangularInp
         let body = local_reference(design,&mut c)??;
         if design.group(body) != "D26351F0" || design.component_of(body) != design.component_of(feature) { return None; }
     }
-    if c.u32()? != 0 || c.u32()? != 0 || c.u32()? != 2 || c.u32()? != 1 || c.u32()? != u32::MAX { return None; }
+    if c.u32()? != 0 || c.u32()? != 0 || c.u32()? != 2 {return None;}
+    let entity_kind = c.u32()?;
+    if !matches!(entity_kind,1|2) || c.u32()? != u32::MAX { return None; }
     let total_extent = match c.u8()? { 0 => false, 1 => true, _ => return None };
     let map = c.count(16)?; c.take(map.checked_mul(16)?)?;
     let elements = c.count(11)?;
@@ -1091,8 +1131,10 @@ fn rectangular_input(design: &Design<'_>, feature: u64) -> Option<RectangularInp
     let mut c = Cursor { d, p };
     if c.take(2)? != [0,0] { return None; }
     let mut features = Vec::new();
+    let mut bodies = Vec::new();
     for _ in 0..c.count(11)? {
         let selection = local_reference(design,&mut c)??;
+        if entity_kind == 2 {bodies.push(pattern_body(design,selection,feature)?);continue;}
         if design.group(selection) != "5A1BF548" || design.class_version(selection) != 1 { return None; }
         let recipe = match design.refs_of(selection,"90055C05").as_slice() { [id] => *id, _ => return None };
         if design.class_version(recipe) != 0 { return None; }
@@ -1104,8 +1146,8 @@ fn rectangular_input(design: &Design<'_>, feature: u64) -> Option<RectangularInp
         if r.p != d.len() || design.component_of(source) != design.component_of(feature) { return None; }
         features.push(source);
     }
-    if features.is_empty() { return None; }
-    Some(RectangularInput { quantities:[q0,q1], distances:[d0,d1], directions:[dir0,dir1], total_extent, features, elements })
+    if features.is_empty() && bodies.is_empty() { return None; }
+    Some(RectangularInput { quantities:[q0,q1], distances:[d0,d1], directions:[dir0,dir1], total_extent, features, bodies, elements })
 }
 
 /// A sketch as read: its feature, its sketch object, its plane and its curves.
@@ -1649,6 +1691,13 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                 let mapped = built.get(&source).ok_or_else(|| unread("a selected feature does not resolve to an earlier decoded modelling operation"))?;
                 features.extend(mapped);
             }
+            let mut bodies = Vec::new();
+            for record in input.bodies {
+                let (body,_) = body_source(design,record).ok_or_else(|| unread("a selected body record is not read"))?;
+                if !out.body_sources.contains_key(&body) {return Err(unread("a selected body has no decoded single-body creator"));}
+                if bodies.contains(&body) {return Err(unread("a selected body is repeated without a decoded placement"));}
+                bodies.push(body);
+            }
             let mut quantities = Vec::new();
             let mut axes = Vec::new();
             for axis in 0..2 {
@@ -1671,7 +1720,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             if quantities[0].checked_mul(quantities[1]) != Some(input.elements) { return Err(unread("the saved element table is not the unsuppressed U by V grid")); }
             built.insert(f,vec![out.features.len()]);
             let axes = axes.try_into().map_err(|_| unread("two directions were not reconstructed"))?;
-            out.features.push(Feature::RectangularPattern { name:unique(name), features, axes });
+            out.features.push(Feature::RectangularPattern { name:unique(name), features, bodies, axes });
             continue;
         }
         let me = |what: &str| format!("the extrude {} (object {f}) {what}", named(d, "Extrude", place));
@@ -1756,6 +1805,13 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             wanted.push(distance);
         }
         distances.push((out.features.len(), distance, factor));
+        if operation == "new_body" && points.len() == 1 {
+            let records: Vec<_> = design.refs_of(f,"D26351F0").into_iter().filter_map(|record| {
+                let (body,creator) = body_source(design,record)?;
+                (creator == f && design.component_of(record) == design.component_of(f)).then_some(body)
+            }).collect();
+            if let [body] = records.as_slice() {out.body_sources.insert(*body,out.features.len());}
+        }
         out.features.push(Feature::Extrude {
             name: unique(named(d, "Extrude", place)),
             sketch: sketch.place,
@@ -1929,6 +1985,22 @@ mod tests {
 
     fn reference(id: u64) -> Vec<u8> {
         [vec![1], id.to_le_bytes().to_vec(), vec![0, 0]].concat()
+    }
+
+    #[test]
+    fn source_body_identity_comes_from_the_record_not_a_display_name() {
+        let mut fields = vec![0,0];fields.extend(36u32.to_le_bytes());
+        for ch in "00000000-0000-0000-0000-000000000001".encode_utf16() {fields.extend(ch.to_le_bytes());}
+        fields.extend([0,1]);fields.extend(reference(20));fields.extend(reference(30));
+        fields.extend(object(10,&reference(40)));
+        let record = object(10,&fields);
+        let mut design = Design {version:8, objects:[(10,record.as_slice())].into(),
+            class:[(10,("D26351F0",2)),(20,("D3937028",19)),(30,(EXTRUDE,8)),(40,("C3423E04",0))].into(),
+            ids:[10,20,30,40].into()};
+        assert_eq!(body_source(&design,10),Some((20,30)));
+        design.class.insert(40,("unknown",0));assert!(body_source(&design,10).is_none());
+        design.class.insert(40,("C3423E04",0));design.class.insert(10,("D26351F0",3));
+        assert!(body_source(&design,10).is_none());
     }
 
     #[test]
@@ -2191,6 +2263,7 @@ mod tests {
             losses: Vec::new(),
             parameter_ids: BTreeMap::new(),
             sketch_planes: BTreeMap::new(),
+            body_sources: BTreeMap::new(),
         };
         let mut taken: BTreeSet<String> = ["d1".to_string(), "width".to_string()].into();
         h.distinct(&mut taken);

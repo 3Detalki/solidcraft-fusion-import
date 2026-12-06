@@ -1571,6 +1571,7 @@ mod tests {
         History {
             parameter_ids: BTreeMap::new(),
             sketch_planes: BTreeMap::new(),
+            body_sources: BTreeMap::new(),
             params: vec![json!({ "name": "d2", "expr": "2 mm", "unit": "mm" })],
             values: vec![("d2".into(), 2.0)],
             features: vec![
@@ -1639,6 +1640,53 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks body identity and copies of the modified seed"]
+    fn body_pattern_copies_the_modified_source_body_and_follows_parameter_edits() {
+        use crate::history::PatternAxis;
+        let cli = std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI");
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder = std::env::temp_dir().join(format!("fusion-body-pattern-{}-{stamp}",std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        let circle = |r| json!({"points":[{"id":"p0","pos":[0.,0.],"fixed":true}],
+            "curves":[{"type":"circle","id":"c1","c":0,"r":r,"construction":false}],"constraints":[]});
+        let h = History {params:vec![json!({"name":"depth","expr":"2 mm","unit":"mm"}),
+                json!({"name":"copies","expr":"3","unit":""}),json!({"name":"step","expr":"10 mm","unit":"mm"})],
+            body_sources:[(900,1)].into(),features:vec![
+                Feature::Sketch {name:"Base sketch".into(),plane:None,sketch:circle(3.)},
+                Feature::Extrude {name:"Seed".into(),sketch:0,points:vec![[0.,0.]],distance:"depth".into(),positive:true,symmetric:false,operation:"new_body"},
+                Feature::Sketch {name:"Hole sketch".into(),plane:None,sketch:circle(1.)},
+                Feature::Extrude {name:"Hole".into(),sketch:2,points:vec![[0.,0.]],distance:"depth".into(),positive:true,symmetric:false,operation:"cut"},
+                Feature::RectangularPattern {name:"Body copies".into(),features:vec![],bodies:vec![900],axes:[
+                    PatternAxis {direction:[1.,0.,0.],count:"copies".into(),distance:"step".into(),total_extent:false},
+                    PatternAxis {direction:[0.,1.,0.],count:"1".into(),distance:"0 mm".into(),total_extent:false}]}],
+            ..History::default()};
+        let base = design::write(design::Tree {components:vec![design::Component {name:"Copies".into(),solids:vec![]}],occurrences:vec![]});
+        let document = history_document(&base.json,&[(base.component_ids[0].unwrap(),&h)],true).unwrap();
+        let input = folder.join("pattern.document.json");std::fs::write(&input,document.to_string()).unwrap();
+        for (edit,count,depth,step) in [(None,3,2.,10.),(Some("depth=3mm"),3,3.,10.),
+            (Some("copies=5"),5,2.,10.),(Some("step=-12mm"),3,2.,-12.),(Some("copies=1"),1,2.,10.)] {
+            let output = folder.join("measurement.json");let mut command = std::process::Command::new(&cli);
+            command.env("RUST_LOG","warn").arg("--plugins-dir").arg(folder.join("plugins"))
+                .arg("eval").arg(&input).arg("--quiet").arg("--json-out").arg(&output);
+            if let Some(edit) = edit {command.args(["--param",edit]);}
+            let result = command.output().unwrap();
+            assert!(result.status.success(),"{edit:?}: {}",String::from_utf8_lossy(&result.stderr));
+            let result:Value = serde_json::from_slice(&std::fs::read(&output).unwrap()).unwrap();
+            let bodies = result["bodies"].as_array().unwrap();assert_eq!(bodies.len(),count,"{edit:?}: {result}");
+            let mut centers = Vec::new();
+            for body in bodies {
+                assert_eq!(body["closed"],true);
+                assert!((body["volume_mm3"].as_f64().unwrap()-8.*depth*std::f64::consts::PI).abs()<1e-6,"{edit:?}: {body}");
+                centers.push(body["center_of_mass"][0].as_f64().unwrap());
+            }
+            centers.sort_by(f64::total_cmp);
+            let mut expected:Vec<_> = (0..count).map(|i|i as f64*step).collect();expected.sort_by(f64::total_cmp);
+            assert!(centers.iter().zip(expected).all(|(a,b)|(a-b).abs()<1e-6),"{edit:?}: {centers:?}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     #[ignore = "requires SOLIDCRAFT_CLI; checks construction plane and dependent sketch edits"]
     fn offset_plane_parameter_moves_its_sketch_and_solid() {
         let cli = std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI");
@@ -1697,7 +1745,7 @@ mod tests {
                 Feature::Extrude {name:"Base".into(), sketch:0, points:vec![[0.,0.]], distance:"2 mm".into(), positive:true, symmetric:false, operation:"new_body"},
                 Feature::Sketch {name:"Hole sketch".into(), plane:Some([[0.,0.,2.],[1.,0.,0.],[0.,1.,0.]]), sketch:circle([5.,0.],1.)},
                 Feature::Extrude {name:"Hole".into(), sketch:2, points:vec![[5.,0.]], distance:"2 mm".into(), positive:false, symmetric:false, operation:"cut"},
-                Feature::RectangularPattern {name:"Hole array".into(), features:vec![3], axes:[
+                Feature::RectangularPattern {name:"Hole array".into(), features:vec![3], bodies:vec![], axes:[
                     PatternAxis {direction:[1.,0.,0.], count:"count_u".into(), distance:"span_u".into(), total_extent:true},
                     PatternAxis {direction:[0.,1.,0.], count:"count_v".into(), distance:"span_v".into(), total_extent:true}]}],
             ..History::default() };

@@ -798,6 +798,21 @@ agrees with all 134 nonvertical implicit-V patterns in the full capture, includi
 Quantity roles are `countU` and `CountV`, distance roles
 `uSpaceDistance` and `vSpaceDistance`.
 
+Body patterns (entity kind 2) use `9716F783` v1 selections. After their header:
+two zeros, u32 N, N pairs (u64 maker, u32 subkey), `7ACC2A03` recipe reference,
+u32 1, two s16 component GUIDs, u32 2, u32 1, u32 0 geometries, u32 1 body,
+`D26351F0` body-record reference, u32 8. The later state and owner fields still
+reference the pattern and its component. Selection 52687 names body record
+51588; pattern 52676 copies this body, not its last feature's incremental tool.
+
+`D26351F0` v2 is header, `00 00`, s16 body GUID, `00 01`, reference to
+`D3937028` body object, reference to its creating feature, another object header
+with the same id, owner `C3423E04` reference, end. Record 51588 names body object
+51583 and creating new-body extrude 51535. A single-region new-body extrude
+therefore binds one exact source body object to one native output body. A body
+pattern uses this identity only if that creator has already been decoded;
+multi-body creators and unbound copied bodies are not guessed from body names.
+
 #### Offset construction planes
 
 `D869265F` v2 starts, after the object header: `00`, byte F (0 or 1,
