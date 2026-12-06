@@ -392,6 +392,14 @@ component stays its solids):
   different member designs of an F3Z remain independent even when their names, ids and
   values coincide. An independent parameter whose name is already used gets `_2`, `_3`,
   ... in its definition and all references (loss `parameter-renamed`).
+- Equal-distance chamfer edge sets become native chamfer features, in source order,
+  each using its own source `Distance` parameter. Edge picks are read from the selected
+  tracked line/circular arc in the F3D, or from its exact FPM selection marker in the
+  component's BREP history. A face selection supplies the edges of that input face;
+  periodic seams used twice by the same face are not boundary edges. Other distance
+  modes, ambiguous markers and unknown layouts refuse that component's history. Tangent-chain expansion
+  is disabled: the source selection is already explicit. Reconstruction still has to
+  pass the same stored-solid and placed-assembly checks as an extrude history.
 
 **When the history is the component** (`selfcheck::history`; for each component with solid
 bodies the first that fails is its reason in the report):

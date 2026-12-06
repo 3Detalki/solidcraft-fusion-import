@@ -1,18 +1,20 @@
 //! The history of a Fusion design as SolidCraft features (docs/fusion/FORMAT.md "The
 //! history", docs/fusion/MAPPING.md "History"): the user parameters, the sketches (lines,
-//! circles and arcs, fixed) and one-sided or symmetric distance extrudes. Component-local
+//! circles and arcs, fixed), distance extrudes and equal-distance chamfers. Component-local
 //! feature lists are checked independently. Whatever is not read by a rule of the docs is a
 //! [`Refusal`]: the design then stays its exact solids, and the refusal says why. Whether
 //! the history gives the stored solids is not decided here (`selfcheck::history`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::cell::RefCell;
 use std::f64::consts::TAU;
 
-use autodesk_core::geom::{num, Shape, V2};
+use autodesk_core::geom::{num, Shape, V2, V3};
 use autodesk_core::regions::{self, Loop, Piece};
 use serde_json::{json, Value};
 
 use crate::structure::{self, Cursor, Loss, Meta, Ref};
+use crate::tracking::Inputs;
 
 const FEATURES: &str = "2F4C1849";
 const PARAMETER: &str = "7A6A3D31";
@@ -28,6 +30,10 @@ const PROFILE: &str = "2CA5A1CD";
 const SELECTION: &str = "4BD53E5A";
 const PIECES: &str = "0D57BD2F";
 const FACES_PROFILE: &str = "5662F619";
+const CHAMFER: &str = "F757D611";
+const CHAMFER_SET: &str = "0D383DB2";
+const TRACKED_LINE: &str = "50AEE8B4";
+const TRACKED_CIRCLE: &str = "B0B3FA59";
 /// Sketch curves that are not read: (class, what it is).
 const CURVES_NOT_READ: [(&str, &str); 10] = [
     ("D82E012F", "spline"),
@@ -144,6 +150,11 @@ pub enum Feature {
         positive: bool,
         symmetric: bool,
         operation: &'static str,
+    },
+    Chamfer {
+        name: String,
+        edges: Vec<V3>,
+        distance: String,
     },
 }
 
@@ -277,8 +288,10 @@ impl History {
         self.parameter_ids = std::mem::take(&mut self.parameter_ids).into_iter()
             .map(|(name, id)| (new.get(&name).cloned().unwrap_or(name), id)).collect();
         for f in &mut self.features {
-            if let Feature::Extrude { distance, .. } = f {
-                *distance = swapped(distance);
+            match f {
+                Feature::Extrude { distance, .. } | Feature::Chamfer { distance, .. } =>
+                    *distance = swapped(distance),
+                _ => {},
             }
         }
         let mut first: Vec<(&String, &String)> = new.iter().collect();
@@ -311,6 +324,10 @@ impl History {
                     "extent": { "distance": distance, "convention": "total_distance",
                                 "direction": if *symmetric { "symmetric" } else if *positive { "positive" } else { "negative" } },
                     "operation": operation, "component": component,
+                }),
+                Feature::Chamfer { name, edges, distance } => json!({
+                    "type": "chamfer", "id": id, "name": name, "component": component,
+                    "edges": edges, "distance": distance, "tangent_chain": false,
                 }),
             });
         }
@@ -705,6 +722,173 @@ fn read_current_frame(d: &[u8], id: u64, version: u32) -> Option<[f64; 16]> {
     (c.p == d.len()).then_some(m)
 }
 
+/// Do not resolve an external reference by its coincidentally equal local id.
+fn local_reference(design: &Design<'_>, c: &mut Cursor<'_>) -> Option<Option<u64>> {
+    match design.reference(c)? {
+        Ref::Null => Some(None),
+        Ref::Here(id) => Some(Some(id)),
+        Ref::Other { .. } => None,
+    }
+}
+
+struct ChamferInput {
+    item: u64,
+    second: Option<u64>,
+    mode: u32,
+    edges: Option<u64>,
+    faces: Option<u64>,
+}
+
+fn chamfer_input(design: &Design<'_>, id: u64, feature: u64) -> Option<ChamferInput> {
+    if design.group(id) != CHAMFER_SET || design.class_version(id) != 2 { return None; }
+    let d = design.bytes(id);
+    let (_, p) = structure::header(d, id)?;
+    let mut c = Cursor { d, p };
+    if c.take(5)? != [0, 0, 1, 0, 0] { return None; }
+    let item = local_reference(design, &mut c)??;
+    let second = local_reference(design, &mut c)?;
+    let mode = c.u32()?;
+    let edges = local_reference(design, &mut c)?;
+    let faces = local_reference(design, &mut c)?;
+    if design.group(item) != ITEM || second.is_some_and(|id| design.group(id) != ITEM)
+        || edges.is_some_and(|id| design.group(id) != PROFILE)
+        || faces.is_some_and(|id| design.group(id) != PROFILE) || c.u8()? != 0 {
+        return None;
+    }
+    c.u32()?; // set number
+    if c.take(3)? != [1, 0, 0] { return None; }
+    let state = local_reference(design, &mut c)??;
+    if design.group(state) != "6CCF41D5" || c.u8()? != 0
+        || local_reference(design, &mut c)?? != feature { return None; }
+    let (_, end) = structure::header(&d[c.p..], id)?;
+    c.take(end)?;
+    let owner = local_reference(design, &mut c)??;
+    (c.p == d.len() && design.group(owner) == "3A6D1E62")
+        .then_some(ChamferInput { item, second, mode, edges, faces })
+}
+
+fn chamfer_inputs(design: &Design<'_>, feature: u64) -> Option<Vec<ChamferInput>> {
+    if design.class_version(feature) != 2 { return None; }
+    let d = design.bytes(feature);
+    let mut blocks = Vec::new();
+    for (id, at) in structure::references_at(d, &design.ids, design.version) {
+        if design.group(id) != CHAMFER_SET || at < 4 { continue; }
+        let block = || -> Option<Vec<ChamferInput>> {
+            let mut c = Cursor { d, p: at - 4 };
+            let count = c.count(11)?;
+            if count == 0 { return None; }
+            let mut inputs = Vec::new();
+            let mut ids = BTreeSet::new();
+            for _ in 0..count {
+                let id = local_reference(design, &mut c)??;
+                if !ids.insert(id) { return None; }
+                inputs.push(chamfer_input(design, id, feature)?);
+            }
+            if c.count(11)? != count { return None; }
+            for input in &inputs {
+                let profile = local_reference(design, &mut c)??;
+                if !matches!((input.edges, input.faces), (Some(id), None) | (None, Some(id)) if id == profile) {
+                    return None;
+                }
+            }
+            Some(inputs)
+        };
+        if let Some(block) = block() { blocks.push(block); }
+    }
+    if blocks.len() == 1 { blocks.pop() } else { None }
+}
+
+/// The half parameter of an explicitly selected tracked line/circular arc, in mm.
+/// Geometry is read from the F3D selection, never inferred from a body's measurements.
+fn tracked_edge_pick(design: &Design<'_>, id: u64) -> Option<V3> {
+    if design.class_version(id) != 0 { return None; }
+    let d = design.bytes(id);
+    let (_, p) = structure::header(d, id)?;
+    let mut c = Cursor { d, p };
+    if c.take(2)? != [0, 0] { return None; }
+    let point = match design.group(id) {
+        TRACKED_LINE => {
+            let v = f64s::<6>(&mut c)?;
+            if !v.iter().all(|x| x.is_finite()) || v[3..].iter().map(|x| x*x).sum::<f64>() < 1e-20 { return None; }
+            std::array::from_fn(|k| (v[k] + v[k+3] / 2.0) * MM)
+        },
+        TRACKED_CIRCLE => {
+            let v = f64s::<12>(&mut c)?;
+            let n = [v[3], v[4], v[5]];
+            let u = [v[6], v[7], v[8]];
+            let dot = |a: V3, b: V3| (0..3).map(|k| a[k]*b[k]).sum::<f64>();
+            let sweep = v[11] - v[10];
+            if !v.iter().all(|x| x.is_finite()) || v[9] <= 0.0 || sweep <= 0.0 || sweep > TAU + 1e-8
+                || (dot(n,n)-1.0).abs() > 1e-8 || (dot(u,u)-1.0).abs() > 1e-8 || dot(n,u).abs() > 1e-8 { return None; }
+            let w = cross(n, u);
+            let angle = (v[10] + v[11]) / 2.0;
+            std::array::from_fn(|k| (v[k] + v[9] * (angle.cos()*u[k] + angle.sin()*w[k])) * MM)
+        },
+        _ => return None,
+    };
+    if c.u8()? != 0 { return None; }
+    design.reference(&mut c)?;
+    if c.take(2)? != [0, 1] { return None; }
+    design.reference(&mut c)?;
+    (c.p == d.len()).then_some(point.map(num))
+}
+
+fn chamfer_edges(design: &Design<'_>, profile: u64, feature: u64, faces: bool,
+    inputs: Option<&RefCell<Inputs<'_>>>) -> Option<Vec<V3>> {
+    let component = design.component_of(feature)?;
+    if design.refs_of(profile, CHAMFER) != [feature] { return None; }
+    let d = design.bytes(profile);
+    let (_, p) = structure::header(d, profile)?;
+    let mut c = Cursor { d, p };
+    if c.take(2)? != [0, 0] { return None; }
+    let count = c.count(11)?;
+    if count == 0 { return None; }
+    let mut out = Vec::new();
+    for _ in 0..count {
+        let selection = local_reference(design, &mut c)??;
+        if design.group(selection) != FACES_PROFILE || design.class_version(selection) != 3
+            || design.component_of(selection) != Some(component)
+            || design.refs_of(selection, CHAMFER) != [feature] { return None; }
+        let d = design.bytes(selection);
+        let (_, p) = structure::header(d, selection)?;
+        let mut selected = Cursor { d, p };
+        if selected.take(4)? != [0, 0, 0, 0] { return None; }
+        let recipe = local_reference(design, &mut selected)??;
+        if design.group(recipe) != "7ACC2A03" || selected.u32()? != 1 { return None; }
+        selected.s16()?; selected.s16()?;
+        if selected.u32()? != 2 || selected.u32()? != 1 || selected.u32()? != 1 { return None; }
+        let geometry = local_reference(design, &mut selected)??;
+        if selected.u32()? != 1 { return None; }
+        let body = local_reference(design, &mut selected)??;
+        if design.group(body) != "D26351F0" || design.component_of(body) != Some(component)
+            || selected.u32()? != if faces { 16 } else { 8 } { return None; }
+        if !faces {
+            if let Some(point) = tracked_edge_pick(design, geometry) { out.push(point); continue; }
+        }
+        let source = inputs?.borrow_mut().selection(component, selection).ok()?;
+        match source {
+            autodesk_core::brep::TrackedSelection::Edge { middle, .. } if !faces => out.push(middle),
+            autodesk_core::brep::TrackedSelection::Face(solid) if faces => {
+                if solid.faces.len() != 1 { return None; }
+                let mut uses: BTreeMap<usize, usize> = BTreeMap::new();
+                for loop_ in &solid.faces[0].loops {
+                    match loop_ {
+                        autodesk_core::brep::Loop::Edges(edges) => {
+                            for &(edge, _) in edges { *uses.entry(edge).or_default() += 1; }
+                        },
+                        _ => return None,
+                    }
+                }
+                let boundary: Vec<_> = uses.iter().filter_map(|(&edge, &count)| (count == 1).then_some(edge)).collect();
+                if boundary.is_empty() { return None; }
+                for edge in boundary { out.push(solid.inner.get(edge)?[1]); }
+            },
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
 /// A sketch as read: its feature, its sketch object, its plane and its curves.
 struct Sketch {
     place: usize,
@@ -1059,19 +1243,23 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 /// The history of the design whose streams are `meta_stream` and `bulk`, or why it is not
 /// written.
 pub fn read(meta_stream: &[u8], bulk: &[u8]) -> Result<History, Refusal> {
+    read_with_inputs(meta_stream, bulk, None)
+}
+
+fn read_with_inputs(meta_stream: &[u8], bulk: &[u8], inputs: Option<&RefCell<Inputs<'_>>>) -> Result<History, Refusal> {
     let unread = |why: String| refusal("streams", "", why);
     let meta = structure::meta(meta_stream).map_err(unread)?;
     let design = Design::new(&meta, bulk).map_err(unread)?;
     let list = feature_list(&design)?;
-    read_features(&design, list)
+    read_features(&design, list, inputs)
 }
 
-fn read_features(design: &Design<'_>, list: Vec<u64>) -> Result<History, Refusal> {
-    // every feature a sketch or an extrude
+fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<Inputs<'_>>>) -> Result<History, Refusal> {
+    // Every feature must have a decoder; no unsupported operation is removed.
     let mut others: Vec<String> = Vec::new();
     for &f in &list {
         let group = design.group(f);
-        if group != SKETCH_FEATURE && group != EXTRUDE {
+        if group != SKETCH_FEATURE && group != EXTRUDE && group != CHAMFER {
             let kind = KINDS.iter().find(|k| k.0 == group).map_or(group, |k| k.1);
             let kind = if kind.is_empty() { "an object of no class" } else { kind };
             if !others.iter().any(|o| o == kind) {
@@ -1143,6 +1331,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>) -> Result<History, Refusal
     let mut sketches: HashMap<u64, Sketch> = HashMap::new();
     let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
     let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
+    let mut chamfer_distances: Vec<(usize, &Parameter)> = Vec::new();
     let mut names: BTreeSet<String> = BTreeSet::new();
     let mut unique = |name: String| -> String {
         let mut own = name.clone();
@@ -1169,7 +1358,29 @@ fn read_features(design: &Design<'_>, list: Vec<u64>) -> Result<History, Refusal
                 plane: plane.map(|p| p.map(|v| v.map(num))),
                 sketch: tables(&own),
             });
-            sketches.insert(object, Sketch { place, normal, curves: own });
+            sketches.insert(object, Sketch { place: out.features.len() - 1, normal, curves: own });
+            continue;
+        }
+        if design.group(f) == CHAMFER {
+            let name = named(d, "Chamfer", place);
+            let unread = |why: &str| refusal("chamfer-input", "", format!("the chamfer {name} (object {f}): {why}"));
+            let edge_sets = chamfer_inputs(design, f).ok_or_else(|| unread("its active edge sets are not read"))?;
+            for (set, input) in edge_sets.into_iter().enumerate() {
+                if input.mode != 1 || input.second.is_some() || input.edges.is_some() == input.faces.is_some() {
+                    return Err(unread("only equal-distance edge/face selections are decoded; other distance modes are not read"));
+                }
+                let parameter = by_item.get(&input.item).copied().filter(|p| p.role == "Distance" && p.value > 0.0)
+                    .filter(|_| all.iter().filter(|p| p.item == Some(input.item)).count() == 1)
+                    .filter(|_| design.refs_of(input.item, CHAMFER) == [f])
+                    .ok_or_else(|| unread("the distance parameter does not resolve uniquely to this feature"))?;
+                let profile = input.edges.or(input.faces).ok_or_else(|| unread("no selection profile"))?;
+                let edges = chamfer_edges(design, profile, f, input.faces.is_some(), inputs)
+                    .ok_or_else(|| unread("its exact tracked edge geometry or body ownership is not read"))?;
+                if !wanted.iter().any(|p| std::ptr::eq(*p, parameter)) { wanted.push(parameter); }
+                chamfer_distances.push((out.features.len(), parameter));
+                out.features.push(Feature::Chamfer { name: unique(if set == 0 { name.clone() } else { format!("{name} set {}", set + 1) }),
+                    edges, distance: String::new() });
+            }
             continue;
         }
         let me = |what: &str| format!("the extrude {} (object {f}) {what}", named(d, "Extrude", place));
@@ -1289,6 +1500,12 @@ fn read_features(design: &Design<'_>, list: Vec<u64>) -> Result<History, Refusal
             }
         }
     }
+    for (k, p) in chamfer_distances {
+        if let Feature::Chamfer { distance, .. } = &mut out.features[k] {
+            *distance = if written.contains(p.name.as_str()) { p.name.clone() }
+                else { format!("{} mm", num(p.value * MM)) };
+        }
+    }
     out.values = values;
     let sketches = out.sketches();
     let rest = all.len() - wanted.len();
@@ -1307,7 +1524,8 @@ fn read_features(design: &Design<'_>, list: Vec<u64>) -> Result<History, Refusal
 /// The history of the design in the archive `data` (a `.f3d`).
 pub fn of_design(data: &[u8]) -> Result<History, Refusal> {
     let (_, meta, bulk) = structure::streams(data).map_err(|e| refusal("streams", "", e.to_string()))?;
-    read(&meta, &bulk)
+    let inputs = Inputs::new(data).ok().map(RefCell::new);
+    read_with_inputs(&meta, &bulk, inputs.as_ref())
 }
 
 /// Reads separate component histories from one decoded design. No unsupported
@@ -1318,6 +1536,7 @@ pub fn of_components(data: &[u8], components: &[u64]) -> BTreeMap<u64, Result<Hi
             .map_err(|e| refusal("streams", "", e.to_string()))?;
         let meta = structure::meta(&meta).map_err(|e| refusal("streams", "", e))?;
         let design = Design::new(&meta, &bulk).map_err(|e| refusal("streams", "", e))?;
+        let inputs = Inputs::new(data).ok().map(RefCell::new);
         let features = feature_list(&design)?;
         let mut grouped: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
         for feature in features {
@@ -1330,7 +1549,7 @@ pub fn of_components(data: &[u8], components: &[u64]) -> BTreeMap<u64, Result<Hi
             let history = if sequence.is_empty() {
                 Err(refusal("no-features", "", "the component has no feature in the timeline".into()))
             } else {
-                read_features(&design, sequence)
+                read_features(&design, sequence, inputs.as_ref())
             };
             (component, history)
         }).collect())
@@ -1395,6 +1614,62 @@ pub fn source_archive(data: &[u8]) -> Result<Value, Refusal> {
 
 #[cfg(test)]
 mod tests {
+    fn object(id: u64, fields: &[u8]) -> Vec<u8> {
+        let mut out = 3u32.to_le_bytes().to_vec();
+        out.extend(b"256"); out.extend(id.to_le_bytes()); out.extend(0u32.to_le_bytes());
+        out.extend(fields); out
+    }
+
+    fn reference(id: u64) -> Vec<u8> {
+        [vec![1], id.to_le_bytes().to_vec(), vec![0, 0]].concat()
+    }
+
+    #[test]
+    fn tracked_line_and_arc_picks_keep_units_and_refuse_unknown_or_malformed_geometry() {
+        let payload = |values: &[f64]| {
+            let mut out = vec![0, 0];
+            for value in values { out.extend(value.to_le_bytes()); }
+            out.extend([0, 0, 0, 1, 0]); out
+        };
+        let line = object(1, &payload(&[1., 2., 3., 4., 0., 2.]));
+        let arc = object(2, &payload(&[0., 0., 0., 0., 0., 1., 1., 0., 0., 2., 0., std::f64::consts::PI]));
+        let mut malformed = object(3, &payload(&[0., 0., 0., 0., 0., 1., 1., 0., 0., 2., 0., std::f64::consts::PI])); malformed.pop();
+        let unknown = object(4, &payload(&[1., 2., 3., 4., 0., 2.]));
+        let design = Design { version: 8, objects: [(1, line.as_slice()), (2, arc.as_slice()), (3, malformed.as_slice()), (4, unknown.as_slice())].into(),
+            class: [(1, (TRACKED_LINE, 0)), (2, (TRACKED_CIRCLE, 0)), (3, (TRACKED_CIRCLE, 0)), (4, (TRACKED_LINE, 1))].into(),
+            ids: [1,2,3,4].into() };
+        assert_eq!(tracked_edge_pick(&design, 1), Some([30.,20.,40.]));
+        let p = tracked_edge_pick(&design, 2).unwrap();
+        assert!(p[0].abs() < 1e-12 && (p[1]-20.).abs()<1e-12 && p[2].abs()<1e-12);
+        assert!(tracked_edge_pick(&design, 3).is_none());
+        assert!(tracked_edge_pick(&design, 4).is_none());
+    }
+
+    #[test]
+    fn chamfer_active_sets_are_not_confused_with_parts_and_require_unique_ownership() {
+        let set = |id, item, profile, owner| {
+            let mut fields = vec![0,0,1,0,0]; fields.extend(reference(item)); fields.push(0);
+            fields.extend(1u32.to_le_bytes()); fields.extend(reference(profile)); fields.extend([0,0]);
+            fields.extend(1u32.to_le_bytes()); fields.extend([1,0,0]); fields.extend(reference(90)); fields.push(0);
+            fields.extend(reference(owner)); fields.extend(object(id, &reference(91)));
+            object(id, &fields)
+        };
+        let block = [1u32.to_le_bytes().to_vec(), reference(20), 1u32.to_le_bytes().to_vec(), reference(30)].concat();
+        let feature = object(10, &[block.clone(), vec![2,0,0,0], reference(20), reference(40)].concat());
+        let edge_set = set(20, 40, 30, 10);
+        let bytes: HashMap<u64, Vec<u8>> = [(10,feature),(20,edge_set),(30,vec![]),(40,vec![]),(90,vec![]),(91,vec![])].into();
+        let mut design = Design { version:8, objects: bytes.iter().map(|(&id,b)| (id,b.as_slice())).collect(),
+            class: [(10,(CHAMFER,2)),(20,(CHAMFER_SET,2)),(30,(PROFILE,1)),(40,(ITEM,0)),(90,("6CCF41D5",1)),(91,("3A6D1E62",0))].into(),
+            ids: bytes.keys().copied().collect() };
+        let inputs = chamfer_inputs(&design, 10).unwrap();
+        assert_eq!((inputs.len(), inputs[0].item, inputs[0].edges), (1,40,Some(30)));
+        let wrong = set(20,40,30,11); design.objects.insert(20,&wrong);
+        assert!(chamfer_inputs(&design,10).is_none());
+        design.objects.insert(20, &bytes[&20]);
+        let duplicate = object(10,&[block.clone(),block].concat()); design.objects.insert(10,&duplicate);
+        assert!(chamfer_inputs(&design,10).is_none());
+    }
+
     #[test]
     fn current_sketch_frame_reads_identity_and_matrix_and_refuses_bad_records() {
         let mut head = 3u32.to_le_bytes().to_vec();

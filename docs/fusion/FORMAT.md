@@ -703,6 +703,65 @@ to its parameter item (**null = a user parameter**, 4272); s16 **the expression*
   `6 mm`), a reference to its parameter item, references to what it measures. Neither is
   decoded to a rule: a sketch can be written from its entities' coordinates, fixed.
 
+#### Tracked edge selections and chamfers
+
+`F757D611` version 2 is a chamfer. Its active input block is a u32 count,
+that many references to edge sets `0D383DB2`, then the same count and references
+to their profiles `2CA5A1CD`, in the same order. The later parts list repeats
+these objects among other kinds; it is not the active input block. Reject a
+missing or ambiguous block rather than collecting every referenced profile.
+In pegboard this identifies 1243 edge sets; two chamfer records have another
+layout and are not read by this rule.
+
+`0D383DB2` version 2 after the header: `00 00 01 00 00`, reference to the first
+parameter item, reference to the second item (null for equal distance), u32 mode
+(1 equal distance, 2 two distances), reference to the edge profile, reference to
+the face profile (one is null in the cases read), `00`, u32 set number, `01 00 00`,
+reference to its state, `00`, reference to the chamfer, second header of the same id,
+reference to the component's item list. The equal-distance parameter's role is
+`Distance`; the two-distance roles are `Distance 1` and `Distance 2`. An equal
+distance on a face uses the face-profile field, not the edge-profile field.
+
+An edge profile `2CA5A1CD` starts with `00 00`, u32 count and references to
+`5662F619` selections. Selection version 3 starts with `00 00 00 00`, a reference
+to recipe `7ACC2A03`, u32 1, two s16 GUIDs, u32 2, u32 1, u32 geometry count,
+references to tracked geometry, u32 body count, references to `D26351F0` body
+records, u32 selection flags. The cases used here have one geometry, one body
+and flags 8 (edge); face and name-only selections are not substituted by edge
+picks. The body's and selection's component owners must agree with the feature.
+
+Tracked geometry belongs to module EntityTracking, base `518AD6D6`. Version 0,
+after the header and `00 00`:
+
+- `50AEE8B4`: six f64, start and end-minus-start in component coordinates, cm.
+- `B0B3FA59`: twelve f64, centre, unit normal, unit reference direction, radius
+  in cm, start and end angles in radians. The second in-plane direction is
+  normal cross reference. These are the actual selected curve, not a BREP cache
+  body's bounding box. A full-circle interior pick can use the half parameter,
+  although Fusion's `pointOnEdge` may pick the opposite point on the same circle.
+
+Both end with `00`, a reference, `00 01`, a reference, then end of object.
+Null tracking references give a 74-byte line; local references can give 84 or
+94 bytes. The reference encoding follows the design stream version.
+Examples: pin-for-hook selector 453979 refers to line 979233, start
+(0.27, 0.22, 0), vector (0, 0, 0.9), giving pick (2.7, 2.2, 4.5) mm.
+For captured chamfer inputs, 2804 line/arc half-parameter picks agree with API
+picks within 1e-5 mm. Closed-circle picks need not be the same parameter point.
+`C46D3EEB` keeps a naming query, not these geometry fields; `98E8921B` and
+`2319971D` are other curve kinds and are not read by the line/circle rule.
+
+**Input entity tracking in `.smbh`.** `ATTRIB_CUSTOM-attrib` with kind text
+`FPM_tracked_attrib_def` has the usual attribute header (reference, int, next,
+previous, owner), then that text, s32 1, s32 the `5662F619` selection object's id.
+The owner is the actual selected edge or face. In the pin blob the four edge
+markers are 453979, 453983, 453987, 453991; face marker 454003 points to the face
+selected by the second chamfer set. These attributes occur in the saved history,
+before the chamfer consumes the input topology, even when absent from the final
+model. Restore the model just after the unique step that adds that marker,
+by undoing newer record replacements, to read the marked entity. A missing or
+ambiguous marker must be refused. This is a source selection lookup, not a rule
+for importing historical bodies as current assembly bodies.
+
 #### Extrude
 
 `DD405BC2`, 16186 in the corpus (15193 in a feature list; the other 993 are not explained:

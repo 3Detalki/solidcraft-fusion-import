@@ -14,6 +14,7 @@ pub mod selfcheck;
 pub mod status_colors;
 pub mod structure;
 pub mod zip;
+mod tracking;
 
 use autodesk_core::brep::{self, Blocked, Solid};
 use autodesk_core::System;

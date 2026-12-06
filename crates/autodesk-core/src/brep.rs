@@ -3895,6 +3895,87 @@ pub struct IdEdge {
     pub middle: V3,
 }
 
+/// A Fusion input selection recovered from its FPM marker at its creation state.
+/// A face is returned as a single face's geometry and boundaries, not a solid body.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TrackedSelection {
+    Edge { start: V3, end: V3, middle: V3, curve: Curve },
+    Face(Solid),
+}
+
+fn fusion_marker(stream: &Stream<'_>, record: &Record) -> Option<(u32, usize)> {
+    if record.name != CUSTOM_ATTRIBUTE { return None; }
+    let mut f = Fields { data: stream.data, at: record.fields.start, end: record.fields.end };
+    let mut read = || -> Field<Option<(u32, usize)>> {
+        f.reference()?; f.int()?; f.reference()?; f.reference()?;
+        let owner = f.reference()?;
+        if !matches!(f.next()?, Value::Text(b"FPM_tracked_attrib_def")) || f.int()? != 1 { return Ok(None); }
+        let id = f.int()?;
+        Ok(owner.filter(|_| id >= 0).map(|owner| (id as u32, owner)))
+    };
+    read().ok().flatten()
+}
+
+/// Resolve the exact selection object id in a Fusion component's history blob.
+/// No selection is inferred by proximity, equal body volumes or a current cache body.
+pub fn read_fusion_selection(parsed: &Parsed, node: &[u8], selection: u32) -> Result<TrackedSelection, Blocked> {
+    let (mut stream, history) = parsed.with_history(node)?;
+    let markers: Vec<_> = history.iter().enumerate().flat_map(|(at, state)| {
+        state.changes.iter().filter_map(|change| match *change {
+            (None, Some(n)) => {
+                let (id, owner) = fusion_marker(&stream, stream.records.get(n)?)?;
+                (id == selection).then_some((at, owner))
+            },
+            _ => None,
+        }).collect::<Vec<_>>()
+    }).collect();
+    let [(at, owner)] = markers.as_slice() else {
+        return Err(Blocked::one(if markers.is_empty() {
+            "Fusion input selection marker missing"
+        } else { "Fusion input selection marker ambiguous" }));
+    };
+    let originals = stream.records.clone();
+    // The marker-add step itself is retained: its owner is the selected input entity.
+    for state in &history[..*at] {
+        for &(before, after) in state.changes.iter().rev() {
+            if let (Some(before), Some(after)) = (before, after) {
+                let (Some(record), Some(slot)) = (originals.get(before), stream.records.get_mut(after)) else {
+                    return Err(Blocked::one("malformed Fusion selection history"));
+                };
+                *slot = record.clone();
+            }
+        }
+    }
+    let transforms: Vec<_> = stream.records.iter().enumerate()
+        .filter_map(|(i, r)| (r.name == "transform").then_some(i)).collect();
+    let mut reader = reader_of(stream, 0);
+    // The current public topology interface uses component coordinates. Unknown
+    // historical body transforms must not be silently interpreted as identity.
+    for transform in transforms {
+        if reader.identity(transform).is_err() {
+            return Err(Blocked { reasons: reader.reasons.into_iter().collect() });
+        }
+    }
+    match reader.stream.records.get(*owner).map(|r| &*r.name) {
+        Some("edge" | "tedge-edge") => {
+            let (Some(edge), _) = reader.edge(*owner, None).map_err(|_| Blocked {
+                reasons: reader.reasons.iter().cloned().collect(),
+            })? else { return Err(Blocked::one("Fusion selected edge has no geometry")); };
+            let e = &reader.out.edges[edge];
+            Ok(TrackedSelection::Edge { start: reader.out.points[e.start], end: reader.out.points[e.end],
+                middle: reader.out.inner[edge][1], curve: reader.out.curves[e.curve].clone() })
+        },
+        Some("face") => {
+            let (face, _) = reader.face(*owner, &mut false).map_err(|_| Blocked {
+                reasons: reader.reasons.iter().cloned().collect(),
+            })?;
+            reader.out.faces.push(face);
+            Ok(TrackedSelection::Face(reader.out))
+        },
+        _ => Err(Blocked::one("Fusion input marker does not identify an edge or face")),
+    }
+}
+
 /// The edges that carry an edge id of the design segment in the model as it was just before
 /// the fillet or chamfer with the `index` `feature` worked on it: before the oldest step of
 /// the history in which a face got a name of that feature (docs/inventor/FORMAT.md "Edges that a
@@ -6492,6 +6573,44 @@ mod tests {
             records.push((&["point"], point));
         }
         records
+    }
+
+    #[test]
+    fn fusion_selection_marker_restores_input_geometry_and_refuses_ambiguity() {
+        let mut records = touching_boxes(&[[0.0; 3]], [0,1,2,3]);
+        let edge = records.iter().position(|(name,_)| *name == ["edge"]).unwrap();
+        let before = stream(&records);
+        let base = Parsed::of(&before).unwrap();
+        let mut reader = reader_of(base.stream(&before), 0);
+        let Ok((Some(number), _)) = reader.edge(edge, None) else { panic!("no edge") };
+        let expected = reader.out.inner[number][1];
+        let point = records.iter().position(|(name,_)| *name == ["point"]).unwrap();
+        let old_point = records.len();
+        records.push(records[point].clone());
+        records[point].1.clear();
+        triple(&mut records[point].1, [100.0,100.0,100.0]);
+        let mut marker = fields(&[-1,edge as i32], &[]);
+        text(&mut marker, 0x07, "FPM_tracked_attrib_def");
+        int(&mut marker, 0x04, 1); int(&mut marker, 0x04, 42);
+        let first = records.len(); records.push((&["ATTRIB_CUSTOM","attrib"], marker.clone()));
+        let second = records.len(); records.push((&["ATTRIB_CUSTOM","attrib"], marker));
+        let data = stream(&records);
+        let parsed = Parsed::of(&data).unwrap();
+        assert!(parsed.behind.set(Ok(Behind { records: Vec::new(), definitions: Vec::new(), history: vec![
+            State { changes: vec![(Some(old_point),Some(point))] },
+            State { changes: vec![(None,Some(first))] },
+        ] })).is_ok());
+        let TrackedSelection::Edge { middle, .. } = read_fusion_selection(&parsed,&data,42).unwrap()
+            else { panic!("not an edge") };
+        assert_eq!(middle,expected);
+        assert_eq!(read_fusion_selection(&parsed,&data,43).unwrap_err().reasons,
+            ["Fusion input selection marker missing"]);
+        let ambiguous = Parsed::of(&data).unwrap();
+        assert!(ambiguous.behind.set(Ok(Behind { records: Vec::new(), definitions: Vec::new(), history: vec![
+            State { changes: vec![(None,Some(first)),(None,Some(second))] },
+        ] })).is_ok());
+        assert_eq!(read_fusion_selection(&ambiguous,&data,42).unwrap_err().reasons,
+            ["Fusion input selection marker ambiguous"]);
     }
 
     /// The faces on each side of every edge, as sets per edge.
