@@ -45,6 +45,15 @@ SolidCraft. Проверяем это отдельно: форма в исход
 При ограничении компонентами JSON явно помечен как неполный захват истории;
 индексы операций остаются исходными. `status.json` показывает этап выполнения,
 а ошибка сохраняется локально в `capture-error.txt`.
+Для массивов и зеркал дополнительно читаются исходные элементы и режим
+вычисления; для прямоугольного массива — оба направления, выражения расстояний
+и количеств, симметрия и исключённые элементы; для зеркала — плоскость и режим
+объединения. Это исходные входы API, пока не реализованные операции SolidCraft.
+Документация полей: [RectangularPatternFeature](https://autodeskfusion360.github.io/FusionAPIReference/Fusion_API_Documentation/files/RectangularPatternFeature.htm),
+[MirrorFeature](https://autodeskfusion360.github.io/FusionAPIReference/Fusion_API_Documentation/files/MirrorFeature.htm),
+[ConstructionPlane](https://help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/fusion_ConstructionPlane.htm).
+Токены Fusion сохраняются как непрозрачные ссылки: документация требует
+разрешать их через `Design.findEntityByToken`, а не сравнивать строки токенов.
 Полная реконструкция сложных скруглений, массивов, зеркал и зависимых плоскостей
 потребует точных входов и дополнительных проверок, а не переименования тел.
 
