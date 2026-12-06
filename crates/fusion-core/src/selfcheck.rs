@@ -28,6 +28,11 @@ pub trait Host {
         design: &mut dyn FnMut(&mut dyn Write) -> std::io::Result<()>,
     ) -> Result<Value, String>;
 
+    /// Stage a prefix of the history and inspect exact named edges of its body.
+    fn edges(&mut self,_document:&Value,_body:&str)->Result<Value,String> {
+        Err("native edge inspection is unavailable".into())
+    }
+
     fn cancelled(&mut self) -> bool {
         false
     }
@@ -598,6 +603,62 @@ fn alone_document(name: &str, h: &History) -> Value {
     json
 }
 
+/// Bind source curves before blending. A source arc can span several native edges.
+pub fn bind_edges(name:&str,h:&mut History,host:&mut dyn Host)->Result<(),String> {
+    let mut verified_seeds=BTreeSet::new();
+    for index in 0..h.features.len() {
+        let (selections,pattern_bodies)=match &h.features[index] {
+            Feature::Chamfer {selections,..}=>(selections.clone(),vec![]),
+            Feature::RectangularPattern {bodies,..} if !bodies.is_empty()=>(vec![],bodies.clone()),
+            _=>continue};
+        let mut prefix=alone_document(name,h);
+        let first=prefix["features"][0]["id"].as_u64().ok_or("native feature ids unavailable")?;
+        let component=prefix["features"][0]["component"].as_u64().ok_or("native component id unavailable")?;
+        prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
+        for body in pattern_bodies {
+            verify_seed(h,body,index,&prefix,component,host,&mut verified_seeds)?;
+        }
+        if selections.is_empty() {continue;}
+        let mut bodies=BTreeMap::new();let mut bound=Vec::new();
+        for selection in selections {
+            if !bodies.contains_key(&selection.body) {
+                // Before binding an output body, prove its creator built exactly one body.
+                let expected=format!("Fusion_{component}_{}",selection.body);
+                verify_seed(h,selection.body,index,&prefix,component,host,&mut verified_seeds)?;
+                let reply=host.edges(&prefix,&expected)?;
+                if let Some((_,why))=not_built(&reply,&h.values) {return Err(why);}
+                bodies.insert(selection.body,reply["edges"].as_array().cloned().ok_or("native edges unavailable")?);
+            }
+            for edge in selection.geometry.bind(&bodies[&selection.body])? {
+                if !bound.iter().any(|(_,name)|*name==edge.1) {bound.push(edge);}
+            }
+        }
+        if bound.is_empty() {return Err("no exact native edge bindings".into());}
+        if let Feature::Chamfer {edges,edge_names,names_first,..}=&mut h.features[index] {
+            *edges=bound.iter().map(|(point,_)|*point).collect();
+            *edge_names=bound.into_iter().map(|(_,name)|name).collect();*names_first=first;
+        }
+    }
+    Ok(())
+}
+
+fn verify_seed(h:&History,body:u64,before:usize,prefix:&Value,component:u64,
+    host:&mut dyn Host,verified:&mut BTreeSet<u64>)->Result<(),String> {
+    let creator=h.body_sources.get(&body).filter(|&&at|at<before)
+        .ok_or("selected body has no unique earlier native creator")?;
+    if verified.contains(&body) {return Ok(());}
+    let mut seed=prefix.clone();seed["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(creator+1);
+    let reply=host.look(&mut |out|serde_json::to_writer(out,&seed).map_err(std::io::Error::other))?;
+    if let Some((_,why))=not_built(&reply,&h.values) {return Err(why);}
+    let made=reply["bodies"].as_array().ok_or("native seed bodies unavailable")?;
+    let expected=format!("Fusion_{component}_{body}");
+    // More complicated multi-body provenance needs its own decoder.
+    if made.len()!=1 || made[0]["name"].as_str()!=Some(&expected) {
+        return Err("the selected single-body creator has ambiguous native outputs".into());
+    }
+    verified.insert(body);Ok(())
+}
+
 /// The design `solids` (the document of exact solids) with each history of `kept` (the
 /// component's id and its history) in place of that component's import features, and their
 /// parameters. `imports`: whether the import features of the other components stay (they do
@@ -728,7 +789,7 @@ fn decide(candidate: import::Candidate, host: &mut Option<&mut dyn Host>, keep: 
         built: None,
         placements,
     };
-    let h = match history {
+    let mut h = match history {
         Ok(h) => h,
         Err(r) => {
             out.refuse(false, r.code, &r.what, r.message, false);
@@ -753,13 +814,19 @@ fn decide(candidate: import::Candidate, host: &mut Option<&mut dyn Host>, keep: 
     }
     out.about["loss"] = h.losses.iter().map(|l| json!({ "code": l.code, "count": l.count, "message": l.message })).collect();
     out.about["stored"] = json!(want.len());
-    let document = alone_document(&name, &h);
     let values = h.values.clone();
-    out.history = Some(h);
     let Some(host) = host.as_mut() else {
+        out.history = Some(h);
         out.refuse(false, "history-not-checked", "", "SolidCraft could not be asked whether the history gives the stored solids".into(), keep);
         return out;
     };
+    if let Err(why)=bind_edges(&name,&mut h,*host) {
+        out.history=Some(h);
+        out.refuse(false,"history-edge-binding","",why,keep);
+        return out;
+    }
+    let document=alone_document(&name,&h);
+    out.history=Some(h);
     let reply = match host.look(&mut |out| serde_json::to_writer(out, &document).map_err(std::io::Error::other)) {
         Ok(reply) => reply,
         Err(why) => {
@@ -1637,6 +1704,75 @@ mod tests {
         // An inconsistent canonical definition must refuse document assembly.
         second.params[0]["expr"] = json!("3 mm");
         assert!(history_document(&solids, &[(1, &first), (2, &second)], true).is_none());
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks split-edge binding and persistent edit references"]
+    fn split_arc_chamfer_keeps_persistent_names_when_the_pocket_depth_changes() {
+        use crate::edge_binding::{Geometry,Selection};
+        use std::f64::consts::TAU;
+        struct Native {cli:String,folder:std::path::PathBuf}
+        impl Native {
+            fn query(&self,document:&Value,commands:Value)->Result<Value,String> {
+                let input=self.folder.join("prefix.document.json");let script=self.folder.join("query.json");let output=self.folder.join("reply.json");
+                std::fs::write(&input,document.to_string()).map_err(|e|e.to_string())?;
+                std::fs::write(&script,commands.to_string()).map_err(|e|e.to_string())?;
+                let _=std::fs::remove_file(&output);
+                let result=std::process::Command::new(&self.cli).env("RUST_LOG","warn").arg("--plugins-dir").arg(self.folder.join("plugins"))
+                    .arg("run").arg(&script).arg("--in").arg(&input).arg("--results").arg("--quiet").arg("--json-out").arg(&output).output().map_err(|e|e.to_string())?;
+                if !result.status.success() {return Err(String::from_utf8_lossy(&result.stderr).into_owned());}
+                serde_json::from_slice(&std::fs::read(output).map_err(|e|e.to_string())?).map_err(|e|e.to_string())
+            }
+        }
+        impl Host for Native {
+            fn look(&mut self,write:&mut dyn FnMut(&mut dyn Write)->std::io::Result<()>)->Result<Value,String> {
+                let mut bytes=Vec::new();write(&mut bytes).map_err(|e|e.to_string())?;
+                let document=serde_json::from_slice(&bytes).map_err(|e|e.to_string())?;
+                let mut r=self.query(&document,json!([
+                    {"command":"document.inspect","params":{"bodies":false,"sketches":false}},
+                    {"command":"inspect.measure","params":{}}]))?;
+                Ok(inspection_reply(r[0].take(),r[1].take()))
+            }
+            fn edges(&mut self,document:&Value,body:&str)->Result<Value,String> {
+                let r=self.query(document,json!([
+                    {"command":"document.inspect","params":{"bodies":false,"sketches":false}},
+                    {"command":"model.edges","params":{"body":body}}]))?;
+                Ok(json!({"edges":r[1]["edges"],"timeline":r[0]["timeline"],"parameters":r[0]["params"]}))
+            }
+        }
+        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder=std::env::temp_dir().join(format!("fusion-edge-binding-{}-{stamp}",std::process::id()));std::fs::create_dir(&folder).unwrap();
+        let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
+        let points=vec![[-7.5,-7.],[7.5,-7.],[7.5,6.],[2.5,6.],[2.5,-6.],[-2.5,-6.],[-2.5,6.],[-7.5,6.]];
+        let sketch=json!({"points":points.iter().enumerate().map(|(i,p)|json!({"id":format!("p{i}"),"pos":p,"fixed":true})).collect::<Vec<_>>(),
+            "curves":(0..points.len()).map(|i|json!({"type":"line","id":format!("l{i}"),"a":i,"b":(i+1)%points.len(),"construction":false})).collect::<Vec<_>>(),"constraints":[]});
+        let plane=Some([[0.;3],[1.,0.,0.],[0.,0.,1.]]);
+        let selections=[-TAU/6.,TAU/3.].into_iter().map(|from|Selection {body:900,
+            geometry:Geometry::Circle {center:[0.,-2.5,0.],normal:[0.,1.,0.],x:[1.,0.,0.],radius:5.,from,sweep:TAU/3.}}).collect();
+        let mut h=History {params:vec![json!({"name":"depth","expr":"9 mm","unit":"mm"}),json!({"name":"pocket","expr":"2.5 mm","unit":"mm"})],
+            body_sources:[(900,1)].into(),features:vec![
+                Feature::Sketch {name:"Base sketch".into(),plane,sketch},
+                Feature::Extrude {name:"Base".into(),sketch:0,points:vec![[0.,-6.5]],distance:"depth".into(),positive:true,symmetric:false,operation:"new_body"},
+                Feature::Sketch {name:"Circle".into(),plane,sketch:json!({"points":[{"id":"p0","pos":[0.,0.],"fixed":true}],
+                    "curves":[{"type":"circle","id":"c1","c":0,"r":5.,"construction":false}],"constraints":[]})},
+                Feature::Extrude {name:"Pocket".into(),sketch:2,points:vec![[0.,0.]],distance:"pocket".into(),positive:true,symmetric:false,operation:"cut"},
+                Feature::Chamfer {name:"Pocket chamfer".into(),edges:vec![],distance:"0.8 mm".into(),selections,edge_names:vec![],names_first:0}],..History::default()};
+        bind_edges("Split arcs",&mut h,&mut host).unwrap();
+        let Feature::Chamfer {edge_names,..}=&h.features[4] else{unreachable!()};assert_eq!(edge_names.len(),3,"{edge_names:?}");
+        let mut volumes=Vec::new();
+        for pocket in [2.5,3.] {
+            h.params[1]["expr"]=json!(format!("{pocket} mm"));
+            let mut document=alone_document("Split arcs",&h);
+            document["features"]=json!(h.written(500,1)); // same bindings, different assembly feature ids
+            let reply=host.look(&mut |out|serde_json::to_writer(out,&document).map_err(std::io::Error::other)).unwrap();
+            if pocket==2.5 {assert!(not_built(&reply,&[]).is_none(),"{reply}");}
+            assert!(reply["timeline"].as_array().unwrap().iter().all(|f|f["error"].is_null()),"{reply}");
+            let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1);
+            assert_eq!(bodies[0]["closed"],true);volumes.push(bodies[0]["volume_mm3"].as_f64().unwrap());
+        }
+        let caps=25.*(TAU/3.-3f64.sqrt()/2.);
+        assert!((volumes[0]-volumes[1]-caps*0.5).abs()<1e-5,"{volumes:?}");
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

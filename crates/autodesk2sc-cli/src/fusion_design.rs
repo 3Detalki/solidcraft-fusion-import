@@ -105,6 +105,26 @@ fn look_once(folder: &Path, input: &str) -> (Value, bool) {
 }
 
 impl selfcheck::Host for CliHost<'_> {
+    fn edges(&mut self,document:&Value,body:&str)->Result<Value,String> {
+        let input=self.folder.join("fusion-edge-prefix.document.json");
+        let script=self.folder.join("fusion-edge-query.json");
+        let output=self.folder.join("fusion-edge-query.out.json");
+        std::fs::write(&input,document.to_string()).map_err(|e|e.to_string())?;
+        std::fs::write(&script,json!([
+            {"command":"document.inspect","params":{"bodies":false,"sketches":false}},
+            {"command":"model.edges","params":{"body":body}}
+        ]).to_string()).map_err(|e|e.to_string())?;
+        let started=Instant::now();let _=std::fs::remove_file(&output);
+        let result=crate::output(Command::new(crate::CLI).arg("run").arg(&script).arg("--in").arg(&input)
+            .arg("--results").arg("--quiet").arg("--json-out").arg(&output));
+        self.seconds+=started.elapsed().as_secs_f64();
+        let reply=std::fs::read(&output).ok().and_then(|b|serde_json::from_slice::<Value>(&b).ok());
+        for file in [&input,&script,&output] {let _=std::fs::remove_file(file);}
+        let run=result.map_err(|e|e.to_string())?;
+        let reply=reply.filter(|r|r[1]["edges"].is_array()).ok_or_else(||crate::failure(&run.stderr,&run.stdout))?;
+        Ok(json!({"edges":reply[1]["edges"],"timeline":reply[0]["timeline"],"parameters":reply[0]["params"]}))
+    }
+
     fn look(
         &mut self,
         design: &mut dyn FnMut(&mut dyn Write) -> std::io::Result<()>,

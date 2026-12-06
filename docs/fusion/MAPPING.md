@@ -400,12 +400,19 @@ component stays its solids):
   modes, ambiguous markers and unknown layouts refuse that component's history. Tangent-chain expansion
   is disabled: the source selection is already explicit. Reconstruction still has to
   pass the same stored-solid and placed-assembly checks as an extrude history.
+  Before blending, the plugin stages the preceding native operations and queries
+  `model.edges`. Analytic source curves must be covered exactly once by the native
+  edge intervals, including periodic splits. The feature stores native interior
+  picks and persistent names with relocated feature ids. A missing or ambiguous
+  match refuses the history rather than using the nearest edge at a source vertex.
+  On later edits SolidCraft can report recovery by geometry when its own split-face
+  names change; this warning is not suppressed by the importer.
 - Rectangular feature patterns reference already decoded operations by source object
   id. Native Count+Spacing accepts signed spacing; Fusion extent D and count N use
   spacing `D / max(N - 1, 1)`, so both source parameters remain live, including at
   count 1, zero distance and sign changes. Two explicit directions, or the documented
   nonvertical default, are supported. Body patterns use explicit source body records
-  and native body names pinned on the earlier single-region new-body extrude.
+  and native body names pinned on the earlier single-body new-body extrude.
   Copies remain separate bodies, with live quantities and distances. Non-default flags and unknown input
   operations refuse the component rather than patterning its finished body.
 - Component creation/placement features do not add modelling operations to a part:

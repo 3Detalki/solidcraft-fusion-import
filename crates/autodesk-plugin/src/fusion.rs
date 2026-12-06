@@ -20,6 +20,15 @@ use crate::{beyond_memory, read_file, refuse, run};
 struct Evaluate;
 
 impl selfcheck::Host for Evaluate {
+    fn edges(&mut self,document:&Value,body:&str)->Result<Value,String> {
+        evaluate::reset();
+        let mut pieces=Pieces::new(|piece|evaluate::stage(piece).map_err(|e|format!("{e:?}")));
+        serde_json::to_writer(&mut pieces,document).map_err(|e|e.to_string())?;pieces.end()?;
+        let inspect=run("document.inspect",r#"{"bodies":false,"sketches":false}"#)?;
+        let edges=run("model.edges",&json!({"body":body}).to_string())?;
+        Ok(json!({"edges":edges["edges"],"timeline":inspect["timeline"],"parameters":inspect["params"]}))
+    }
+
     fn look(
         &mut self,
         design: &mut dyn FnMut(&mut dyn Write) -> std::io::Result<()>,

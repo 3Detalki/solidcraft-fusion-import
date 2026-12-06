@@ -808,10 +808,22 @@ reference the pattern and its component. Selection 52687 names body record
 `D26351F0` v2 is header, `00 00`, s16 body GUID, `00 01`, reference to
 `D3937028` body object, reference to its creating feature, another object header
 with the same id, owner `C3423E04` reference, end. Record 51588 names body object
-51583 and creating new-body extrude 51535. A single-region new-body extrude
+51583 and creating new-body extrude 51535. A new-body extrude with one body record
 therefore binds one exact source body object to one native output body. A body
 pattern uses this identity only if that creator has already been decoded;
 multi-body creators and unbound copied bodies are not guessed from body names.
+Several profile regions can form that single body. The native seed must remain
+one body; an ambiguous native result must not be selected by its display order.
+
+Fusion and SolidCraft need not split an analytic curve into the same edges.
+For base-for-hook chamfer 8481, source arc 450649 spans 120 degrees of the
+5 mm circle. SolidCraft splits this arc into two 60-degree edges at its periodic
+seam. The source midpoint lies on that seam's axial edge, so using it directly
+chamfers the wrong edge and loses another 11.223452254 mm3. Resolve native
+edges by endpoints, interior sample and arc length covering the source curve's
+whole parameter interval, without gaps or overlaps; store each native edge's
+persistent name and its own interior pick. Rebase feature ids in persistent
+names when inserting the checked history into the assembly.
 
 #### Offset construction planes
 

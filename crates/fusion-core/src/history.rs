@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 
 use crate::structure::{self, Cursor, Loss, Meta, Ref};
 use crate::tracking::Inputs;
+use crate::edge_binding::{self,Geometry as EdgeGeometry,Selection as EdgeSelection};
 
 const FEATURES: &str = "2F4C1849";
 const PARAMETER: &str = "7A6A3D31";
@@ -160,6 +161,9 @@ pub enum Feature {
         name: String,
         edges: Vec<V3>,
         distance: String,
+        selections: Vec<EdgeSelection>,
+        edge_names: Vec<String>,
+        names_first: u64,
     },
     RectangularPattern {
         name: String,
@@ -366,9 +370,10 @@ impl History {
                                 "direction": if *symmetric { "symmetric" } else if *positive { "positive" } else { "negative" } },
                     "operation": operation, "component": component,
                 }),
-                Feature::Chamfer { name, edges, distance } => json!({
+                Feature::Chamfer { name, edges, distance,edge_names,names_first,.. } => json!({
                     "type": "chamfer", "id": id, "name": name, "component": component,
                     "edges": edges, "distance": distance, "tangent_chain": false,
+                    "edge_names":edge_names.iter().map(|name|edge_binding::relocate(name,*names_first,first)).collect::<Vec<_>>(),
                 }),
                 Feature::RectangularPattern { name, features, bodies, axes } => json!({
                     "type": "pattern", "id": id, "name": name, "component": component,
@@ -969,8 +974,20 @@ fn tracked_edge_pick(design: &Design<'_>, id: u64) -> Option<V3> {
     (c.p == d.len()).then_some(point.map(num))
 }
 
+fn tracked_edge_geometry(design:&Design<'_>,id:u64)->Option<EdgeGeometry> {
+    tracked_edge_pick(design,id)?; // validates the entire record and its tail
+    let d=design.bytes(id);let (_,p)=structure::header(d,id)?;let mut c=Cursor {d,p:p+2};
+    match design.group(id) {
+        TRACKED_LINE=>{let v=f64s::<6>(&mut c)?;Some(EdgeGeometry::Line {
+            a:std::array::from_fn(|i|v[i]*MM),b:std::array::from_fn(|i|(v[i]+v[i+3])*MM)})},
+        TRACKED_CIRCLE=>{let v=f64s::<12>(&mut c)?;Some(EdgeGeometry::Circle {
+            center:[v[0]*MM,v[1]*MM,v[2]*MM],normal:[v[3],v[4],v[5]],x:[v[6],v[7],v[8]],radius:v[9]*MM,from:v[10],sweep:v[11]-v[10]})},
+        _=>None,
+    }
+}
+
 fn chamfer_edges(design: &Design<'_>, profile: u64, feature: u64, faces: bool,
-    inputs: Option<&RefCell<Inputs<'_>>>) -> Option<Vec<V3>> {
+    inputs: Option<&RefCell<Inputs<'_>>>) -> Option<(Vec<V3>,Vec<EdgeSelection>)> {
     let component = design.component_of(feature)?;
     if design.refs_of(profile, CHAMFER) != [feature] { return None; }
     let d = design.bytes(profile);
@@ -980,6 +997,7 @@ fn chamfer_edges(design: &Design<'_>, profile: u64, feature: u64, faces: bool,
     let count = c.count(11)?;
     if count == 0 { return None; }
     let mut out = Vec::new();
+    let mut selections=Vec::new();
     for _ in 0..count {
         let selection = local_reference(design, &mut c)??;
         if design.group(selection) != FACES_PROFILE || design.class_version(selection) != 3
@@ -998,12 +1016,18 @@ fn chamfer_edges(design: &Design<'_>, profile: u64, feature: u64, faces: bool,
         let body = local_reference(design, &mut selected)??;
         if design.group(body) != "D26351F0" || design.component_of(body) != Some(component)
             || selected.u32()? != if faces { 16 } else { 8 } { return None; }
+        let (body,_)=body_source(design,body)?;
         if !faces {
-            if let Some(point) = tracked_edge_pick(design, geometry) { out.push(point); continue; }
+            if let Some(edge_geometry) = tracked_edge_geometry(design,geometry) {
+                out.push(tracked_edge_pick(design,geometry)?);
+                selections.push(EdgeSelection {body,geometry:edge_geometry});continue;
+            }
         }
         let source = inputs?.borrow_mut().selection(component, selection).ok()?;
         match source {
-            autodesk_core::brep::TrackedSelection::Edge { middle, .. } if !faces => out.push(middle),
+            autodesk_core::brep::TrackedSelection::Edge {start,end,middle,curve} if !faces => {
+                selections.push(EdgeSelection {body,geometry:EdgeGeometry::of_curve(&curve,start,end,middle)?});out.push(middle);
+            },
             autodesk_core::brep::TrackedSelection::Face(solid) if faces => {
                 if solid.faces.len() != 1 { return None; }
                 let mut uses: BTreeMap<usize, usize> = BTreeMap::new();
@@ -1017,12 +1041,16 @@ fn chamfer_edges(design: &Design<'_>, profile: u64, feature: u64, faces: bool,
                 }
                 let boundary: Vec<_> = uses.iter().filter_map(|(&edge, &count)| (count == 1).then_some(edge)).collect();
                 if boundary.is_empty() { return None; }
-                for edge in boundary { out.push(solid.inner.get(edge)?[1]); }
+                for edge in boundary {
+                    let e=solid.edges.get(edge)?;let middle=solid.inner.get(edge)?[1];
+                    selections.push(EdgeSelection {body,geometry:EdgeGeometry::of_curve(solid.curves.get(e.curve)?,
+                        *solid.points.get(e.start)?,*solid.points.get(e.end)?,middle)?});out.push(middle);
+                }
             },
             _ => return None,
         }
     }
-    Some(out)
+    Some((out,selections))
 }
 
 struct RectangularInput {
@@ -1672,12 +1700,12 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                     .filter(|_| design.refs_of(input.item, CHAMFER) == [f])
                     .ok_or_else(|| unread("the distance parameter does not resolve uniquely to this feature"))?;
                 let profile = input.edges.or(input.faces).ok_or_else(|| unread("no selection profile"))?;
-                let edges = chamfer_edges(design, profile, f, input.faces.is_some(), inputs)
+                let (edges,selections) = chamfer_edges(design, profile, f, input.faces.is_some(), inputs)
                     .ok_or_else(|| unread("its exact tracked edge geometry or body ownership is not read"))?;
                 if !wanted.iter().any(|p| std::ptr::eq(*p, parameter)) { wanted.push(parameter); }
                 chamfer_distances.push((out.features.len(), parameter));
                 out.features.push(Feature::Chamfer { name: unique(if set == 0 { name.clone() } else { format!("{name} set {}", set + 1) }),
-                    edges, distance: String::new() });
+                    edges, distance: String::new(),selections,edge_names:vec![],names_first:0 });
             }
             built.insert(f,(first..out.features.len()).collect());
             continue;
@@ -1805,7 +1833,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             wanted.push(distance);
         }
         distances.push((out.features.len(), distance, factor));
-        if operation == "new_body" && points.len() == 1 {
+        if operation == "new_body" {
             let records: Vec<_> = design.refs_of(f,"D26351F0").into_iter().filter_map(|record| {
                 let (body,creator) = body_source(design,record)?;
                 (creator == f && design.component_of(record) == design.component_of(f)).then_some(body)
