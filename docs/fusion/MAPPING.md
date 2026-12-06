@@ -347,7 +347,7 @@ component stays its solids):
   design and members of an archive. Another component's unsupported feature does not
   remove this component's history.
 - Every feature of the component is a supported sketch, extrude, chamfer,
-  rectangular pattern or offset plane, and one is an extrude
+  constant-radius fillet, rectangular pattern or offset plane, and one is an extrude
   (`feature-kind` with the kinds named, `no-extrude`, `no-features`, `feature-list`).
 - Every sketch is found by its feature and holds only lines, circles and arcs that lie in
   its plane (`sketch-not-found`, `sketch-curve` with the curve's kind, `sketch-3d`). A curve
@@ -435,6 +435,14 @@ component stays its solids):
   and reference the native construction feature. Changing its offset therefore
   moves the sketches and their extrudes. Unknown plane definitions refuse the
   component; a fixed saved matrix is not substituted for the plane's operation.
+- Constant-radius fillet sets retain their radius expressions and exact source
+  edge/body identities. Bind the full source curves against the native prefix;
+  seam-split native edges each receive that set's radius. Emit all active sets
+  as one native constant-radius fillet with `edge_radii`, exact fit, mitred
+  corners and only the explicitly selected edges. A native edge selected with
+  different radius expressions is ambiguous and refuses the component. Unknown
+  set flags, non-unit tangency weight or unread edge geometry also refuse it.
+  Automatic tangent-chain expansion and other fillet styles are not reconstructed.
 
 **When the history is the component** (`selfcheck::history`; for each component with solid
 bodies the first that fails is its reason in the report):

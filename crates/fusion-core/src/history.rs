@@ -34,6 +34,8 @@ const PIECES: &str = "0D57BD2F";
 const FACES_PROFILE: &str = "5662F619";
 const CHAMFER: &str = "F757D611";
 const CHAMFER_SET: &str = "0D383DB2";
+const FILLET: &str = "A07D5F17";
+const FILLET_SET: &str = "4A557CE2";
 const TRACKED_LINE: &str = "50AEE8B4";
 const TRACKED_CIRCLE: &str = "B0B3FA59";
 const RECTANGULAR: &str = "AE12AD3F";
@@ -150,6 +152,14 @@ pub enum Feature {
         selection:FaceSelection,
         face_name:String,
         at:V3,
+        names_first:u64,
+    },
+    Fillet {
+        name:String,
+        groups:Vec<(String,Vec<EdgeSelection>)>,
+        edges:Vec<V3>,
+        edge_names:Vec<String>,
+        edge_radii:Vec<String>,
         names_first:u64,
     },
     Extrude {
@@ -342,6 +352,10 @@ impl History {
                 Feature::RectangularPattern { axes, .. } => {
                     for axis in axes { axis.count = swapped(&axis.count); axis.distance = swapped(&axis.distance); }
                 },
+                Feature::Fillet {groups,edge_radii,..}=>{
+                    for (radius,_) in groups {*radius=swapped(radius);}
+                    for radius in edge_radii {*radius=swapped(radius);}
+                },
                 _ => {},
             }
         }
@@ -398,6 +412,12 @@ impl History {
                 Feature::Chamfer { name, edges, distance,edge_names,names_first,.. } => json!({
                     "type": "chamfer", "id": id, "name": name, "component": component,
                     "edges": edges, "distance": distance, "tangent_chain": false,
+                    "edge_names":edge_names.iter().map(|name|edge_binding::relocate(name,*names_first,first)).collect::<Vec<_>>(),
+                }),
+                Feature::Fillet {name,groups,edges,edge_names,edge_radii,names_first}=>json!({
+                    "type":"fillet","id":id,"name":name,"component":component,"edges":edges,
+                    "radius":groups.first().map(|g|g.0.as_str()).unwrap_or("0 mm"),
+                    "edge_radii":edge_radii,"tangent_chain":false,"fit":"exact","turn":"mitre",
                     "edge_names":edge_names.iter().map(|name|edge_binding::relocate(name,*names_first,first)).collect::<Vec<_>>(),
                 }),
                 Feature::RectangularPattern { name, features, bodies, axes } => json!({
@@ -964,6 +984,34 @@ fn chamfer_inputs(design: &Design<'_>, feature: u64) -> Option<Vec<ChamferInput>
     if blocks.len() == 1 { blocks.pop() } else { None }
 }
 
+struct FilletInput {profile:u64,radius:u64,weight:u64}
+
+fn fillet_inputs(design:&Design<'_>,feature:u64)->Option<Vec<FilletInput>> {
+    if design.group(feature)!=FILLET || design.class_version(feature)!=2{return None;}
+    let d=design.bytes(feature);let (_,p)=structure::header(d,feature)?;let mut c=Cursor {d,p};
+    if c.u8()?!=0{return None;}
+    match c.u8()? {0=>{},1=>{if c.take(4)?!=[0;4]{return None;}},_=>return None}
+    let count=c.count(11)?;if count==0{return None;}
+    let mut inputs=Vec::new();let mut seen=BTreeSet::new();
+    for index in 0..count {
+        let id=local_reference(design,&mut c)??;
+        if !seen.insert(id) || design.group(id)!=FILLET_SET || design.class_version(id)!=10{return None;}
+        let d=design.bytes(id);let (_,p)=structure::header(d,id)?;let mut set=Cursor {d,p};
+        if set.take(10)?!=[0,0,0,0,1,0,0,1,0,0]{return None;}
+        let profile=local_reference(design,&mut set)??;
+        if design.group(profile)!=PROFILE || design.refs_of(profile,FILLET)!=[feature]
+            || design.component_of(profile)!=design.component_of(feature) || set.take(23)?!=[0;23]{return None;}
+        let radius=local_reference(design,&mut set)??;
+        if design.group(radius)!=ITEM || set.u32()?!=0 || set.u32()? as usize!=index{return None;}
+        let weight=local_reference(design,&mut set)??;
+        if design.group(weight)!=ITEM || set.u32()?!=0 || set.p!=d.len(){return None;}
+        inputs.push(FilletInput {profile,radius,weight});
+    }
+    if c.take(15)?!=[0,0,0,0,1,1,0,0,0,0,0,0,0,0,0] || c.count(11)?!=count{return None;}
+    for input in &inputs {if local_reference(design,&mut c)??!=input.profile{return None;}}
+    Some(inputs)
+}
+
 /// The half parameter of an explicitly selected tracked line/circular arc, in mm.
 /// Geometry is read from the F3D selection, never inferred from a body's measurements.
 fn tracked_edge_pick(design: &Design<'_>, id: u64) -> Option<V3> {
@@ -1013,8 +1061,10 @@ fn tracked_edge_geometry(design:&Design<'_>,id:u64)->Option<EdgeGeometry> {
 
 fn chamfer_edges(design: &Design<'_>, profile: u64, feature: u64, faces: bool,
     inputs: Option<&RefCell<Inputs<'_>>>) -> Option<(Vec<V3>,Vec<EdgeSelection>)> {
+    let kind=design.group(feature);
+    if ![CHAMFER,FILLET].contains(&kind){return None;}
     let component = design.component_of(feature)?;
-    if design.refs_of(profile, CHAMFER) != [feature] { return None; }
+    if design.refs_of(profile, kind) != [feature] { return None; }
     let d = design.bytes(profile);
     let (_, p) = structure::header(d, profile)?;
     let mut c = Cursor { d, p };
@@ -1027,7 +1077,7 @@ fn chamfer_edges(design: &Design<'_>, profile: u64, feature: u64, faces: bool,
         let selection = local_reference(design, &mut c)??;
         if design.group(selection) != FACES_PROFILE || design.class_version(selection) != 3
             || design.component_of(selection) != Some(component)
-            || design.refs_of(selection, CHAMFER) != [feature] { return None; }
+            || design.refs_of(selection, kind) != [feature] { return None; }
         let d = design.bytes(selection);
         let (_, p) = structure::header(d, selection)?;
         let mut selected = Cursor { d, p };
@@ -1640,7 +1690,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     let mut others: Vec<String> = Vec::new();
     for &f in &list {
         let group = design.group(f);
-        if ![SKETCH_FEATURE, EXTRUDE, CHAMFER, RECTANGULAR, COMPONENT_FEATURE, WORK_PLANE].contains(&group) {
+        if ![SKETCH_FEATURE, EXTRUDE, CHAMFER, FILLET, RECTANGULAR, COMPONENT_FEATURE, WORK_PLANE].contains(&group) {
             let kind = KINDS.iter().find(|k| k.0 == group).map_or(group, |k| k.1);
             let kind = if kind.is_empty() { "an object of no class" } else { kind };
             if !others.iter().any(|o| o == kind) {
@@ -1713,6 +1763,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
     let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
     let mut chamfer_distances: Vec<(usize, &Parameter)> = Vec::new();
+    let mut fillet_radii:Vec<(usize,usize,&Parameter)>=Vec::new();
     let mut plane_distances: Vec<(usize, &Parameter)> = Vec::new();
     let mut planes: HashMap<u64,(usize,[V3;3])> = HashMap::new();
     let mut pattern_parameters: Vec<(usize, usize, &Parameter, &Parameter)> = Vec::new();
@@ -1776,6 +1827,30 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                 sketch: tables(&own),
             });
             sketches.insert(object, Sketch { place: out.features.len() - 1, normal, curves: own });
+            continue;
+        }
+        if design.group(f)==FILLET {
+            let name=named(d,"Fillet",place);
+            let unread=|why:&str|refusal("fillet-input","",format!("the fillet {name} (object {f}): {why}"));
+            let inputs_=fillet_inputs(design,f).ok_or_else(||unread("the active constant-radius sets or their flags are not read"))?;
+            let mut groups=Vec::new();
+            for (index,input) in inputs_.into_iter().enumerate() {
+                let find=|item,role:&str|all.iter().filter(|p|p.item==Some(item) && p.role==role).collect::<Vec<_>>();
+                let radii=find(input.radius,"Radius");let weights=find(input.weight,"TangencyWeight");
+                let ([radius],[weight])=(radii.as_slice(),weights.as_slice())else{return Err(unread("the radius or tangency weight is not unique"));};
+                let radius=*radius;
+                if radius.value<=0. || !LENGTHS.contains(&radius.unit.as_str()) || weight.value!=1. || !weight.unit.is_empty()
+                    || design.refs_of(input.radius,FILLET)!=[f] || design.refs_of(input.weight,FILLET)!=[f] {
+                    return Err(unread("radius units, weight or feature ownership are not supported"));
+                }
+                let (_,selections)=chamfer_edges(design,input.profile,f,false,inputs)
+                    .ok_or_else(||unread("the exact selected edge geometry is not read"))?;
+                if selections.is_empty(){return Err(unread("the set selects no exact edges"));}
+                if !wanted.iter().any(|p|std::ptr::eq(*p,radius)){wanted.push(radius);}
+                fillet_radii.push((out.features.len(),index,radius));groups.push((String::new(),selections));
+            }
+            built.insert(f,vec![out.features.len()]);
+            out.features.push(Feature::Fillet {name:unique(name),groups,edges:vec![],edge_names:vec![],edge_radii:vec![],names_first:0});
             continue;
         }
         if design.group(f) == CHAMFER {
@@ -1989,6 +2064,11 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             }
         }
     }
+    for (k,index,p) in fillet_radii {
+        if let Feature::Fillet {groups,..}=&mut out.features[k] {
+            groups[index].0=if written.contains(p.name.as_str()){p.name.clone()}else{format!("{} mm",num(p.value*MM))};
+        }
+    }
     for (k, p) in chamfer_distances {
         if let Feature::Chamfer { distance, .. } = &mut out.features[k] {
             *distance = if written.contains(p.name.as_str()) { p.name.clone() }
@@ -2126,6 +2206,31 @@ mod tests {
 
     fn reference(id: u64) -> Vec<u8> {
         [vec![1], id.to_le_bytes().to_vec(), vec![0, 0]].concat()
+    }
+
+    #[test]
+    fn constant_radius_fillets_use_the_active_sets_in_order_and_require_matching_profiles() {
+        let set=|id,profile,radius,weight,index:u32| {
+            let mut fields=vec![0,0,0,0,1,0,0,1,0,0];fields.extend(reference(profile));fields.extend([0;23]);
+            fields.extend(reference(radius));fields.extend(0u32.to_le_bytes());fields.extend(index.to_le_bytes());
+            fields.extend(reference(weight));fields.extend(0u32.to_le_bytes());object(id,&fields)
+        };
+        let feature=|second_profile| {
+            let mut fields=vec![0,1,0,0,0,0];fields.extend(2u32.to_le_bytes());fields.extend(reference(20));fields.extend(reference(21));
+            fields.extend([0,0,0,0,1,1,0,0,0,0,0,0,0,0,0]);fields.extend(2u32.to_le_bytes());
+            fields.extend(reference(30));fields.extend(reference(second_profile));fields.extend(reference(100));object(10,&fields)
+        };
+        let bytes:HashMap<_,_>=[(10,feature(31)),(20,set(20,30,40,50,0)),(21,set(21,31,41,51,1)),
+            (30,object(30,&[reference(10),reference(100)].concat())),(31,object(31,&[reference(10),reference(100)].concat())),
+            (40,object(40,&[])),(41,object(41,&[])),(50,object(50,&[])),(51,object(51,&[])),(100,object(100,&[]))].into();
+        let mut design=Design {version:8,objects:bytes.iter().map(|(&id,b)|(id,b.as_slice())).collect(),
+            class:[(10,(FILLET,2)),(20,(FILLET_SET,10)),(21,(FILLET_SET,10)),(30,(PROFILE,1)),(31,(PROFILE,1)),
+                (40,(ITEM,0)),(41,(ITEM,0)),(50,(ITEM,0)),(51,(ITEM,0)),(100,("E03784ED",0))].into(),ids:bytes.keys().copied().collect()};
+        let read=fillet_inputs(&design,10).unwrap();assert_eq!(read.len(),2);assert_eq!((read[1].profile,read[1].radius,read[1].weight),(31,41,51));
+        let bad=feature(30);design.objects.insert(10,&bad);assert!(fillet_inputs(&design,10).is_none());
+        design.objects.insert(10,&bytes[&10]);let bad=set(21,31,41,51,0);design.objects.insert(21,&bad);
+        assert!(fillet_inputs(&design,10).is_none());
+        design.objects.insert(21,&bytes[&21]);design.class.insert(20,(FILLET_SET,11));assert!(fillet_inputs(&design,10).is_none());
     }
 
     #[test]

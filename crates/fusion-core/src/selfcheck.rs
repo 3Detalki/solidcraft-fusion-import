@@ -622,6 +622,32 @@ fn alone_document_at(name:&str,h:&History,first:u64,component:u64)->Value {
 fn bind_edges_at(name:&str,h:&mut History,host:&mut dyn Host,first:u64,component:u64)->Result<(),String> {
     let mut verified_seeds=BTreeSet::new();
     for index in 0..h.features.len() {
+        if let Feature::Fillet {groups,..}=&h.features[index] {
+            let groups=groups.clone();let mut prefix=alone_document_at(name,h,first,component);
+            prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
+            let mut bodies=BTreeMap::new();let mut bound:Vec<(autodesk_core::geom::V3,String,String)>=Vec::new();
+            for (radius,selections) in groups {
+                for selection in selections {
+                    if !bodies.contains_key(&selection.body) {
+                        verify_seed(h,selection.body,index,&prefix,component,host,&mut verified_seeds)?;
+                        let reply=host.edges(&prefix,&format!("Fusion_{component}_{}",selection.body))?;
+                        if let Some((_,why))=not_built(&reply,&h.values){return Err(why);}
+                        bodies.insert(selection.body,reply["edges"].as_array().cloned().ok_or("native edges unavailable")?);
+                    }
+                    for (point,name) in selection.geometry.bind(&bodies[&selection.body])? {
+                        if let Some((_,_,previous))=bound.iter().find(|(_,n,_)|*n==name) {
+                            if previous!=&radius{return Err("one native fillet edge has conflicting radius parameters".into());}
+                        } else {bound.push((point,name,radius.clone()));}
+                    }
+                }
+            }
+            if bound.is_empty(){return Err("no exact native fillet bindings".into());}
+            if let Feature::Fillet {edges,edge_names,edge_radii,names_first,..}=&mut h.features[index] {
+                *edges=bound.iter().map(|x|x.0).collect();*edge_names=bound.iter().map(|x|x.1.clone()).collect();
+                *edge_radii=bound.into_iter().map(|x|x.2).collect();*names_first=first;
+            }
+            continue;
+        }
         if let Feature::FaceProfile {selection,..}=&h.features[index] {
             let selection=selection.clone();let mut prefix=alone_document_at(name,h,first,component);
             prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
@@ -1891,6 +1917,42 @@ mod tests {
             assert_eq!(bodies[0]["closed"],true);
             assert!((bodies[0]["volume_mm3"].as_f64().unwrap()-volume).abs()<1e-6,"{reply}");
             assert!((bodies[0]["center_of_mass"][2].as_f64().unwrap()-(base+face)/2.).abs()<1e-6,"{reply}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks atomic fillet sets, independent radii and height edits"]
+    fn fillet_sets_keep_independent_radii_and_follow_source_body_edits() {
+        use crate::edge_binding::{Geometry,Selection};
+        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder=std::env::temp_dir().join(format!("fusion-fillet-{}-{stamp}",std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
+        let points=[[0.,0.],[10.,0.],[10.,8.],[0.,8.]];
+        let select=|i:usize|Selection {body:900,geometry:Geometry::Line {a:[points[i][0],points[i][1],0.],b:[points[i][0],points[i][1],5.]}};
+        let mut h=History {params:vec![json!({"name":"height","expr":"5 mm","unit":"mm"}),
+                json!({"name":"ra","expr":"1 mm","unit":"mm"}),json!({"name":"rb","expr":"2 mm","unit":"mm"})],
+            body_sources:[(900,1)].into(),features:vec![
+                Feature::Sketch {name:"Base sketch".into(),plane:None,sketch:json!({
+                    "points":points.iter().enumerate().map(|(i,p)|json!({"id":format!("p{i}"),"pos":p,"fixed":true})).collect::<Vec<_>>(),
+                    "curves":(0..4).map(|i|json!({"id":format!("l{i}"),"type":"line","a":i,"b":(i+1)%4,"construction":false})).collect::<Vec<_>>(),"constraints":[]})},
+                Feature::Extrude {name:"Base".into(),sketch:0,points:vec![[5.,4.]],distance:"height".into(),positive:true,symmetric:false,operation:"new_body"},
+                Feature::Fillet {name:"Independent corner rounds".into(),groups:vec![("ra".into(),vec![select(0),select(2)]),("rb".into(),vec![select(1),select(3)])],
+                    edges:vec![],edge_names:vec![],edge_radii:vec![],names_first:0}],..History::default()};
+        bind_edges("Fillet",&mut h,&mut host).unwrap();
+        h.distinct(&mut ["ra".to_string()].into());
+        bind_edges_at("Fillet",&mut h,&mut host,500,37).unwrap();
+        let Feature::Fillet {edge_radii,..}=&h.features[2]else{unreachable!()};
+        assert_eq!(edge_radii.as_slice(),["ra_2","ra_2","rb","rb"]);
+        for (height,ra,rb) in [(5.,1.,2.),(7.,1.,2.),(5.,1.2,2.),(5.,1.,1.5)] {
+            for (p,v) in h.params.iter_mut().zip([height,ra,rb]) {p["expr"]=json!(format!("{v} mm"));}
+            let document=alone_document_at("Fillet",&h,500,37);
+            let reply=host.look(&mut |out|serde_json::to_writer(out,&document).map_err(std::io::Error::other)).unwrap();
+            assert!(not_built(&reply,&[]).is_none(),"{reply}");
+            let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1,"{reply}");assert_eq!(bodies[0]["closed"],true);
+            let expected=height*(80.-(1.-std::f64::consts::PI/4.)*(2.*ra*ra+2.*rb*rb));
+            assert!((bodies[0]["volume_mm3"].as_f64().unwrap()-expected).abs()<1e-5,"{reply}");
         }
         std::fs::remove_dir_all(folder).unwrap();
     }

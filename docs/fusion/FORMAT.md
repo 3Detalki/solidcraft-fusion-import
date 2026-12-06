@@ -843,6 +843,25 @@ Neither variant passes the stored-solid check; do not fit a distance or relax
 the tolerance to accept it. The current mapper retains its conservative refusal
 when the original selected curves are no longer present after an earlier set.
 
+#### Constant-radius fillets
+
+`A07D5F17` v2 fillets have after the header: byte 0, byte F (0 or 1,
+four zero bytes follow F=1), u32 set count and local `4A557CE2` references.
+Then bytes `00 00 00 00 01 01 00 00 00 00 00 00 00 00 00`, the same
+profile count and local `2CA5A1CD` references in set order. Only this active
+list defines the sets; later cached references are not extra sets.
+
+`4A557CE2` v10 constant-radius sets have after the header bytes
+`00 00 00 00 01 00 00 01 00 00`, a local profile reference, 23 zero bytes,
+local radius parameter-item reference, u32 0, u32 set index, local tangency-weight
+parameter-item reference, u32 0, end. In fillet 1014967 the one set 1014968
+selects profile 1014969, Radius item 1014992 (d2364, 2 mm), and TangencyWeight
+item 1014989 (1). Fusion API identifies this as ConstantRadiusFilletEdgeSet
+with four vertical edge picks. All 21 fillets in pegboard use this set layout,
+including active multi-set lists with different radii (fillet 6980 has ten sets).
+The selection profiles and their `5662F619` edge selections have the same
+layout as chamfer edge profiles, but their owner reference is this fillet.
+
 #### Offset construction planes
 
 `D869265F` v2 starts, after the object header: `00`, byte F (0 or 1,
@@ -917,6 +936,19 @@ u32 1 body, local `D26351F0` reference, **u32 65**. This flag is not 16,
 the value seen in chamfer face selections. Selection 619007 uses 65.
 
 #### Extrude extents
+
+For one-sided ToEntity extents (`c=1`) in pegboard, the first input reference
+is `0897AF07`, followed by byte 0 and the taper parameter item; the offset
+parameter item follows the target profile and u32 2. The direction triple
+ends three bytes before the extent reference (distance extents use one or two).
+The target `2CA5A1CD` and its `5662F619` selection use flag **17**, as opposed
+to **65** for the extruded face profile. Both identify an exact source body
+through `D26351F0`. Extrude 619358 selects target profile 620067 / selection
+620070, body record 618278 in its own component, with Side1Offset d868_1_1_1
+(-1 mm). Fusion API confirms ToEntityExtentDefinition and this offset.
+Of 55 first unread ToEntity headers after the fillet decoder, 33 targets
+belong to the same component and 22 to another component. The latter require
+an assembly dependency; their saved target point is not a fixed distance.
 
 `DD405BC2`, 16186 in the corpus (15193 in a feature list; the other 993 are not explained:
 deleted features or those of other lists). Sample fully walked: object 374 of design 1 of
