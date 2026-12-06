@@ -10,7 +10,7 @@
 
 ## Установка
 
-1. Возьмите `fusion-import-0.1.0.zip` из `dist` после сборки.
+1. Скачайте `fusion-import-0.1.0.zip` из [релиза](https://github.com/3Detalki/solidcraft-fusion-import/releases/latest) или возьмите его из `dist` после сборки.
 2. SolidCraft **Preferences → Plugins → Install plugin…** → выберите ZIP.
 3. **File → Open** → выберите F3D или F3Z, настройте импорт и откройте файл.
 4. Проверьте Import report; сохраните отчёт в JSON и модель в `.sc`.
@@ -40,3 +40,5 @@ solidcraft-cli plugin check dist/fusion-import-0.1.0.zip --json
 Исходное описание — [README upstream](docs/README-UPSTREAM.md).
 
 Пользовательские модели и отчёты не входят в репозиторий.
+
+Проверки версии 0.1.0: [VALIDATION.md](docs/VALIDATION.md).
