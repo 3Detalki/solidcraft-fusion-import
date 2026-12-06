@@ -611,7 +611,14 @@ fn history_document(solids: &Value, kept: &[(u64, &History)], imports: bool) -> 
                 out.insert(key.clone(), Value::Array(all));
             }
             "params" => {
-                let params = kept.iter().flat_map(|(_, h)| h.params.iter().cloned()).collect();
+                let mut params = Vec::new();
+                for p in kept.iter().flat_map(|(_, h)| &h.params) {
+                    match params.iter().find(|written: &&Value| written["name"] == p["name"]) {
+                        Some(written) if *written != *p => return None,
+                        Some(_) => {},
+                        None => params.push(p.clone()),
+                    }
+                }
                 out.insert(key.clone(), Value::Array(params));
             }
             _ => {
@@ -672,6 +679,7 @@ fn placed(built: &[(&[Value], &[([[f64; 3]; 3], [f64; 3])])], got: &[Value]) -> 
 
 /// A component of [`history`] with what was decided for it.
 struct Decided {
+    source_design: usize,
     component: u64,
     about: Value,
     /// Its history, while the component is to hold it.
@@ -698,8 +706,9 @@ impl Decided {
 /// its stored bodies are in the design and measured, and the history alone, opened by
 /// `host`, gives exactly those bodies.
 fn decide(candidate: import::Candidate, host: &mut Option<&mut dyn Host>, keep: bool) -> Decided {
-    let import::Candidate { component, name, history, left_out, stored, placements, .. } = candidate;
+    let import::Candidate { source_design, component, name, history, left_out, stored, placements, .. } = candidate;
     let mut out = Decided {
+        source_design,
         component,
         about: json!({ "name": name, "component": component, "outcome": "solids", "checked": false }),
         history: None,
@@ -797,12 +806,13 @@ pub fn history(histories: Vec<import::Candidate>, solids: &Value, mut host: Opti
             (None, false) => no("history-not-read", "", "the design's history was not read".into()),
         };
     }
-    // one list of parameters for the design: a name a component before has is told apart
-    let mut taken = BTreeSet::new();
+    // Preserve source parameter identity across component histories, with separate
+    // namespaces for member designs of an F3Z.
+    let mut names = crate::history::ParameterNames::default();
     for d in &mut all {
         if let Some(h) = &mut d.history {
             let before = h.losses.len();
-            h.distinct(&mut taken);
+            h.in_design(d.source_design, &mut names);
             for l in &h.losses[before..] {
                 if let Some(loss) = d.about["loss"].as_array_mut() {
                     loss.push(json!({ "code": l.code, "count": l.count, "message": l.message }));
@@ -882,7 +892,10 @@ pub fn history(histories: Vec<import::Candidate>, solids: &Value, mut host: Opti
         },
         "components_history": kept.len(),
         "components_solids": all.len() - kept.len(),
-        "features": sum("features"), "sketches": sum("sketches"), "extrudes": sum("extrudes"), "params": sum("params"),
+        "features": sum("features"), "sketches": sum("sketches"), "extrudes": sum("extrudes"),
+        "params": kept.iter().filter_map(|d| d.history.as_ref())
+            .flat_map(|h| h.params.iter().filter_map(|p| p["name"].as_str()))
+            .collect::<BTreeSet<_>>().len(),
         "built": sum("built"), "stored": sum("stored"),
         "loss": loss,
         "timelines_without_solid": idle,
@@ -1543,6 +1556,7 @@ mod tests {
 
     fn a_history() -> History {
         History {
+            parameter_ids: BTreeMap::new(),
             params: vec![json!({ "name": "d2", "expr": "2 mm", "unit": "mm" })],
             values: vec![("d2".into(), 2.0)],
             features: vec![
@@ -1565,6 +1579,7 @@ mod tests {
 
     fn candidate(component: u64, name: &str, history: Result<History, Refusal>) -> import::Candidate {
         import::Candidate {
+            source_design: 0,
             component,
             name: name.into(),
             history,
@@ -1573,6 +1588,84 @@ mod tests {
             stored: Some(vec![stored()]),
             placements: vec![(UNIT, [0.0; 3])],
         }
+    }
+
+    #[test]
+    fn shared_source_parameters_are_written_once_for_the_whole_assembly() {
+        let mut first = a_history();
+        first.parameter_ids.insert("d2".into(), 99);
+        let mut names = crate::history::ParameterNames::default();
+        let mut second = first.clone();
+        first.in_design(0, &mut names);
+        second.in_design(0, &mut names);
+        let solids = json!({"params": [], "features": [], "components": []});
+        let document = history_document(&solids, &[(1, &first), (2, &second)], true).unwrap();
+        assert_eq!(document["params"], json!([{"name": "d2", "expr": "2 mm", "unit": "mm"}]));
+        let extrudes: Vec<_> = document["features"].as_array().unwrap().iter()
+            .filter(|f| f["type"] == "extrude").collect();
+        assert_eq!(extrudes.len(), 2);
+        assert!(extrudes.iter().all(|f| f["extent"]["distance"] == "d2"));
+
+        // An inconsistent canonical definition must refuse document assembly.
+        second.params[0]["expr"] = json!("3 mm");
+        assert!(history_document(&solids, &[(1, &first), (2, &second)], true).is_none());
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks parameter edits in the native engine"]
+    fn shared_and_independent_parameter_edits_rebuild_the_correct_components() {
+        let cli = std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI");
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder = std::env::temp_dir().join(format!("fusion-shared-parameters-{}-{stamp}", std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        let mut transform = design::IDENTITY;
+        transform[0][3] = 5.0;
+        let written = design::write(design::Tree {
+            components: ["First", "Second"].into_iter().map(|name|
+                design::Component { name: name.into(), solids: Vec::new() }).collect(),
+            occurrences: vec![design::Occurrence { component: 1, within: 0,
+                name: "Second:1".into(), transform }],
+        });
+        let ids: Vec<_> = written.component_ids.iter().map(|id| id.unwrap()).collect();
+        for shared in [true, false] {
+            let mut first = a_history();
+            first.parameter_ids.insert("d2".into(), 99);
+            if let Feature::Sketch { sketch, .. } = &mut first.features[0] {
+                *sketch = json!({"points": [{"id": "p0", "pos": [0.0, 0.0], "fixed": true}],
+                    "curves": [{"type": "circle", "id": "c1", "c": 0, "r": 1.0, "construction": false}],
+                    "constraints": []});
+            }
+            if let Feature::Extrude { points, .. } = &mut first.features[1] {
+                *points = vec![[0.0, 0.0]];
+            }
+            let mut second = first.clone();
+            let mut names = crate::history::ParameterNames::default();
+            first.in_design(0, &mut names);
+            second.in_design(if shared { 0 } else { 1 }, &mut names);
+            let document = history_document(&written.json, &[(ids[0], &first), (ids[1], &second)], true).unwrap();
+            let input = folder.join("assembly.document.json");
+            std::fs::write(&input, document.to_string()).unwrap();
+            for edited in [false, true] {
+                let output = folder.join("measurement.json");
+                let mut command = std::process::Command::new(&cli);
+                command.env("RUST_LOG", "warn").arg("--plugins-dir").arg(folder.join("plugins"))
+                    .arg("eval").arg(&input).arg("--quiet").arg("--json-out").arg(&output);
+                if edited { command.args(["--param", "d2=3mm"]); }
+                let result = command.output().unwrap();
+                assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+                let result: Value = serde_json::from_slice(&std::fs::read(&output).unwrap()).unwrap();
+                let bodies = result["bodies"].as_array().unwrap();
+                assert_eq!(bodies.len(), 2);
+                assert!(bodies.iter().all(|b| b["closed"] == true));
+                let mut volumes: Vec<_> = bodies.iter().map(|b| b["volume_mm3"].as_f64().unwrap()).collect();
+                volumes.sort_by(f64::total_cmp);
+                let depths = if edited { if shared { [3.0, 3.0] } else { [2.0, 3.0] } } else { [2.0, 2.0] };
+                for (volume, depth) in volumes.iter().zip(depths) {
+                    assert!((volume - std::f64::consts::PI * depth).abs() < 1e-6);
+                }
+            }
+        }
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

@@ -582,6 +582,11 @@ the first group; the classes are of the modules `Fusion`, `MSketch` and `Geometr
 
 #### Parameters
 
+Parameter identity is the `7A6A3D31` object's id in its own design's MetaStream index.
+A component history selects parameters from that same design-wide object table; it does
+not create another parameter object for a shared dependency. The namespace is the member
+design, so ids and names alone cannot identify parameters across the members of an F3Z.
+
 One object `7A6A3D31` for each parameter, user or model: 128,993 read, 25 not (samples of
 the misses: design 54 of `641992bb91ff0366c027` object 703, `Afterburner_Assembly.f3d`
 30338). 1334 designs have parameters, 317 have user parameters.

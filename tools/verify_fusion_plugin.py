@@ -11,7 +11,7 @@ import tempfile
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model', type=Path)
-    parser.add_argument('--package', type=Path, default=Path('dist/fusion-import-0.1.2.zip'))
+    parser.add_argument('--package', type=Path, default=Path('dist/fusion-import-0.1.3.zip'))
     parser.add_argument('--cli', default=shutil.which('solidcraft-cli'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--strict', action='store_true')

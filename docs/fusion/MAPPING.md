@@ -386,8 +386,12 @@ component stays its solids):
 - The features stand in place of the component's import features, in that component,
   under the names Fusion shows (made unique in the component). Its occurrences stay where
   they are placed.
-- A parameter name that a component written before already has gets `_2`, `_3`, ...
-  (SolidCraft's parameters are the design's; loss `parameter-renamed`).
+- A parameter object used by several components of the same source design remains one
+  SolidCraft parameter: all their feature inputs and dependent expressions name it. Sharing
+  requires the same source design, object id and decoded definition. Parameters from
+  different member designs of an F3Z remain independent even when their names, ids and
+  values coincide. An independent parameter whose name is already used gets `_2`, `_3`,
+  ... in its definition and all references (loss `parameter-renamed`).
 
 **When the history is the component** (`selfcheck::history`; for each component with solid
 bodies the first that fails is its reason in the report):

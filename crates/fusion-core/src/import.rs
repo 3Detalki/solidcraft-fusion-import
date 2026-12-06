@@ -402,6 +402,8 @@ pub struct Read {
 /// A component whose design's history was read or refused, for `selfcheck::history`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Candidate {
+    /// Index of the source member design: parameter object ids are local to it.
+    pub source_design: usize,
     /// The component's id in the design document.
     pub component: u64,
     pub name: String,
@@ -809,6 +811,7 @@ impl Read {
             .into_iter()
             .filter_map(|(c, history)| {
                 Some(Candidate {
+                    source_design: plan.components[c].design,
                     component: (*written.component_ids.get(c)?)?,
                     name: plan.components[c].name.clone(),
                     history,

@@ -152,12 +152,22 @@ pub enum Feature {
 pub struct History {
     /// SolidCraft parameters: `{"name", "expr", "unit"}`.
     pub params: Vec<Value>,
+    /// Source parameter object ids, scoped to the member design by the caller.
+    pub parameter_ids: BTreeMap<String, u64>,
     pub features: Vec<Feature>,
     /// Each parameter's value in the file, as SolidCraft says a value (mm, radians, or the
     /// plain number): the check compares them.
     pub values: Vec<(String, f64)>,
     /// What the history does not carry over (it gives the same solids all the same).
     pub losses: Vec<Loss>,
+}
+
+/// One parameter namespace for an assembled document. A shared parameter is identified
+/// by its source design and object id, never by equal names or evaluated values.
+#[derive(Default)]
+pub(crate) struct ParameterNames {
+    taken: BTreeSet<String>,
+    sources: BTreeMap<(usize, u64), (String, Value)>,
 }
 
 impl History {
@@ -171,15 +181,46 @@ impl History {
     /// `parameter-renamed`), and adds this history's names to `taken`: a design's
     /// parameters are one list for all its components.
     pub fn distinct(&mut self, taken: &mut BTreeSet<String>) {
+        self.name_parameters(taken, None);
+    }
+
+    pub(crate) fn in_design(&mut self, source: usize, names: &mut ParameterNames) {
+        self.name_parameters(&mut names.taken, Some((source, &mut names.sources)));
+    }
+
+    fn name_parameters(
+        &mut self,
+        taken: &mut BTreeSet<String>,
+        mut shared: Option<(usize, &mut BTreeMap<(usize, u64), (String, Value)>)>,
+    ) {
         let own: BTreeSet<String> = self.params.iter().filter_map(|p| p["name"].as_str().map(str::to_string)).collect();
         let mut new: HashMap<String, String> = HashMap::new();
         for name in &own {
-            let mut given = name.clone();
-            let mut n = 1;
-            while taken.contains(&given) || (given != *name && own.contains(&given)) {
-                n += 1;
-                given = format!("{name}_{n}");
-            }
+            let definition = self.params.iter().find(|p| p["name"].as_str() == Some(name));
+            let identity = self.parameter_ids.get(name).copied();
+            let previous = shared.as_ref().and_then(|(source, sources)| {
+                let (given, original) = sources.get(&(*source, identity?))?;
+                (Some(original) == definition).then(|| given.clone())
+            });
+            let given = match previous {
+                Some(given) => given,
+                None => {
+                    let mut given = name.clone();
+                    let mut n = 1;
+                    while taken.contains(&given) || (given != *name && own.contains(&given)) {
+                        n += 1;
+                        given = format!("{name}_{n}");
+                    }
+                    if let (Some((source, sources)), Some(id), Some(definition)) =
+                        (shared.as_mut(), identity, definition)
+                    {
+                        // A conflicting decode is not allowed to overwrite the first
+                        // identity binding or silently merge distinct definitions.
+                        sources.entry((*source, id)).or_insert((given.clone(), definition.clone()));
+                    }
+                    given
+                }
+            };
             taken.insert(given.clone());
             if given != *name {
                 new.insert(name.clone(), given);
@@ -233,6 +274,8 @@ impl History {
                 *name = given.clone();
             }
         }
+        self.parameter_ids = std::mem::take(&mut self.parameter_ids).into_iter()
+            .map(|(name, id)| (new.get(&name).cloned().unwrap_or(name), id)).collect();
         for f in &mut self.features {
             if let Feature::Extrude { distance, .. } = f {
                 *distance = swapped(distance);
@@ -428,6 +471,7 @@ fn named(d: &[u8], kind: &str, place: usize) -> String {
 /// A parameter as its object says it.
 #[derive(Debug, Clone, PartialEq)]
 struct Parameter {
+    object: u64,
     name: String,
     expression: String,
     /// cm, or radians.
@@ -473,6 +517,7 @@ fn parameter(design: &Design, id: u64) -> Option<Parameter> {
     c.take(1)?;
     design.reference(&mut c)?;
     (c.p == d.len() && !name.is_empty() && value.is_finite()).then_some(Parameter {
+        object: id,
         name,
         expression,
         value,
@@ -1226,6 +1271,11 @@ fn read_features(design: &Design<'_>, list: Vec<u64>) -> Result<History, Refusal
     let (params, values) = parameters(&wanted, &mut out.losses);
     let written: BTreeSet<&str> = values.iter().map(|v| v.0.as_str()).collect();
     out.params = params;
+    for p in &wanted {
+        if written.contains(p.name.as_str()) {
+            out.parameter_ids.entry(p.name.clone()).or_insert(p.object);
+        }
+    }
     for (k, p, factor) in distances {
         if let Feature::Extrude { distance, .. } = &mut out.features[k] {
             // the side says the sign: the length is the distance without it
@@ -1239,6 +1289,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>) -> Result<History, Refusal
             }
         }
     }
+    out.values = values;
     let sketches = out.sketches();
     let rest = all.len() - wanted.len();
     let mut lose = |code: &'static str, count: usize, message: &str| {
@@ -1421,7 +1472,7 @@ mod tests {
     }
 
     fn parameter(name: &str, expression: &str, value: f64, unit: &str) -> Parameter {
-        Parameter { name: name.into(), expression: expression.into(), value, unit: unit.into(), role: String::new(), item: None }
+        Parameter { object: 0, name: name.into(), expression: expression.into(), value, unit: unit.into(), role: String::new(), item: None }
     }
 
     #[test]
@@ -1450,6 +1501,7 @@ mod tests {
             values: vec![("d1".into(), 2.5), ("d11".into(), 2.75), ("d1_2".into(), 5.0)],
             features: vec![Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![], distance: "-d1".into(), positive: true, symmetric: false, operation: "new_body" }],
             losses: Vec::new(),
+            parameter_ids: BTreeMap::new(),
         };
         let mut taken: BTreeSet<String> = ["d1".to_string(), "width".to_string()].into();
         h.distinct(&mut taken);
@@ -1468,6 +1520,54 @@ mod tests {
         let before = h.clone();
         h.distinct(&mut BTreeSet::new());
         assert_eq!(h, before);
+    }
+
+    #[test]
+    fn source_parameter_identity_is_shared_across_component_histories_only() {
+        let original = History {
+            params: vec![
+                json!({"name": "width", "expr": "20 mm", "unit": "mm"}),
+                json!({"name": "depth", "expr": "width / 2", "unit": "mm"}),
+            ],
+            parameter_ids: [("width".into(), 70), ("depth".into(), 71)].into(),
+            values: vec![("width".into(), 20.0), ("depth".into(), 10.0)],
+            features: vec![Feature::Extrude { name: "Extrude1".into(), sketch: 0,
+                points: vec![], distance: "depth".into(), positive: true,
+                symmetric: false, operation: "new_body" }],
+            ..History::default()
+        };
+        let mut names = ParameterNames::default();
+        let mut first = original.clone();
+        first.in_design(0, &mut names);
+        let mut shared = original.clone();
+        shared.in_design(0, &mut names);
+        assert_eq!(shared, first);
+
+        // Same ids, names, expressions and values in a different F3Z member are
+        // independent. Both the dependent expression and feature must be rebound.
+        let mut other_design = original.clone();
+        other_design.in_design(1, &mut names);
+        assert_eq!(other_design.params[0]["name"], "width_2");
+        assert_eq!(other_design.params[1]["expr"], "width_2 / 2");
+        assert_eq!(other_design.parameter_ids["width_2"], 70);
+        assert!(matches!(&other_design.features[0], Feature::Extrude { distance, .. } if distance == "depth_2"));
+        let mut other_shared = original.clone();
+        other_shared.in_design(1, &mut names);
+        assert_eq!(other_shared.params, other_design.params);
+
+        // Equal values/names alone, without the same object id, are insufficient.
+        let mut other_object = original.clone();
+        other_object.parameter_ids.insert("width".into(), 80);
+        other_object.parameter_ids.insert("depth".into(), 81);
+        other_object.in_design(0, &mut names);
+        assert_eq!(other_object.params[0]["name"], "width_3");
+        assert_eq!(other_object.params[1]["expr"], "width_3 / 2");
+
+        // A conflicting decode of the same id cannot silently merge definitions.
+        let mut conflict = original.clone();
+        conflict.params[0]["expr"] = json!("30 mm");
+        conflict.in_design(0, &mut names);
+        assert_eq!(conflict.params[0]["name"], "width_4");
     }
 
     #[test]
