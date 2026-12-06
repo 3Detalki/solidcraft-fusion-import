@@ -405,6 +405,8 @@ component stays its solids):
   edge intervals, including periodic splits. The feature stores native interior
   picks and persistent names with relocated feature ids. A missing or ambiguous
   match refuses the history rather than using the nearest edge at a source vertex.
+  Before the assembly check the bindings are repeated using the final component
+  and feature ids: native split-face tie numbers can change after renumbering.
   On later edits SolidCraft can report recovery by geometry when its own split-face
   names change; this warning is not suppressed by the importer.
 - Rectangular feature patterns reference already decoded operations by source object
@@ -444,7 +446,9 @@ bodies the first that fails is its reason in the report):
 Then, when the design has more than that one component at the origin, the whole design
 with the histories that passed is opened once: every feature builds, and each built body
 stands at each placement of its component (volume and area 1e-5 relative, the centre of
-mass moved by the placement within 0.001 mm). When it does not, every component keeps its
+mass moved by the placement within 0.001 mm). A failed native feature whose id
+uniquely identifies a component rejects that component only; remaining histories are
+rebound and checked again. When a failure cannot be attributed, every component keeps its
 solids (`history-rebuild`, or `history-differs` with what `placed bodies`); without an
 answer `history-not-checked`.
 

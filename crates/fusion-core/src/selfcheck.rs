@@ -605,15 +605,28 @@ fn alone_document(name: &str, h: &History) -> Value {
 
 /// Bind source curves before blending. A source arc can span several native edges.
 pub fn bind_edges(name:&str,h:&mut History,host:&mut dyn Host)->Result<(),String> {
+    let document=alone_document(name,h);
+    let first=document["features"][0]["id"].as_u64().ok_or("native feature ids unavailable")?;
+    let component=document["features"][0]["component"].as_u64().ok_or("native component id unavailable")?;
+    bind_edges_at(name,h,host,first,component)
+}
+
+fn alone_document_at(name:&str,h:&History,first:u64,component:u64)->Value {
+    let mut document=alone_document(name,h);
+    document["components"][0]["id"]=json!(component);
+    document["occurrences"][0]["component"]=json!(component);
+    document["occurrences"][0]["id"]=json!(first+h.features.len() as u64+1);
+    document["features"]=json!(h.written(first,component));document
+}
+
+fn bind_edges_at(name:&str,h:&mut History,host:&mut dyn Host,first:u64,component:u64)->Result<(),String> {
     let mut verified_seeds=BTreeSet::new();
     for index in 0..h.features.len() {
         let (selections,pattern_bodies)=match &h.features[index] {
             Feature::Chamfer {selections,..}=>(selections.clone(),vec![]),
             Feature::RectangularPattern {bodies,..} if !bodies.is_empty()=>(vec![],bodies.clone()),
             _=>continue};
-        let mut prefix=alone_document(name,h);
-        let first=prefix["features"][0]["id"].as_u64().ok_or("native feature ids unavailable")?;
-        let component=prefix["features"][0]["component"].as_u64().ok_or("native component id unavailable")?;
+        let mut prefix=alone_document_at(name,h,first,component);
         prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
         for body in pattern_bodies {
             verify_seed(h,body,index,&prefix,component,host,&mut verified_seeds)?;
@@ -910,6 +923,20 @@ pub fn history(histories: Vec<import::Candidate>, solids: &Value, mut host: Opti
     // the design as it will be, without the solids of the other components: every built
     // body where its component is placed
     let mut whole: Option<(bool, &'static str, &str, String)> = None;
+    'verify: loop {
+    // Native face piece names can depend on final feature ids. A component that
+    // fails is removed before subsequent ids are assigned or the design is checked.
+    if let Some(host)=host.as_mut() {
+        let mut next=highest(solids)+1;
+        for d in &mut all {
+            let Some(h)=&mut d.history else{continue};
+            let name=d.about["name"].as_str().unwrap_or_default().to_string();
+            if let Err(why)=bind_edges_at(&name,h,*host,next,d.component) {
+                d.refuse(false,"history-edge-binding","",why,keep);
+            }
+            if let Some(h)=&d.history {next+=h.features.len() as u64;}
+        }
+    }
     let asked = all.iter().any(|d| d.history.is_some()) && all.iter().all(|d| d.history.is_none() || d.built.is_some());
     if let (true, Some(host)) = (asked, host.as_mut()) {
         match write(&all, false) {
@@ -925,6 +952,16 @@ pub fn history(histories: Vec<import::Candidate>, solids: &Value, mut host: Opti
                         .collect();
                     let bodies: Vec<Value> = reply["bodies"].as_array().cloned().unwrap_or_default();
                     if let Some((code, why)) = not_built(&reply, &values) {
+                        if !keep && code=="history-rebuild" {
+                            let failed=reply["timeline"].as_array().into_iter().flatten().find(|f|
+                                [&f["error"],&f["warning"]].iter().any(|v|v.as_str().is_some_and(|s|!s.is_empty())));
+                            let component=failed.and_then(|f|f["id"].as_u64()).and_then(|id|
+                                document["features"].as_array()?.iter().find(|f|f["id"].as_u64()==Some(id))?["component"].as_u64());
+                            if let Some(d)=component.and_then(|id|all.iter_mut().find(|d|d.component==id && d.history.is_some())) {
+                                d.refuse(true,code,"",why,false);
+                                continue 'verify;
+                            }
+                        }
                         whole = Some((true, code, "", why));
                     } else if !placed(&built, &bodies) {
                         whole = Some((true, "history-differs", "placed bodies", "the histories, placed in the design, do not give the bodies where the file has them".into()));
@@ -932,6 +969,8 @@ pub fn history(histories: Vec<import::Candidate>, solids: &Value, mut host: Opti
                 }
             },
         }
+    }
+    break;
     }
     if let Some((checked, code, what, message)) = whole {
         // a history kept by the option alone has its own reason already
@@ -1686,6 +1725,33 @@ mod tests {
     }
 
     #[test]
+    fn an_assembly_feature_failure_keeps_other_components_verified_histories() {
+        struct OneFails;
+        impl Host for OneFails {
+            fn look(&mut self,write:&mut dyn FnMut(&mut dyn Write)->std::io::Result<()>)->Result<Value,String> {
+                let mut bytes=Vec::new();write(&mut bytes).unwrap();let document:Value=serde_json::from_slice(&bytes).unwrap();
+                let features=document["features"].as_array().unwrap();
+                let whole=document["name"]=="the design";
+                let timeline:Vec<_>=features.iter().map(|f|json!({"id":f["id"],"name":f["name"],
+                    "error":if whole && f["component"]==2 && f["type"]=="extrude" {Some("lost edge after assembly insertion")}else{None}})).collect();
+                let count=features.iter().filter(|f|f["type"]=="extrude").count();
+                let parameters:Vec<_>=document["params"].as_array().unwrap().iter().map(|p|json!({"name":p["name"],"value":2.})).collect();
+                Ok(json!({"timeline":timeline,"parameters":parameters,"bodies":(0..count).map(|_|built(8.,[1.;3])).collect::<Vec<_>>()}))
+            }
+        }
+        let solids=json!({"format":design::FORMAT,"name":"the design","params":[],"features":[
+            {"type":"import","id":7,"component":1,"step":"ISO"},{"type":"import","id":8,"component":2,"step":"ISO"}],
+            "components":[{"id":1,"name":"First","parent":0},{"id":2,"name":"Second","parent":0}],"occurrences":[]});
+        let got=history(vec![candidate(1,"First",Ok(a_history())),candidate(2,"Second",Ok(a_history()))],&solids,Some(&mut OneFails),false);
+        assert_eq!(got.report["components_history"],1);assert_eq!(got.report["components_solids"],1);
+        assert_eq!(got.report["components"][0]["outcome"],"history");
+        assert_eq!(got.report["components"][1]["reason"],"history-rebuild");
+        let document=got.document.unwrap();let features=document["features"].as_array().unwrap();
+        assert!(features.iter().any(|f|f["type"]=="import" && f["component"]==2));
+        assert!(!features.iter().any(|f|f["type"]=="import" && f["component"]==1));
+    }
+
+    #[test]
     fn shared_source_parameters_are_written_once_for_the_whole_assembly() {
         let mut first = a_history();
         first.parameter_ids.insert("d2".into(), 99);
@@ -1759,11 +1825,11 @@ mod tests {
                 Feature::Chamfer {name:"Pocket chamfer".into(),edges:vec![],distance:"0.8 mm".into(),selections,edge_names:vec![],names_first:0}],..History::default()};
         bind_edges("Split arcs",&mut h,&mut host).unwrap();
         let Feature::Chamfer {edge_names,..}=&h.features[4] else{unreachable!()};assert_eq!(edge_names.len(),3,"{edge_names:?}");
+        bind_edges_at("Split arcs",&mut h,&mut host,500,37).unwrap();
         let mut volumes=Vec::new();
         for pocket in [2.5,3.] {
             h.params[1]["expr"]=json!(format!("{pocket} mm"));
-            let mut document=alone_document("Split arcs",&h);
-            document["features"]=json!(h.written(500,1)); // same bindings, different assembly feature ids
+            let document=alone_document_at("Split arcs",&h,500,37);
             let reply=host.look(&mut |out|serde_json::to_writer(out,&document).map_err(std::io::Error::other)).unwrap();
             if pocket==2.5 {assert!(not_built(&reply,&[]).is_none(),"{reply}");}
             assert!(reply["timeline"].as_array().unwrap().iter().all(|f|f["error"].is_null()),"{reply}");
