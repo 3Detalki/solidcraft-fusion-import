@@ -28,7 +28,7 @@ pub trait Host {
         design: &mut dyn FnMut(&mut dyn Write) -> std::io::Result<()>,
     ) -> Result<Value, String>;
 
-    /// Stage a prefix of the history and inspect exact named edges of its body.
+    /// Stage a prefix and inspect exact named edges and faces of its body.
     fn edges(&mut self,_document:&Value,_body:&str)->Result<Value,String> {
         Err("native edge inspection is unavailable".into())
     }
@@ -622,6 +622,19 @@ fn alone_document_at(name:&str,h:&History,first:u64,component:u64)->Value {
 fn bind_edges_at(name:&str,h:&mut History,host:&mut dyn Host,first:u64,component:u64)->Result<(),String> {
     let mut verified_seeds=BTreeSet::new();
     for index in 0..h.features.len() {
+        if let Feature::FaceProfile {selection,..}=&h.features[index] {
+            let selection=selection.clone();let mut prefix=alone_document_at(name,h,first,component);
+            prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
+            verify_seed(h,selection.body,index,&prefix,component,host,&mut verified_seeds)?;
+            let reply=host.edges(&prefix,&format!("Fusion_{component}_{}",selection.body))?;
+            if let Some((_,why))=not_built(&reply,&h.values){return Err(why);}
+            let (face_name,at)=selection.bind(reply["edges"].as_array().ok_or("native edges unavailable")?,
+                reply["faces"].as_array().ok_or("native faces unavailable")?)?;
+            if let Feature::FaceProfile {face_name:bound,at:point,names_first,..}=&mut h.features[index] {
+                *bound=face_name;*point=at;*names_first=first;
+            }
+            continue;
+        }
         let (selections,pattern_bodies)=match &h.features[index] {
             Feature::Chamfer {selections,..}=>(selections.clone(),vec![]),
             Feature::RectangularPattern {bodies,..} if !bodies.is_empty()=>(vec![],bodies.clone()),
@@ -1772,40 +1785,42 @@ mod tests {
         assert!(history_document(&solids, &[(1, &first), (2, &second)], true).is_none());
     }
 
+    struct Native {cli:String,folder:std::path::PathBuf}
+    impl Native {
+        fn query(&self,document:&Value,commands:Value)->Result<Value,String> {
+            let input=self.folder.join("prefix.document.json");let script=self.folder.join("query.json");let output=self.folder.join("reply.json");
+            std::fs::write(&input,document.to_string()).map_err(|e|e.to_string())?;
+            std::fs::write(&script,commands.to_string()).map_err(|e|e.to_string())?;
+            let _=std::fs::remove_file(&output);
+            let result=std::process::Command::new(&self.cli).env("RUST_LOG","warn").arg("--plugins-dir").arg(self.folder.join("plugins"))
+                .arg("run").arg(&script).arg("--in").arg(&input).arg("--results").arg("--quiet").arg("--json-out").arg(&output).output().map_err(|e|e.to_string())?;
+            if !result.status.success() {return Err(String::from_utf8_lossy(&result.stderr).into_owned());}
+            serde_json::from_slice(&std::fs::read(output).map_err(|e|e.to_string())?).map_err(|e|e.to_string())
+        }
+    }
+    impl Host for Native {
+        fn look(&mut self,write:&mut dyn FnMut(&mut dyn Write)->std::io::Result<()>)->Result<Value,String> {
+            let mut bytes=Vec::new();write(&mut bytes).map_err(|e|e.to_string())?;
+            let document=serde_json::from_slice(&bytes).map_err(|e|e.to_string())?;
+            let mut r=self.query(&document,json!([
+                {"command":"document.inspect","params":{"bodies":false,"sketches":false}},
+                {"command":"inspect.measure","params":{}}]))?;
+            Ok(inspection_reply(r[0].take(),r[1].take()))
+        }
+        fn edges(&mut self,document:&Value,body:&str)->Result<Value,String> {
+            let r=self.query(document,json!([
+                {"command":"document.inspect","params":{"bodies":false,"sketches":false}},
+                {"command":"model.edges","params":{"body":body}},
+                {"command":"model.faces","params":{"body":body}}]))?;
+            Ok(json!({"edges":r[1]["edges"],"faces":r[2]["faces"],"timeline":r[0]["timeline"],"parameters":r[0]["params"]}))
+        }
+    }
+
     #[test]
     #[ignore = "requires SOLIDCRAFT_CLI; checks split-edge binding and persistent edit references"]
     fn split_arc_chamfer_keeps_persistent_names_when_the_pocket_depth_changes() {
         use crate::edge_binding::{Geometry,Selection};
         use std::f64::consts::TAU;
-        struct Native {cli:String,folder:std::path::PathBuf}
-        impl Native {
-            fn query(&self,document:&Value,commands:Value)->Result<Value,String> {
-                let input=self.folder.join("prefix.document.json");let script=self.folder.join("query.json");let output=self.folder.join("reply.json");
-                std::fs::write(&input,document.to_string()).map_err(|e|e.to_string())?;
-                std::fs::write(&script,commands.to_string()).map_err(|e|e.to_string())?;
-                let _=std::fs::remove_file(&output);
-                let result=std::process::Command::new(&self.cli).env("RUST_LOG","warn").arg("--plugins-dir").arg(self.folder.join("plugins"))
-                    .arg("run").arg(&script).arg("--in").arg(&input).arg("--results").arg("--quiet").arg("--json-out").arg(&output).output().map_err(|e|e.to_string())?;
-                if !result.status.success() {return Err(String::from_utf8_lossy(&result.stderr).into_owned());}
-                serde_json::from_slice(&std::fs::read(output).map_err(|e|e.to_string())?).map_err(|e|e.to_string())
-            }
-        }
-        impl Host for Native {
-            fn look(&mut self,write:&mut dyn FnMut(&mut dyn Write)->std::io::Result<()>)->Result<Value,String> {
-                let mut bytes=Vec::new();write(&mut bytes).map_err(|e|e.to_string())?;
-                let document=serde_json::from_slice(&bytes).map_err(|e|e.to_string())?;
-                let mut r=self.query(&document,json!([
-                    {"command":"document.inspect","params":{"bodies":false,"sketches":false}},
-                    {"command":"inspect.measure","params":{}}]))?;
-                Ok(inspection_reply(r[0].take(),r[1].take()))
-            }
-            fn edges(&mut self,document:&Value,body:&str)->Result<Value,String> {
-                let r=self.query(document,json!([
-                    {"command":"document.inspect","params":{"bodies":false,"sketches":false}},
-                    {"command":"model.edges","params":{"body":body}}]))?;
-                Ok(json!({"edges":r[1]["edges"],"timeline":r[0]["timeline"],"parameters":r[0]["params"]}))
-            }
-        }
         let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
         let folder=std::env::temp_dir().join(format!("fusion-edge-binding-{}-{stamp}",std::process::id()));std::fs::create_dir(&folder).unwrap();
         let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
@@ -1838,6 +1853,45 @@ mod tests {
         }
         let caps=25.*(TAU/3.-3f64.sqrt()/2.);
         assert!((volumes[0]-volumes[1]-caps*0.5).abs()<1e-5,"{volumes:?}");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks associative face profiles after parameter edits and feature relocation"]
+    fn face_profile_follows_its_source_face_after_base_and_distance_edits() {
+        use crate::{edge_binding::Geometry,face_binding::Selection};
+        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder=std::env::temp_dir().join(format!("fusion-face-profile-{}-{stamp}",std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
+        let points=[[0.,0.],[10.,0.],[10.,8.],[0.,8.]];
+        let boundary=(0..4).map(|i|Geometry::Line {
+            a:[points[i][0],points[i][1],2.],b:[points[(i+1)%4][0],points[(i+1)%4][1],2.]}).collect();
+        let mut h=History {params:vec![json!({"name":"base_h","expr":"2 mm","unit":"mm"}),
+                json!({"name":"face_h","expr":"3 mm","unit":"mm"})],body_sources:[(900,1)].into(),
+            features:vec![
+                Feature::Sketch {name:"Base sketch".into(),plane:None,sketch:json!({
+                    "points":points.iter().enumerate().map(|(i,p)|json!({"id":format!("p{i}"),"pos":p,"fixed":true})).collect::<Vec<_>>(),
+                    "curves":(0..4).map(|i|json!({"id":format!("l{i}"),"type":"line","a":i,"b":(i+1)%4,"construction":false})).collect::<Vec<_>>(),"constraints":[]})},
+                Feature::Extrude {name:"Base".into(),sketch:0,points:vec![[5.,4.]],distance:"base_h".into(),positive:true,symmetric:false,operation:"new_body"},
+                Feature::FaceProfile {name:"Top face profile".into(),selection:Selection {body:900,
+                    plane:[[0.,0.,2.],[1.,0.,0.],[0.,1.,0.]],boundary},face_name:String::new(),at:[0.;3],names_first:0},
+                Feature::Extrude {name:"Face extrusion".into(),sketch:2,points:vec![],distance:"face_h".into(),positive:true,symmetric:false,operation:"join"}],
+            ..History::default()};
+        bind_edges("Face profile",&mut h,&mut host).unwrap();
+        // Rebind using the final assembly ids, rather than keeping temporary test ids.
+        bind_edges_at("Face profile",&mut h,&mut host,500,37).unwrap();
+        assert!(matches!(&h.features[2],Feature::FaceProfile {face_name,..} if face_name=="F501:top"));
+        for (base,face,volume) in [(2.,3.,400.),(4.,3.,560.),(2.,5.,560.)] {
+            h.params[0]["expr"]=json!(format!("{base} mm"));h.params[1]["expr"]=json!(format!("{face} mm"));
+            let document=alone_document_at("Face profile",&h,500,37);
+            let reply=host.look(&mut |out|serde_json::to_writer(out,&document).map_err(std::io::Error::other)).unwrap();
+            assert!(not_built(&reply,&[]).is_none(),"{reply}");
+            let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1,"{reply}");
+            assert_eq!(bodies[0]["closed"],true);
+            assert!((bodies[0]["volume_mm3"].as_f64().unwrap()-volume).abs()<1e-6,"{reply}");
+            assert!((bodies[0]["center_of_mass"][2].as_f64().unwrap()-(base+face)/2.).abs()<1e-6,"{reply}");
+        }
         std::fs::remove_dir_all(folder).unwrap();
     }
 

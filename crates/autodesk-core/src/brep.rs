@@ -3903,6 +3903,88 @@ pub enum TrackedSelection {
     Face(Solid),
 }
 
+/// One exact Fusion generic face name; a recipe group can contain several aliases.
+#[derive(Debug,Clone,PartialEq,Eq,PartialOrd,Ord)]
+pub struct FusionFaceName {pub key:String,pub makers:Vec<u32>,pub instance:u32}
+
+fn fusion_face_names(stream:&Stream<'_>,face:usize)->Result<Vec<FusionFaceName>,Blocked> {
+    let malformed=||Blocked::one("malformed Fusion face name attribute chain");
+    let fields=|id:usize|stream.records.get(id).map(|r|Fields {data:stream.data,at:r.fields.start,end:r.fields.end});
+    let mut f=fields(face).ok_or_else(malformed)?;
+    let mut at=f.reference().map_err(|_|malformed())?;
+    let mut seen=BTreeSet::new();let mut names=Vec::new();
+    while let Some(id)=at {
+        if !seen.insert(id) {return Err(malformed());}
+        let record=stream.records.get(id).ok_or_else(malformed)?;
+        let mut f=fields(id).ok_or_else(malformed)?;
+        let mut read=||->Field<(Option<usize>,Vec<FusionFaceName>)> {
+            f.reference()?;f.int()?;let next=f.reference()?;f.reference()?;let owner=f.reference()?;
+            if record.name!=CUSTOM_ATTRIBUTE || !matches!(f.next()?,Value::Text(b"generic_tag_attrib_def")) {
+                return Ok((next,vec![]));
+            }
+            if owner!=Some(face) || f.int()?!=3 || f.int()?!=3 || f.int()? != -1
+                || !matches!(f.next()?,Value::Text(b"generic_tag_attrib_def ")) {return Err(());}
+            let count=usize::try_from(f.int()?).map_err(|_|())?;
+            if count>stream.records.len() {return Err(());}
+            let mut names=Vec::new();
+            for _ in 0..count {
+                if !matches!(f.int()?,1..=3) {return Err(());}
+                let Value::Text(key)=f.next()? else{return Err(())};
+                if f.int()?!=0 {return Err(());}
+                let n=usize::try_from(f.int()?).map_err(|_|())?;
+                if n==0 || n>stream.records.len() {return Err(());}
+                let mut makers=Vec::new();
+                for _ in 0..n {makers.push(u32::try_from(f.int()?).map_err(|_|())?);}
+                let instance=u32::try_from(f.int()?).map_err(|_|())?;
+                names.push(FusionFaceName {key:String::from_utf8(key.to_vec()).map_err(|_|())?,makers,instance});
+            }
+            Ok((next,names))
+        };
+        let (next,mut found)=read().map_err(|_|malformed())?;names.append(&mut found);at=next;
+    }
+    Ok(names)
+}
+
+/// Read the newest surviving input face named by an exact Fusion alias group.
+/// The body is identified in the current catalogue, then followed through history.
+pub fn read_fusion_named_face(parsed:&Parsed,node:&[u8],body_key:u64,aliases:&[FusionFaceName])->Result<Solid,Blocked> {
+    if aliases.is_empty(){return Err(Blocked::one("empty Fusion face name group"));}
+    let candidates:Vec<_>=body_identifiers(parsed,node).into_iter()
+        .filter(|(_,id)|id.is_some_and(|id|i64::from(id)==body_key as i64)).collect();
+    let [(body,_)]=candidates.as_slice()else{return Err(Blocked::one("Fusion selected body missing or ambiguous"));};
+    let (mut stream,history)=parsed.with_history(node)?;let originals=stream.records.clone();
+    for undone in 0..=history.len() {
+        let links=Links::of(&stream);let holds:Vec<_>=(0..stream.records.len()).collect();
+        let reachable=links.reach(&holds,*body);let mut matches=Vec::new();
+        for (id,record) in stream.records.iter().enumerate() {
+            if !reachable.get(id).copied().unwrap_or(false) || record.name!="face" {continue;}
+            let names=fusion_face_names(&stream,id)?;
+            if names.iter().any(|n|aliases.contains(n)){matches.push(id);}
+        }
+        if matches.len()>1 {return Err(Blocked::one("Fusion face name group is ambiguous in its latest matching state"));}
+        if let [face]=matches.as_slice() {
+            let transforms:Vec<_>=stream.records.iter().enumerate().filter_map(|(id,r)|
+                (reachable.get(id)==Some(&true) && r.name=="transform").then_some(id)).collect();
+            let mut reader=reader_of(stream,0);
+            for transform in transforms {reader.identity(transform).map_err(|_|Blocked::one("Fusion selected body transform is not identity"))?;}
+            let (face,_)=reader.face(*face,&mut false).map_err(|_|Blocked {reasons:reader.reasons.iter().cloned().collect()})?;
+            reader.out.faces.push(face);return Ok(reader.out);
+        }
+        let Some(state)=history.get(undone)else{break};
+        for &(before,after) in state.changes.iter().rev() {
+            match (before,after) {
+                (None,Some(id)) if id==*body=>return Err(Blocked::one("Fusion selected face is absent before its body was created")),
+                (Some(before),Some(after))=>{
+                    let (Some(record),Some(slot))=(originals.get(before),stream.records.get_mut(after))else{
+                        return Err(Blocked::one("malformed Fusion face selection history"));};
+                    *slot=record.clone();
+                },_=>{},
+            }
+        }
+    }
+    Err(Blocked::one("Fusion selected face name not found in the selected body's history"))
+}
+
 fn fusion_marker(stream: &Stream<'_>, record: &Record) -> Option<(u32, usize)> {
     if record.name != CUSTOM_ATTRIBUTE { return None; }
     let mut f = Fields { data: stream.data, at: record.fields.start, end: record.fields.end };
@@ -6573,6 +6655,41 @@ mod tests {
             records.push((&["point"], point));
         }
         records
+    }
+
+    #[test]
+    fn fusion_named_face_uses_attached_aliases_and_rewinds_the_selected_body_only() {
+        let mut records=touching_boxes(&[[0.;3]],[0,1,2,3]);
+        let face=records.iter().position(|(n,_)|*n==["face"]).unwrap();
+        let second=records.iter().enumerate().find(|(i,(n,_))|*i!=face && *n==["face"]).unwrap().0;
+        let attribute=|owner:usize,kind:i32|{
+            let mut a=fields(&[-1,owner as i32],&[]);text(&mut a,0x07,"generic_tag_attrib_def");
+            for v in [3,3,-1] {int(&mut a,0x04,v);}
+            text(&mut a,0x07,"generic_tag_attrib_def ");int(&mut a,0x04,1);int(&mut a,0x04,kind);
+            text(&mut a,0x07,"cap");for v in [0,1,42,0] {int(&mut a,0x04,v);}a
+        };
+        let attr=records.len();records.push((&["ATTRIB_CUSTOM","attrib"],attribute(face,1)));
+        let old=records.len();records.push(records[face].clone());
+        let mut data=stream(&records);let parsed=Parsed::of(&data).unwrap();
+        let at=parsed.records[old].fields.start;data[at+1..at+5].copy_from_slice(&(attr as i32).to_le_bytes());
+        let aliases=[FusionFaceName {key:"cap".into(),makers:vec![42],instance:0}];
+        let absent=Parsed::of(&data).unwrap();
+        assert!(absent.behind.set(Ok(Behind {records:vec![],definitions:vec![],history:vec![]})).is_ok());
+        assert!(read_fusion_named_face(&absent,&data,7,&aliases).unwrap_err().reasons[0].contains("not found"));
+        let restored=Parsed::of(&data).unwrap();
+        assert!(restored.behind.set(Ok(Behind {records:vec![],definitions:vec![],history:vec![
+            State {changes:vec![(Some(old),Some(face))]}]})).is_ok());
+        let selected=read_fusion_named_face(&restored,&data,7,&aliases).unwrap();
+        assert_eq!(selected.faces.len(),1);assert_eq!(selected.edges.len(),4);assert!(selected.solids.is_empty());
+        assert!(read_fusion_named_face(&restored,&data,8,&aliases).is_err());
+        let other=records.len();records.push((&["ATTRIB_CUSTOM","attrib"],attribute(second,3)));
+        let mut data=stream(&records);let p=Parsed::of(&data).unwrap();
+        for (face,attr) in [(face,attr),(second,other)] {
+            let at=p.records[face].fields.start;data[at+1..at+5].copy_from_slice(&(attr as i32).to_le_bytes());
+        }
+        let p=Parsed::of(&data).unwrap();
+        assert!(p.behind.set(Ok(Behind {records:vec![],definitions:vec![],history:vec![]})).is_ok());
+        assert!(read_fusion_named_face(&p,&data,7,&aliases).unwrap_err().reasons[0].contains("ambiguous"));
     }
 
     #[test]

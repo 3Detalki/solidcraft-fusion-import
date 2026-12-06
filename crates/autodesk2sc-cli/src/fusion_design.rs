@@ -112,7 +112,8 @@ impl selfcheck::Host for CliHost<'_> {
         std::fs::write(&input,document.to_string()).map_err(|e|e.to_string())?;
         std::fs::write(&script,json!([
             {"command":"document.inspect","params":{"bodies":false,"sketches":false}},
-            {"command":"model.edges","params":{"body":body}}
+            {"command":"model.edges","params":{"body":body}},
+            {"command":"model.faces","params":{"body":body}}
         ]).to_string()).map_err(|e|e.to_string())?;
         let started=Instant::now();let _=std::fs::remove_file(&output);
         let result=crate::output(Command::new(crate::CLI).arg("run").arg(&script).arg("--in").arg(&input)
@@ -122,7 +123,7 @@ impl selfcheck::Host for CliHost<'_> {
         for file in [&input,&script,&output] {let _=std::fs::remove_file(file);}
         let run=result.map_err(|e|e.to_string())?;
         let reply=reply.filter(|r|r[1]["edges"].is_array()).ok_or_else(||crate::failure(&run.stderr,&run.stdout))?;
-        Ok(json!({"edges":reply[1]["edges"],"timeline":reply[0]["timeline"],"parameters":reply[0]["params"]}))
+        Ok(json!({"edges":reply[1]["edges"],"faces":reply[2]["faces"],"timeline":reply[0]["timeline"],"parameters":reply[0]["params"]}))
     }
 
     fn look(

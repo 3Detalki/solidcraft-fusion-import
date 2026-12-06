@@ -26,7 +26,8 @@ impl selfcheck::Host for Evaluate {
         serde_json::to_writer(&mut pieces,document).map_err(|e|e.to_string())?;pieces.end()?;
         let inspect=run("document.inspect",r#"{"bodies":false,"sketches":false}"#)?;
         let edges=run("model.edges",&json!({"body":body}).to_string())?;
-        Ok(json!({"edges":edges["edges"],"timeline":inspect["timeline"],"parameters":inspect["params"]}))
+        let faces=run("model.faces",&json!({"body":body}).to_string())?;
+        Ok(json!({"edges":edges["edges"],"faces":faces["faces"],"timeline":inspect["timeline"],"parameters":inspect["params"]}))
     }
 
     fn look(

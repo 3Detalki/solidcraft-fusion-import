@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 use crate::structure::{self, Cursor, Loss, Meta, Ref};
 use crate::tracking::Inputs;
 use crate::edge_binding::{self,Geometry as EdgeGeometry,Selection as EdgeSelection};
+use crate::face_binding::Selection as FaceSelection;
 
 const FEATURES: &str = "2F4C1849";
 const PARAMETER: &str = "7A6A3D31";
@@ -144,6 +145,13 @@ pub enum Feature {
         /// The sketch's tables: points, curves, no constraints.
         sketch: Value,
     },
+    FaceProfile {
+        name:String,
+        selection:FaceSelection,
+        face_name:String,
+        at:V3,
+        names_first:u64,
+    },
     Extrude {
         name: String,
         /// The sketch feature, by its place among the features.
@@ -222,7 +230,7 @@ pub(crate) struct ParameterNames {
 
 impl History {
     pub fn sketches(&self) -> usize {
-        let is = |f: &&Feature| matches!(f, Feature::Sketch { .. });
+        let is = |f: &&Feature| matches!(f, Feature::Sketch { .. }|Feature::FaceProfile {..});
         self.features.iter().filter(is).count()
     }
 
@@ -363,13 +371,30 @@ impl History {
                     } },
                     "sketch": sketch, "component": component,
                 }),
-                Feature::Extrude { name, sketch, points, distance, positive, symmetric, operation } => json!({
+                Feature::FaceProfile {name,selection,face_name,at,names_first}=>{
+                    let face_name=edge_binding::relocate(face_name,*names_first,first);
+                    json!({"type":"sketch","id":id,"name":name,"component":component,
+                        "plane":{"type":"face","plane":{"origin":selection.plane[0],"x_dir":selection.plane[1],"y_dir":selection.plane[2]},
+                            "at":at,"name":face_name},
+                        "sketch":{"points":[{"id":"origin","pos":[0.,0.],"fixed":true}],"curves":[],"constraints":[],
+                            "links":[{"id":"j1","kind":"project","source":{"type":"face","body":format!("Fusion_{component}_{}",selection.body),"at":at},
+                                "face_name":face_name}]}})
+                },
+                Feature::Extrude { name, sketch, points, distance, positive, symmetric, operation } => {
+                    let mut value=json!({
                     "type": "extrude", "id": id, "name": name, "sketch": first + *sketch as u64,
-                    "profiles": { "type": "points", "points": points },
+                    "profiles":if matches!(self.features.get(*sketch),Some(Feature::FaceProfile {..})) {
+                        json!({"type":"linked_faces","links":["j1"]})
+                    }else{json!({ "type": "points", "points": points })},
                     "extent": { "distance": distance, "convention": "total_distance",
                                 "direction": if *symmetric { "symmetric" } else if *positive { "positive" } else { "negative" } },
                     "operation": operation, "component": component,
-                }),
+                    });
+                    if let Some(Feature::FaceProfile {selection,..})=self.features.get(*sketch) {
+                        if *operation!="new_body" {value["targets"]=json!([format!("Fusion_{component}_{}",selection.body)]);}
+                    }
+                    value
+                },
                 Feature::Chamfer { name, edges, distance,edge_names,names_first,.. } => json!({
                     "type": "chamfer", "id": id, "name": name, "component": component,
                     "edges": edges, "distance": distance, "tangent_chain": false,
@@ -1076,6 +1101,73 @@ fn body_source(design:&Design<'_>, record:u64) -> Option<(u64,u64)> {
         .then_some((body,creator))
 }
 
+fn face_recipe(design:&Design<'_>,recipe:u64)->Option<Vec<autodesk_core::brep::FusionFaceName>> {
+    if design.group(recipe)!="7ACC2A03" || design.class_version(recipe)!=3{return None;}
+    let d=design.bytes(recipe);let (_,p)=structure::header(d,recipe)?;let mut c=Cursor {d,p};
+    if c.take(2)?!=[0,0] || c.u32()?!=1 || c.u32()?!=3{return None;}
+    let mut groups=Vec::new();
+    for _ in 0..c.count(4)? {
+        let mut aliases=Vec::new();
+        for _ in 0..c.count(16)? {
+            let key=c.s8()?;if key.is_empty() || c.u32()?!=0{return None;}
+            let count=c.count(4)?;if count==0{return None;}
+            let mut makers=Vec::new();for _ in 0..count {makers.push(c.u32()?);}
+            aliases.push(autodesk_core::brep::FusionFaceName {key,makers,instance:c.u32()?});
+        }
+        if aliases.is_empty(){return None;}
+        groups.push(aliases);
+    }
+    if c.u32()?!=0 || c.s8()?!="bounded_face_recipe_data" {return None;}
+    let root=c.u32()? as usize;if c.u32()?!=u32::MAX{return None;}
+    groups.get(root).cloned()
+}
+
+fn face_selection_input(design:&Design<'_>,selection:u64,feature:u64)->Option<(u64,u64)> {
+    if design.class_version(selection)!=3 || design.refs_of(selection,EXTRUDE)!=[feature]
+        || design.component_of(selection)!=design.component_of(feature) {return None;}
+    let d=design.bytes(selection);let (_,p)=structure::header(d,selection)?;let mut c=Cursor {d,p};
+    if c.take(4)?!=[0;4] {return None;}
+    let recipe=local_reference(design,&mut c)??;
+    if c.u32()?!=1 || c.s16()?.len()!=36 || c.s16()?.len()!=36
+        || c.u32()?!=2 || c.u32()?!=1 || c.u32()?!=1 {return None;}
+    local_reference(design,&mut c)??; // explicit geometry/naming-query object
+    if c.u32()?!=1{return None;}
+    let record=local_reference(design,&mut c)??;
+    if c.u32()?!=65 || design.component_of(record)!=design.component_of(feature){return None;}
+    let (body,_)=body_source(design,record)?;Some((recipe,body))
+}
+
+fn face_profile(design:&Design<'_>,feature:u64,inputs:Option<&RefCell<Inputs<'_>>>)->Result<Option<FaceSelection>,String> {
+    let mut selections=Vec::new();
+    for profile in design.refs_of(feature,PROFILE) {
+        let faces=design.refs_of(profile,FACES_PROFILE);
+        if faces.is_empty(){continue;}
+        if design.class_version(profile)!=1 || design.refs_of(profile,EXTRUDE)!=[feature] {return Err("face profile ownership or version is not read".into());}
+        let d=design.bytes(profile);let (_,p)=structure::header(d,profile).ok_or("face profile header is malformed")?;
+        let mut c=Cursor {d,p};if c.take(2)!=Some(&[0,0][..]) {return Err("face profile layout is not read".into());}
+        let count=c.count(11).ok_or("face profile selection list is malformed")?;
+        if count!=1 {return Err("only one whole planar face per extrude profile is decoded".into());}
+        let selection=local_reference(design,&mut c).flatten().ok_or("face selection is not local")?;
+        if faces!=[selection]{return Err("mixed or ambiguous face profile selections".into());}
+        selections.push(selection);
+    }
+    let selection=match selections.as_slice() {[]=>return Ok(None),[id]=>*id,_=>return Err("several face profile inputs are not read".into())};
+    if design.refs_of(feature,PROFILE).iter().any(|&p|!design.refs_of(p,SELECTION).is_empty()) {
+        return Err("mixed sketch and face profile inputs are not read".into());
+    }
+    let (recipe,body)=face_selection_input(design,selection,feature).ok_or("face selection geometry and body ownership are not read")?;
+    let component=design.component_of(feature).ok_or("face profile component missing")?;
+    let mut input=inputs.ok_or("face profile requires source history blobs")?.borrow_mut();
+    let face=match input.selection(component,selection) {
+        Ok(autodesk_core::brep::TrackedSelection::Face(face))=>face,
+        Err(why) if why=="Fusion input selection marker missing"=>
+            input.named_face(component,body,&face_recipe(design,recipe).ok_or("bounded face naming recipe is not read")?)?,
+        Err(why)=>return Err(why),
+        Ok(_)=>return Err("face profile marker does not select a face".into()),
+    };
+    Ok(Some(FaceSelection::of_face(body,&face).ok_or("selected profile is not an exact planar face with analytic boundaries")?))
+}
+
 fn pattern_body(design:&Design<'_>, selection:u64, feature:u64) -> Option<u64> {
     if design.group(selection) != "9716F783" || design.class_version(selection) != 1
         || design.refs_of(selection,RECTANGULAR) != [feature]
@@ -1762,9 +1854,6 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             _ => return Err(refusal("extrude-operation", "", me("has the operation 3, whose meaning is not proved"))),
         };
         let refs = design.refs(f);
-        if refs.iter().any(|r| design.group(*r) == FACES_PROFILE) {
-            return Err(refusal("profile-faces", "", me("has a profile that is not sketch curves (faces)")));
-        }
         let own: Vec<&Parameter> = refs.iter().filter_map(|r| by_item.get(r).copied()).collect();
         let roles: BTreeSet<&str> = own.iter().map(|p| p.role.as_str()).collect();
         let factor = match b {
@@ -1790,6 +1879,30 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
         }
         if distance.value.abs() * MM < 1e-7 {
             return Err(refusal("extrude-extent", "no length", me("has no length")));
+        }
+        if let Some(selection)=face_profile(design,f,inputs).map_err(|why|refusal("profile-faces","",me(&format!("has a face profile that is not read: {why}"))))? {
+            if b!=1 {return Err(refusal("profile-faces","",me("has a face profile with non-one-sided extent")));}
+            if !out.body_sources.contains_key(&selection.body) {
+                return Err(refusal("profile-faces","",me("selects a face of a body without a decoded native creator")));
+            }
+            let normal=cross(selection.plane[1],selection.plane[2]);
+            let along:f64=(0..3).map(|k|direction[k]*normal[k]).sum();
+            if (along.abs()-1.).abs()>1e-9 {return Err(refusal("extrude-direction","",me("does not run along its source face normal")));}
+            let sketch=out.features.len();
+            out.features.push(Feature::FaceProfile {name:unique(format!("{} profile",named(d,"Extrude",place))),
+                at:selection.plane[0],selection,face_name:String::new(),names_first:0});
+            if !wanted.iter().any(|p|std::ptr::eq(*p,distance)){wanted.push(distance);}
+            distances.push((out.features.len(),distance,factor));
+            if operation=="new_body" {
+                let records:Vec<_>=design.refs_of(f,"D26351F0").into_iter().filter_map(|record| {
+                    let (body,creator)=body_source(design,record)?;
+                    (creator==f && design.component_of(record)==design.component_of(f)).then_some(body)
+                }).collect();
+                if let [body]=records.as_slice(){out.body_sources.insert(*body,out.features.len());}
+            }
+            out.features.push(Feature::Extrude {name:unique(named(d,"Extrude",place)),sketch,points:vec![],distance:String::new(),
+                positive:along*distance.value>0.,symmetric:false,operation});
+            built.insert(f,vec![out.features.len()-1]);continue;
         }
         // its profile: profile -> selection -> pieces, of one sketch earlier in the list
         let mut found: Vec<(u64, u64)> = Vec::new();
@@ -2013,6 +2126,56 @@ mod tests {
 
     fn reference(id: u64) -> Vec<u8> {
         [vec![1], id.to_le_bytes().to_vec(), vec![0, 0]].concat()
+    }
+
+    #[test]
+    fn whole_face_extrude_selection_keeps_its_body_and_requires_its_profile_flags() {
+        let guid=||{
+            let mut out=36u32.to_le_bytes().to_vec();
+            for ch in "00000000-0000-0000-0000-000000000001".encode_utf16(){out.extend(ch.to_le_bytes());}out
+        };
+        let selection=|flag:u32|{
+            let mut out=vec![0;4];out.extend(reference(20));out.extend(1u32.to_le_bytes());
+            out.extend(guid());out.extend(guid());for n in [2u32,1,1]{out.extend(n.to_le_bytes());}
+            out.extend(reference(30));out.extend(1u32.to_le_bytes());out.extend(reference(40));out.extend(flag.to_le_bytes());
+            out.extend(reference(70));out.extend(reference(100));object(10,&out)
+        };
+        let mut body=vec![0,0];body.extend(guid());body.extend([0,1]);body.extend(reference(50));
+        body.extend(reference(60));body.extend(object(40,&reference(90)));
+        let bytes:HashMap<_,_>=[(10,selection(65)),(20,object(20,&[])),(30,object(30,&[])),
+            (40,object(40,&body)),(50,object(50,&[])),(60,object(60,&reference(100))),
+            (70,object(70,&reference(100))),(90,object(90,&reference(100))),(100,object(100,&[]))].into();
+        let mut design=Design {version:8,objects:bytes.iter().map(|(&id,b)|(id,b.as_slice())).collect(),
+            class:[(10,(FACES_PROFILE,3)),(20,("7ACC2A03",3)),(30,("C46D3EEB",0)),(40,("D26351F0",2)),
+                (50,("D3937028",19)),(60,(EXTRUDE,8)),(70,(EXTRUDE,8)),(90,("C3423E04",0)),(100,("E03784ED",0))].into(),
+            ids:bytes.keys().copied().collect()};
+        assert_eq!(face_selection_input(&design,10,70),Some((20,50)));
+        assert!(face_selection_input(&design,10,60).is_none());
+        let bad=selection(16);design.objects.insert(10,&bad);
+        assert!(face_selection_input(&design,10,70).is_none());
+        design.objects.insert(10,&bytes[&10]);design.class.insert(10,(FACES_PROFILE,4));
+        assert!(face_selection_input(&design,10,70).is_none());
+    }
+
+    #[test]
+    fn bounded_face_recipes_read_groups_of_aliases_and_the_explicit_root_group() {
+        let mut fields=vec![0,0];for n in [1u32,3,2,2] {fields.extend(n.to_le_bytes());}
+        let name=|key:&str,makers:&[u32]|{
+            let mut out=(key.len() as u32).to_le_bytes().to_vec();out.extend(key.as_bytes());
+            out.extend(0u32.to_le_bytes());out.extend((makers.len() as u32).to_le_bytes());
+            for n in makers {out.extend(n.to_le_bytes());}out.extend(0u32.to_le_bytes());out
+        };
+        fields.extend(name("5",&[4738]));fields.extend(name("9",&[4738,4751,4752]));
+        fields.extend(1u32.to_le_bytes());fields.extend(name("3",&[4754]));fields.extend(0u32.to_le_bytes());
+        fields.extend(24u32.to_le_bytes());fields.extend(b"bounded_face_recipe_data");
+        let root=fields.len();fields.extend(0u32.to_le_bytes());fields.extend(u32::MAX.to_le_bytes());
+        let record=object(10,&fields);
+        let mut design=Design {version:8,objects:[(10,record.as_slice())].into(),class:[(10,("7ACC2A03",3))].into(),ids:[10].into()};
+        let read=face_recipe(&design,10).unwrap();assert_eq!(read.len(),2);assert_eq!(read[1].makers,[4738,4751,4752]);
+        let mut other=fields.clone();other[root..root+4].copy_from_slice(&1u32.to_le_bytes());let other=object(10,&other);
+        design.objects.insert(10,&other);assert_eq!(face_recipe(&design,10).unwrap()[0].key,"3");
+        let mut bad=fields;bad[root..root+4].copy_from_slice(&2u32.to_le_bytes());let bad=object(10,&bad);
+        design.objects.insert(10,&bad);assert!(face_recipe(&design,10).is_none());
     }
 
     #[test]

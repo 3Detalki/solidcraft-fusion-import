@@ -873,6 +873,49 @@ construction-plane reference, transform the fixed sketch curves into that plane'
 and senses continue to identify those transformed curves. This supports changes
 to the plane offset without retaining the sketch's old world placement.
 
+#### Named face selections and profile faces
+
+`7ACC2A03` v3 recipes start with two zero bytes, u32 1, u32 3, u32 group
+count. Each group starts with u32 alias count, then that many names: s8 key,
+u32 flags (0), u32 maker count, maker-count u32 maker ids, u32 instance.
+These are groups of aliases, not a type number followed by one name. Recipe
+619010 has 15 groups, its first with seven aliases, including key 5/maker 4738,
+key 9/maker 4738 and key 3/maker 4754. After the groups: u32 0, s8 recipe kind.
+`bounded_face_recipe_data` starts with u32 the selected group index, then u32 -1
+and its boundary recipe. For 619010 the selected group is 0.
+
+ASM face `ATTRIB_CUSTOM` / `generic_tag_attrib_def` stores the corresponding
+aliases. After the common attribute head (including owner), text the kind,
+integers 3,3,-1, text `generic_tag_attrib_def `, integer tuple count. Each
+face tuple has kind 1, 2 or 3, text key, integer flags 0, integer maker count,
+maker-count integers, integer instance. Match key, makers and instance exactly;
+kind 1/2/3 does not belong to the design recipe's name. The measuring-tools
+blob has on face 985 the attached attribute 1579 with tuple kinds 1,3,1;
+kind 3 carries key 124, maker 6724 and instance 0 in the same tuple layout.
+Read only attributes
+reachable from the face's current attribute-chain head, not detached attributes
+that remain in the history stream.
+
+Extrude 618996 is a 5 mm distance join whose profile selects face 619007 through
+recipe 619010, with source body record 618278 / body object 618273. Its blob's
+current body key is 744. No FPM marker 619007 exists, and that consumed input
+face's aliases no longer occur on body 744 in the current state. Rewind the
+record replacements newest-first and resolve the first state where the selected
+alias group identifies one reachable face of that same body record. Multiple
+faces at the first matching state are ambiguous; do not search farther back for
+a convenient singleton. Input faces read from such a state are dependencies,
+not additional current bodies of the imported assembly.
+
+An input face must subsequently match the native preceding geometry before it
+can become an associative face profile. A stored final face or a numeric outline
+is not a substitute for that dependency.
+
+For these whole-face extrude profiles, `5662F619` v3 starts after the header:
+four zero bytes, local recipe reference, u32 1, two s16 component GUIDs,
+u32 2, u32 1, u32 1 geometry, local geometry/naming-query reference,
+u32 1 body, local `D26351F0` reference, **u32 65**. This flag is not 16,
+the value seen in chamfer face selections. Selection 619007 uses 65.
+
 #### Extrude extents
 
 `DD405BC2`, 16186 in the corpus (15193 in a feature list; the other 993 are not explained:

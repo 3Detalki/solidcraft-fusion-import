@@ -343,21 +343,22 @@ as an Inventor assembly keeps a part's history only when the part alone would ke
 of a `.f3d`, each member of a `.f3z`; anything else is a `Refusal` with a code, and the
 component stays its solids):
 
-- The design's own structure is one component (`several-components`: which component of
-  a design a feature belongs to is not read). The design may be a member of an archive that
-  other designs place any number of times.
-
-- Every feature of the feature list is a sketch or an extrude, and one is an extrude
+- Features are grouped by their exact owning component, including components of one
+  design and members of an archive. Another component's unsupported feature does not
+  remove this component's history.
+- Every feature of the component is a supported sketch, extrude, chamfer,
+  rectangular pattern or offset plane, and one is an extrude
   (`feature-kind` with the kinds named, `no-extrude`, `no-features`, `feature-list`).
 - Every sketch is found by its feature and holds only lines, circles and arcs that lie in
   its plane (`sketch-not-found`, `sketch-curve` with the curve's kind, `sketch-3d`). A curve
   without a length is left out (loss `sketch-curves-without-length`).
-- Every extrude has the header that is read, operation new body, join or cut, one side, no
+- Every extrude has the header that is read, operation new body, join or cut, one side or
+  a decoded symmetric measure, no
   start offset, a distance, taper 0 and its direction along the sketch's normal
   (`extrude-header`, `extrude-operation`, `extrude-sides`, `extrude-start`, `extrude-extent`,
   `extrude-taper`, `extrude-direction`).
 - Its profile is pieces of curves of one sketch that was read, every loop closes, and the
-  loops give regions (`profile-faces`, `profile-sketch`, `profile-curve`, `profile-pieces`,
+  loops give regions, or one exactly identified planar input face (`profile-faces`, `profile-sketch`, `profile-curve`, `profile-pieces`,
   `profile-open`, `profile-regions`).
 
 **What is written**
@@ -421,6 +422,13 @@ component stays its solids):
   the assembly reader has already restored their components and occurrences. Their
   source timeline records remain archived and the absent chronological assembly-edit
   operation is reported as `timeline-assembly-features`.
+- Distance extrudes of a whole planar face create an associative support sketch,
+  not a fixed copy of the saved face outline. Source aliases identify the input
+  face in its body's history. Before each native replay the complete source
+  boundary must match one native face, whose persistent name drives both the
+  sketch plane and its projected face link. The extrusion uses `linked_faces`
+  and explicitly targets that source body for join/cut. Unknown curves, multiple
+  source faces or ambiguous native boundaries refuse the component.
 - Offset construction planes on an identified origin plane retain their offset
   parameter. The selected frame and offset must reproduce the saved placement.
   Sketches selecting the plane's exact geometry id are rebased into its 2D frame
@@ -467,13 +475,11 @@ counts the files that come in as checked history, those with the history of some
 components and the components themselves, and lists the reasons of the others ("What
 blocks the most designs (history)"); it changes no verdict.
 
-**Not written yet** (FORMAT.md "The history" holds the bytes or the open question): a
-symmetric extrude (`b` = 3: the whole length is the distance when the measure field is 1,
-twice the distance when it is 2), two sides, an extent to an object or through all, a start
-offset, a taper, the operation `a` = 3, a profile of faces, sketch constraints and
-dimensions, splines, ellipses and points of class version 10, every other feature kind, and
-a design whose own structure holds several components (the features of an assembly made in
-one design).
+**Not written yet** (FORMAT.md "The history" holds the bytes or the open question):
+two different sides, an extent to an object or through all, a start offset, a taper,
+the operation `a` = 3, nonplanar or multiple-face profiles, mixed sketch/face profiles,
+sketch constraints and dimensions, splines, ellipses and points of class version 10,
+other feature kinds and cross-component feature dependencies.
 
 The rules that hold for every system (the reference is the solid stored in the file, nothing is
 dropped silently, the design SolidCraft gets) are in `CLAUDE.md` and

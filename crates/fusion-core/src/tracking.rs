@@ -15,6 +15,7 @@ pub(crate) struct Inputs<'a> {
     source: &'a [u8],
     members: BTreeMap<String, BlobMember>,
     components: BTreeMap<u64, Vec<String>>,
+    bodies:BTreeMap<(u64,u64),(String,u64)>,
     stored: BTreeMap<String, Result<Stored, String>>,
 }
 
@@ -32,7 +33,26 @@ impl<'a> Inputs<'a> {
         let components = structure.components.iter().map(|component| {
             (component.id, component.body_blobs().filter(|b| b.history).map(|b| b.name.clone()).collect())
         }).collect();
-        Ok(Self { source, members, components, stored: BTreeMap::new() })
+        let mut bodies=BTreeMap::new();
+        for component in &structure.components {
+            for blob in component.body_blobs().filter(|b|b.history) {
+                for &(key,object) in &blob.bodies {
+                    if bodies.insert((component.id,object),(blob.name.clone(),key)).is_some() {
+                        return Err("ambiguous source body identity in history blobs".into());
+                    }
+                }
+            }
+        }
+        Ok(Self { source, members, components,bodies, stored: BTreeMap::new() })
+    }
+
+    pub fn named_face(&mut self,component:u64,body:u64,names:&[brep::FusionFaceName])->Result<brep::Solid,String> {
+        let (name,key)=self.bodies.get(&(component,body)).cloned().ok_or("selected face's source body is not in the current catalogue")?;
+        if !self.stored.contains_key(&name) {
+            let stored=self.load(&name);self.stored.insert(name.clone(),stored);
+        }
+        let stored=self.stored.get(&name).ok_or("source history cache unavailable")?.as_ref().map_err(Clone::clone)?;
+        brep::read_fusion_named_face(&stored.parsed,&stored.bytes,key,names).map_err(|e|e.to_string())
     }
 
     fn load(&self, name: &str) -> Result<Stored, String> {
@@ -61,7 +81,10 @@ impl<'a> Inputs<'a> {
                 Err(why) => return Err(why.to_string()),
             }
         }
-        if found.len() == 1 { Ok(found.remove(0)) }
-        else { Err("Fusion input selection marker missing or ambiguous across history blobs".into()) }
+        match found.len() {
+            0 => Err("Fusion input selection marker missing".into()),
+            1 => Ok(found.remove(0)),
+            _ => Err("Fusion input selection marker ambiguous across history blobs".into()),
+        }
     }
 }
