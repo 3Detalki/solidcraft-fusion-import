@@ -10,6 +10,7 @@ dist/
 *.f3z
 *.sc
 docs/host-plugin-reference.md
+fusion/ExtractEditableHistory/request.json
 .claude/worktrees/
 
 # personal Claude Code settings

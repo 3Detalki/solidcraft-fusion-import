@@ -46,7 +46,7 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-tools --locked
 cargo test -p fusion-core -p autodesk-plugin --lib
 python build.py
-solidcraft-cli plugin check dist/fusion-import-0.1.0.zip --json
+solidcraft-cli plugin check dist/fusion-import-0.1.1.zip --json
 ```
 
 Проект основан на открытом Autodesk Import; происхождение и лицензии —

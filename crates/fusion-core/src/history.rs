@@ -1,7 +1,7 @@
 //! The history of a Fusion design as SolidCraft features (docs/fusion/FORMAT.md "The
 //! history", docs/fusion/MAPPING.md "History"): the user parameters, the sketches (lines,
-//! circles and arcs, fixed) and the extrudes of one side by a distance, of a design whose
-//! feature list holds nothing else. Whatever is not read by a rule of the docs is a
+//! circles and arcs, fixed) and one-sided or symmetric distance extrudes. Component-local
+//! feature lists are checked independently. Whatever is not read by a rule of the docs is a
 //! [`Refusal`]: the design then stays its exact solids, and the refusal says why. Whether
 //! the history gives the stored solids is not decided here (`selfcheck::history`).
 
@@ -141,6 +141,7 @@ pub enum Feature {
         distance: String,
         /// Along the sketch's normal.
         positive: bool,
+        symmetric: bool,
         operation: &'static str,
     },
 }
@@ -260,11 +261,11 @@ impl History {
                     },
                     "sketch": sketch, "component": component,
                 }),
-                Feature::Extrude { name, sketch, points, distance, positive, operation } => json!({
+                Feature::Extrude { name, sketch, points, distance, positive, symmetric, operation } => json!({
                     "type": "extrude", "id": id, "name": name, "sketch": first + *sketch as u64,
                     "profiles": { "type": "points", "points": points },
                     "extent": { "distance": distance, "convention": "total_distance",
-                                "direction": if *positive { "positive" } else { "negative" } },
+                                "direction": if *symmetric { "symmetric" } else if *positive { "positive" } else { "negative" } },
                     "operation": operation, "component": component,
                 }),
             });
@@ -338,6 +339,17 @@ impl<'a> Design<'a> {
 
     fn owner(&self, id: u64) -> Option<u64> {
         structure::last_reference(self.bytes(id), self.version)?.id()
+    }
+
+    fn component_of(&self, mut id: u64) -> Option<u64> {
+        let mut seen = BTreeSet::new();
+        while seen.insert(id) {
+            if self.group(id) == "E03784ED" {
+                return Some(id);
+            }
+            id = self.owner(id)?;
+        }
+        None
     }
 }
 
@@ -788,11 +800,26 @@ fn profile(design: &Design, pieces: u64, sketch: &Sketch) -> Result<Vec<V2>, Ref
 }
 
 /// An extrude's header: (operation, sides, extent kind, direction).
+fn extrude_prefix_end(design: &Design, id: u64) -> Option<usize> {
+    let d = design.bytes(id);
+    (19..d.len().saturating_sub(11).min(240)).find(|&p| {
+        d[p] == 1 && design.reference(&mut Cursor { d, p }).and_then(Ref::id).is_some_and(|to| design.group(to) == ITEM)
+    })
+}
+
+/// Documented extent references and measure flag, not an inferred bounding-box size.
+fn symmetric_factor(d: &[u8], first: usize) -> Option<u32> {
+    let reference = d.get(first + 34..first + 45)?;
+    if reference.first() != Some(&1) || reference != d.get(first + 69..first + 80)? {
+        return None;
+    }
+    let mode = Cursor { d, p: first + 81 }.u32()?;
+    (mode == 1 || mode == 2).then_some(mode)
+}
+
 fn extrude_header(design: &Design, id: u64) -> Option<(u32, u32, u32, [f64; 3])> {
     let d = design.bytes(id);
-    let first = (19..d.len().saturating_sub(11).min(240)).find(|&p| {
-        d[p] == 1 && design.reference(&mut Cursor { d, p }).and_then(Ref::id).is_some_and(|to| design.group(to) == ITEM)
-    })?;
+    let first = extrude_prefix_end(design, id)?;
     let mut lead = match design.class_version(id) {
         5 => 3,
         6 | 7 => 4,
@@ -927,6 +954,26 @@ fn parameters(wanted: &[&Parameter], losses: &mut Vec<Loss>) -> (Vec<Value>, Vec
     (out, values)
 }
 
+/// Include decoded dependencies of live feature inputs before sorting parameters.
+/// Unsupported expression syntax remains the existing explicit numeric fallback.
+fn include_dependencies<'a>(all: &'a [Parameter], wanted: &mut Vec<&'a Parameter>) {
+    let names: BTreeSet<&str> = all.iter().map(|p| p.name.as_str()).collect();
+    let mut index = 0;
+    while index < wanted.len() {
+        if let Some((_, used)) = expression(&wanted[index].expression, &names) {
+            for name in used {
+                let found: Vec<&Parameter> = all.iter().filter(|p| p.name == name).collect();
+                if let [p] = found[..] {
+                    if !wanted.iter().any(|other| std::ptr::eq(*other, p)) {
+                        wanted.push(p);
+                    }
+                }
+            }
+        }
+        index += 1;
+    }
+}
+
 fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 }
@@ -938,6 +985,10 @@ pub fn read(meta_stream: &[u8], bulk: &[u8]) -> Result<History, Refusal> {
     let meta = structure::meta(meta_stream).map_err(unread)?;
     let design = Design::new(&meta, bulk).map_err(unread)?;
     let list = feature_list(&design)?;
+    read_features(&design, list)
+}
+
+fn read_features(design: &Design<'_>, list: Vec<u64>) -> Result<History, Refusal> {
     // every feature a sketch or an extrude
     let mut others: Vec<String> = Vec::new();
     for &f in &list {
@@ -1013,7 +1064,7 @@ pub fn read(meta_stream: &[u8], bulk: &[u8]) -> Result<History, Refusal> {
     let mut out = History::default();
     let mut sketches: HashMap<u64, Sketch> = HashMap::new();
     let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
-    let mut distances: Vec<(usize, &Parameter)> = Vec::new();
+    let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
     let mut names: BTreeSet<String> = BTreeSet::new();
     let mut unique = |name: String| -> String {
         let mut own = name.clone();
@@ -1057,10 +1108,12 @@ pub fn read(meta_stream: &[u8], bulk: &[u8]) -> Result<History, Refusal> {
         }
         let own: Vec<&Parameter> = refs.iter().filter_map(|r| by_item.get(r).copied()).collect();
         let roles: BTreeSet<&str> = own.iter().map(|p| p.role.as_str()).collect();
-        if b != 1 {
-            let what = if b == 3 { "symmetric" } else { "two sides" };
-            return Err(refusal("extrude-sides", what, me(&format!("is {what}, not one side"))));
-        }
+        let factor = match b {
+            1 => 1,
+            3 => extrude_prefix_end(design, f).and_then(|first| symmetric_factor(d, first))
+                .ok_or_else(|| refusal("extrude-symmetric-measure", "", me("has an unread whole/half symmetric measure")))?,
+            _ => return Err(refusal("extrude-sides", "two sides", me("has two different sides, not read yet"))),
+        };
         if roles.contains("ProfileOffset") {
             return Err(refusal("extrude-start", "", me("starts at an offset from its profile's plane")));
         }
@@ -1120,23 +1173,25 @@ pub fn read(meta_stream: &[u8], bulk: &[u8]) -> Result<History, Refusal> {
         if !wanted.iter().any(|p| std::ptr::eq(*p, distance)) {
             wanted.push(distance);
         }
-        distances.push((out.features.len(), distance));
+        distances.push((out.features.len(), distance, factor));
         out.features.push(Feature::Extrude {
             name: unique(named(d, "Extrude", place)),
             sketch: sketch.place,
             points,
             distance: String::new(),
             positive: along * distance.value > 0.0,
+            symmetric: b == 3,
             operation,
         });
     }
     if !out.features.iter().any(|f| matches!(f, Feature::Extrude { .. })) {
         return Err(refusal("no-extrude", "", "the timeline holds no extrude".into()));
     }
+    include_dependencies(&all, &mut wanted);
     let (params, values) = parameters(&wanted, &mut out.losses);
     let written: BTreeSet<&str> = values.iter().map(|v| v.0.as_str()).collect();
     out.params = params;
-    for (k, p) in distances {
+    for (k, p, factor) in distances {
         if let Feature::Extrude { distance, .. } = &mut out.features[k] {
             // the side says the sign: the length is the distance without it
             *distance = match (written.contains(p.name.as_str()), p.value < 0.0) {
@@ -1144,6 +1199,9 @@ pub fn read(meta_stream: &[u8], bulk: &[u8]) -> Result<History, Refusal> {
                 (true, true) => format!("-{}", p.name),
                 (false, _) => format!("{} mm", num(p.value.abs() * MM)),
             };
+            if factor == 2 {
+                *distance = format!("2 * ({distance})");
+            }
         }
     }
     let sketches = out.sketches();
@@ -1164,6 +1222,34 @@ pub fn read(meta_stream: &[u8], bulk: &[u8]) -> Result<History, Refusal> {
 pub fn of_design(data: &[u8]) -> Result<History, Refusal> {
     let (_, meta, bulk) = structure::streams(data).map_err(|e| refusal("streams", "", e.to_string()))?;
     read(&meta, &bulk)
+}
+
+/// Reads separate component histories from one decoded design. No unsupported
+/// modelling feature is removed from a selected component's sequence.
+pub fn of_components(data: &[u8], components: &[u64]) -> BTreeMap<u64, Result<History, Refusal>> {
+    let parse = || {
+        let (_, meta, bulk) = structure::streams(data)
+            .map_err(|e| refusal("streams", "", e.to_string()))?;
+        let meta = structure::meta(&meta).map_err(|e| refusal("streams", "", e))?;
+        let design = Design::new(&meta, &bulk).map_err(|e| refusal("streams", "", e))?;
+        let features = feature_list(&design)?;
+        let mut grouped: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+        for feature in features {
+            let owner = design.component_of(feature).ok_or_else(|| refusal(
+                "feature-owner-unread", "", format!("the component owning feature {feature} is not read")))?;
+            grouped.entry(owner).or_default().push(feature);
+        }
+        Ok::<_, Refusal>(components.iter().map(|&component| {
+            let sequence = grouped.remove(&component).unwrap_or_default();
+            let history = if sequence.is_empty() {
+                Err(refusal("no-features", "", "the component has no feature in the timeline".into()))
+            } else {
+                read_features(&design, sequence)
+            };
+            (component, history)
+        }).collect())
+    };
+    parse().unwrap_or_else(|why| components.iter().map(|&c| (c, Err(why.clone()))).collect())
 }
 
 /// Reads user parameters independently of unsupported modelling operations. The raw
@@ -1194,9 +1280,93 @@ pub fn user_parameters(data: &[u8]) -> Result<(History, Vec<Value>), Refusal> {
     Ok((out, raw))
 }
 
+/// Lossless records of decoded source intent. These are explicitly not live
+/// SolidCraft features or driving parameters, and are kept outside the loss report.
+pub fn source_archive(data: &[u8]) -> Result<Value, Refusal> {
+    let (_, meta, bulk) = structure::streams(data).map_err(|e| refusal("streams", "", e.to_string()))?;
+    let meta = structure::meta(&meta).map_err(|e| refusal("streams", "", e))?;
+    let design = Design::new(&meta, &bulk).map_err(|e| refusal("streams", "", e))?;
+    let parameters: Vec<Value> = design.of(PARAMETER).into_iter().map(|id| {
+        match parameter(&design, id) {
+            Some(p) => json!({"id": id, "name": p.name, "expression": p.expression,
+                "unit": p.unit, "internal_value": p.value, "role": p.role,
+                "item": p.item, "user": p.item.is_none(), "status": "source_record"}),
+            None => json!({"id": id, "status": "unread", "reason": "parameter layout not supported"}),
+        }
+    }).collect();
+    let timeline: Vec<Value> = feature_list(&design)?.into_iter().enumerate().map(|(index, id)| {
+        let class = design.group(id);
+        let kind = if class == SKETCH_FEATURE { "Sketch" } else if class == EXTRUDE { "Extrude" }
+            else { KINDS.iter().find(|(guid, _)| *guid == class).map_or(class, |(_, name)| *name) };
+        json!({"index": index, "id": id, "kind": kind, "class": class,
+            "name": named(design.bytes(id), kind, index), "component": design.component_of(id),
+            "status": "source_record"})
+    }).collect();
+    Ok(json!({"format": "fusion-source-history/1", "status": "reference_only",
+        "internal_length_unit": "cm", "internal_angle_unit": "rad",
+        "parameters": parameters, "timeline": timeline}))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn symmetric_measure_requires_matching_extent_references_and_known_flag() {
+        let mut bytes = vec![0; 100];
+        let mut reference = vec![1];
+        reference.extend_from_slice(&17u64.to_le_bytes());
+        reference.extend_from_slice(&[0, 0]);
+        bytes[34..45].copy_from_slice(&reference);
+        bytes[69..80].copy_from_slice(&reference);
+        for flag in [1u32, 2] {
+            bytes[81..85].copy_from_slice(&flag.to_le_bytes());
+            assert_eq!(symmetric_factor(&bytes, 0), Some(flag));
+        }
+        bytes[81..85].copy_from_slice(&3u32.to_le_bytes());
+        assert_eq!(symmetric_factor(&bytes, 0), None);
+        bytes[81..85].copy_from_slice(&1u32.to_le_bytes());
+        bytes[70] = 99;
+        assert_eq!(symmetric_factor(&bytes, 0), None);
+        assert_eq!(symmetric_factor(&[], 0), None);
+    }
+
+    #[test]
+    fn symmetric_extrude_keeps_its_expression_and_total_distance_convention() {
+        let h = History { features: vec![Feature::Extrude {
+            name: "symmetric".into(), sketch: 0, points: vec![[1.0, 1.0]],
+            distance: "2 * (depth)".into(), positive: true, symmetric: true,
+            operation: "new_body",
+        }], ..History::default() };
+        assert_eq!(h.written(1, 1)[0]["extent"], json!({
+            "distance": "2 * (depth)", "convention": "total_distance", "direction": "symmetric",
+        }));
+    }
+
+    #[test]
+    fn ownership_follows_containers_and_refuses_cycles_or_missing_links() {
+        let link = |id: u64| {
+            let mut bytes = vec![0; 20];
+            bytes.push(1);
+            bytes.extend_from_slice(&id.to_le_bytes());
+            bytes.extend_from_slice(&[0, 0]);
+            bytes
+        };
+        let feature = link(20);
+        let container = link(30);
+        let cycle = link(40);
+        let broken = link(999);
+        let component = vec![0; 20];
+        let objects = [(10, feature.as_slice()), (20, container.as_slice()),
+            (30, component.as_slice()), (40, cycle.as_slice()), (50, broken.as_slice())].into();
+        let design = Design { version: 8, objects,
+            class: [(10, (EXTRUDE, 8)), (20, ("3A6D1E62", 1)),
+                (30, ("E03784ED", 1)), (40, (EXTRUDE, 8)), (50, (EXTRUDE, 8))].into(),
+            ids: [10, 20, 30, 40, 50].into() };
+        assert_eq!(design.component_of(10), Some(30));
+        assert_eq!(design.component_of(40), None);
+        assert_eq!(design.component_of(50), None);
+    }
 
     fn parameter(name: &str, expression: &str, value: f64, unit: &str) -> Parameter {
         Parameter { name: name.into(), expression: expression.into(), value, unit: unit.into(), role: String::new(), item: None }
@@ -1226,7 +1396,7 @@ mod tests {
                 json!({ "name": "d1_2", "expr": "d1 * 2", "unit": "mm" }),
             ],
             values: vec![("d1".into(), 2.5), ("d11".into(), 2.75), ("d1_2".into(), 5.0)],
-            features: vec![Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![], distance: "-d1".into(), positive: true, operation: "new_body" }],
+            features: vec![Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![], distance: "-d1".into(), positive: true, symmetric: false, operation: "new_body" }],
             losses: Vec::new(),
         };
         let mut taken: BTreeSet<String> = ["d1".to_string(), "width".to_string()].into();
@@ -1276,11 +1446,30 @@ mod tests {
     }
 
     #[test]
+    fn live_feature_parameters_keep_transitive_model_parameter_expressions() {
+        let all = [parameter("depth", "pitch * count", 2.4, "mm"),
+            parameter("pitch", "base * 2", 0.2, "mm"),
+            parameter("base", "1 mm", 0.1, "mm"),
+            parameter("count", "12", 12.0, "")];
+        let mut wanted = vec![&all[0]];
+        include_dependencies(&all, &mut wanted);
+        let mut losses = Vec::new();
+        let (params, _) = parameters(&wanted, &mut losses);
+        let position = |name: &str| params.iter().position(|p| p["name"] == name).unwrap();
+        assert_eq!(params[position("depth")]["expr"], "pitch * count");
+        assert_eq!(params[position("pitch")]["expr"], "base * 2");
+        assert!(position("base") < position("pitch"));
+        assert!(position("pitch") < position("depth"));
+        assert!(position("count") < position("depth"));
+        assert!(losses.is_empty());
+    }
+
+    #[test]
     fn the_features_are_written_with_their_ids_in_the_component() {
         let h = History {
             features: vec![
                 Feature::Sketch { name: "Sketch1".into(), plane: Some([[0.0, 0.0, 5.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]]), sketch: json!({ "points": [] }) },
-                Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![[1.0, 2.0]], distance: "5 mm".into(), positive: false, operation: "cut" },
+                Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![[1.0, 2.0]], distance: "5 mm".into(), positive: false, symmetric: false, operation: "cut" },
             ],
             ..History::default()
         };

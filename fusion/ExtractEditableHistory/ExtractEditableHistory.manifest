@@ -1,0 +1,1 @@
+{"autodeskProduct":"Fusion360","type":"script","author":"Fusion Import contributors","description":{"":"Capture a local Fusion design's complete feature records, parameter expressions and component identities for verified migration."},"supportedOS":"windows|mac","version":"0.1.0"}

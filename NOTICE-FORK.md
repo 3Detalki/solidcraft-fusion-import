@@ -15,4 +15,8 @@ geometry-loss policy, cross-platform packaging and documentation.
 Upstream documentation remains CC-BY-4.0, attributed to Patrick Demichiel;
 see docs/LICENSE.md. Original source license files and notices are retained.
 
+`fusion/ExtractEditableHistory/capture_api.py` is adapted from
+https://github.com/acbrazzl/fusion-to-solidcraft, copyright 2026 Total Overwatch
+Productions LLC, Apache-2.0. Its NOTICE and LICENSE are kept beside the script.
+
 Fusion and Autodesk are trademarks of Autodesk. This project is independent.

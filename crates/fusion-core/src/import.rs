@@ -395,6 +395,8 @@ pub struct Read {
     pub history: BTreeMap<usize, Result<History, Refusal>>,
     /// Once per source design, independent of timeline coverage.
     pub user_parameters: Vec<(String, Result<(History, Vec<Value>), Refusal>)>,
+    /// Source intent preserved separately from the live reconstruction.
+    pub source_archives: Vec<Value>,
 }
 
 /// A component whose design's history was read or refused, for `selfcheck::history`.
@@ -479,20 +481,27 @@ fn read_designs(
     for (c, x) in out.plan.components.iter().enumerate() {
         of_design.entry(x.design).or_default().push(c);
     }
-    // each design's history is its one component's
+    // Component-local sequences keep unrelated operations from rejecting every history.
     for (&d, components) in &of_design {
+        let archive = match crate::history::source_archive(&designs[d].1) {
+            Ok(mut archive) => { archive["source"] = json!(designs[d].0); archive },
+            Err(why) => json!({"source": designs[d].0, "status": "unread", "reason": why.message}),
+        };
+        out.source_archives.push(archive);
         out.user_parameters.push((designs[d].0.clone(), crate::history::user_parameters(&designs[d].1)));
-        let mut history = crate::history::of_design(&designs[d].1);
         let several = structures[d].1.as_ref().is_ok_and(|s| s.components.len() > 1);
-        if several && history.is_ok() {
-            history = Err(Refusal {
-                code: "several-components",
-                what: String::new(),
-                message: "the design has several components: which of them holds a feature is not read".into(),
-            });
-        }
+        let ids: Vec<u64> = components.iter().filter_map(|&c| out.plan.components[c].id).collect();
+        let mut scoped = if several { crate::history::of_components(&designs[d].1, &ids) } else { BTreeMap::new() };
+        let whole = if several { None } else { Some(crate::history::of_design(&designs[d].1)) };
         for &c in components {
-            out.history.insert(c, history.clone());
+            let history = match &whole {
+                Some(history) => history.clone(),
+                None => out.plan.components[c].id.and_then(|id| scoped.remove(&id)).unwrap_or_else(|| Err(Refusal {
+                    code: "component-history-unread", what: String::new(),
+                    message: "the component's own history is not read".into(),
+                })),
+            };
+            out.history.insert(c, history);
         }
     }
     // a design nothing is placed from is not read

@@ -396,6 +396,7 @@ pub fn import(data: Vec<u8>, name: &str, route: Route) -> Result<Given, Error> {
         return Err(Error::Cancelled);
     }
     let snapshots = std::mem::take(&mut read.user_parameters);
+    let source_archives = std::mem::take(&mut read.source_archives);
     let import::Imported { mut json, mut report, components, histories } = read.write();
     report["check"] = match &checked.outcome {
         Outcome::Checked => json!({ "outcome": "bodies confirmed" }),
@@ -460,6 +461,18 @@ pub fn import(data: Vec<u8>, name: &str, route: Route) -> Result<Given, Error> {
             items.insert(at, status_colors::item(&looks));
         }
     }
+    let archive_parameters: usize = source_archives.iter().map(|a| a["parameters"].as_array().map_or(0, Vec::len)).sum();
+    let archive_features: usize = source_archives.iter().map(|a| a["timeline"].as_array().map_or(0, Vec::len)).sum();
+    // Attach only after all evaluations: source records must not enlarge the host's
+    // bounded inspection replies during geometry verification.
+    json["metadata"] = json.get("metadata").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({}));
+    json["metadata"]["io.github.threedetalki.fusion_import"] = json!({
+        "format": 1, "status": "source_records_not_driving_geometry", "sources": source_archives,
+    });
+    told["details"]["preserved_source_records"] = json!({
+        "parameters": archive_parameters, "features": archive_features,
+        "metadata_key": "io.github.threedetalki.fusion_import", "status": "reference_only",
+    });
     Ok(Given {
         json,
         report,
@@ -1534,7 +1547,7 @@ mod tests {
             values: vec![("d2".into(), 2.0)],
             features: vec![
                 Feature::Sketch { name: "Sketch1".into(), plane: None, sketch: json!({ "points": [], "curves": [], "constraints": [] }) },
-                Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![[1.0, 1.0]], distance: "d2".into(), positive: true, operation: "new_body" },
+                Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![[1.0, 1.0]], distance: "d2".into(), positive: true, symmetric: false, operation: "new_body" },
             ],
             losses: vec![crate::structure::Loss { code: "sketch-fixed", count: 1, message: "fixed".into() }],
         }
