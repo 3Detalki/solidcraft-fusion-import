@@ -400,6 +400,16 @@ component stays its solids):
   modes, ambiguous markers and unknown layouts refuse that component's history. Tangent-chain expansion
   is disabled: the source selection is already explicit. Reconstruction still has to
   pass the same stored-solid and placed-assembly checks as an extrude history.
+- Rectangular feature patterns reference already decoded operations by source object
+  id. Native Count+Spacing accepts signed spacing; Fusion extent D and count N use
+  spacing `D / max(N - 1, 1)`, so both source parameters remain live, including at
+  count 1, zero distance and sign changes. Two explicit directions, or the documented
+  nonvertical default, are supported. Other entity kinds, non-default flags and unknown input
+  operations refuse the component rather than patterning its finished body.
+- Component creation/placement features do not add modelling operations to a part:
+  the assembly reader has already restored their components and occurrences. Their
+  source timeline records remain archived and the absent chronological assembly-edit
+  operation is reported as `timeline-assembly-features`.
 
 **When the history is the component** (`selfcheck::history`; for each component with solid
 bodies the first that fails is its reason in the report):

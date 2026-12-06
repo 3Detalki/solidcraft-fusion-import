@@ -34,6 +34,10 @@ const CHAMFER: &str = "F757D611";
 const CHAMFER_SET: &str = "0D383DB2";
 const TRACKED_LINE: &str = "50AEE8B4";
 const TRACKED_CIRCLE: &str = "B0B3FA59";
+const RECTANGULAR: &str = "AE12AD3F";
+const PATTERN_DATA: &str = "EA0E146E";
+const PATTERN_DIRECTION: &str = "F2A7590D";
+const COMPONENT_FEATURE: &str = "54F9ACE8";
 /// Sketch curves that are not read: (class, what it is).
 const CURVES_NOT_READ: [(&str, &str); 10] = [
     ("D82E012F", "spline"),
@@ -156,6 +160,26 @@ pub enum Feature {
         edges: Vec<V3>,
         distance: String,
     },
+    RectangularPattern {
+        name: String,
+        features: Vec<usize>,
+        axes: [PatternAxis; 2],
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PatternAxis {
+    pub direction: V3,
+    pub count: String,
+    pub distance: String,
+    pub total_extent: bool,
+}
+
+impl PatternAxis {
+    fn spacing(&self) -> String {
+        if self.total_extent { format!("({}) / max(({}) - 1, 1)", self.distance, self.count) }
+        else { self.distance.clone() }
+    }
 }
 
 /// The history of a design, ready to write.
@@ -291,6 +315,9 @@ impl History {
             match f {
                 Feature::Extrude { distance, .. } | Feature::Chamfer { distance, .. } =>
                     *distance = swapped(distance),
+                Feature::RectangularPattern { axes, .. } => {
+                    for axis in axes { axis.count = swapped(&axis.count); axis.distance = swapped(&axis.distance); }
+                },
                 _ => {},
             }
         }
@@ -328,6 +355,14 @@ impl History {
                 Feature::Chamfer { name, edges, distance } => json!({
                     "type": "chamfer", "id": id, "name": name, "component": component,
                     "edges": edges, "distance": distance, "tangent_chain": false,
+                }),
+                Feature::RectangularPattern { name, features, axes } => json!({
+                    "type": "pattern", "id": id, "name": name, "component": component,
+                    "features": features.iter().map(|index| first + *index as u64).collect::<Vec<_>>(),
+                    "pattern": {"type": "rectangular", "dir1": axes[0].direction, "dir2": axes[1].direction,
+                        "count1": axes[0].count, "count2": axes[1].count,
+                        "spacing1": axes[0].spacing(), "spacing2": axes[1].spacing(),
+                        "distance1": "count_spacing", "distance2": "count_spacing"},
                 }),
             });
         }
@@ -889,6 +924,97 @@ fn chamfer_edges(design: &Design<'_>, profile: u64, feature: u64, faces: bool,
     Some(out)
 }
 
+struct RectangularInput {
+    quantities: [u64;2],
+    distances: [u64;2],
+    directions: [V3;2],
+    total_extent: bool,
+    features: Vec<u64>,
+    elements: usize,
+}
+
+fn pattern_direction(design: &Design<'_>, id: u64, feature: u64) -> Option<V3> {
+    if design.group(id) != PATTERN_DIRECTION || design.class_version(id) != 2
+        || design.refs_of(id, RECTANGULAR) != [feature] { return None; }
+    let d = design.bytes(id);
+    let (_, p) = structure::header(d, id)?;
+    let mut c = Cursor { d, p };
+    if c.take(2)? != [0,0] || !matches!(c.u32()?,8 | 16) { return None; }
+    let v = f64s::<6>(&mut c)?;
+    if !v.iter().all(|x| x.is_finite()) { return None; }
+    let length = v[3..].iter().map(|x| x*x).sum::<f64>().sqrt();
+    (length > 1e-10).then(|| [v[3]/length,v[4]/length,v[5]/length].map(num))
+}
+
+fn rectangular_input(design: &Design<'_>, feature: u64) -> Option<RectangularInput> {
+    if design.class_version(feature) != 0 { return None; }
+    let data = match design.refs_of(feature, PATTERN_DATA).as_slice() { [id] => *id, _ => return None };
+    if design.class_version(data) != 3 { return None; }
+    let profile = match design.refs_of(feature, PROFILE).as_slice() { [id] => *id, _ => return None };
+    let d = design.bytes(data);
+    let (_, p) = structure::header(d, data)?;
+    let mut c = Cursor { d, p };
+    if c.u8()? != 1 || c.u32()? != 2 { return None; }
+    let q0 = local_reference(design,&mut c)??;
+    if c.u32()? != 0 { return None; }
+    let q1 = local_reference(design,&mut c)??;
+    if c.take(9)? != [0;9] || c.u32()? != u32::MAX || c.take(24)? != [0;24] { return None; }
+    let d0 = local_reference(design,&mut c)??;
+    let d1 = local_reference(design,&mut c)??;
+    if c.take(2)? != [0,0] || local_reference(design,&mut c)?? != q1 { return None; }
+    if [q0,q1].iter().any(|&id| design.group(id) != "A085449A")
+        || [d0,d1].iter().any(|&id| design.group(id) != ITEM) { return None; }
+    let dir0 = pattern_direction(design,local_reference(design,&mut c)??,feature)?;
+    let dir1 = match local_reference(design,&mut c)? {
+        Some(id) => pattern_direction(design,id,feature)?,
+        None if dir0[0].hypot(dir0[1]) > 1e-9 => {
+            let length = dir0[0].hypot(dir0[1]);
+            [-dir0[1]/length,dir0[0]/length,0.].map(num)
+        },
+        None => return None,
+    };
+    for _ in 0..c.count(11)? {
+        let body = local_reference(design,&mut c)??;
+        if design.group(body) != "D26351F0" || design.component_of(body) != design.component_of(feature) { return None; }
+    }
+    if c.u32()? != 0 || c.u32()? != 0 || c.u32()? != 2 || c.u32()? != 1 || c.u32()? != u32::MAX { return None; }
+    let total_extent = match c.u8()? { 0 => false, 1 => true, _ => return None };
+    let map = c.count(16)?; c.take(map.checked_mul(16)?)?;
+    let elements = c.count(11)?;
+    for _ in 0..elements {
+        let element = local_reference(design,&mut c)??;
+        if design.group(element) != "AD719C1A" || design.class_version(element) != 0 { return None; }
+        let d = design.bytes(element);
+        let (_, p) = structure::header(d,element)?;
+        let mut e = Cursor { d, p };
+        if e.take(2)? != [0,0] { return None; }
+        e.u32()?;
+        if local_reference(design,&mut e)?? != data || e.p != d.len() { return None; }
+    }
+    if local_reference(design,&mut c)?? != q0 || local_reference(design,&mut c)?? != feature
+        || local_reference(design,&mut c)?? != profile || c.take(4)? != [0;4] || c.p != d.len() { return None; }
+    let d = design.bytes(profile);
+    let (_, p) = structure::header(d,profile)?;
+    let mut c = Cursor { d, p };
+    if c.take(2)? != [0,0] { return None; }
+    let mut features = Vec::new();
+    for _ in 0..c.count(11)? {
+        let selection = local_reference(design,&mut c)??;
+        if design.group(selection) != "5A1BF548" || design.class_version(selection) != 1 { return None; }
+        let recipe = match design.refs_of(selection,"90055C05").as_slice() { [id] => *id, _ => return None };
+        if design.class_version(recipe) != 0 { return None; }
+        let d = design.bytes(recipe);
+        let (_,p) = structure::header(d,recipe)?;
+        let mut r = Cursor { d, p };
+        if r.take(2)? != [0,0] { return None; }
+        let source = r.u64()?;
+        if r.p != d.len() || design.component_of(source) != design.component_of(feature) { return None; }
+        features.push(source);
+    }
+    if features.is_empty() { return None; }
+    Some(RectangularInput { quantities:[q0,q1], distances:[d0,d1], directions:[dir0,dir1], total_extent, features, elements })
+}
+
 /// A sketch as read: its feature, its sketch object, its plane and its curves.
 struct Sketch {
     place: usize,
@@ -1259,7 +1385,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     let mut others: Vec<String> = Vec::new();
     for &f in &list {
         let group = design.group(f);
-        if group != SKETCH_FEATURE && group != EXTRUDE && group != CHAMFER {
+        if ![SKETCH_FEATURE, EXTRUDE, CHAMFER, RECTANGULAR, COMPONENT_FEATURE].contains(&group) {
             let kind = KINDS.iter().find(|k| k.0 == group).map_or(group, |k| k.1);
             let kind = if kind.is_empty() { "an object of no class" } else { kind };
             if !others.iter().any(|o| o == kind) {
@@ -1332,6 +1458,9 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
     let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
     let mut chamfer_distances: Vec<(usize, &Parameter)> = Vec::new();
+    let mut pattern_parameters: Vec<(usize, usize, &Parameter, &Parameter)> = Vec::new();
+    let mut built: HashMap<u64,Vec<usize>> = HashMap::new();
+    let mut assembly_features = 0;
     let mut names: BTreeSet<String> = BTreeSet::new();
     let mut unique = |name: String| -> String {
         let mut own = name.clone();
@@ -1344,6 +1473,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     };
     for (place, &f) in list.iter().enumerate() {
         let d = design.bytes(f);
+        if design.group(f) == COMPONENT_FEATURE { assembly_features += 1; continue; }
         if design.group(f) == SKETCH_FEATURE {
             let object = sketch_of[&f];
             let mut own = curves.remove(&object).unwrap_or_default();
@@ -1365,6 +1495,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             let name = named(d, "Chamfer", place);
             let unread = |why: &str| refusal("chamfer-input", "", format!("the chamfer {name} (object {f}): {why}"));
             let edge_sets = chamfer_inputs(design, f).ok_or_else(|| unread("its active edge sets are not read"))?;
+            let first = out.features.len();
             for (set, input) in edge_sets.into_iter().enumerate() {
                 if input.mode != 1 || input.second.is_some() || input.edges.is_some() == input.faces.is_some() {
                     return Err(unread("only equal-distance edge/face selections are decoded; other distance modes are not read"));
@@ -1381,6 +1512,41 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                 out.features.push(Feature::Chamfer { name: unique(if set == 0 { name.clone() } else { format!("{name} set {}", set + 1) }),
                     edges, distance: String::new() });
             }
+            built.insert(f,(first..out.features.len()).collect());
+            continue;
+        }
+        if design.group(f) == RECTANGULAR {
+            let name = named(d,"R-Pattern",place);
+            let unread = |why: &str| refusal("pattern-input","",format!("the pattern {name} (object {f}): {why}"));
+            let input = rectangular_input(design,f).ok_or_else(|| unread("its exact feature selections, directions, distance mode or default flags are not read"))?;
+            let mut features = Vec::new();
+            for source in input.features {
+                let mapped = built.get(&source).ok_or_else(|| unread("a selected feature does not resolve to an earlier decoded modelling operation"))?;
+                features.extend(mapped);
+            }
+            let mut quantities = Vec::new();
+            let mut axes = Vec::new();
+            for axis in 0..2 {
+                let find = |item, role: &str| all.iter().filter(|p| p.item == Some(item) && p.role.eq_ignore_ascii_case(role)).collect::<Vec<_>>();
+                let qs = find(input.quantities[axis],if axis == 0 { "countU" } else { "CountV" });
+                let ds = find(input.distances[axis],if axis == 0 { "uSpaceDistance" } else { "vSpaceDistance" });
+                let ([quantity],[distance]) = (qs.as_slice(),ds.as_slice()) else { return Err(unread("a source parameter is missing or ambiguous")); };
+                let (quantity,distance) = (*quantity,*distance);
+                if !quantity.unit.is_empty() || quantity.value < 1.0 || quantity.value.fract().abs() > 1e-9
+                    || !LENGTHS.contains(&distance.unit.as_str())
+                    || design.refs_of(input.quantities[axis],RECTANGULAR) != [f]
+                    || design.refs_of(input.distances[axis],RECTANGULAR) != [f] { return Err(unread("parameter units, count or feature ownership are invalid")); }
+                quantities.push(quantity.value as usize);
+                for p in [quantity,distance] {
+                    if !wanted.iter().any(|v| std::ptr::eq(*v,p)) { wanted.push(p); }
+                }
+                pattern_parameters.push((out.features.len(),axis,quantity,distance));
+                axes.push(PatternAxis { direction:input.directions[axis], count:String::new(),distance:String::new(),total_extent:input.total_extent });
+            }
+            if quantities[0].checked_mul(quantities[1]) != Some(input.elements) { return Err(unread("the saved element table is not the unsuppressed U by V grid")); }
+            built.insert(f,vec![out.features.len()]);
+            let axes = axes.try_into().map_err(|_| unread("two directions were not reconstructed"))?;
+            out.features.push(Feature::RectangularPattern { name:unique(name), features, axes });
             continue;
         }
         let me = |what: &str| format!("the extrude {} (object {f}) {what}", named(d, "Extrude", place));
@@ -1474,6 +1640,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             symmetric: b == 3,
             operation,
         });
+        built.insert(f,vec![out.features.len()-1]);
     }
     if !out.features.iter().any(|f| matches!(f, Feature::Extrude { .. })) {
         return Err(refusal("no-extrude", "", "the timeline holds no extrude".into()));
@@ -1506,6 +1673,14 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                 else { format!("{} mm", num(p.value * MM)) };
         }
     }
+    for (k, axis, count, length) in pattern_parameters {
+        if let Feature::RectangularPattern { axes,.. } = &mut out.features[k] {
+            axes[axis].count = if written.contains(count.name.as_str()) { count.name.clone() }
+                else { num(count.value).to_string() };
+            axes[axis].distance = if written.contains(length.name.as_str()) { length.name.clone() }
+                else { format!("{} mm",num(length.value*MM)) };
+        }
+    }
     out.values = values;
     let sketches = out.sketches();
     let rest = all.len() - wanted.len();
@@ -1518,6 +1693,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     lose("parameters-of-sketches", rest, "the parameters of sketch dimensions and of taper angles are not imported: nothing in the design would follow them");
     lose("parameters-unread", unread_parameters, "parameter objects of a layout that is not read");
     lose("sketch-curves-without-length", degenerate, "sketch curves without a length are left out");
+    lose("timeline-assembly-features", assembly_features, "component creation and placement are represented by the imported assembly tree; their chronological edit operations remain in the source archive");
     Ok(out)
 }
 
@@ -1622,6 +1798,52 @@ mod tests {
 
     fn reference(id: u64) -> Vec<u8> {
         [vec![1], id.to_le_bytes().to_vec(), vec![0, 0]].concat()
+    }
+
+    #[test]
+    fn rectangular_pattern_uses_live_elements_not_stale_cached_body_keys() {
+        let mut fields = vec![1]; fields.extend(2u32.to_le_bytes());
+        fields.extend(reference(60)); fields.extend(0u32.to_le_bytes()); fields.extend(reference(61));
+        fields.extend([0;9]); fields.extend(u32::MAX.to_le_bytes()); fields.extend([0;24]);
+        fields.extend(reference(62)); fields.extend(reference(63)); fields.extend([0,0]);
+        fields.extend(reference(61)); fields.extend(reference(51)); fields.push(0);
+        fields.extend(0u32.to_le_bytes()); // no participants
+        for v in [0u32,0,2,1,u32::MAX] {fields.extend(v.to_le_bytes());}
+        let mode_at = fields.len(); fields.push(1);
+        fields.extend(2u32.to_le_bytes());
+        for (key,body) in [(3u64,900u64),(6,901)] {fields.extend(key.to_le_bytes()); fields.extend(body.to_le_bytes());}
+        fields.extend(1u32.to_le_bytes()); fields.extend(reference(70));
+        for id in [60,10,30] {fields.extend(reference(id));} fields.extend([0;4]);
+        let mut axis = vec![0,0]; axis.extend(16u32.to_le_bytes());
+        for v in [0f64,0.,0.,0.,-1.,0.] {axis.extend(v.to_le_bytes());} axis.extend(reference(10));
+        let bytes: HashMap<u64,Vec<u8>> = [
+            (10,object(10,&[reference(50),reference(30),reference(100)].concat())),
+            (20,object(20,&reference(100))),
+            (30,object(30,&[vec![0,0],1u32.to_le_bytes().to_vec(),reference(40)].concat())),
+            (40,object(40,&reference(41))),
+            (41,object(41,&[vec![0,0],20u64.to_le_bytes().to_vec()].concat())),
+            (50,object(50,&fields)),(51,object(51,&axis)),
+            (60,object(60,&reference(10))),(61,object(61,&reference(10))),
+            (62,object(62,&reference(10))),(63,object(63,&reference(10))),
+            (70,object(70,&[vec![0,0],1u32.to_le_bytes().to_vec(),reference(50)].concat())),
+            (100,object(100,&[]))].into();
+        let mut design = Design {version:8, objects:bytes.iter().map(|(&id,b)|(id,b.as_slice())).collect(),
+            class:[(10,(RECTANGULAR,0)),(20,(EXTRUDE,8)),(30,(PROFILE,1)),(40,("5A1BF548",1)),
+                (41,("90055C05",0)),(50,(PATTERN_DATA,3)),(51,(PATTERN_DIRECTION,2)),
+                (60,("A085449A",0)),(61,("A085449A",0)),(62,(ITEM,0)),(63,(ITEM,0)),
+                (70,("AD719C1A",0)),(100,("E03784ED",0))].into(), ids:bytes.keys().copied().collect()};
+        let input = rectangular_input(&design,10).unwrap();
+        assert_eq!(input.features,vec![20]); assert_eq!(input.elements,1);
+        assert_eq!(input.quantities,[60,61]); assert_eq!(input.distances,[62,63]);
+        assert_eq!(input.directions,[[0.,-1.,0.],[1.,0.,0.]]); assert!(input.total_extent);
+        let mut spacing = fields.clone(); spacing[mode_at] = 0;
+        let spacing = object(50,&spacing); design.objects.insert(50,&spacing);
+        assert!(!rectangular_input(&design,10).unwrap().total_extent);
+        let mut unknown = fields; unknown[mode_at] = 3;
+        let unknown = object(50,&unknown); design.objects.insert(50,&unknown);
+        assert!(rectangular_input(&design,10).is_none());
+        design.objects.insert(50,&bytes[&50]); design.class.insert(51,(PATTERN_DIRECTION,3));
+        assert!(rectangular_input(&design,10).is_none());
     }
 
     #[test]

@@ -1638,6 +1638,57 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks signed pattern extents and count edits"]
+    fn rectangular_pattern_parameters_rebuild_signed_extents_and_single_instances() {
+        use crate::history::PatternAxis;
+        let cli = std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI");
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder = std::env::temp_dir().join(format!("fusion-pattern-{}-{stamp}", std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        let circle = |center: [f64; 2], radius| json!({
+            "points": [{"id":"p0", "pos":center, "fixed":true}],
+            "curves": [{"type":"circle", "id":"c1", "c":0, "r":radius, "construction":false}],
+            "constraints":[]});
+        let h = History { params: vec![
+                json!({"name":"count_u", "expr":"3", "unit":""}),
+                json!({"name":"span_u", "expr":"-10 mm", "unit":"mm"}),
+                json!({"name":"count_v", "expr":"2", "unit":""}),
+                json!({"name":"span_v", "expr":"6 mm", "unit":"mm"})],
+            features: vec![
+                Feature::Sketch {name:"Base sketch".into(), plane:None, sketch:circle([0.,0.],20.)},
+                Feature::Extrude {name:"Base".into(), sketch:0, points:vec![[0.,0.]], distance:"2 mm".into(), positive:true, symmetric:false, operation:"new_body"},
+                Feature::Sketch {name:"Hole sketch".into(), plane:Some([[0.,0.,2.],[1.,0.,0.],[0.,1.,0.]]), sketch:circle([5.,0.],1.)},
+                Feature::Extrude {name:"Hole".into(), sketch:2, points:vec![[5.,0.]], distance:"2 mm".into(), positive:false, symmetric:false, operation:"cut"},
+                Feature::RectangularPattern {name:"Hole array".into(), features:vec![3], axes:[
+                    PatternAxis {direction:[1.,0.,0.], count:"count_u".into(), distance:"span_u".into(), total_extent:true},
+                    PatternAxis {direction:[0.,1.,0.], count:"count_v".into(), distance:"span_v".into(), total_extent:true}]}],
+            ..History::default() };
+        let base = design::write(design::Tree {components:vec![design::Component {name:"Array".into(), solids:vec![]}], occurrences:vec![]});
+        let document = history_document(&base.json, &[(base.component_ids[0].unwrap(), &h)], true).unwrap();
+        let input = folder.join("array.document.json");
+        std::fs::write(&input, document.to_string()).unwrap();
+        for (edit, holes, center_x) in [(None,6.,0.), (Some("count_u=5"),10.,0.),
+            (Some("span_u=10mm"),6.,-120./788.), (Some("count_u=1"),2.,-20./796.)] {
+            let output = folder.join("measurement.json");
+            let mut command = std::process::Command::new(&cli);
+            command.env("RUST_LOG","warn").arg("--plugins-dir").arg(folder.join("plugins"))
+                .arg("eval").arg(&input).arg("--quiet").arg("--json-out").arg(&output);
+            if let Some(edit) = edit {command.args(["--param",edit]);}
+            let result = command.output().unwrap();
+            assert!(result.status.success(), "{edit:?}: {}", String::from_utf8_lossy(&result.stderr));
+            let result: Value = serde_json::from_slice(&std::fs::read(&output).unwrap()).unwrap();
+            let bodies = result["bodies"].as_array().unwrap();
+            assert_eq!(bodies.len(),1,"{edit:?}: {result}");
+            let body = &bodies[0]; assert_eq!(body["closed"],true);
+            let pi = std::f64::consts::PI;
+            assert!((body["volume_mm3"].as_f64().unwrap()-(800.-2.*holes)*pi).abs()<1e-5,"{edit:?}: {body}");
+            assert!((body["area_mm2"].as_f64().unwrap()-(880.+2.*holes)*pi).abs()<1e-5,"{edit:?}: {body}");
+            assert!((body["center_of_mass"][0].as_f64().unwrap()-center_x).abs()<1e-6,"{edit:?}: {body}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     #[ignore = "requires SOLIDCRAFT_CLI; checks parameter edits in the native engine"]
     fn shared_and_independent_parameter_edits_rebuild_the_correct_components() {
         let cli = std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI");

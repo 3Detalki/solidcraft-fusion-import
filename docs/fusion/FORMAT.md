@@ -762,6 +762,42 @@ by undoing newer record replacements, to read the marked entity. A missing or
 ambiguous marker must be refused. This is a source selection lookup, not a rule
 for importing historical bodies as current assembly bodies.
 
+#### Rectangular feature patterns
+
+`AE12AD3F` version 0 references one `EA0E146E` version 3 definition and one
+input profile `2CA5A1CD`. In a feature pattern the profile's selection list is
+`5A1BF548` objects; each names one `90055C05` version 0 recipe. That recipe is
+header, `00 00`, u64 the exact source feature object id, then end. For board
+pattern 687 the recipe 701 names extrude 638. This is not a displayed name or
+an opaque token comparison.
+
+`EA0E146E` v3, after its header: `01`, u32 2, reference to quantity U item
+`A085449A`, u32 0, reference to quantity V item, nine zeros, u32 -1, 24 zeros,
+references to distances U and V (`D91D429C`), two zeros, the quantity V reference
+again, references to direction U and direction V (`F2A7590D`, V may be null),
+u32 participant count and body-record references, u32 0, u32 0, u32 2,
+u32 entity kind (1 features, 2 bodies), u32 -1, **u8 distance mode: 1 extent,
+0 spacing**. This mode agrees with all 108 available API records (7 extent,
+101 spacing); the entity kind is independent of the distance mode.
+Next are u32 map count and (u64 element key, u64 cached-body key) entries,
+u32 element count and `AD719C1A` references, quantity U reference, parent
+pattern reference, input-profile reference, four trailing zeros. The default
+unsuppressed element count is U*V. Non-default flags or layouts are not decoded.
+`AD719C1A` v0 is header, `00 00`, u32 element key, definition reference, end.
+The cached-body map can retain more entries than the current element table:
+pattern 225851 has eight map entries but six current elements. Only the latter
+table and live U/V quantities describe the current grid. Map entries are 16 bytes,
+including when the high 32 bits of a key are zero.
+
+`F2A7590D` v2 starts with `00 00`, u32 geometry kind (8 edge, 16 axis),
+six f64: component-space origin and direction (cm for an edge's finite vector).
+The normalized direction agrees with the captured API direction. With no V
+direction and U not parallel to Z, V is normalized(global +Z cross U). This
+agrees with all 134 nonvertical implicit-V patterns in the full capture, including
+225967 and 345151 whose U vectors slope in Z. The vertical case is not decoded.
+Quantity roles are `countU` and `CountV`, distance roles
+`uSpaceDistance` and `vSpaceDistance`.
+
 #### Extrude
 
 `DD405BC2`, 16186 in the corpus (15193 in a feature list; the other 993 are not explained:
