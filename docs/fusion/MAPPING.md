@@ -410,6 +410,12 @@ component stays its solids):
   the assembly reader has already restored their components and occurrences. Their
   source timeline records remain archived and the absent chronological assembly-edit
   operation is reported as `timeline-assembly-features`.
+- Offset construction planes on an identified origin plane retain their offset
+  parameter. The selected frame and offset must reproduce the saved placement.
+  Sketches selecting the plane's exact geometry id are rebased into its 2D frame
+  and reference the native construction feature. Changing its offset therefore
+  moves the sketches and their extrudes. Unknown plane definitions refuse the
+  component; a fixed saved matrix is not substituted for the plane's operation.
 
 **When the history is the component** (`selfcheck::history`; for each component with solid
 bodies the first that fails is its reason in the report):

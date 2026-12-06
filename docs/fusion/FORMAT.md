@@ -798,7 +798,37 @@ agrees with all 134 nonvertical implicit-V patterns in the full capture, includi
 Quantity roles are `countU` and `CountV`, distance roles
 `uSpaceDistance` and `vSpaceDistance`.
 
-#### Extrude
+#### Offset construction planes
+
+`D869265F` v2 starts, after the object header: `00`, byte F (0 or 1,
+with four zero bytes after F=1), `01`, u32 definition kind, `01`, reference
+to its `8D424E29` geometry, reference to its `7B6C3C2D` placement.
+Kind 0 is an offset plane (173 of the 216 pegboard planes); kind 3 is a
+midplane, and other kinds remain undecoded. Offset plane 7731 selects geometry
+43 through `5A1BF548` -> `90055C05`, with one `D91D429C` AlongDistance
+parameter 7733 (`d102`, 33.9 mm).
+
+The selection's `CC54ECAD` v0 starts with three zero bytes after the header,
+then nine f64: origin, u, v in component coordinates (origin in cm).
+154 offset-plane selections in pegboard have this frame and select origin-plane
+geometry 43 (`8D424E29`, owned by `2972A3B8`). Their selected frame is origin
+(0,0,0), u=(0,0,1), v=(1,0,0), normal +Y. The plane's placement origin equals
+the selected origin plus AlongDistance times its normal, with the same axes.
+Plane 7731 therefore has origin (0,33.9,0) mm. This identity is checked before
+using an offset definition; a saved matrix alone does not prove its dependency.
+
+A sketch selecting that plane names its geometry object, not the timeline feature:
+sketch 7759 selection 7763 recipe 7766 stores u64 7730, which references plane
+feature 7731. Geometry 7730 is owned by the plane container `A8635B5F`; its
+last reference is not the feature link. Placement 7739 is owned by the component
+items container and also explicitly references 7731. Its sketch axes can differ
+from the plane's axes. To use a native
+construction-plane reference, transform the fixed sketch curves into that plane's
+2D frame, including arc orientation under reflection. Profile source curve ids
+and senses continue to identify those transformed curves. This supports changes
+to the plane offset without retaining the sketch's old world placement.
+
+#### Extrude extents
 
 `DD405BC2`, 16186 in the corpus (15193 in a feature list; the other 993 are not explained:
 deleted features or those of other lists). Sample fully walked: object 374 of design 1 of

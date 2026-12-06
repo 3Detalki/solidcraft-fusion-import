@@ -1570,6 +1570,7 @@ mod tests {
     fn a_history() -> History {
         History {
             parameter_ids: BTreeMap::new(),
+            sketch_planes: BTreeMap::new(),
             params: vec![json!({ "name": "d2", "expr": "2 mm", "unit": "mm" })],
             values: vec![("d2".into(), 2.0)],
             features: vec![
@@ -1635,6 +1636,43 @@ mod tests {
         // An inconsistent canonical definition must refuse document assembly.
         second.params[0]["expr"] = json!("3 mm");
         assert!(history_document(&solids, &[(1, &first), (2, &second)], true).is_none());
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks construction plane and dependent sketch edits"]
+    fn offset_plane_parameter_moves_its_sketch_and_solid() {
+        let cli = std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI");
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder = std::env::temp_dir().join(format!("fusion-plane-{}-{stamp}",std::process::id()));
+        std::fs::create_dir(&folder).unwrap();
+        let mut h = History {params:vec![json!({"name":"offset", "expr":"10 mm", "unit":"mm"})],
+            sketch_planes:[(1,0)].into(), features:vec![
+                Feature::WorkPlane {name:"Plane".into(),base:[[0.,0.,0.],[0.,0.,1.],[1.,0.,0.]],distance:"offset".into()},
+                Feature::Sketch {name:"Sketch".into(),plane:None,sketch:json!({
+                    "points":[{"id":"p0","pos":[0.,0.],"fixed":true}],
+                    "curves":[{"type":"circle","id":"c1","c":0,"r":2.,"construction":false}],"constraints":[]})},
+                Feature::Extrude {name:"Extrude".into(),sketch:1,points:vec![[0.,0.]],distance:"3 mm".into(),positive:true,symmetric:false,operation:"new_body"}],
+            ..History::default()};
+        h.distinct(&mut ["offset".to_string()].into());
+        assert_eq!(h.params[0]["name"],"offset_2");
+        let base = design::write(design::Tree {components:vec![design::Component {name:"Plane test".into(),solids:vec![]}],occurrences:vec![]});
+        let document = history_document(&base.json,&[(base.component_ids[0].unwrap(),&h)],true).unwrap();
+        let input = folder.join("plane.document.json"); std::fs::write(&input,document.to_string()).unwrap();
+        for (edit,y) in [(None,11.5),(Some("offset_2=20mm"),21.5),(Some("offset_2=-5mm"),-3.5)] {
+            let output = folder.join("measurement.json");
+            let mut command = std::process::Command::new(&cli);
+            command.env("RUST_LOG","warn").arg("--plugins-dir").arg(folder.join("plugins"))
+                .arg("eval").arg(&input).arg("--quiet").arg("--json-out").arg(&output);
+            if let Some(edit) = edit {command.args(["--param",edit]);}
+            let result = command.output().unwrap();
+            assert!(result.status.success(),"{edit:?}: {}",String::from_utf8_lossy(&result.stderr));
+            let result:Value = serde_json::from_slice(&std::fs::read(&output).unwrap()).unwrap();
+            let bodies = result["bodies"].as_array().unwrap(); assert_eq!(bodies.len(),1);
+            let body = &bodies[0]; assert_eq!(body["closed"],true);
+            assert!((body["volume_mm3"].as_f64().unwrap()-12.*std::f64::consts::PI).abs()<1e-6);
+            assert!((body["center_of_mass"][1].as_f64().unwrap()-y).abs()<1e-6,"{edit:?}: {body}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

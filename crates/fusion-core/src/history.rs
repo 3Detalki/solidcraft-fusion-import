@@ -38,6 +38,7 @@ const RECTANGULAR: &str = "AE12AD3F";
 const PATTERN_DATA: &str = "EA0E146E";
 const PATTERN_DIRECTION: &str = "F2A7590D";
 const COMPONENT_FEATURE: &str = "54F9ACE8";
+const WORK_PLANE: &str = "D869265F";
 /// Sketch curves that are not read: (class, what it is).
 const CURVES_NOT_READ: [(&str, &str); 10] = [
     ("D82E012F", "spline"),
@@ -165,6 +166,11 @@ pub enum Feature {
         features: Vec<usize>,
         axes: [PatternAxis; 2],
     },
+    WorkPlane {
+        name: String,
+        base: [V3; 3],
+        distance: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -190,6 +196,8 @@ pub struct History {
     /// Source parameter object ids, scoped to the member design by the caller.
     pub parameter_ids: BTreeMap<String, u64>,
     pub features: Vec<Feature>,
+    /// Native sketch -> earlier construction plane, after rebasing its curves.
+    pub sketch_planes: BTreeMap<usize, usize>,
     /// Each parameter's value in the file, as SolidCraft says a value (mm, radians, or the
     /// plain number): the check compares them.
     pub values: Vec<(String, f64)>,
@@ -313,7 +321,8 @@ impl History {
             .map(|(name, id)| (new.get(&name).cloned().unwrap_or(name), id)).collect();
         for f in &mut self.features {
             match f {
-                Feature::Extrude { distance, .. } | Feature::Chamfer { distance, .. } =>
+                Feature::Extrude { distance, .. } | Feature::Chamfer { distance, .. }
+                | Feature::WorkPlane { distance, .. } =>
                     *distance = swapped(distance),
                 Feature::RectangularPattern { axes, .. } => {
                     for axis in axes { axis.count = swapped(&axis.count); axis.distance = swapped(&axis.distance); }
@@ -339,10 +348,12 @@ impl History {
             out.push(match feature {
                 Feature::Sketch { name, plane, sketch } => json!({
                     "type": "sketch", "id": id, "name": name,
-                    "plane": match plane {
+                    "plane": if let Some(parent) = self.sketch_planes.get(&k) {
+                        json!({"type":"construction", "feature":first + *parent as u64})
+                    } else { match plane {
                         None => json!({ "type": "origin", "name": "XY" }),
                         Some([o, x, y]) => json!({ "type": "custom", "plane": { "origin": o, "x_dir": x, "y_dir": y } }),
-                    },
+                    } },
                     "sketch": sketch, "component": component,
                 }),
                 Feature::Extrude { name, sketch, points, distance, positive, symmetric, operation } => json!({
@@ -363,6 +374,11 @@ impl History {
                         "count1": axes[0].count, "count2": axes[1].count,
                         "spacing1": axes[0].spacing(), "spacing2": axes[1].spacing(),
                         "distance1": "count_spacing", "distance2": "count_spacing"},
+                }),
+                Feature::WorkPlane { name, base: [origin,x,y], distance } => json!({
+                    "type":"construction_plane", "id":id, "name":name, "component":component,
+                    "plane":{"type":"offset", "base":{"type":"custom", "plane":{
+                        "origin":origin, "x_dir":x, "y_dir":y}}, "distance":distance},
                 }),
             });
         }
@@ -736,6 +752,83 @@ fn current_frame(design: &Design, sketch: u64) -> Result<Option<[f64; 16]>, Stri
         }
         _ => Err("current sketch frame is ambiguous or its version is unsupported".into()),
     }
+}
+
+fn selected_entity(design: &Design<'_>, selection: u64) -> Option<u64> {
+    if design.group(selection) != "5A1BF548" || design.class_version(selection) != 1 {return None;}
+    let recipe = match design.refs_of(selection,"90055C05").as_slice() {[id] => *id, _ => return None};
+    if design.class_version(recipe) != 0 {return None;}
+    let d = design.bytes(recipe); let (_,p) = structure::header(d,recipe)?;
+    let mut c = Cursor {d,p};
+    if c.take(2)? != [0,0] {return None;}
+    let id = c.u64()?;
+    (c.p == d.len() && design.objects.contains_key(&id)).then_some(id)
+}
+
+fn plane_frame(values: [f64;9]) -> Option<[V3;3]> {
+    let frame = [[values[0]*MM,values[1]*MM,values[2]*MM],
+        [values[3],values[4],values[5]],[values[6],values[7],values[8]]];
+    let dot = |a:V3,b:V3| (0..3).map(|i| a[i]*b[i]).sum::<f64>();
+    (values.iter().all(|v| v.is_finite()) && (dot(frame[1],frame[1])-1.).abs()<1e-9
+        && (dot(frame[2],frame[2])-1.).abs()<1e-9 && dot(frame[1],frame[2]).abs()<1e-9).then_some(frame)
+}
+
+struct OffsetPlane {geometry:u64, base:[V3;3], current:[V3;3], item:u64}
+
+fn offset_plane(design:&Design<'_>, feature:u64) -> Option<OffsetPlane> {
+    if design.class_version(feature) != 2 {return None;}
+    let d = design.bytes(feature); let (_,p) = structure::header(d,feature)?;
+    let mut c = Cursor {d,p};
+    if c.u8()? != 0 {return None;}
+    match c.u8()? {0 => {}, 1 => {if c.take(4)? != [0;4] {return None;}}, _ => return None}
+    if c.u8()? != 1 || c.u32()? != 0 || c.u8()? != 1 {return None;}
+    let geometry = local_reference(design,&mut c)??;
+    let placed = local_reference(design,&mut c)??;
+    if design.group(geometry) != "8D424E29" || design.refs_of(geometry,WORK_PLANE) != [feature]
+        || design.refs_of(feature,PLACEMENT) != [placed] || design.refs_of(placed,WORK_PLANE) != [feature]
+        || !design.refs_of(feature,FACES_PROFILE).is_empty() {return None;}
+    let selection = match design.refs_of(feature,"5A1BF548").as_slice() {[id] => *id, _ => return None};
+    if design.component_of(selection) != design.component_of(feature) {return None;}
+    let base_entity = selected_entity(design,selection)?;
+    // A frame picked from an origin datum, not a frozen face or another offset plane.
+    if design.group(base_entity) != "8D424E29"
+        || design.group(design.owner(base_entity)?) != "2972A3B8" {return None;}
+    let frame = match design.refs_of(selection,"CC54ECAD").as_slice() {[id] => *id, _ => return None};
+    if design.class_version(frame) != 0 {return None;}
+    let d = design.bytes(frame); let (_,p) = structure::header(d,frame)?;
+    let mut c = Cursor {d,p}; if c.take(3)? != [0;3] {return None;}
+    let base = plane_frame(f64s::<9>(&mut c)?)?;
+    let m = placement(design,feature)?;
+    let current = [[m[3]*MM,m[7]*MM,m[11]*MM],[m[0],m[4],m[8]],[m[1],m[5],m[9]]];
+    if (1..3).any(|axis| (0..3).any(|i| (current[axis][i]-base[axis][i]).abs()>1e-9)) {return None;}
+    let item = match design.refs_of(feature,ITEM).as_slice() {[id] => *id, _ => return None};
+    if design.refs_of(item,WORK_PLANE) != [feature] {return None;}
+    Some(OffsetPlane {geometry,base,current,item})
+}
+
+/// Re-express fixed curves on their source construction plane; keep source identities.
+fn rebase_curves(curves:&mut [Curve], from:[V3;3], to:[V3;3]) -> Option<()> {
+    let dot = |a:V3,b:V3| (0..3).map(|i| a[i]*b[i]).sum::<f64>();
+    let delta = std::array::from_fn(|i| from[0][i]-to[0][i]);
+    let normal = cross(to[1],to[2]);
+    if dot(delta,normal).abs()>1e-6 || dot(from[1],normal).abs()>1e-9 || dot(from[2],normal).abs()>1e-9 {return None;}
+    let axes = [[dot(from[1],to[1]),dot(from[2],to[1])], [dot(from[1],to[2]),dot(from[2],to[2])]];
+    let shift = [dot(delta,to[1]),dot(delta,to[2])];
+    let det = axes[0][0]*axes[1][1]-axes[0][1]*axes[1][0];
+    if (det.abs()-1.).abs()>1e-9 {return None;}
+    let point = |p:V2| std::array::from_fn(|i| shift[i]+axes[i][0]*p[0]+axes[i][1]*p[1]);
+    for curve in curves {
+        curve.piece = match &curve.piece {
+            Piece::Line(a,b) => Piece::Line(point(*a),point(*b)),
+            Piece::Arc {c,r,from,sweep} => {
+                let start = point([c[0]+r*from.cos(),c[1]+r*from.sin()]);
+                let c = point(*c);
+                Piece::Arc {c,r:*r,from:(start[1]-c[1]).atan2(start[0]-c[0]),sweep:sweep*det.signum()}
+            },
+            Piece::Free {..} => return None,
+        };
+    }
+    Some(())
 }
 
 fn read_current_frame(d: &[u8], id: u64, version: u32) -> Option<[f64; 16]> {
@@ -1385,7 +1478,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     let mut others: Vec<String> = Vec::new();
     for &f in &list {
         let group = design.group(f);
-        if ![SKETCH_FEATURE, EXTRUDE, CHAMFER, RECTANGULAR, COMPONENT_FEATURE].contains(&group) {
+        if ![SKETCH_FEATURE, EXTRUDE, CHAMFER, RECTANGULAR, COMPONENT_FEATURE, WORK_PLANE].contains(&group) {
             let kind = KINDS.iter().find(|k| k.0 == group).map_or(group, |k| k.1);
             let kind = if kind.is_empty() { "an object of no class" } else { kind };
             if !others.iter().any(|o| o == kind) {
@@ -1458,6 +1551,8 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
     let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
     let mut chamfer_distances: Vec<(usize, &Parameter)> = Vec::new();
+    let mut plane_distances: Vec<(usize, &Parameter)> = Vec::new();
+    let mut planes: HashMap<u64,(usize,[V3;3])> = HashMap::new();
     let mut pattern_parameters: Vec<(usize, usize, &Parameter, &Parameter)> = Vec::new();
     let mut built: HashMap<u64,Vec<usize>> = HashMap::new();
     let mut assembly_features = 0;
@@ -1474,6 +1569,24 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     for (place, &f) in list.iter().enumerate() {
         let d = design.bytes(f);
         if design.group(f) == COMPONENT_FEATURE { assembly_features += 1; continue; }
+        if design.group(f) == WORK_PLANE {
+            let name = named(d,"Plane",place);
+            let unread = |why:&str| refusal("plane-input","",format!("the construction plane {name} (object {f}): {why}"));
+            let input = offset_plane(design,f).ok_or_else(|| unread("its offset definition and origin-plane selection are not read"))?;
+            let ps: Vec<_> = all.iter().filter(|p| p.item == Some(input.item) && p.role == "AlongDistance").collect();
+            let [parameter] = ps.as_slice() else {return Err(unread("its offset parameter is missing or ambiguous"));};
+            let parameter = *parameter;
+            if !LENGTHS.contains(&parameter.unit.as_str()) {return Err(unread("the offset parameter is not a length"));}
+            let normal = cross(input.base[1],input.base[2]);
+            if (0..3).any(|i| (input.current[0][i] - input.base[0][i] - normal[i]*parameter.value*MM).abs()>1e-6) {
+                return Err(unread("the selected plane plus its offset does not reproduce the saved placement"));
+            }
+            if !wanted.iter().any(|p| std::ptr::eq(*p,parameter)) {wanted.push(parameter);}
+            planes.insert(input.geometry,(out.features.len(),input.current));
+            plane_distances.push((out.features.len(),parameter));
+            out.features.push(Feature::WorkPlane {name:unique(name),base:input.base,distance:String::new()});
+            continue;
+        }
         if design.group(f) == SKETCH_FEATURE {
             let object = sketch_of[&f];
             let mut own = curves.remove(&object).unwrap_or_default();
@@ -1481,7 +1594,19 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             let m = current_frame(&design, object)
                 .map_err(|why| refusal("sketch-frame", "current sketch frame unread", why))?
                 .or_else(|| placement(&design, f));
-            let plane = m.map(|m| [[m[3] * MM, m[7] * MM, m[11] * MM], [m[0], m[4], m[8]], [m[1], m[5], m[9]]]);
+            let mut plane = m.map(|m| [[m[3] * MM, m[7] * MM, m[11] * MM], [m[0], m[4], m[8]], [m[1], m[5], m[9]]]);
+            let selected: Vec<_> = design.refs_of(f,"5A1BF548").into_iter()
+                .filter_map(|selection| selected_entity(design,selection)).filter_map(|entity| planes.get(&entity)).collect();
+            match selected.as_slice() {
+                [] => {},
+                [(parent,frame)] => {
+                    let from = plane.unwrap_or([[0.;3],[1.,0.,0.],[0.,1.,0.]]);
+                    rebase_curves(&mut own,from,*frame).ok_or_else(|| refusal("sketch-plane","",format!("the sketch {f} is not coplanar with its selected construction plane")))?;
+                    plane = Some(*frame);
+                    out.sketch_planes.insert(out.features.len(),*parent);
+                },
+                _ => return Err(refusal("sketch-plane","",format!("the sketch {f} selects several construction planes"))),
+            }
             let normal = plane.map_or([0.0, 0.0, 1.0], |p| cross(p[1], p[2]));
             out.features.push(Feature::Sketch {
                 name: unique(named(d, "Sketch", place)),
@@ -1673,6 +1798,12 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                 else { format!("{} mm", num(p.value * MM)) };
         }
     }
+    for (k,p) in plane_distances {
+        if let Feature::WorkPlane {distance,..} = &mut out.features[k] {
+            *distance = if written.contains(p.name.as_str()) {p.name.clone()}
+                else {format!("{} mm",num(p.value*MM))};
+        }
+    }
     for (k, axis, count, length) in pattern_parameters {
         if let Feature::RectangularPattern { axes,.. } = &mut out.features[k] {
             axes[axis].count = if written.contains(count.name.as_str()) { count.name.clone() }
@@ -1798,6 +1929,66 @@ mod tests {
 
     fn reference(id: u64) -> Vec<u8> {
         [vec![1], id.to_le_bytes().to_vec(), vec![0, 0]].concat()
+    }
+
+    #[test]
+    fn offset_plane_follows_explicit_geometry_links_not_the_container_owner() {
+        let mut feature = vec![0,0,1]; feature.extend(0u32.to_le_bytes()); feature.push(1);
+        feature.extend(reference(20)); feature.extend(reference(30));
+        for id in [40,50,100] {feature.extend(reference(id));}
+        let mut placed = vec![0;36];
+        for v in [0f64,1.,0.,0., 0.,0.,1.,1., 1.,0.,0.,0., 0.,0.,0.,1.] {placed.extend(v.to_le_bytes());}
+        placed.extend(reference(10)); placed.extend(reference(100));
+        let mut frame = vec![0;3];
+        for v in [0f64,0.,0.,0.,0.,1.,1.,0.,0.] {frame.extend(v.to_le_bytes());}
+        let bytes: HashMap<u64,Vec<u8>> = [
+            (10,object(10,&feature)),(20,object(20,&[reference(10),reference(200)].concat())),
+            (30,object(30,&placed)),(40,object(40,&[reference(10),reference(100)].concat())),
+            (50,object(50,&[reference(51),reference(52),reference(10),reference(100)].concat())),
+            (51,object(51,&[vec![0,0],60u64.to_le_bytes().to_vec()].concat())),
+            (52,object(52,&frame)),(60,object(60,&reference(300))),
+            (100,object(100,&[])),(200,object(200,&reference(100))),(300,object(300,&[]))].into();
+        let mut design = Design {version:8, objects:bytes.iter().map(|(&id,b)|(id,b.as_slice())).collect(),
+            class:[(10,(WORK_PLANE,2)),(20,("8D424E29",1)),(30,(PLACEMENT,12)),(40,(ITEM,0)),
+                (50,("5A1BF548",1)),(51,("90055C05",0)),(52,("CC54ECAD",0)),
+                (60,("8D424E29",1)),(100,("E03784ED",0)),(200,("A8635B5F",0)),(300,("2972A3B8",0))].into(),
+            ids:bytes.keys().copied().collect()};
+        let plane = offset_plane(&design,10).unwrap();
+        assert_eq!(plane.geometry,20); assert_eq!(plane.item,40);
+        assert_eq!(plane.base,[[0.;3],[0.,0.,1.],[1.,0.,0.]]);
+        assert_eq!(plane.current,[[0.,10.,0.],[0.,0.,1.],[1.,0.,0.]]);
+        assert_eq!(design.owner(20),Some(200)); assert_eq!(design.owner(30),Some(100));
+        design.class.insert(300,("unknown",0));
+        assert!(offset_plane(&design,10).is_none());
+        design.class.insert(300,("2972A3B8",0)); design.class.insert(52,("CC54ECAD",1));
+        assert!(offset_plane(&design,10).is_none());
+    }
+
+    #[test]
+    fn construction_plane_rebasing_preserves_curve_identity_and_arc_orientation() {
+        let target = [[0.,10.,0.],[0.,0.,1.],[1.,0.,0.]];
+        let source = [[0.,10.,0.],[1.,0.,0.],[0.,0.,1.]];
+        let mut curves = vec![Curve {object:7,primary:Some(81),secondary:Some(91),
+            piece:Piece::Line([2.,3.],[4.,5.])},
+            Curve {object:8,primary:Some(82),secondary:None,
+                piece:Piece::Arc {c:[1.,2.],r:3.,from:0.,sweep:std::f64::consts::FRAC_PI_2}}];
+        let before = curves.clone();
+        rebase_curves(&mut curves,source,target).unwrap();
+        assert_eq!(curves[0].piece,Piece::Line([3.,2.],[5.,4.]));
+        assert_eq!((curves[0].object,curves[0].primary,curves[0].secondary),(7,Some(81),Some(91)));
+        assert!(matches!(curves[1].piece,Piece::Arc {sweep,..} if sweep<0.));
+        for (original,rebased) in before.iter().zip(&curves) {
+            for t in [0.,0.25,0.5,1.] {
+                let (a,b) = (original.piece.at(t),rebased.piece.at(t));
+                for i in 0..3 {
+                    let x = source[0][i]+source[1][i]*a[0]+source[2][i]*a[1];
+                    let y = target[0][i]+target[1][i]*b[0]+target[2][i]*b[1];
+                    assert!((x-y).abs()<1e-9);
+                }
+            }
+        }
+        let mut off = source; off[0][1]+=1.;
+        assert!(rebase_curves(&mut curves,off,target).is_none());
     }
 
     #[test]
@@ -1999,6 +2190,7 @@ mod tests {
             features: vec![Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![], distance: "-d1".into(), positive: true, symmetric: false, operation: "new_body" }],
             losses: Vec::new(),
             parameter_ids: BTreeMap::new(),
+            sketch_planes: BTreeMap::new(),
         };
         let mut taken: BTreeSet<String> = ["d1".to_string(), "width".to_string()].into();
         h.distinct(&mut taken);
