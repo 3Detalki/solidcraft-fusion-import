@@ -55,7 +55,11 @@ impl Selection {
             let mut native=BTreeSet::new();
             for edge in edges {
                 let Some(edge_name)=edge["name"].as_str()else{continue};
-                let Some(adjacent)=adjacent_faces(edge_name)else{return Err("native face adjacency names are not read".into())};
+                let Some(adjacent)=adjacent_faces(edge_name)else{
+                    // Closed periodic faces have a seam named by their one incident face.
+                    if faces.iter().any(|face|face["name"].as_str()==Some(edge_root(edge_name))){continue;}
+                    return Err("native face adjacency names are not read".into());
+                };
                 if adjacent.iter().filter(|&&f|f==name).count()==1 {native.insert(edge_name.to_string());}
             }
             if native==boundary {found.push((name.to_string(),p));}
@@ -64,7 +68,12 @@ impl Selection {
     }
 }
 
+fn edge_root(name:&str)->&str {
+    match name.rsplit_once('~') {Some((root,n)) if !n.is_empty() && n.bytes().all(|c|c.is_ascii_digit())=>root,_=>name}
+}
+
 fn adjacent_faces(name:&str)->Option<[&str;2]> {
+    let name=edge_root(name);
     let (mut round,mut square,mut split)=(0i32,0i32,None);
     for (i,ch) in name.char_indices() {
         match ch {'('=>round+=1,')'=>round-=1,'['=>square+=1,']'=>square-=1,
@@ -116,9 +125,13 @@ mod tests {
         assert_eq!(adjacent_faces("blend(F1:top|F2:side)[x|y]@F20.1|F10:top"),
             Some(["blend(F1:top|F2:side)[x|y]@F20.1","F10:top"]));
         assert!(adjacent_faces("F1:a|F2:b|F3:c").is_none());
+        assert_eq!(adjacent_faces("F1:bottom|F10:top#2~1"),Some(["F1:bottom","F10:top#2"]));
         assert!(adjacent_faces("blend(F1:a|F2:b|F3:c").is_none());
         let (selection,mut edges,face)=rectangle();
         edges.push(json!({"name":"F10:top|F10:top","start":[3.,3.,2.],"end":[4.,3.,2.],"mid":[3.5,3.,2.],"length":1.}));
-        assert!(selection.bind(&edges,&[face]).is_ok());
+        edges.push(json!({"name":"F10:top~1","start":[3.,3.,2.],"end":[4.,3.,2.],"mid":[3.5,3.,2.],"length":1.}));
+        assert!(selection.bind(&edges,&[face.clone()]).is_ok());
+        edges.push(json!({"name":"unread","start":[3.,3.,2.],"end":[4.,3.,2.],"mid":[3.5,3.,2.],"length":1.}));
+        assert!(selection.bind(&edges,&[face]).is_err());
     }
 }

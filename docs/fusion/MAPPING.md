@@ -443,6 +443,13 @@ component stays its solids):
   different radius expressions is ambiguous and refuses the component. Unknown
   set flags, non-unit tangency weight or unread edge geometry also refuse it.
   Automatic tangent-chain expansion and other fillet styles are not reconstructed.
+- Exact native edge names join their distinct incident face names. A periodic
+  seam with one incident face is named by that face alone (including a pattern
+  suffix); it is not a profile boundary. Repeated native edge pieces append
+  `~N` to the whole edge name, while face fragments use `#N`. Strip only the
+  edge-piece suffix when reading adjacency, and retain the full edge name for
+  persistent references. An unparsed name that is not a known single-face seam
+  remains an error.
 - One-sided To Object extrudes support one planar target on an identified earlier
   body of the same component. Keep its signed Side1Offset expression in
   `to_offset`, the native persistent target name in `face_names`, and a native
