@@ -895,6 +895,20 @@ deleted features or those of other lists). Sample fully walked: object 374 of de
 
 The chain is body object, blob object, container, component:
 
+The first body-reference list of the version-4 body container is the current
+body catalogue, whereas the blob's key/object table also includes consumed bodies.
+Verified on pegboard v245 against Fusion 2707.1.23 API: intersecting this list
+with each blob table gives all 230 current bodies in all 206 components (229
+solids and one surface). Hidden bodies are included. Hammer selects one of three
+blob entries; leg pegboard 01 hole selects three of four, including hidden Body42.
+The catalogue prefix after the object header is: s8 label; byte 00; flag 00/01
+(when 01, u32 zero); byte 00; u32 allocation ordinal; u32 count; `count` normal
+references. Later fields are not fully decoded: do not substitute the final list,
+which differs for mesh/surface cases. Keep the original blob table size when
+selecting `.smb` record offsets: filtering keys must not move the table
+origin within the blob. A missing catalogue must be reported rather
+than interpreting every cached blob entry as current geometry.
+
 - A component has two or three **containers** (2 in 1223 designs, 3 in 1068). A container
   ends with a reference to its component (55884 of 55977) and refers to one blob object.
 - A **blob object** is: header; `00 00`; in the `.smb` class a reference to an object of

@@ -73,6 +73,8 @@ pub struct BlobList {
     pub history: bool,
     /// The bodies: (the body's key in the blob, the id of its body object).
     pub bodies: Vec<(u64, u64)>,
+    /// Full blob table size, before consumed bodies were excluded.
+    pub body_table_len: usize,
 }
 
 /// What a body object keeps for the display (docs/fusion/FORMAT.md "Bodies", the box
@@ -528,6 +530,25 @@ fn component_name(d: &[u8], version: u32) -> Option<String> {
 }
 
 /// A blob object: the member it names, its bodies and its container.
+fn current_body_catalogue(d: &[u8], id: u64, version: u32) -> Option<BTreeSet<u64>> {
+    let (_, at) = header(d, id)?;
+    let mut c = Cursor { d, p: at };
+    if c.u8()? != 0 { return None; }
+    match c.u8()? {
+        0 => (),
+        1 if c.u32()? == 0 => (),
+        _ => return None,
+    }
+    if c.u8()? != 0 { return None; }
+    c.u32()?; // allocation ordinal, not the current body count
+    let count = c.count(1)?;
+    let mut bodies = BTreeSet::new();
+    for _ in 0..count {
+        if !bodies.insert(reference(&mut c, version)?.id()?) { return None; }
+    }
+    Some(bodies)
+}
+
 fn blob_object(d: &[u8], id: u64, model: bool, version: u32) -> Option<(String, Vec<(u64, u64)>, Ref)> {
     let (_, at) = header(d, id)?;
     let mut c = Cursor { d, p: at };
@@ -681,6 +702,9 @@ impl Structure {
 
         // the blobs, by the component that owns their container
         let owner = |d: &[u8]| last_reference(d, version).and_then(Ref::id);
+        let catalogue_containers: BTreeSet<u64> = meta.classes.iter()
+            .filter(|class| class.guid == CONTAINER && class.version == 4)
+            .flat_map(|class| class.objects.iter().copied()).collect();
         let containers: HashMap<u64, Option<u64>> = of(CONTAINER)
             .into_iter()
             .map(|(id, d)| (id, owner(d)))
@@ -688,7 +712,7 @@ impl Structure {
         let mut blobs: BTreeMap<Option<u64>, Vec<BlobList>> = BTreeMap::new();
         for (guid, history) in [(BLOB_HISTORY, true), (BLOB_MODEL, false)] {
             for (id, d) in of(guid) {
-                let Some((name, bodies, container)) = blob_object(d, id, !history, version) else {
+                let Some((name, mut bodies, container)) = blob_object(d, id, !history, version) else {
                     out.blobs_read = false;
                     lose(losses, "blob-object-unread", "a blob object is not read");
                     continue;
@@ -696,6 +720,18 @@ impl Structure {
                 if name.is_empty() {
                     continue;
                 }
+                let catalogue = container.id().filter(|cid| catalogue_containers.contains(cid)).and_then(|cid| {
+                    current_body_catalogue(objects.get(&cid)?, cid, version)
+                });
+                let Some(catalogue) = catalogue else {
+                    // Keep the readable components usable. Setting blobs_read=false
+                    // would invoke the legacy all-cache-bodies fallback.
+                    lose(losses, "body-catalogue-unread", "blob omitted: current bodies cannot be distinguished from cached bodies");
+                    continue;
+                };
+                // Some catalogue entries are mesh bodies, absent from the BREP table.
+                let body_table_len = bodies.len();
+                bodies.retain(|(_, body)| catalogue.contains(body));
                 let component = container
                     .id()
                     .and_then(|c| containers.get(&c).copied().flatten());
@@ -703,6 +739,7 @@ impl Structure {
                     name,
                     history,
                     bodies,
+                    body_table_len,
                 });
             }
         }
@@ -1104,7 +1141,7 @@ pub(crate) mod tests {
             // the file writes a class's GUID in either case
             meta.extend(s8(&class.to_ascii_lowercase()));
             meta.extend(s8(""));
-            meta.extend(2u32.to_le_bytes());
+            meta.extend((if *class == CONTAINER { 4u32 } else { 2u32 }).to_le_bytes());
             meta.extend(s8("Component"));
             let ids: Vec<u64> = objects.iter().filter(|o| o.0 == *class).map(|o| o.1).collect();
             meta.extend((ids.len() as u32).to_le_bytes());
@@ -1211,7 +1248,47 @@ pub(crate) mod tests {
 
     /// A container's fields: a reference to its blob object, then its component.
     pub(crate) fn container(blob: u64, component: u64, version: u32) -> Vec<u8> {
-        [vec![0, 0, 0], plain(blob, version), plain(component, version)].concat()
+        let ids: &[u64] = match blob { 40 => &[50,51,52,53,54], 41 => &[52], _ => &[] };
+        container_with_bodies(blob, component, version, ids)
+    }
+
+    fn container_with_bodies(blob: u64, component: u64, version: u32, ids: &[u64]) -> Vec<u8> {
+        let mut out = vec![0, 0, 0];
+        out.extend(0u32.to_le_bytes());
+        out.extend((ids.len() as u32).to_le_bytes());
+        for id in ids { out.extend(plain(*id, version)); }
+        out.extend([0, 0]);
+        out.extend(plain(blob, version));
+        out.extend(plain(component, version));
+        out
+    }
+
+    #[test]
+    fn current_catalogue_excludes_consumed_bodies_and_preserves_hidden_body_ids() {
+        for v in [2, 3, 5, 8] {
+            let (meta, bulk) = streams(v, &[
+                (COMPONENT, 20, "", component("Part", Some(10), v)),
+                (OCCURRENCE, 10, "rootInstance", occurrence_fields(&plain(20, v), None, "", "", None, v)),
+                (CONTAINER, 30, "", container_with_bodies(40, 20, v, &[50, 52])),
+                (BLOB_HISTORY, 40, "", blob("BREP.a.smbh", &[(7,50),(8,51),(9,52)],30,v)),
+            ], &[]);
+            let result = Structure::of(&meta, &bulk).unwrap();
+            assert_eq!(result.components.iter().find(|c| c.id == 20).unwrap().blobs[0].bodies, vec![(7,50),(9,52)]);
+        }
+    }
+
+    #[test]
+    fn empty_or_unread_catalogue_never_restores_cached_bodies() {
+        for fields in [container_with_bodies(40,20,2,&[]), vec![0,0,0]] {
+            let (meta, bulk) = streams(2, &[
+                (COMPONENT, 20, "", component("Part",Some(10),2)),
+                (OCCURRENCE,10,"rootInstance",occurrence_fields(&plain(20,2),None,"","",None,2)),
+                (CONTAINER,30,"",fields),
+                (BLOB_HISTORY,40,"",blob("BREP.a.smbh",&[(7,50)],30,2)),
+            ], &[]);
+            let result = Structure::of(&meta,&bulk).unwrap();
+            assert!(result.components.iter().find(|c| c.id == 20).unwrap().blobs.iter().all(|b| b.bodies.is_empty()));
+        }
     }
 
     const MATRIX: [f64; 16] = [

@@ -445,6 +445,7 @@ struct Task {
     /// The blob among the design's ([`crate::blob_members`]).
     blob: usize,
     keys: Option<Vec<u64>>,
+    body_table_len: usize,
 }
 
 fn read_designs(
@@ -528,7 +529,7 @@ fn read_designs(
                         let keys: Vec<u64> = list.bodies.iter().map(|&(key, _)| key).collect();
                         let found = blobs.iter().enumerate().filter(|(_, b)| own(b)).find(|(_, b)| b.name == list.name);
                         match found {
-                            Some((blob, _)) => tasks.push(Task { component: c, design: d, blob, keys: Some(keys) }),
+                            Some((blob, _)) => tasks.push(Task { component: c, design: d, blob, keys: Some(keys), body_table_len: list.body_table_len }),
                             None => {
                                 lose(&mut out.plan.losses, "blob-missing", keys.len(), "bodies listed in a blob that is not in the file are left out");
                                 *out.short.entry(c).or_insert(0) += keys.len();
@@ -540,7 +541,7 @@ fn read_designs(
                     // which bodies are the design's is not read (`crate::design_blobs`)
                     let history = blobs.iter().any(|b| b.history);
                     for (blob, _) in blobs.iter().enumerate().filter(|(_, b)| b.history == history) {
-                        tasks.push(Task { component: c, design: d, blob, keys: None });
+                        tasks.push(Task { component: c, design: d, blob, keys: None, body_table_len: 0 });
                     }
                 }
             }
@@ -553,7 +554,7 @@ fn read_designs(
         }
         let blob = members[&task.design][task.blob].read(&designs[task.design].1)?;
         let name = out.plan.components[task.component].name.clone();
-        out.take(task.component, &name, &blob, task.keys.as_deref());
+        out.take_table(task.component, &name, &blob, task.keys.as_deref(), task.body_table_len);
         // a design's bytes are given up when its bodies are read
         if tasks[done + 1..].iter().all(|t| t.design != task.design) {
             designs[task.design].1 = Vec::new();
@@ -563,9 +564,8 @@ fn read_designs(
 }
 
 impl Read {
-    /// The bodies of `blob` with `keys` (or all) as bodies of the component `c`.
-    fn take(&mut self, c: usize, name: &str, blob: &crate::Blob, keys: Option<&[u64]>) {
-        let open = match crate::open_blob(blob, keys) {
+    fn take_table(&mut self, c: usize, name: &str, blob: &crate::Blob, keys: Option<&[u64]>, table_len: usize) {
+        let open = match crate::open_blob_table(blob, keys, table_len) {
             Ok(open) => open,
             Err(why) => {
                 // a blob that holds no body at all is no loss when none was listed
@@ -865,6 +865,7 @@ mod tests {
                 name: format!("{name}.smb"),
                 history: false,
                 bodies: (0..bodies as u64).map(|k| (k, 100 + k)).collect(),
+                body_table_len: bodies,
             }],
         }
     }

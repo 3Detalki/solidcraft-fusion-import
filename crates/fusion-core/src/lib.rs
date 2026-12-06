@@ -118,6 +118,7 @@ pub struct Chosen<'a> {
     /// The keys of the design's bodies in it ([`solid_of`]); `None`: every body, when the
     /// design's structure does not say which.
     pub bodies: Option<Vec<u64>>,
+    pub body_table_len: Option<usize>,
 }
 
 /// The blobs of `blobs` that hold the design's bodies, with what is lost in choosing them
@@ -144,7 +145,7 @@ pub fn design_blobs<'a>(
             why.unwrap_or_default()
         );
         structure::lose(&mut losses, "bodies-not-chosen", &message);
-        let all = all.map(|blob| Chosen { blob, bodies: None });
+        let all = all.map(|blob| Chosen { blob, bodies: None, body_table_len: None });
         return (all.collect(), losses);
     };
     let own = |b: &&Blob| structure.folder.is_empty() || b.folder == structure.folder;
@@ -167,6 +168,7 @@ pub fn design_blobs<'a>(
                 _ => chosen.push(Chosen {
                     blob,
                     bodies: Some(keys.collect()),
+                    body_table_len: Some(list.body_table_len),
                 }),
             }
         }
@@ -257,13 +259,15 @@ fn listed_keys(
     bodies: &[(usize, Option<i32>)],
     keys: &[u64],
     history: bool,
+    table_len: usize,
 ) -> (Vec<(u64, usize)>, Vec<u64>) {
-    let first = bodies.len().saturating_sub(keys.len());
+    let first = bodies.len().saturating_sub(table_len);
     let (mut records, mut missing): (Vec<(u64, usize)>, Vec<u64>) = (Vec::new(), Vec::new());
     for &key in keys {
         let found = match history {
             false => usize::try_from(key)
                 .ok()
+                .filter(|&k| table_len <= bodies.len() && k < table_len)
                 .and_then(|k| bodies.get(k.checked_add(first)?)),
             true => bodies
                 .iter()
@@ -281,8 +285,9 @@ fn listed_keys(
 }
 
 /// The record numbers of [`listed_keys`] alone.
+#[cfg(test)]
 fn listed(bodies: &[(usize, Option<i32>)], keys: &[u64], history: bool) -> (Vec<usize>, Vec<u64>) {
-    let (records, missing) = listed_keys(bodies, keys, history);
+    let (records, missing) = listed_keys(bodies, keys, history, keys.len());
     (records.into_iter().map(|(_, record)| record).collect(), missing)
 }
 
@@ -311,10 +316,17 @@ fn parsed(blob: &Blob) -> Result<(brep::Parsed, std::borrow::Cow<'_, [u8]>), Blo
 /// the keys `bodies` ([`Chosen::bodies`]), or of all. `Err` when the blob cannot be read at
 /// all or none of the bodies asked for is a solid.
 pub fn solid_of(blob: &Blob, bodies: Option<&[u64]>) -> Result<Solids, Blocked> {
+    solid_of_table(blob, bodies, bodies.map_or(0, |b| b.len()))
+}
+
+pub fn solid_of_table(blob: &Blob, bodies: Option<&[u64]>, table_len: usize) -> Result<Solids, Blocked> {
     let (parsed, stream) = parsed(blob)?;
     let (asked, missing) = match bodies {
         None => (brep::body_records(&parsed), Vec::new()),
-        Some(keys) => listed(&brep::body_identifiers(&parsed, &stream), keys, blob.history),
+        Some(keys) => {
+            let (found, missing) = listed_keys(&brep::body_identifiers(&parsed, &stream), keys, blob.history, table_len);
+            (found.into_iter().map(|(_, record)| record).collect(), missing)
+        },
     };
     let mut solids = Vec::new();
     let mut others = Vec::new();
@@ -371,6 +383,10 @@ impl OpenBlob<'_> {
 /// The current model of `blob` opened for the bodies with the keys `keys`
 /// ([`Chosen::bodies`]), or for all of them. `Err` when the blob cannot be read at all.
 pub fn open_blob<'a>(blob: &'a Blob, keys: Option<&[u64]>) -> Result<OpenBlob<'a>, Blocked> {
+    open_blob_table(blob, keys, keys.map_or(0, |k| k.len()))
+}
+
+pub fn open_blob_table<'a>(blob: &'a Blob, keys: Option<&[u64]>, table_len: usize) -> Result<OpenBlob<'a>, Blocked> {
     let (parsed, stream) = parsed(blob)?;
     let (asked, missing): (Vec<(Option<u64>, usize)>, Vec<u64>) = match keys {
         None => {
@@ -379,7 +395,7 @@ pub fn open_blob<'a>(blob: &'a Blob, keys: Option<&[u64]>) -> Result<OpenBlob<'a
         }
         Some(keys) => {
             let (found, missing) =
-                listed_keys(&brep::body_identifiers(&parsed, &stream), keys, blob.history);
+                listed_keys(&brep::body_identifiers(&parsed, &stream), keys, blob.history, table_len);
             let found = found.into_iter().map(|(key, r)| (Some(key), r));
             (found.collect(), missing)
         }
@@ -407,6 +423,16 @@ pub fn bodies_of(blob: &Blob, keys: Option<&[u64]>) -> Result<(Vec<BodyRead>, Ve
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn model_keys_keep_the_full_table_offset_after_cache_filtering() {
+        let bodies = [(10,None),(20,None),(30,None),(40,None),(50,None)];
+        assert_eq!(super::listed_keys(&bodies, &[0,2], false, 3),
+                   (vec![(0,30),(2,50)],vec![]));
+        assert_eq!(super::listed_keys(&bodies, &[0], false, 6),
+                   (vec![],vec![0]));
+        assert_eq!(super::listed_keys(&bodies, &[3], false, 3),
+                   (vec![],vec![3]));
+    }
     use super::*;
 
     fn blob(name: &str) -> Blob {
@@ -448,6 +474,7 @@ mod tests {
             name: name.to_string(),
             history: name.ends_with(".smbh"),
             bodies: keys.iter().map(|&k| (k, 100 + k)).collect(),
+            body_table_len: keys.len(),
         };
         let component = |id, blobs: Vec<BlobList>| Component {
             id,
@@ -497,7 +524,7 @@ mod tests {
         assert_eq!(listed(&bodies, &[1, 0, 3, 2], false), (vec![9, 4, 20, 12], vec![]));
         assert_eq!(listed(&bodies, &[0, 1], false), (vec![12, 20], vec![]));
         let bodies = [(4, Some(-1)), (9, Some(-1))];
-        assert_eq!(listed(&bodies, &[1, 0, 2], false), (vec![9, 4], vec![2]));
+        assert_eq!(listed_keys(&bodies, &[1, 0, 2], false, 2), (vec![(1,9),(0,4)], vec![2]));
         assert_eq!(listed(&[], &[0], true), (vec![], vec![0]));
     }
 

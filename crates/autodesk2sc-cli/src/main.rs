@@ -2459,7 +2459,7 @@ fn fusion(args: &Args) -> Result<u8, String> {
         for one in &chosen {
             let blob = one.blob;
             let name = blob.name.as_str();
-            let read = match fusion_core::solid_of(blob, one.bodies.as_deref()) {
+            let read = match fusion_core::solid_of_table(blob, one.bodies.as_deref(), one.body_table_len.unwrap_or(0)) {
                 Err(blocked) => {
                     if !args.check {
                         println!("{label}{name}: no reference ({blocked})");
