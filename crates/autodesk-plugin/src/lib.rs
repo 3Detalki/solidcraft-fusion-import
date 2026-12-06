@@ -731,7 +731,11 @@ impl Guest for Plugin {
                     _ => return Err(refuse("options.content", "must be one of checked, history")),
                 },
             };
-            return fusion::import(&file, status_colors(&options)?, keep_history);
+            let require_complete = match options.get("require_complete") {
+                None => false,
+                Some(v) => v.as_bool().ok_or_else(|| refuse("options.require_complete", "must be a boolean"))?,
+            };
+            return fusion::import(&file, status_colors(&options)?, keep_history, require_complete);
         }
         // the layout of the release the file names (`autodesk2sc --year` reads it as another)
         let year = None;

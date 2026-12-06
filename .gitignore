@@ -5,6 +5,11 @@ corpus/fusion/files/
 *.sc.bak
 reference/
 target/
+dist/
+*.f3d
+*.f3z
+*.sc
+docs/host-plugin-reference.md
 .claude/worktrees/
 
 # personal Claude Code settings

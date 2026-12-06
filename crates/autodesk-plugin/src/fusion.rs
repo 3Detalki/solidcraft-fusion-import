@@ -41,7 +41,7 @@ impl selfcheck::Host for Evaluate {
 /// Imports the Fusion file `file` (the file SolidCraft opened): the design goes to the
 /// host, the loss report is returned. `colors`: the option `status_colors`; `keep_history`:
 /// the option `content` = `history`.
-pub fn import(file: &FileInfo, colors: bool, keep_history: bool) -> Result<String, PluginError> {
+pub fn import(file: &FileInfo, colors: bool, keep_history: bool, require_complete: bool) -> Result<String, PluginError> {
     if let Some(why) = beyond_memory(&file.name, file.size) {
         return Err(PluginError::Unsupported(why));
     }
@@ -75,6 +75,7 @@ pub fn import(file: &FileInfo, colors: bool, keep_history: bool) -> Result<Strin
         fusion_core::Error::Cancelled => PluginError::Cancelled,
     })?;
     evaluate::reset();
+    enforce_complete(&given.told, require_complete)?;
     if control::cancelled() {
         return Err(PluginError::Cancelled);
     }
@@ -96,4 +97,43 @@ pub fn import(file: &FileInfo, colors: bool, keep_history: bool) -> Result<Strin
     );
     control::progress(1.0, "Done");
     Ok(told.to_string())
+}
+
+/// Strict geometry policy is checked before publishing a single byte to the host.
+fn enforce_complete(report: &Value, strict: bool) -> Result<(), PluginError> {
+    if strict {
+        let missing = report["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|i| i["severity"] == "dropped")
+            .filter_map(|i| i["code"].as_str())
+            .filter(|code| *code != "exact-solids" && !code.starts_with("parameter") && !code.starts_with("sketch-")
+                && !code.starts_with("history-") && !code.starts_with("timeline-"))
+            .collect::<Vec<_>>();
+        if !missing.is_empty() {
+            return Err(PluginError::Unsupported(format!(
+                "Импорт остановлен: часть геометрии или структуры не перенесена ({}). Отключите «Остановить при потере геометрии», чтобы открыть частичный результат с отчётом.", missing.join(", ")
+            )));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strict_import_refuses_missing_geometry_but_accepts_reference_parameters() {
+        let report = json!({"items": [
+            {"severity": "degraded", "code": "reference-user-parameters"},
+            {"severity": "dropped", "code": "parameter-unit"},
+            {"severity": "dropped", "code": "exact-solids"}
+        ]});
+        assert!(enforce_complete(&report, true).is_ok());
+        let report = json!({"items": [{"severity": "dropped", "code": "body-not-confirmed"}]});
+        assert!(enforce_complete(&report, true).is_err());
+        assert!(enforce_complete(&report, false).is_ok());
+    }
 }

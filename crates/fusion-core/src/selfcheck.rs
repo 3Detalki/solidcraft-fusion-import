@@ -395,6 +395,7 @@ pub fn import(data: Vec<u8>, name: &str, route: Route) -> Result<Given, Error> {
     if !progress(0.9, "Writing the design") {
         return Err(Error::Cancelled);
     }
+    let snapshots = std::mem::take(&mut read.user_parameters);
     let import::Imported { mut json, mut report, components, histories } = read.write();
     report["check"] = match &checked.outcome {
         Outcome::Checked => json!({ "outcome": "bodies confirmed" }),
@@ -411,7 +412,45 @@ pub fn import(data: Vec<u8>, name: &str, route: Route) -> Result<Given, Error> {
     if let Some(document) = document {
         json = document;
     }
+    // A failed timeline decode must not also throw away readable user parameters.
+    // In a mixed history/solids design keep snapshots only: adding renamed parameters
+    // there could silently break the already checked histories' expressions.
+    let fallback = report["history"]["components_history"]
+        .as_u64()
+        .unwrap_or(0)
+        == 0;
+    let mut taken = BTreeSet::new();
+    let mut archived = Vec::new();
+    let mut preserved = 0;
+    for (source, snapshot) in snapshots {
+        match snapshot {
+            Ok((mut h, raw)) => {
+                h.distinct(&mut taken);
+                if fallback {
+                    if let Some(params) = json["params"].as_array_mut() {
+                        preserved += h.params.len();
+                        params.extend(h.params.clone());
+                    }
+                }
+                archived.push(json!({ "name": source, "parameters": raw,
+                    "native_parameters": if fallback { h.params } else { Vec::new() },
+                    "losses": h.losses.iter().map(|l| json!({"code": l.code, "count": l.count, "message": l.message})).collect::<Vec<_>>() }));
+            }
+            Err(why) => {
+                archived.push(json!({ "name": source, "status": "unread", "reason": why.message }))
+            }
+        }
+    }
     let mut told = told(&report, &checked);
+    told["details"]["source_user_parameters"] = json!(archived);
+    told["details"]["reference_parameters_preserved"] = json!(preserved);
+    if preserved > 0 {
+        if let Some(items) = told["items"].as_array_mut() {
+            items.push(json!({ "severity": "degraded", "title": "User parameters preserved as reference",
+                "subject": "parameters", "code": "reference-user-parameters",
+                "message": format!("{preserved} user parameters retained independently of unsupported history. Changing them does not change the imported solids. Original expressions and units are in the report.") }));
+        }
+    }
     if colors {
         let looks = status_colors::looks(&components, checked.outcome == Outcome::Checked);
         status_colors::apply(&mut json, &looks);

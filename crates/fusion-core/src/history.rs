@@ -1166,6 +1166,34 @@ pub fn of_design(data: &[u8]) -> Result<History, Refusal> {
     read(&meta, &bulk)
 }
 
+/// Reads user parameters independently of unsupported modelling operations. The raw
+/// records are retained in the import report, including units not understood by SolidCraft.
+pub fn user_parameters(data: &[u8]) -> Result<(History, Vec<Value>), Refusal> {
+    let (_, meta, bulk) =
+        structure::streams(data).map_err(|e| refusal("streams", "", e.to_string()))?;
+    let meta = structure::meta(&meta).map_err(|e| refusal("streams", "", e))?;
+    let design = Design::new(&meta, &bulk).map_err(|e| refusal("streams", "", e))?;
+    let all: Vec<Parameter> = design
+        .of(PARAMETER)
+        .into_iter()
+        .filter_map(|id| parameter(&design, id))
+        .filter(|p| p.item.is_none())
+        .collect();
+    let raw = all
+        .iter()
+        .map(|p| {
+            json!({
+                "name": p.name, "expression": p.expression, "unit": p.unit,
+                "internal_value": p.value,
+            })
+        })
+        .collect();
+    let mut out = History::default();
+    let wanted: Vec<&Parameter> = all.iter().collect();
+    (out.params, out.values) = parameters(&wanted, &mut out.losses);
+    Ok((out, raw))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1269,5 +1297,6 @@ mod tests {
     fn streams_that_are_not_a_design_are_refused_by_name() {
         assert_eq!(read(b"", b"").unwrap_err().code, "streams");
         assert_eq!(of_design(b"not a zip").unwrap_err().code, "streams");
+        assert_eq!(user_parameters(b"not a zip").unwrap_err().code, "streams");
     }
 }

@@ -1,2 +1,6 @@
-batch/batch-import.cmd text eol=crlf
-batch/batch-import.sh text eol=lf
+*.rs text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.svg text eol=lf

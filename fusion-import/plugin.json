@@ -1,0 +1,44 @@
+{
+  "id": "fusion-import",
+  "name": "Fusion Import",
+  "version": "0.1.0",
+  "description": "Прямой импорт Fusion F3D/F3Z: тела, компоненты и размещения. Поддерживаемая история проверяется по форме; параметры сохраняются и при переходе к готовым телам.",
+  "min_host_version": "0.56.0",
+  "updates": {"github": "3Detalki/solidcraft-fusion-import"},
+  "capabilities": ["formats@0.2", "evaluate@0.2"],
+  "runtime": {
+    "module": "fusion-import.wasm",
+    "permissions": {},
+    "commands": [],
+    "entries": [{
+      "name": "open-fusion",
+      "label": "Autodesk Fusion",
+      "kind": "importer",
+      "extensions": ["f3d", "f3z"],
+      "file_first": true,
+      "input_schema": {
+        "type": "object",
+        "x-solidcraft-icon": "icons/fusion.svg",
+        "properties": {
+          "content": {
+            "type": "string", "title": "История построения", "default": "checked",
+            "description": "Эскизы и выдавливания становятся редактируемыми только после сравнения с сохранёнными телами. Неподдерживаемые операции остаются готовой геометрией.",
+            "oneOf": [
+              {"const": "checked", "title": "Переносить при совпадении формы"},
+              {"const": "history", "title": "Сохранить доступную историю даже при расхождении"}
+            ]
+          },
+          "require_complete": {
+            "type": "boolean", "title": "Остановить при потере геометрии", "default": false,
+            "description": "Не открывать частичный результат, если потеряны тела, компоненты или размещения. Потеря истории и ограничений показывается в отчёте."
+          },
+          "status_colors": {
+            "type": "boolean", "title": "Показать качество импорта цветом", "default": false,
+            "description": "Диагностическая окраска: проверенная геометрия, непроверенная геометрия, потери. Это не материалы из Fusion."
+          }
+        }
+      }
+    }],
+    "limits": {"fuel": 100000000000, "memory_mib": 128, "deadline_ms": 600000, "stack_kib": 2048}
+  }
+}

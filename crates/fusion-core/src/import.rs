@@ -393,6 +393,8 @@ pub struct Read {
     /// one component's; which component of a design of several a feature is in is not
     /// read. Whether a history gives the stored solids is `selfcheck::history`'s.
     pub history: BTreeMap<usize, Result<History, Refusal>>,
+    /// Once per source design, independent of timeline coverage.
+    pub user_parameters: Vec<(String, Result<(History, Vec<Value>), Refusal>)>,
 }
 
 /// A component whose design's history was read or refused, for `selfcheck::history`.
@@ -479,6 +481,7 @@ fn read_designs(
     }
     // each design's history is its one component's
     for (&d, components) in &of_design {
+        out.user_parameters.push((designs[d].0.clone(), crate::history::user_parameters(&designs[d].1)));
         let mut history = crate::history::of_design(&designs[d].1);
         let several = structures[d].1.as_ref().is_ok_and(|s| s.components.len() > 1);
         if several && history.is_ok() {
@@ -502,6 +505,7 @@ fn read_designs(
     let mut members = BTreeMap::new();
     let mut tasks: Vec<Task> = Vec::new();
     for (&d, components) in &of_design {
+        out.user_parameters.push((designs[d].0.clone(), crate::history::user_parameters(&designs[d].1)));
         let blobs = crate::blob_members(&designs[d].1)?;
         for &c in components {
             match (out.plan.components[c].id, &structures[d].1) {
