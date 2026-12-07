@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 
-def verification_summary(results, min_history_components=None, expected_bodies=None):
+def verification_summary(results, min_history_components=None, expected_bodies=None, baseline_results=None):
     opened, inspected, measured = results
     history = opened['loss_report']['details']['history']
     parameters = inspected['params']
@@ -25,6 +25,11 @@ def verification_summary(results, min_history_components=None, expected_bodies=N
         checks['history_baseline_preserved'] = native >= min_history_components
     if expected_bodies is not None:
         checks['body_count_matches_reference'] = count == expected_bodies
+    if baseline_results is not None:
+        previous = baseline_results[0]['loss_report']['details']['history']['components']
+        wanted = {c['component'] for c in previous if c['outcome'] == 'history'}
+        kept = {c['component'] for c in history['components'] if c['outcome'] == 'history'}
+        checks['previous_histories_preserved'] = wanted <= kept
     return {'passed': all(checks.values()), 'checks': checks, 'bodies': count,
             'components_with_native_history': native,
             'parameters': len(parameters), 'history_outcome': history['outcome']}
@@ -33,7 +38,7 @@ def verification_summary(results, min_history_components=None, expected_bodies=N
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model', type=Path)
-    parser.add_argument('--package', type=Path, default=Path('dist/fusion-import-0.1.8.zip'))
+    parser.add_argument('--package', type=Path, default=Path('dist/fusion-import-0.1.9.zip'))
     parser.add_argument('--cli', default=shutil.which('solidcraft-cli'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--strict', action='store_true')
@@ -41,6 +46,8 @@ def main():
                         help='Reject a regression below this independently verified history count.')
     parser.add_argument('--expected-bodies', type=int,
                         help='Compare the placed solid count with an independent reference.')
+    parser.add_argument('--baseline-results', type=Path,
+                        help='An earlier results.json for this same source model; every previously accepted component must retain history.')
     args = parser.parse_args()
     if not args.cli:
         parser.error('Pass --cli with the SolidCraft CLI path.')
@@ -80,7 +87,8 @@ def main():
         if result.returncode:
             raise RuntimeError('Plugin import failed. See ' + str(out / 'verification.log'))
         results = json.loads((out / 'results.json').read_text(encoding='utf-8-sig'))
-        summary = verification_summary(results, args.min_history_components, args.expected_bodies)
+        baseline = json.loads(args.baseline_results.read_text(encoding='utf-8-sig')) if args.baseline_results else None
+        summary = verification_summary(results, args.min_history_components, args.expected_bodies, baseline)
         (out / 'verification-summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
         if not summary['passed']:
             raise RuntimeError('Plugin verification failed: ' + ', '.join(k for k, v in summary['checks'].items() if not v))

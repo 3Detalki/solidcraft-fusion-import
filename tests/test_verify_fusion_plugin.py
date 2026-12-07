@@ -37,6 +37,21 @@ class PackagedPluginVerification(unittest.TestCase):
                     results[2]['body_count'] = 3
                 self.assertFalse(verification_summary(results, 2, 2)['passed'])
 
+    def test_new_histories_cannot_mask_a_previously_accepted_component_regression(self):
+        baseline = self.results()
+        baseline[0]['loss_report']['details']['history']['components'] = [
+            {'component': 10, 'outcome': 'history'}, {'component': 20, 'outcome': 'history'}]
+        results = copy.deepcopy(baseline)
+        components = results[0]['loss_report']['details']['history']['components']
+        components[1]['outcome'] = 'solids'
+        components.append({'component': 30, 'outcome': 'history'})
+        summary = verification_summary(results, 2, 2, baseline)
+        self.assertTrue(summary['checks']['history_baseline_preserved'])
+        self.assertFalse(summary['checks']['previous_histories_preserved'])
+        self.assertFalse(summary['passed'])
+        components[1]['outcome'] = 'history'
+        self.assertTrue(verification_summary(results, 2, 2, baseline)['passed'])
+
 
 if __name__ == '__main__':
     unittest.main()
