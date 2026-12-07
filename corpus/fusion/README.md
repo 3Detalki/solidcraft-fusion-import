@@ -3,6 +3,11 @@
 Public projects that publish Fusion designs (`.f3d`, `.f3z`), each listed with its page and
 licence:
 
+- `universality-smoke.json`: twelve independent projects for repeatable packaged
+  plugin checks, chosen before measuring success. Geometry and history coverage
+  are counted separately by `tools/verify_fusion_corpus.py`; current limitations
+  are in `docs/COMPATIBILITY.md`.
+
 - `github.json`: the Fusion files of the projects' GitHub repositories, each repository pinned to a commit and each file checked by its git blob hash, or by
   its sha256 when the repository keeps it in Git LFS. Its `note` says what was left out
   (symbolic links, copies, most of the two part libraries); `without` lists the listed

@@ -1,0 +1,161 @@
+{
+  "note": "Independent smoke corpus: twelve engineering/education projects selected for domain breadth before running the importer, first file listed in the pinned upstream manifest for each. No success filtering. Includes F3D and F3Z. A smoke test is not proof of support for every model. Third-party models stay ignored and are never redistributed.",
+  "repos": [
+    {
+      "repo": "matthewlloyd/Voron-Parametric",
+      "page": "https://github.com/matthewlloyd/Voron-Parametric",
+      "title": "Voron Parametric (matthewlloyd)",
+      "commit": "adabd6e2ffbc406f067997e9d0d18104ecc540e6",
+      "licence": "GPL-3.0",
+      "files": [
+        {
+          "path": "Voron-0/[a]_Railstops_x6.f3d",
+          "blob": "32392a2d190157c226c5eda741f27fadc70f686c"
+        }
+      ]
+    },
+    {
+      "repo": "VoronDesign/Voron-Switchwire",
+      "page": "https://github.com/VoronDesign/Voron-Switchwire",
+      "title": "Voron Switchwire CoreXZ 3D Printer - VoronDesign/Voron-Switchwire (.f3d)",
+      "commit": "92cc013ca2af94e6c09950dbe05c0973ee49aa00",
+      "licence": "GPL-3.0",
+      "files": [
+        {
+          "path": "CAD/Pinion.f3d",
+          "blob": "06461ba2210228c96cdb70740b45c19b1bc72ab2"
+        }
+      ]
+    },
+    {
+      "repo": "Adriaeik/fusion2URDF",
+      "page": "https://github.com/Adriaeik/fusion2URDF",
+      "title": "6-DOF Industrial Robotic Arm (.f3z)",
+      "commit": "4411ffbdffc0364dc6f5922c40b3e14fd7b642f8",
+      "licence": "MIT",
+      "files": [
+        {
+          "path": "examples/Assem1_description/Assem1.f3z",
+          "blob": "d7cecd09562a600180ef65dcfaedd80afeff70ae"
+        }
+      ]
+    },
+    {
+      "repo": "real-stanford/behavior_prompting",
+      "page": "https://github.com/real-stanford/behavior_prompting",
+      "title": "DrawAnything Real Robot End-Effector & Mounts - real-stanford/behavior_prompting (.f3d / .f3z)",
+      "commit": "58125e682acceefef3d60c071212dc483a4db1c9",
+      "licence": "MIT",
+      "files": [
+        {
+          "path": "assets/whiteboard_drawing_hardware/pen_to_spring_adapter/pen_to_spring_adapter.f3d",
+          "blob": "13d4b79b87a1cf51d86527f4c4ee37c88fd628e1"
+        }
+      ]
+    },
+    {
+      "repo": "VEX-CAD/VEX-CAD-Fusion-360-Library",
+      "page": "https://github.com/VEX-CAD/VEX-CAD-Fusion-360-Library",
+      "title": "VEX V5RC Legal Parts Library - VEX-CAD/VEX-CAD-Fusion-360-Library",
+      "commit": "1cc3283171311d639e8e8880a6a2f322a7e15520",
+      "licence": "none stated",
+      "files": [
+        {
+          "path": "Electronics/Brain & Battery Accessories/V5 Battery Clip.f3d",
+          "blob": "7c9559a81084fe18441e650a780784fbc5536169"
+        }
+      ]
+    },
+    {
+      "repo": "olivierpieltain/cnc-cam-recipes",
+      "page": "https://github.com/olivierpieltain/cnc-cam-recipes",
+      "title": "CNC CAM Recipes & Parametric Milling Projects - olivierpieltain/cnc-cam-recipes (.f3d)",
+      "commit": "573f044bc19a719277cc0a7761d6b0a7c20bfbe0",
+      "licence": "MIT",
+      "files": [
+        {
+          "path": "projects/03-one-ring-bronze/design/OneRing_v2.f3d",
+          "blob": "44f6caadc4ae91b557582c8e8b91afd84fbadb1a"
+        }
+      ]
+    },
+    {
+      "repo": "machineagency/jubilee",
+      "page": "https://github.com/machineagency/jubilee",
+      "title": "Jubilee Open-Source Multi-Tool Motion Platform - machineagency/jubilee (.f3z / .f3d)",
+      "commit": "c877bd2e889560c83da2a68479641a4f7f0d9b83",
+      "licence": "own licence file in the repository",
+      "files": [
+        {
+          "path": "tools/jubilee_tools/tool_posts/configurable_tool_post/cads/tool_dowel_fixture_cads/Tool_Dowel_Fixture-Parametric.f3d",
+          "blob": "bd240327c014e4569d0081320cec9b37cb2abff1"
+        }
+      ]
+    },
+    {
+      "repo": "daedalas1981/ProMicro-16-Keypad-Breakout",
+      "page": "https://github.com/daedalas1981/ProMicro-16-Keypad-Breakout",
+      "title": "Pro Micro 16-Key Keypad Breakout Case - daedalas1981/ProMicro-16-Keypad-Breakout (.f3d)",
+      "commit": "fc673f73c630bd64b75b0e27d05a660a3b6de0d9",
+      "licence": "GPL-3.0",
+      "files": [
+        {
+          "path": "Fusion360/DUAL Encoder.f3d",
+          "blob": "e2e4119efa5fda406c398a509b0ad0f7aed2e447"
+        }
+      ]
+    },
+    {
+      "repo": "paulsamuel-w-e/Fusion-360-Projects",
+      "page": "https://github.com/paulsamuel-w-e/Fusion-360-Projects",
+      "title": "FEA & Enclosure Projects - paulsamuel-w-e/Fusion-360-Projects (.f3z / .f3d)",
+      "commit": "1cfef0ec864952578b596aaa14cdef4cdcf29f0f",
+      "licence": "none stated",
+      "files": [
+        {
+          "path": "3D model Exercise.f3d",
+          "blob": "4e108c2ea1173a961b2d37abfb01bef721d853b9"
+        }
+      ]
+    },
+    {
+      "repo": "AutodeskAILab/Fusion360GalleryDataset",
+      "page": "https://github.com/AutodeskAILab/Fusion360GalleryDataset",
+      "title": "Autodesk Fusion 360 Gallery Dataset - AutodeskAILab (Native Dataset)",
+      "commit": "1084b881f3bb710267801d812d6e9286b8667059",
+      "licence": "own licence file in the repository",
+      "files": [
+        {
+          "path": "tools/testdata/common/BooleanAdjacent.f3d",
+          "blob": "0a0e71eeac6a53bcaeed583d747cbc1ec17ab89c"
+        }
+      ]
+    },
+    {
+      "repo": "seanvelasco/fusion",
+      "page": "https://github.com/seanvelasco/fusion",
+      "title": "seanvelasco/fusion Repository",
+      "commit": "c77998d4e42be651c095d31d7f664553a2d2f3eb",
+      "licence": "none stated",
+      "files": [
+        {
+          "path": "Lego.f3d",
+          "blob": "1100e11dc758c280d52ebfca1fff0b5af2faf855"
+        }
+      ]
+    },
+    {
+      "repo": "tertiarycourses/TGS-2021005540-Product-Design-with-Fusion-360",
+      "page": "https://github.com/tertiarycourses/TGS-2021005540-Product-Design-with-Fusion-360",
+      "title": "Autodesk Certified Fusion 360 Product Design Labs - tertiarycourses (.f3d)",
+      "commit": "e7c54ffbd7999b8ea3c70f9dce1cf366920a87a3",
+      "licence": "none stated",
+      "files": [
+        {
+          "path": "labs/Lab-01-tour-the-fusion-interface-and-establish-a-controlled-project/IntroCube.f3d",
+          "blob": "e2f791d6c3bd3d3385acfb69de2e83ed3cab133a"
+        }
+      ]
+    }
+  ]
+}

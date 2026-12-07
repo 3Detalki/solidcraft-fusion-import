@@ -39,7 +39,9 @@ def verification_summary(results, min_history_components=None, expected_bodies=N
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model', type=Path)
-    parser.add_argument('--package', type=Path, default=Path('dist/fusion-import-0.1.9.zip'))
+    root = Path(__file__).resolve().parents[1]
+    version = json.loads((root / 'fusion-import/plugin.json').read_text(encoding='utf-8'))['version']
+    parser.add_argument('--package', type=Path, default=root / 'dist' / ('fusion-import-' + version + '.zip'))
     parser.add_argument('--cli', default=shutil.which('solidcraft-cli'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--strict', action='store_true')

@@ -1,9 +1,23 @@
 # Next general Fusion history blocker
 
+Priority: keep the independent packaged-plugin corpus in
+`COMPATIBILITY.md` as the coverage baseline. Pegboard is one large regression
+model, not evidence of universal history support. First refusals across that
+corpus include Hole, Revolve, Shell, Box, moves and other feature families;
+more pegboard histories alone do not close those gaps.
+
 The two-distance chamfer rule is in the plugin (`chamfer_sides.rs`,
 `history.rs`, `selfcheck.rs`). Both expressions, source flip/chain, source
 coedge support ordering and persistent native references are preserved.
 New rules must remain independent of model or component names.
+
+Development 0.1.10-dev now reads point/line offsets and two-line offsets when
+parallelism is proved by the decoded graph. Some remaining local graphs are
+still refused when that proof is absent. It also reports pinned-point intent
+as an unresolved dependency instead of assuming every pin is user Fix.
+These changes pass native edit tests and the independent packaged corpus;
+they have not had a complete packaged pegboard run. The verified full-assembly
+baseline below remains 0.1.9.
 
 The next edit-equivalence blocker is the downstream sketch graph, not the
 chamfer setback. Native probes restore eight further pegboard histories and
