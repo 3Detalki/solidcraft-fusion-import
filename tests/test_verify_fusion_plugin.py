@@ -37,6 +37,14 @@ class PackagedPluginVerification(unittest.TestCase):
                     results[2]['body_count'] = 3
                 self.assertFalse(verification_summary(results, 2, 2)['passed'])
 
+    def test_final_rebuild_error_fails_even_when_importer_report_says_success(self):
+        results = self.results()
+        results[1]['timeline'] = [{'id': 1027, 'error': 'lost face attachment'}]
+        summary = verification_summary(results, 2, 2)
+        self.assertTrue(summary['checks']['no_import_errors'])
+        self.assertFalse(summary['checks']['no_timeline_errors'])
+        self.assertFalse(summary['passed'])
+
     def test_new_histories_cannot_mask_a_previously_accepted_component_regression(self):
         baseline = self.results()
         baseline[0]['loss_report']['details']['history']['components'] = [

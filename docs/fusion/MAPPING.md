@@ -441,6 +441,12 @@ component stays its solids):
   match refuses the history rather than using the nearest edge at a source vertex.
   Before the assembly check the bindings are repeated using the final component
   and feature ids: native split-face tie numbers can change after renumbering.
+  Histories reference only their own earlier operations and are written before
+  unrelated import features. In SolidCraft 0.57, naming depth is the maximum
+  over all preceding bodies plus one, including independent imports; building
+  those imports first can exhaust the host's depth limit before a later native
+  component is built. The final mixed document, with its actual placements and
+  fallback imports, must still pass the complete assembly check below.
   On later edits SolidCraft can report recovery by geometry when its own split-face
   names change; this warning is not suppressed by the importer.
 - Rectangular feature patterns reference already decoded operations by source object
@@ -533,8 +539,8 @@ bodies the first that fails is its reason in the report):
    volume and area (1e-5 relative), bounding box and centre of mass (0.001 mm)
    (`history-differs`, with what differs).
 
-Then, when the design has more than that one component at the origin, the whole design
-with the histories that passed is opened once: every feature builds, and each built body
+Then the whole design, including the exact-solid imports of unsupported components,
+is opened: every feature builds, and every confirmed stored body
 stands at each placement of its component (volume and area 1e-5 relative, the centre of
 mass moved by the placement within 0.001 mm). A failed native feature whose id
 uniquely identifies a component rejects that component only; remaining histories are

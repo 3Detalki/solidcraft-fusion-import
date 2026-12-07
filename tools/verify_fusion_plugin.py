@@ -17,6 +17,7 @@ def verification_summary(results, min_history_components=None, expected_bodies=N
     native = history['components_history']
     checks = {
         'no_import_errors': opened.get('errors') == 0,
+        'no_timeline_errors': all(not f.get('error') for f in inspected.get('timeline', [])),
         'all_solids_closed': len(bodies) == count and all(b.get('closed') is True for b in bodies),
         'parameters_evaluated': all(p.get('error') in (None, '') and p.get('value') is not None for p in parameters),
         'parameter_names_unique': len({p['name'] for p in parameters}) == len(parameters),
@@ -80,7 +81,9 @@ def main():
         ]
         script_path = out / 'verify.json'
         script_path.write_text(json.dumps(script), encoding='utf-8')
-        result = subprocess.run(base + ['run', str(script_path), '--results', '--json-out',
+        # Keep the failed document and replies for diagnosis; the summary still rejects
+        # every import or timeline error, including errors discovered on final rebuild.
+        result = subprocess.run(base + ['run', str(script_path), '--results', '--allow-errors', '--json-out',
                                        str(out / 'results.json'), '--save', str(out / (model.stem + '.sc')), '--quiet'],
                                 capture_output=True, encoding='utf-8', errors='replace', env=env)
         (out / 'verification.log').write_text(result.stdout + '\n' + result.stderr, encoding='utf-8')
