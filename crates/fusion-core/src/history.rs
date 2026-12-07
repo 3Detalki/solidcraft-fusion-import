@@ -183,6 +183,7 @@ pub enum Feature {
         name: String,
         edges: Vec<V3>,
         distance: String,
+        two_distances: Option<crate::chamfer_sides::TwoDistances>,
         selections: Vec<EdgeSelection>,
         edge_names: Vec<String>,
         names_first: u64,
@@ -382,8 +383,11 @@ impl History {
                         if let Some(param)=c["param"].as_str(){let param=swapped(param);c["param"]=json!(param);}
                     }}
                 },
-                Feature::Extrude { distance, .. } | Feature::Chamfer { distance, .. }
-                | Feature::WorkPlane { distance, .. } =>
+                Feature::Chamfer {distance,two_distances,..}=>{
+                    *distance=swapped(distance);
+                    if let Some(two)=two_distances {two.distance=swapped(&two.distance);}
+                },
+                Feature::Extrude { distance, .. } | Feature::WorkPlane { distance, .. } =>
                     *distance = swapped(distance),
                 Feature::RectangularPattern { axes, .. } => {
                     for axis in axes { axis.count = swapped(&axis.count); axis.distance = swapped(&axis.distance); }
@@ -473,11 +477,18 @@ impl History {
                     }
                     value
                 },
-                Feature::Chamfer { name, edges, distance,edge_names,names_first,.. } => json!({
+                Feature::Chamfer { name, edges, distance,two_distances,edge_names,names_first,.. } => {
+                    let mut value=json!({
                     "type": "chamfer", "id": id, "name": name, "component": component,
                     "edges": edges, "distance": distance, "tangent_chain": false,
                     "edge_names":edge_names.iter().map(|name|edge_binding::relocate(name,*names_first,first)).collect::<Vec<_>>(),
-                }),
+                });
+                    if let Some(two)=two_distances {
+                        value["distance2"]=json!(two.distance);value["flip"]=json!(two.flip);
+                        value["tangent_chain"]=json!(two.tangent_chain);
+                    }
+                    value
+                },
                 Feature::Fillet {name,groups,edges,edge_names,edge_radii,names_first}=>json!({
                     "type":"fillet","id":id,"name":name,"component":component,"edges":edges,
                     "radius":groups.first().map(|g|g.0.as_str()).unwrap_or("0 mm"),
@@ -989,6 +1000,8 @@ struct ChamferInput {
     item: u64,
     second: Option<u64>,
     mode: u32,
+    flipped: bool,
+    chain: bool,
     edges: Option<u64>,
     faces: Option<u64>,
 }
@@ -998,7 +1011,10 @@ fn chamfer_input(design: &Design<'_>, id: u64, feature: u64) -> Option<ChamferIn
     let d = design.bytes(id);
     let (_, p) = structure::header(d, id)?;
     let mut c = Cursor { d, p };
-    if c.take(5)? != [0, 0, 1, 0, 0] { return None; }
+    if c.take(2)? != [0,0] {return None;}
+    let chain=match c.u8()? {0=>false,1=>true,_=>return None};
+    let flipped=match c.u8()? {0=>false,1=>true,_=>return None};
+    if c.u8()?!=0 {return None;}
     let item = local_reference(design, &mut c)??;
     let second = local_reference(design, &mut c)?;
     let mode = c.u32()?;
@@ -1018,7 +1034,7 @@ fn chamfer_input(design: &Design<'_>, id: u64, feature: u64) -> Option<ChamferIn
     c.take(end)?;
     let owner = local_reference(design, &mut c)??;
     (c.p == d.len() && design.group(owner) == "3A6D1E62")
-        .then_some(ChamferInput { item, second, mode, edges, faces })
+        .then_some(ChamferInput { item, second, mode, flipped,chain,edges, faces })
 }
 
 fn chamfer_inputs(design: &Design<'_>, feature: u64) -> Option<Vec<ChamferInput>> {
@@ -1926,7 +1942,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
     let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
     let mut end_offsets:Vec<(usize,&Parameter)>=Vec::new();
-    let mut chamfer_distances: Vec<(usize, &Parameter)> = Vec::new();
+    let mut chamfer_distances: Vec<(usize, &Parameter,Option<&Parameter>)> = Vec::new();
     let mut corner_offsets:Vec<(usize,[&Parameter;2])>=Vec::new();
     let mut corner_tools:Vec<(usize,[&Parameter;3])>=Vec::new();
     let mut fillet_radii:Vec<(usize,usize,&Parameter)>=Vec::new();
@@ -2050,20 +2066,45 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             let edge_sets=chamfer_inputs(design,f).ok_or_else(||unread("its active edge sets are not read"))?;
             let mut sets=Vec::new();
             for input in edge_sets {
-                if input.mode!=1 || input.second.is_some() || input.edges.is_some()==input.faces.is_some() {
-                    return Err(unread("only equal-distance edge/face selections are decoded; other distance modes are not read"));
+                if input.edges.is_some()==input.faces.is_some() {
+                    return Err(unread("the edge/face selection is ambiguous"));
                 }
-                let parameter=by_item.get(&input.item).copied().filter(|p|p.role=="Distance" && p.value>0.)
-                    .filter(|_|all.iter().filter(|p|p.item==Some(input.item)).count()==1)
-                    .filter(|_|design.refs_of(input.item,CHAMFER)==[f]).ok_or_else(||unread("the distance parameter does not resolve uniquely to this feature"))?;
-                let (edges,selections)=chamfer_edges(design,input.edges.or(input.faces).unwrap(),f,input.faces.is_some(),inputs)
+                let parameter_for=|item,role|by_item.get(&item).copied().filter(|p|p.role==role && p.value>0.)
+                    .filter(|_|all.iter().filter(|p|p.item==Some(item)).count()==1)
+                    .filter(|_|design.refs_of(item,CHAMFER)==[f]);
+                let (parameter,second)=match (input.mode,input.second) {
+                    (1,None)=>(parameter_for(input.item,"Distance"),None),
+                    (2,Some(item)) if input.faces.is_none()=>(parameter_for(input.item,"Distance 1"),Some(parameter_for(item,"Distance 2")
+                        .ok_or_else(||unread("the second distance parameter does not resolve uniquely"))?)),
+                    _=>return Err(unread("this chamfer distance mode or face-selection orientation is not read")),
+                };
+                let parameter=parameter.ok_or_else(||unread("the first distance parameter does not resolve uniquely"))?;
+                let profile=input.edges.or(input.faces).unwrap();
+                let (edges,selections)=chamfer_edges(design,profile,f,input.faces.is_some(),inputs)
                     .ok_or_else(||unread("its exact tracked edge geometry or body ownership is not read"))?;
-                if !wanted.iter().any(|p|std::ptr::eq(*p,parameter)){wanted.push(parameter);}
-                sets.push((parameter,edges,selections));
+                let two=if second.is_some() {
+                    let component=design.component_of(f).ok_or_else(||unread("component missing"))?;
+                    let data=design.bytes(profile);let (_,p)=structure::header(data,profile).ok_or_else(||unread("selection profile header"))?;
+                    let mut c=Cursor {d:data,p:p+2};let count=c.count(11).ok_or_else(||unread("selection profile count"))?;
+                    let mut sides=Vec::new();
+                    for _ in 0..count {
+                        let selection=local_reference(design,&mut c).flatten().ok_or_else(||unread("selection profile reference"))?;
+                        let mut pair=inputs.ok_or_else(||unread("input topology unavailable"))?.borrow_mut().edge_sides(component,selection)
+                            .map_err(|why|unread(&format!("two-distance edge {selection}: {why}")))?;
+                        pair.sort_by_key(|s|s.coedge_reversed!=input.flipped);
+                        sides.push(pair);
+                    }
+                    if sides.len()!=selections.len() {return Err(unread("oriented edge selections do not match the selected geometry"));}
+                    Some(crate::chamfer_sides::TwoDistances {distance:String::new(),tangent_chain:input.chain,sides,flip:false})
+                }else{None};
+                for p in std::iter::once(parameter).chain(second) {
+                    if !wanted.iter().any(|q|std::ptr::eq(*q,p)){wanted.push(p);}
+                }
+                sets.push((parameter,edges,selections,second,two));
             }
-            let groups:Vec<_>=sets.iter().map(|(p,_,es)|(p.value*MM,es.clone())).collect();
+            let groups:Vec<_>=sets.iter().map(|(p,_,es,_,_)|(p.value*MM,es.clone())).collect();
             let component=design.component_of(f).ok_or_else(||unread("component missing"))?;
-            let plans=if groups.len()>1 {
+            let plans=if groups.len()>1 && sets.iter().all(|s|s.3.is_none()) {
                 crate::compound::plans(&groups).into_iter().filter(|plan| {
                     inputs.and_then(|input|input.borrow_mut().final_body(component,plan.body).ok()).is_some_and(|solid|plan.proved(&solid))
                 }).collect::<Vec<_>>()
@@ -2082,10 +2123,10 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             }
             let first=out.features.len();let mut mapped=Vec::new();
             if !corners.is_empty(){out.compound_corners.insert(first,corners.iter().map(|(p,_)|(p.body,p.at)).collect());}
-            for (set,(parameter,edges,selections)) in sets.iter().enumerate() {
-                let index=out.features.len();mapped.push(index);chamfer_distances.push((index,*parameter));
+            for (set,(parameter,edges,selections,second,two)) in sets.iter().enumerate() {
+                let index=out.features.len();mapped.push(index);chamfer_distances.push((index,*parameter,*second));
                 if !corners.is_empty(){out.chamfer_batches.insert(index,first);out.chamfer_sizes.insert(index,parameter.value*MM);}
-                out.features.push(Feature::Chamfer {name:unique(if set==0 {name.clone()}else{format!("{name} set {}",set+1)}),edges:edges.clone(),distance:String::new(),selections:selections.clone(),edge_names:vec![],names_first:0});
+                out.features.push(Feature::Chamfer {name:unique(if set==0 {name.clone()}else{format!("{name} set {}",set+1)}),edges:edges.clone(),distance:String::new(),two_distances:two.clone(),selections:selections.clone(),edge_names:vec![],names_first:0});
             }
             for (n,(plan,anchors)) in corners.into_iter().enumerate() {
                 let sketch=out.features.len();corner_tools.push((sketch,plan.sets.map(|set|sets[set].0)));
@@ -2329,8 +2370,9 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     for (k,ps) in corner_tools {if let Feature::CornerTool {radius,..}=&mut out.features[k]{
         let [a,b,c]=ps.map(size_expression);*radius=format!("2 * (({a}) + ({b}) + ({c}))");
     }}
-    for (k, p) in chamfer_distances {
-        if let Feature::Chamfer { distance, .. } = &mut out.features[k] {
+    for (k,p,second) in chamfer_distances {
+        if let Feature::Chamfer {distance,two_distances,..}=&mut out.features[k] {
+            if let (Some(two),Some(p))=(two_distances,second) {two.distance=size_expression(p);}
             *distance = if written.contains(p.name.as_str()) { p.name.clone() }
                 else { format!("{} mm", num(p.value * MM)) };
         }
@@ -2739,6 +2781,16 @@ mod tests {
             ids: bytes.keys().copied().collect() };
         let inputs = chamfer_inputs(&design, 10).unwrap();
         assert_eq!((inputs.len(), inputs[0].item, inputs[0].edges), (1,40,Some(30)));
+        assert!(inputs[0].chain && !inputs[0].flipped);
+        let mut two=set(20,40,30,10);
+        let (_,p)=structure::header(&two,20).unwrap();
+        two[p+2]=0;two[p+3]=1;
+        let second=p+5+reference(40).len();
+        two.splice(second..second+1,reference(40));
+        let mode=second+reference(40).len();two[mode..mode+4].copy_from_slice(&2u32.to_le_bytes());
+        design.objects.insert(20,&two);
+        let input=chamfer_inputs(&design,10).unwrap().remove(0);
+        assert!(!input.chain && input.flipped && input.mode==2 && input.second==Some(40));
         let wrong = set(20,40,30,11); design.objects.insert(20,&wrong);
         assert!(chamfer_inputs(&design,10).is_none());
         design.objects.insert(20, &bytes[&20]);

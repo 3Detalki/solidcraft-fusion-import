@@ -708,27 +708,38 @@ fn bind_edges_at(name:&str,h:&mut History,host:&mut dyn Host,first:u64,component
             verify_seed(h,body,index,&prefix,component,host,&mut verified_seeds)?;
         }
         if selections.is_empty() {continue;}
-        let mut bodies=BTreeMap::new();let mut bound=Vec::new();
-        for selection in selections {
+        let two=match &h.features[index] {Feature::Chamfer {two_distances,..}=>two_distances.clone(),_=>None};
+        let mut bodies=BTreeMap::new();let mut bound=Vec::new();let mut side_flip=None;
+        for (selected,selection) in selections.into_iter().enumerate() {
             if !bodies.contains_key(&selection.body) {
                 // Before binding an output body, prove its creator built exactly one body.
                 let expected=format!("Fusion_{component}_{}",selection.body);
                 verify_seed(h,selection.body,index,&prefix,component,host,&mut verified_seeds)?;
                 let reply=host.edges(&prefix,&expected)?;
                 if let Some((_,why))=not_built(&reply,&h.values) {return Err(why);}
-                bodies.insert(selection.body,reply["edges"].as_array().cloned().ok_or("native edges unavailable")?);
+                bodies.insert(selection.body,(reply["edges"].as_array().cloned().ok_or("native edges unavailable")?,
+                    reply["faces"].as_array().cloned().unwrap_or_default()));
             }
             let geometry=if let Some(&batch)=h.chamfer_batches.get(&index) {
                 let previous:Vec<_>=(batch..index).filter_map(|k|match &h.features[k] {
                     Feature::Chamfer {selections,..}=>Some((*h.chamfer_sizes.get(&k)?,selections.clone())),_=>None}).collect();
                 crate::compound::trim(&selection.geometry,selection.body,h.compound_corners.get(&batch).map(Vec::as_slice).unwrap_or(&[]),&previous)
             }else{selection.geometry.clone()};
-            for edge in geometry.bind(&bodies[&selection.body])? {
+            for edge in geometry.bind(&bodies[&selection.body].0)? {
+                if let Some(two)=&two {
+                    let pair=two.sides.get(selected).ok_or("two-distance source sides missing")?;
+                    let flipped=crate::chamfer_sides::flip(pair,&edge.1,edge.0,&bodies[&selection.body].1)?;
+                    if side_flip.is_some_and(|old|old!=flipped) {
+                        return Err("two-distance selected edges need different native first sides; an atomic oriented edge set is required".into());
+                    }
+                    side_flip=Some(flipped);
+                }
                 if !bound.iter().any(|(_,name)|*name==edge.1) {bound.push(edge);}
             }
         }
         if bound.is_empty() {return Err("no exact native edge bindings".into());}
-        if let Feature::Chamfer {edges,edge_names,names_first,..}=&mut h.features[index] {
+        if let Feature::Chamfer {edges,edge_names,names_first,two_distances,..}=&mut h.features[index] {
+            if let Some(two)=two_distances {two.flip=side_flip.ok_or("two-distance native side choice missing")?;}
             *edges=bound.iter().map(|(point,_)|*point).collect();
             *edge_names=bound.into_iter().map(|(_,name)|name).collect();*names_first=first;
         }
@@ -1946,6 +1957,83 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; proves both independent setback edits, source flip and feature relocation by analytic mass properties"]
+    fn two_distance_chamfer_keeps_both_setbacks_on_their_source_sides() {
+        use autodesk_core::brep::{FusionEdgeSide,Surface};
+        use crate::{chamfer_sides::TwoDistances,edge_binding::{Geometry,Selection}};
+        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder=std::env::temp_dir().join(format!("fusion-two-setbacks-{}-{stamp}",std::process::id()));std::fs::create_dir(&folder).unwrap();
+        let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
+        let points=[[0.,0.],[100.,0.],[100.,200.],[0.,200.]];
+        let top=FusionEdgeSide {surface:Surface::Plane {origin:[0.,0.,30.],normal:[0.,0.,1.],u:[1.,0.,0.]},forward:true,coedge_reversed:false};
+        let front=FusionEdgeSide {surface:Surface::Plane {origin:[0.;3],normal:[0.,-1.,0.],u:[1.,0.,0.]},forward:true,coedge_reversed:true};
+        for (source_flip,initial_second) in [(false,2.),(false,5.),(true,2.),(true,5.)] {
+            let mut h=History {params:[("d1",2.),("d2",initial_second),("height",30.)].map(|(n,v)|json!({"name":n,"expr":format!("{v} mm"),"unit":"mm"})).to_vec(),
+                body_sources:[(900,1)].into(),features:vec![
+                    Feature::Sketch {name:"Rectangle".into(),plane:None,sketch:json!({
+                        "points":points.iter().enumerate().map(|(i,p)|json!({"id":format!("p{i}"),"pos":p,"fixed":true})).collect::<Vec<_>>(),
+                        "curves":(0..4).map(|i|json!({"id":format!("l{i}"),"type":"line","a":i,"b":(i+1)%4})).collect::<Vec<_>>(),"constraints":[]})},
+                    Feature::Extrude {name:"Box".into(),sketch:0,points:vec![[50.,100.]],distance:"height".into(),positive:true,symmetric:false,operation:"new_body"},
+                    Feature::Chamfer {name:"Two setbacks".into(),edges:vec![],distance:"d1".into(),
+                        two_distances:Some(TwoDistances {distance:"d2".into(),tangent_chain:false,sides:vec![if source_flip {[front.clone(),top.clone()]}else{[top.clone(),front.clone()]}],flip:false}),
+                        selections:vec![Selection {body:900,geometry:Geometry::Line {a:[0.,0.,30.],b:[100.,0.,30.]}}],edge_names:vec![],names_first:0}],..History::default()};
+            bind_edges("Two setbacks",&mut h,&mut host).unwrap();
+            h.distinct(&mut ["d1".to_string(),"d2".to_string()].into());
+            bind_edges_at("Two setbacks",&mut h,&mut host,500,37).unwrap();
+            for (d1,d2,height) in [(2.,5.,30.),(3.,5.,30.),(2.,6.,30.),(2.,2.,30.),(2.,5.,35.)] {
+                for (p,v) in h.params.iter_mut().zip([d1,d2,height]) {p["expr"]=json!(format!("{v} mm"));}
+                let doc=alone_document_at("Two setbacks",&h,500,37);
+                assert_eq!(doc["features"][2]["flip"],source_flip);assert_eq!(doc["features"][2]["distance2"],h.params[1]["name"]);
+                let reply=host.look(&mut |out|serde_json::to_writer(out,&doc).map_err(std::io::Error::other)).unwrap();
+                assert!(not_built(&reply,&[]).is_none(),"{reply}");let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1);let b=&bodies[0];assert_eq!(b["closed"],true);
+                let (width,drop)=if source_flip {(d2,d1)}else{(d1,d2)};
+                let removed=50.*width*drop;let total=20000.*height;let volume=total-removed;
+                assert!((b["volume_mm3"].as_f64().unwrap()-volume).abs()<1e-5,"{reply}");
+                for (i,want) in [(1,(total*100.-removed*width/3.)/volume),(2,(total*height/2.-removed*(height-drop/3.))/volume)] {
+                    assert!((b["center_of_mass"][i].as_f64().unwrap()-want).abs()<1e-6,"{reply}");
+                }
+            }
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; proves circular two-distance chamfers and flips against analytic cylinder/frustum mass"]
+    fn two_distance_circular_chamfer_keeps_the_radial_and_axial_parameters() {
+        use autodesk_core::brep::{FusionEdgeSide,Surface};
+        use crate::{chamfer_sides::TwoDistances,edge_binding::{Geometry,Selection}};
+        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder=std::env::temp_dir().join(format!("fusion-circular-setbacks-{}-{stamp}",std::process::id()));std::fs::create_dir(&folder).unwrap();
+        let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
+        let top=FusionEdgeSide {surface:Surface::Plane {origin:[0.,0.,20.],normal:[0.,0.,1.],u:[1.,0.,0.]},forward:true,coedge_reversed:false};
+        let side=FusionEdgeSide {surface:Surface::Cone {centre:[0.;3],axis:[0.,0.,1.],major:[1.,0.,0.],radius:10.,ratio:1.,sine:0.,cosine:1.},forward:true,coedge_reversed:true};
+        for source_flip in [false,true] {
+            let mut h=History {params:[("d1",2.),("d2",5.),("height",20.)].map(|(n,v)|json!({"name":n,"expr":format!("{v} mm"),"unit":"mm"})).to_vec(),
+                body_sources:[(900,1)].into(),features:vec![
+                    Feature::Sketch {name:"Circle".into(),plane:None,sketch:json!({"points":[{"id":"o","pos":[0.,0.],"fixed":true}],
+                        "curves":[{"id":"circle","type":"circle","c":0,"r":10.}],"constraints":[]})},
+                    Feature::Extrude {name:"Cylinder".into(),sketch:0,points:vec![[0.,0.]],distance:"height".into(),positive:true,symmetric:false,operation:"new_body"},
+                    Feature::Chamfer {name:"Circular setbacks".into(),edges:vec![],distance:"d1".into(),
+                        two_distances:Some(TwoDistances {distance:"d2".into(),tangent_chain:false,sides:vec![if source_flip {[side.clone(),top.clone()]}else{[top.clone(),side.clone()]}],flip:false}),
+                        selections:vec![Selection {body:900,geometry:Geometry::Circle {center:[0.,0.,20.],normal:[0.,0.,1.],x:[1.,0.,0.],radius:10.,from:0.,sweep:std::f64::consts::TAU}}],edge_names:vec![],names_first:0}],..History::default()};
+            bind_edges_at("Circular setbacks",&mut h,&mut host,500,37).unwrap();
+            for (d1,d2,height) in [(2.,5.,20.),(3.,5.,20.),(2.,6.,20.),(2.,2.,20.),(2.,5.,25.)] {
+                for (p,v) in h.params.iter_mut().zip([d1,d2,height]) {p["expr"]=json!(format!("{v} mm"));}
+                let doc=alone_document_at("Circular setbacks",&h,500,37);
+                let reply=host.look(&mut |out|serde_json::to_writer(out,&doc).map_err(std::io::Error::other)).unwrap();
+                assert!(not_built(&reply,&[]).is_none(),"{reply}");let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1);let b=&bodies[0];assert_eq!(b["closed"],true);
+                let (width,drop)=if source_flip {(d2,d1)}else{(d1,d2)};let pi=std::f64::consts::PI;
+                let removed=pi*drop*(10.*width-width*width/3.);let total=pi*100.*height;let volume=total-removed;
+                assert!((b["volume_mm3"].as_f64().unwrap()-volume).abs()<1e-5,"{reply}");
+                let removed_moment=removed*height-pi*drop*drop*(10.*width/3.-width*width/12.);
+                let z=(total*height/2.-removed_moment)/volume;
+                assert!((b["center_of_mass"][2].as_f64().unwrap()-z).abs()<1e-6,"{reply}");
+            }
+        }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     #[ignore = "requires SOLIDCRAFT_CLI; checks compound corners against analytic volume and live size edits"]
     fn compound_chamfer_tracks_both_sets_and_the_original_box_dimensions() {
         use crate::{compound,edge_binding::{Geometry,Selection}};
@@ -1976,7 +2064,7 @@ mod tests {
         let first=h.features.len();h.compound_corners.insert(first,corners.iter().map(|(p,_)|(p.body,p.at)).collect());
         for (set,(size,selections)) in groups.into_iter().enumerate() {
             let index=h.features.len();h.chamfer_batches.insert(index,first);h.chamfer_sizes.insert(index,size);
-            h.features.push(Feature::Chamfer {name:"Chamfer set".into(),edges:vec![],distance:names[set].into(),selections,edge_names:vec![],names_first:0});
+            h.features.push(Feature::Chamfer {name:"Chamfer set".into(),edges:vec![],distance:names[set].into(),two_distances:None,selections,edge_names:vec![],names_first:0});
         }
         for (plan,anchors) in corners {
             let sketch=h.features.len();h.features.push(Feature::CornerTool {name:"Corner profile".into(),anchors,radius:"2 * (dv + db + db)".into(),value:1.2});
@@ -2020,7 +2108,7 @@ mod tests {
                 Feature::Sketch {name:"Circle".into(),plane,sketch:json!({"points":[{"id":"p0","pos":[0.,0.],"fixed":true}],
                     "curves":[{"type":"circle","id":"c1","c":0,"r":5.,"construction":false}],"constraints":[]})},
                 Feature::Extrude {name:"Pocket".into(),sketch:2,points:vec![[0.,0.]],distance:"pocket".into(),positive:true,symmetric:false,operation:"cut"},
-                Feature::Chamfer {name:"Pocket chamfer".into(),edges:vec![],distance:"0.8 mm".into(),selections,edge_names:vec![],names_first:0}],..History::default()};
+                Feature::Chamfer {name:"Pocket chamfer".into(),edges:vec![],distance:"0.8 mm".into(),two_distances:None,selections,edge_names:vec![],names_first:0}],..History::default()};
         bind_edges("Split arcs",&mut h,&mut host).unwrap();
         let Feature::Chamfer {edge_names,..}=&h.features[4] else{unreachable!()};assert_eq!(edge_names.len(),3,"{edge_names:?}");
         bind_edges_at("Split arcs",&mut h,&mut host,500,37).unwrap();

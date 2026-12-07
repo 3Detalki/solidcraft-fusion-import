@@ -19,6 +19,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let face=brep::read_fusion_named_face(&parsed,&data,key,&names).map_err(|e|e.to_string())?;
             println!("{face:?}");return Ok(());
         }
+        if id=="sides" {
+            println!("{:?}",brep::read_fusion_edge_sides(&parsed,&data,std::env::args().nth(3).ok_or("selection id")?.parse()?).map_err(|e|e.to_string())?);return Ok(());
+        }
         let selection = brep::read_fusion_selection(&parsed, &data, id.parse()?).map_err(|e| e.to_string())?;
         println!("{selection:?}");
         return Ok(());

@@ -500,6 +500,24 @@ component stays its solids):
   coplanar candidates. Cross-component targets need an assembly dependency and
   are refused; the saved target point is never converted to a fixed depth.
 
+Two-distance edge chamfers retain both independent source parameter expressions,
+even when their current evaluated values are equal. Read the source flip and
+chain flags. Restore the marked input edge, require its reciprocal manifold
+coedges, and put the unopposed coedge's support first (opposed when flipped).
+For every matched native edge piece, match both incident source supports to the
+native adjacent faces. Planes need the same oriented supporting plane; circular
+cylinders need the same axis and radius. Evaluate the source outward normals at
+the native analytic edge midpoint and choose native `flip` so distance one lies
+on the source first support. Native +/-Z leans must differ by more than 1e-9.
+All edges of one atomic set must agree on the native flip; tied leans, other
+surfaces, face selections and conflicting orientations are explicit refusals.
+Do not try dimensions or choose a flip by matching the final solid, and do not
+collapse an initially equal two-distance set into an equal-distance feature.
+Equal-set trihedral helper cuts are not applied to independent setbacks. The
+usual complete stored-solid and assembly checks still decide whether to use the
+history. A newly encountered later unsupported feature still rejects that
+component's whole timeline.
+
 **When the history is the component** (`selfcheck::history`; for each component with solid
 bodies the first that fails is its reason in the report):
 

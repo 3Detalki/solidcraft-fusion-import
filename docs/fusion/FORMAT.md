@@ -769,7 +769,7 @@ missing or ambiguous block rather than collecting every referenced profile.
 In pegboard this identifies 1243 edge sets; two chamfer records have another
 layout and are not read by this rule.
 
-`0D383DB2` version 2 after the header: `00 00 01 00 00`, reference to the first
+`0D383DB2` version 2 after the header: `00 00 chain flipped 00`, reference to the first
 parameter item, reference to the second item (null for equal distance), u32 mode
 (1 equal distance, 2 two distances), reference to the edge profile, reference to
 the face profile (one is null in the cases read), `00`, u32 set number, `01 00 00`,
@@ -777,6 +777,13 @@ reference to its state, `00`, reference to the chamfer, second header of the sam
 reference to the component's item list. The equal-distance parameter's role is
 `Distance`; the two-distance roles are `Distance 1` and `Distance 2`. An equal
 distance on a face uses the face-profile field, not the edge-profile field.
+`chain` and `flipped` are boolean bytes. Controlled box archives exported through
+Fusion's API with distances 2 and 5 mm, chain false and flip false/true differ
+at prefix byte 3 (`00` / `01`). API normals and bevel rails establish that
+unflipped distance one lies on the face whose coedge is not opposed to the
+selected edge; flipped swaps these faces. The source edge's topological
+direction, rather than its curve's arbitrary parametrisation, determines this.
+API reference: [addTwoDistancesChamferEdgeSet](https://autodeskfusion360.github.io/FusionAPIReference/Fusion_API_Documentation/files/ChamferEdgeSets_addTwoDistancesChamferEdgeSet.htm).
 
 An edge profile `2CA5A1CD` starts with `00 00`, u32 count and references to
 `5662F619` selections. Selection version 3 starts with `00 00 00 00`, a reference
@@ -817,6 +824,15 @@ model. Restore the model just after the unique step that adds that marker,
 by undoing newer record replacements, to read the marked entity. A missing or
 ambiguous marker must be refused. This is a source selection lookup, not a rule
 for importing historical bodies as current assembly bodies.
+
+**Oriented input edge adjacency.** The restored selected SMBH `edge` record
+has start vertex, start parameter, end vertex, end parameter, a coedge reference,
+curve reference and curve reversal. The coedge and its partner name the same edge
+and must form a reciprocal pair with opposite reversal flags. Each coedge owns a
+`loop`, whose third reference owns a `face`. These are the two input faces at the
+selection creation state, not the bevel faces in the final solid. Keep the
+coedge reversal with each oriented supporting surface; do not infer an ordering
+from the face's record number, name, or proximity to a final cached solid.
 
 #### Rectangular feature patterns
 

@@ -4000,7 +4000,7 @@ fn fusion_marker(stream: &Stream<'_>, record: &Record) -> Option<(u32, usize)> {
 
 /// Resolve the exact selection object id in a Fusion component's history blob.
 /// No selection is inferred by proximity, equal body volumes or a current cache body.
-pub fn read_fusion_selection(parsed: &Parsed, node: &[u8], selection: u32) -> Result<TrackedSelection, Blocked> {
+fn fusion_selection_reader<'a>(parsed: &Parsed, node: &'a [u8], selection: u32) -> Result<(Reader<'a>,usize), Blocked> {
     let (mut stream, history) = parsed.with_history(node)?;
     let markers: Vec<_> = history.iter().enumerate().flat_map(|(at, state)| {
         state.changes.iter().filter_map(|change| match *change {
@@ -4038,9 +4038,15 @@ pub fn read_fusion_selection(parsed: &Parsed, node: &[u8], selection: u32) -> Re
             return Err(Blocked { reasons: reader.reasons.into_iter().collect() });
         }
     }
-    match reader.stream.records.get(*owner).map(|r| &*r.name) {
+    Ok((reader,*owner))
+}
+
+/// Resolve the geometry of the exact marked input entity.
+pub fn read_fusion_selection(parsed: &Parsed, node: &[u8], selection: u32) -> Result<TrackedSelection, Blocked> {
+    let (mut reader,owner)=fusion_selection_reader(parsed,node,selection)?;
+    match reader.stream.records.get(owner).map(|r| &*r.name) {
         Some("edge" | "tedge-edge") => {
-            let (Some(edge), _) = reader.edge(*owner, None).map_err(|_| Blocked {
+            let (Some(edge), _) = reader.edge(owner, None).map_err(|_| Blocked {
                 reasons: reader.reasons.iter().cloned().collect(),
             })? else { return Err(Blocked::one("Fusion selected edge has no geometry")); };
             let e = &reader.out.edges[edge];
@@ -4048,7 +4054,7 @@ pub fn read_fusion_selection(parsed: &Parsed, node: &[u8], selection: u32) -> Re
                 middle: reader.out.inner[edge][1], curve: reader.out.curves[e.curve].clone() })
         },
         Some("face") => {
-            let (face, _) = reader.face(*owner, &mut false).map_err(|_| Blocked {
+            let (face, _) = reader.face(owner, &mut false).map_err(|_| Blocked {
                 reasons: reader.reasons.iter().cloned().collect(),
             })?;
             reader.out.faces.push(face);
@@ -4056,6 +4062,41 @@ pub fn read_fusion_selection(parsed: &Parsed, node: &[u8], selection: u32) -> Re
         },
         _ => Err(Blocked::one("Fusion input marker does not identify an edge or face")),
     }
+}
+
+/// Oriented supporting surfaces incident to one marked edge at its input state.
+#[derive(Debug,Clone,PartialEq)]
+pub struct FusionEdgeSide {pub surface:Surface,pub forward:bool,pub coedge_reversed:bool}
+
+pub fn read_fusion_edge_sides(parsed:&Parsed,node:&[u8],selection:u32)->Result<[FusionEdgeSide;2],Blocked> {
+    let (mut r,owner)=fusion_selection_reader(parsed,node,selection)?;
+    let malformed=||Blocked::one("Fusion selected edge adjacency is not a reciprocal manifold pair");
+    r.edge(owner,None).map_err(|_|malformed())?; // validate the complete record before reading its coedge link
+    let record=r.stream.records.get(owner).ok_or_else(malformed)?;
+    let mut fields=Fields {data:r.stream.data,at:record.fields.start,end:record.fields.end};
+    // The common entity header precedes every edge's topology fields.
+    fields.common().map_err(|_|malformed())?;
+    let first=(||->Field<usize>{fields.reference()?;fields.float()?;fields.reference()?;fields.float()?;fields.reference()?.ok_or(())})().map_err(|_|malformed())?;
+    let a=r.coedge(first).map_err(|_|malformed())?;
+    let partner=a.partner.ok_or_else(malformed)?;
+    let b=r.coedge(partner).map_err(|_|malformed())?;
+    if first==partner || b.partner!=Some(first) || a.edge!=owner || b.edge!=owner || a.reversed==b.reversed {
+        return Err(malformed());
+    }
+    let mut result=Vec::new();
+    for coedge in [a,b] {
+        let loop_=coedge.owner.ok_or_else(malformed)?;
+        let face=r.decode(loop_,"loop",|f|{f.reference()?;f.reference()?;f.reference()?.ok_or(())}).map_err(|_|malformed())?;
+        let (surface,forward)=r.decode(face,"face",|f| {
+            f.reference()?;f.reference()?;f.reference()?;f.reference()?;
+            let surface=f.reference()?.ok_or(())?;let forward=!f.flag()?;
+            if f.flag()? {f.flag()?;return Err(());}
+            Ok((surface,forward))
+        }).map_err(|_|malformed())?;
+        let surface=r.surface(surface).map_err(|_|malformed())?;
+        result.push(FusionEdgeSide {surface:r.out.surfaces[surface].clone(),forward,coedge_reversed:coedge.reversed});
+    }
+    result.try_into().map_err(|_|malformed())
 }
 
 /// The edges that carry an edge id of the design segment in the model as it was just before
@@ -6701,6 +6742,11 @@ mod tests {
         let mut reader = reader_of(base.stream(&before), 0);
         let Ok((Some(number), _)) = reader.edge(edge, None) else { panic!("no edge") };
         let expected = reader.out.inner[number][1];
+        // This fixture normally omits edge -> coedge backlinks (the solid
+        // reader follows loops). Populate the selected edge's real backlink.
+        let coedge=(0..base.records.len()).find(|&i|base.records[i].name=="coedge"
+            && reader.coedge(i).is_ok_and(|c|c.edge==edge)).unwrap();
+        records[edge].1[29..33].copy_from_slice(&(coedge as i32).to_le_bytes());
         let point = records.iter().position(|(name,_)| *name == ["point"]).unwrap();
         let old_point = records.len();
         records.push(records[point].clone());
@@ -6720,6 +6766,13 @@ mod tests {
         let TrackedSelection::Edge { middle, .. } = read_fusion_selection(&parsed,&data,42).unwrap()
             else { panic!("not an edge") };
         assert_eq!(middle,expected);
+        let sides=read_fusion_edge_sides(&parsed,&data,42).unwrap();
+        assert_ne!(sides[0].coedge_reversed,sides[1].coedge_reversed);
+        let normals=sides.map(|side|match side.surface {
+            Surface::Plane {normal,..}=>normal.map(|v|if side.forward {v}else{-v}),
+            _=>panic!("a box has planar supports"),
+        });
+        assert!(dot(normals[0],normals[1]).abs()<1e-12);
         assert_eq!(read_fusion_selection(&parsed,&data,43).unwrap_err().reasons,
             ["Fusion input selection marker missing"]);
         let ambiguous = Parsed::of(&data).unwrap();
@@ -6727,6 +6780,8 @@ mod tests {
             State { changes: vec![(None,Some(first)),(None,Some(second))] },
         ] })).is_ok());
         assert_eq!(read_fusion_selection(&ambiguous,&data,42).unwrap_err().reasons,
+            ["Fusion input selection marker ambiguous"]);
+        assert_eq!(read_fusion_edge_sides(&ambiguous,&data,42).unwrap_err().reasons,
             ["Fusion input selection marker ambiguous"]);
     }
 

@@ -78,6 +78,23 @@ impl<'a> Inputs<'a> {
         Ok(Stored { bytes, parsed })
     }
 
+    pub fn edge_sides(&mut self,component:u64,id:u64)->Result<[brep::FusionEdgeSide;2],String> {
+        let id=u32::try_from(id).map_err(|_|"selection id exceeds BREP marker range")?;
+        let names=self.components.get(&component).ok_or("source selection component not found")?.clone();
+        let mut found=Vec::new();
+        for name in names {
+            if !self.stored.contains_key(&name) {let stored=self.load(&name);self.stored.insert(name.clone(),stored);}
+            let stored=self.stored.get(&name).unwrap().as_ref().map_err(Clone::clone)?;
+            match brep::read_fusion_edge_sides(&stored.parsed,&stored.bytes,id) {
+                Ok(sides)=>found.push(sides),
+                Err(why) if why.reasons==["Fusion input selection marker missing"]=>{},
+                Err(why)=>return Err(why.to_string()),
+            }
+        }
+        match found.len() {1=>Ok(found.remove(0)),0=>Err("Fusion input selection marker missing".into()),
+            _=>Err("Fusion input selection marker ambiguous across history blobs".into())}
+    }
+
     pub fn selection(&mut self, component: u64, id: u64) -> Result<TrackedSelection, String> {
         let id = u32::try_from(id).map_err(|_| "selection id exceeds the BREP marker range")?;
         let names = self.components.get(&component).ok_or("source selection component not found")?.clone();

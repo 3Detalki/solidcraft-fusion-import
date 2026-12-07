@@ -72,7 +72,7 @@ fn edge_root(name:&str)->&str {
     match name.rsplit_once('~') {Some((root,n)) if !n.is_empty() && n.bytes().all(|c|c.is_ascii_digit())=>root,_=>name}
 }
 
-fn adjacent_faces(name:&str)->Option<[&str;2]> {
+pub(crate) fn adjacent_faces(name:&str)->Option<[&str;2]> {
     let name=edge_root(name);
     let (mut round,mut square,mut split)=(0i32,0i32,None);
     for (i,ch) in name.char_indices() {

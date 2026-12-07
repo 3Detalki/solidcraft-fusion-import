@@ -1924,3 +1924,5 @@ loop".
   refusal from SolidCraft on one part.
 - For a smaller model, cut tasks to one question with the evidence file named, one narrow set to
   measure, and no choice of approach left open.
+
+- Windows Python 3.11 cannot parse tools/progress.py's Python 3.12 nested f-string syntax (line 913); the roadmap command fails before changing files.
