@@ -1926,3 +1926,11 @@ loop".
   measure, and no choice of approach left open.
 
 - Windows Python 3.11 cannot parse tools/progress.py's Python 3.12 nested f-string syntax (line 913); the roadmap command fails before changing files.
+
+- Fusion two-distance chamfers: current-shape equivalence does not prove edit equivalence.
+  Eight newly decoded pegboard histories match stored solids; each one's later Sketch8
+  still has an unread point/line offset dimension. Comparing +1% edits directly to Fusion
+  passes distance one but fails the earlier chamfer's distance two in centre of mass:
+  Fusion moves the downstream hole profiles, while the fallback sketch stays fixed.
+  Keep the sketch loss visible; do not call these completely editable parts. The next
+  blocker is the source offset graph and its body references, not fitting chamfer sizes.

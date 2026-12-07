@@ -5,7 +5,8 @@
 Плагин сохраняет доступную геометрию, имена, компоненты и размещения.
 Экспериментальная история эскизов с прочитанными ограничениями и размерами,
 выдавливаний из эскизов и граней, выдавливаний
-до грани своей детали, плоскостей, прямоугольных массивов, фасок и скруглений
+до грани своей детали, плоскостей, прямоугольных массивов, фасок с равным или двумя независимыми
+расстояниями и скруглений
 принимается после проверки
 по сохранённым телам. При неподдерживаемой истории готовые тела остаются,
 а прочитанные пользовательские параметры сохраняются как справочные.
@@ -13,7 +14,7 @@
 
 ## Установка
 
-1. Возьмите опубликованный ZIP из [релиза](https://github.com/3Detalki/solidcraft-fusion-import/releases/latest). Разрабатываемая версия `fusion-import-0.1.8.zip` собирается в `dist`.
+1. Возьмите опубликованный ZIP из [релиза](https://github.com/3Detalki/solidcraft-fusion-import/releases/latest). Разрабатываемая версия `fusion-import-0.1.9.zip` собирается в `dist`.
 2. SolidCraft **Preferences → Plugins → Install plugin…** → выберите ZIP.
 3. **File → Open** → выберите F3D или F3Z, настройте импорт и откройте файл.
 4. Проверьте Import report; сохраните отчёт в JSON и модель в `.sc`.
@@ -34,7 +35,7 @@ rustup target add wasm32-unknown-unknown
 cargo install wasm-tools --locked
 cargo test -p fusion-core -p autodesk-plugin --lib
 python build.py
-solidcraft-cli plugin check dist/fusion-import-0.1.8.zip --json
+solidcraft-cli plugin check dist/fusion-import-0.1.9.zip --json
 ```
 
 Основа: [Autodesk Import](https://github.com/patrickiel/solidcraft-autodesk-import),

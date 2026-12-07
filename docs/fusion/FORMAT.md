@@ -682,7 +682,7 @@ to its parameter item (**null = a user parameter**, 4272); s16 **the expression*
   midpoint `0x1000`. Horizontal/vertical may name one line or two points.
   The source sketch references these objects explicitly.
 - Point `C2CEDAE7` v11: the eight bytes between its adjacency reference and xyz
-  have the observed local-point form `[0,0,0,0,1,0,fixed,0]`. The origin form is
+  have the observed local-point form `[0,0,0,0,1,0,pinned,0]`. The origin form is
   `[0,0,0,1,1,1,0,0]` with xyz zero. In towel245xd115, endpoints 870290/870292
   are fixed, while 870298/870300/870308/870338 are free. Source midpoint,
   perpendicular, coincident and concentric constraints and three dimensions
@@ -695,6 +695,15 @@ to its parameter item (**null = a user parameter**, 4272); s16 **the expression*
   centre 450, end 444, start 442); a full circle has two null refs instead.
   After these three refs the common curve fields have construction at byte 7.
   Validate all three source positions against centre and arc endpoints.
+  `pinned` does not establish that the user applied Fix: gas-lighter points
+  311868 and 311905 have byte 6 = 1 while Fusion API reports both `isFixed`
+  and `isReference` false. Their outline lines 311872/311907 have common
+  flags `00 00 00 01 01 00 00 00` and `EntityGenesis = 0`; manually drawn
+  lines 516590/516724 have `00 00 00 01 00 00 00 00` and genesis 2.
+  These earlier outline points move after the upstream chamfer edit while
+  the sketch frame stays still. The dependency represented by these states
+  still needs decoding; pinning saved coordinates preserves only the snapshot.
+  Point 309831 has another unread form `00 00 00 01 01 00 00 00` and genesis 2.
 - **Dimensions**: diameter `664AD49F` v0 and linear `8C780195` v3 have one local
   parameter-item ref. Immediately before it is a u64 dimension mode; immediately
   after: u32 entity count, local refs, `00`, a second normal object header for
@@ -766,8 +775,8 @@ that many references to edge sets `0D383DB2`, then the same count and references
 to their profiles `2CA5A1CD`, in the same order. The later parts list repeats
 these objects among other kinds; it is not the active input block. Reject a
 missing or ambiguous block rather than collecting every referenced profile.
-In pegboard this identifies 1243 edge sets; two chamfer records have another
-layout and are not read by this rule.
+Unknown layouts remain explicit refusals; a different Boolean flag does not
+by itself establish a different layout.
 
 `0D383DB2` version 2 after the header: `00 00 chain flipped 00`, reference to the first
 parameter item, reference to the second item (null for equal distance), u32 mode
@@ -1522,3 +1531,17 @@ have the same two streams and were not read. Nothing of Inventor's `container`,
    record of 36 bytes with three free u32; `a` = 1 as cut and 2 as join (0 of 16 files by
    volume); the gallery's `Boolean*` files for join and cut (new bodies only); one fixed
    meaning of a symmetric distance.
+
+#### Remaining offset sketch dimensions after two-distance chamfers
+
+`8C780195` v3 mode `0x4000` is not limited to two sketch points. Offset
+example 516738 in sketch 311026 names line 516724 (`DCA267ED`) and point
+311868 (`C2CEDAE7`) after its parameter-item reference. The Fusion API calls
+this an offset dimension. The existing two-point distance rule must refuse
+this operand pair; it cannot convert it to a point-point distance by proximity.
+The same sketch has linked offset expressions (`d1300 = d1299`,
+`d1301 = d1300`, `d1302 = d1298`) and geometry that follows the earlier body.
+A controlled independent edit of the preceding chamfer's second distance moves
+its outline endpoint and dependent hole profiles while leaving the sketch frame
+unchanged. Reading the whole offset graph and its body references is required;
+translating the frozen sketch by a fitted delta is not a conversion rule.
