@@ -18,6 +18,8 @@ use crate::structure::{self, Cursor, Loss, Meta, Ref};
 use crate::tracking::Inputs;
 use crate::edge_binding::{self,Geometry as EdgeGeometry,Selection as EdgeSelection};
 use crate::face_binding::Selection as FaceSelection;
+#[path="sketch_rules.rs"]
+mod sketch_rules;
 
 const FEATURES: &str = "2F4C1849";
 const PARAMETER: &str = "7A6A3D31";
@@ -229,6 +231,7 @@ pub struct History {
     pub body_sources: BTreeMap<u64, usize>,
     /// Associative end faces of To Object extrudes, in their component's frame.
     pub extrude_ends:BTreeMap<usize,FaceEnd>,
+    pub extrude_profiles:BTreeMap<usize,Value>,
     pub chamfer_batches:BTreeMap<usize,usize>,
     pub chamfer_sizes:BTreeMap<usize,f64>,
     pub compound_corners:BTreeMap<usize,Vec<(u64,V3)>>,
@@ -445,7 +448,7 @@ impl History {
                     "type": "extrude", "id": id, "name": name, "sketch": first + *sketch as u64,
                     "profiles":if matches!(self.features.get(*sketch),Some(Feature::FaceProfile {..})) {
                         json!({"type":"linked_faces","links":["j1"]})
-                    }else{json!({ "type": "points", "points": points })},
+                    }else{self.extrude_profiles.get(&k).cloned().unwrap_or_else(||json!({ "type": "points", "points": points }))},
                     "extent": { "distance": distance, "convention": "total_distance",
                                 "direction": if *symmetric { "symmetric" } else if *positive { "positive" } else { "negative" } },
                     "operation": operation, "component": component,
@@ -1567,6 +1570,25 @@ fn profile(design: &Design, pieces: u64, sketch: &Sketch) -> Result<Vec<V2>, Ref
     }
 }
 
+/// Source boundary identities follow the solved geometry rather than a saved point.
+fn curve_profiles(design:&Design<'_>,pieces:u64,sketch:&Sketch,table:&Value)->Option<Vec<Vec<String>>> {
+    let entries=outlines(design,pieces)?;let mut loops=Vec::new();
+    for (outer,records) in entries.iter().flatten() {
+        if !outer {continue;}
+        let mut names=Vec::new();
+        for r in records {
+            let mut found:Vec<_>=sketch.curves.iter().enumerate().filter(|(_,c)|c.primary==Some(r.primary)).collect();
+            if found.len()>1 {found.retain(|(_,c)|c.secondary.unwrap_or(0)==r.secondary);}
+            let [(index,_)]=found.as_slice()else{return None;};
+            let name=table["curves"][*index]["id"].as_str()?.to_string();
+            if table["curves"][*index]["construction"]==true {return None;}
+            if !names.contains(&name){names.push(name);}
+        }
+        names.sort();if names.is_empty(){return None;}if !loops.contains(&names){loops.push(names);}
+    }
+    (!loops.is_empty()).then_some(loops)
+}
+
 /// An extrude's header: (operation, sides, extent kind, direction).
 fn extrude_prefix_end(design: &Design, id: u64) -> Option<usize> {
     let d = design.bytes(id);
@@ -1835,6 +1857,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     }
     // feature by feature
     let mut out = History::default();
+    let mut fixed_sketches=0;
     let mut sketches: HashMap<u64, Sketch> = HashMap::new();
     let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
     let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
@@ -1900,10 +1923,21 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                 _ => return Err(refusal("sketch-plane","",format!("the sketch {f} selects several construction planes"))),
             }
             let normal = plane.map_or([0.0, 0.0, 1.0], |p| cross(p[1], p[2]));
+            let table=match sketch_rules::read(design,object,f,&own,&all) {
+                Ok((table,parameters))=>{
+                    for p in parameters {if !wanted.iter().any(|q|std::ptr::eq(*q,p)){wanted.push(p);}}
+                    table
+                },
+                Err(why)=>{
+                    fixed_sketches+=1;
+                    out.losses.push(Loss {code:"sketch-rules-unread",count:1,message:format!("sketch {object}: {why}; its source geometry stays fixed")});
+                    tables(&own)
+                },
+            };
             out.features.push(Feature::Sketch {
                 name: unique(named(d, "Sketch", place)),
                 plane: plane.map(|p| p.map(|v| v.map(num))),
-                sketch: tables(&own),
+                sketch: table,
             });
             sketches.insert(object, Sketch { place: out.features.len() - 1, normal, curves: own });
             continue;
@@ -2122,6 +2156,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             return Err(refusal("extrude-direction", "", me("does not run along its sketch's normal")));
         }
         let mut points: Vec<V2> = Vec::new();
+        let mut boundary_loops=Some(Vec::new());
         for (_, q) in &found {
             let named = |mut r: Refusal| {
                 r.message = me(&format!("has a profile that is not read: {}", r.message));
@@ -2132,6 +2167,14 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                     points.push(p);
                 }
             }
+            if let Feature::Sketch {sketch:table,..}=&out.features[sketch.place] {
+                if let Some(loops)=curve_profiles(design,*q,sketch,table) {
+                    if let Some(boundaries)=&mut boundary_loops {for l in loops {if !boundaries.contains(&l){boundaries.push(l);}}}
+                }else{boundary_loops=None;}
+            }
+        }
+        if let Some(loops)=boundary_loops.filter(|ls|!ls.is_empty()) {
+            out.extrude_profiles.insert(out.features.len(),json!({"type":"curves","loops":loops}));
         }
         if !wanted.iter().any(|p| std::ptr::eq(*p, distance)) {
             wanted.push(distance);
@@ -2218,14 +2261,13 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
         }
     }
     out.values = values;
-    let sketches = out.sketches();
     let rest = all.len() - wanted.len();
     let mut lose = |code: &'static str, count: usize, message: &str| {
         if count > 0 {
             out.losses.push(Loss { code, count, message: message.to_string() });
         }
     };
-    lose("sketch-fixed", sketches, "the constraints, dimensions and free points of sketches are not read: each sketch holds its lines, circles and arcs fixed where the file has them");
+    lose("sketch-fixed", fixed_sketches, "sketch graphs with unsupported rules keep their source geometry fixed; sketch-rules-unread names each reason");
     lose("parameters-of-sketches", rest, "the parameters of sketch dimensions and of taper angles are not imported: nothing in the design would follow them");
     lose("parameters-unread", unread_parameters, "parameter objects of a layout that is not read");
     lose("sketch-curves-without-length", degenerate, "sketch curves without a length are left out");
@@ -2706,7 +2748,7 @@ mod tests {
             parameter_ids: BTreeMap::new(),
             sketch_planes: BTreeMap::new(),
             body_sources: BTreeMap::new(),
-            extrude_ends:BTreeMap::new(),
+            extrude_ends:BTreeMap::new(),extrude_profiles:BTreeMap::new(),
             chamfer_batches:BTreeMap::new(),chamfer_sizes:BTreeMap::new(),compound_corners:BTreeMap::new(),
         };
         let mut taken: BTreeSet<String> = ["d1".to_string(), "width".to_string()].into();

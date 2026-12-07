@@ -1,5 +1,21 @@
 # Fusion to SolidCraft
 
+## Native sketch rules
+
+For stream-8 sketch v18, decode the explicit constraint and dimension lists.
+Keep source point identity, source fixed points and construction lines. A graph
+of v2 lines and full v0 circles is transferred only when every listed rule and
+every dimension is decoded with operands owned by that sketch. Supported rules
+are coincidence, midpoint, horizontal/vertical, parallel/perpendicular, tangent,
+equal and concentric; lengths/diameters bind their original source parameter.
+Validate initial dimension values against exact source geometry. Unknown graphs
+retain the fixed-geometry route and report why; no inferred constraint is added.
+Arc centre/start/end references retain source point identities and orientation.
+Extrusion profile picks use the source outer boundary's curve identities, so a
+dimension edit can move the profile without leaving a fixed pick point behind.
+Ambiguous boundaries fail native evaluation and keep the exact solid.
+Source reference-dimension layouts remain open.
+
 The conversion rules for Fusion designs. The goal is Inventor's: the timeline as editable
 history when it gives exactly the solids the file stores, otherwise those solids; first the
 solids alone. In force: the command line writes a file as a design of its exact solids

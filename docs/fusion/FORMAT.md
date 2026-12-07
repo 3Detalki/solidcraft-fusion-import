@@ -657,6 +657,42 @@ to its parameter item (**null = a user parameter**, 4272); s16 **the expression*
 - **Sketch** `44A64366`: attributes; s16 an id text (`1_198`); the list of its
   constraints; the list of its dimensions; a reference to the sketch feature; the list of
   its entities (points, curves, dimensions); a reference to `5275CBA4`.
+
+- **Sketch rules, stream 8 (pegboard v245)**: constraint `60403D47` version 3
+  begins after its header with `01`, u32 operand count, then (local entity ref,
+  u32 attachment selector) per operand; `01`, u32 attribute count and the usual
+  attributes. After those: local sketch ref, u64 kind, u32 entity count, local
+  entity refs, `00`, end. The two operand lists contain the same entity multiset,
+  not necessarily in the same order. Matching source `pt_tag` / `crv_primary_id`
+  with the full Fusion API capture proves 10,864 unambiguous rules: coincidence
+  `0x1`, concentric `0x4`, parallel `0x10`, perpendicular `0x20`, horizontal
+  `0x40`, vertical `0x80`, tangent `0x100`, symmetry `0x400`, equal `0x800`,
+  midpoint `0x1000`. Horizontal/vertical may name one line or two points.
+  The source sketch references these objects explicitly.
+- Point `C2CEDAE7` v11: the eight bytes between its adjacency reference and xyz
+  have the observed local-point form `[0,0,0,0,1,0,fixed,0]`. The origin form is
+  `[0,0,0,1,1,1,0,0]` with xyz zero. In towel245xd115, endpoints 870290/870292
+  are fixed, while 870298/870300/870308/870338 are free. Source midpoint,
+  perpendicular, coincident and concentric constraints and three dimensions
+  constrain them. Points with equal xyz remain distinct entities. Following the
+  endpoint refs of a v2 line, construction is byte 7; following the centre ref
+  of a v0 circle it is byte 9 (zero-based). API comparison confirms all 26,279
+  lines and 1,749 full circles in the capture. Earlier bytes describe other states;
+  in particular line byte 3 is not the construction flag.
+  An arc's centre ref is followed by its end and start point refs (e.g. arc 453:
+  centre 450, end 444, start 442); a full circle has two null refs instead.
+  After these three refs the common curve fields have construction at byte 7.
+  Validate all three source positions against centre and arc endpoints.
+- **Dimensions**: diameter `664AD49F` v0 and linear `8C780195` v3 have one local
+  parameter-item ref. Immediately before it is a u64 dimension mode; immediately
+  after: u32 entity count, local refs, `00`, a second normal object header for
+  the same id, and its sketch ref. The final ref is the same sketch. Diameter
+  mode `0x10000` names one circle (402 cases). Two-point linear modes `0x4000`
+  aligned, `0x400000` horizontal, `0x800000` vertical are independently confirmed
+  by point coordinates and parameter values (1,173, 15 and 21 two-point cases).
+  Other modes include other operand kinds and are not treated as two-point
+  dimensions. The parameter item belongs to the sketch feature, with role
+  Diameter/Linear Dimension. Reference/driven-dimension layouts remain open.
 - **Placement** `7B6C3C2D`: 16 f64, a matrix by rows (world = M · (x, y, z, 1): the
   origin is M[3], M[7], M[11], the x axis M[0], M[4], M[8], the y axis M[1], M[5], M[9]).
   **Absent as bytes when it is the identity** (the object is 128 or 129 bytes shorter:

@@ -1745,7 +1745,7 @@ mod tests {
             parameter_ids: BTreeMap::new(),
             sketch_planes: BTreeMap::new(),
             body_sources: BTreeMap::new(),
-            extrude_ends:BTreeMap::new(),
+            extrude_ends:BTreeMap::new(),extrude_profiles:BTreeMap::new(),
             chamfer_batches:BTreeMap::new(),chamfer_sizes:BTreeMap::new(),compound_corners:BTreeMap::new(),
             params: vec![json!({ "name": "d2", "expr": "2 mm", "unit": "mm" })],
             values: vec![("d2".into(), 2.0)],
