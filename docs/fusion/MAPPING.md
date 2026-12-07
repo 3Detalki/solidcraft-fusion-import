@@ -13,6 +13,18 @@ retain the fixed-geometry route and report why; no inferred constraint is added.
 Arc centre/start/end references retain source point identities and orientation.
 Extrusion profile picks use the source outer boundary's curve identities, so a
 dimension edit can move the profile without leaving a fixed pick point behind.
+For one complete outer loop without holes, a helper sketch projects only its
+source curves, on the source sketch's same live plane. Its whole closed profile
+is extruded; unrelated curves of the original sketch cannot subdivide that pick.
+For partial source curves, prove in the analytic planar arrangement that every
+bounded region of the projected curve subset lies inside the source outline,
+with no unresolved slivers. Extra regions or holes refuse that projection.
+Fixed sketches retain their
+verified point picks; their geometry does not move with dimension expressions.
+For divided outlines, retain the source's explicit constituent regions. Their
+outer loops become native sided-curve selections. Determine left/right from the
+source loop's signed area and traversal, and inside/outside of arcs from their
+source orientation; no fixed pick or native fallback-union warning is needed.
 Ambiguous boundaries fail native evaluation and keep the exact solid.
 Source reference-dimension layouts remain open.
 

@@ -1174,6 +1174,8 @@ fn title(code: &str) -> (&'static str, &'static str) {
 fn history_title(code: &str) -> (&'static str, &'static str, &'static str) {
     match code {
         "sketch-fixed" => ("Sketches without constraints and dimensions", "sketch", "degraded"),
+        "sketch-rules-unread" => ("Sketch rule graph retained as fixed geometry", "sketch", "degraded"),
+        "profile-fixed-picks" => ("Profile selections retained as fixed points", "profile", "degraded"),
         "parameters-of-sketches" => ("Parameters of sketch dimensions not imported", "parameter", "dropped"),
         "parameter-value" => ("Parameter expression replaced by its value", "parameter", "degraded"),
         "parameter-renamed" => ("Parameter renamed", "parameter", "degraded"),
@@ -1870,6 +1872,35 @@ mod tests {
                 {"command":"model.faces","params":{"body":body}}]))?;
             Ok(json!({"edges":r[1]["edges"],"faces":r[2]["faces"],"timeline":r[0]["timeline"],"parameters":r[0]["params"]}))
         }
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks isolated associative boundaries in subdivided sketches"]
+    fn projected_boundary_follows_radius_and_plane_without_selecting_sketch_subregions() {
+        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder=std::env::temp_dir().join(format!("fusion-boundary-{}-{stamp}",std::process::id()));std::fs::create_dir(&folder).unwrap();
+        let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
+        let mut h=History {params:[("radius",5.),("offset",10.),("depth",3.)].map(|(n,v)|json!({"name":n,"expr":format!("{v} mm"),"unit":"mm"})).to_vec(),
+            sketch_planes:[(1,0)].into(),features:vec![
+                Feature::WorkPlane {name:"Plane".into(),base:[[0.;3],[1.,0.,0.],[0.,1.,0.]],distance:"offset".into()},
+                Feature::Sketch {name:"Circle crossed by two other lines".into(),plane:None,sketch:json!({
+                    "points":[{"id":"origin","pos":[0.,0.],"fixed":true},{"id":"p1","pos":[-7.,-1.],"fixed":true},
+                        {"id":"p2","pos":[7.,-1.],"fixed":true},{"id":"p3","pos":[-7.,1.],"fixed":true},{"id":"p4","pos":[7.,1.],"fixed":true}],
+                    "curves":[{"id":"c1","type":"circle","c":0,"r":5.},{"id":"l1","type":"line","a":1,"b":2},{"id":"l2","type":"line","a":3,"b":4}],
+                    "constraints":[{"id":"r1","type":"radius","c":0,"value":5.,"param":"radius"}]})},
+                Feature::SketchBoundary {name:"Whole source boundary".into(),source:1,curves:vec!["c1".into()]},
+                Feature::Extrude {name:"Cylinder".into(),sketch:2,points:vec![],distance:"depth".into(),positive:true,symmetric:false,operation:"new_body"}],..History::default()};
+        h.distinct(&mut ["radius".to_string()].into());
+        for (radius,offset,depth) in [(5.,10.,3.),(6.,10.,3.),(5.,20.,3.),(5.,10.,4.)] {
+            for (p,v) in h.params.iter_mut().zip([radius,offset,depth]){p["expr"]=json!(format!("{v} mm"));}
+            let doc=alone_document_at("Boundary",&h,500,37);
+            assert_eq!(doc["features"][2]["plane"],doc["features"][1]["plane"]);
+            let reply=host.look(&mut |out|serde_json::to_writer(out,&doc).map_err(std::io::Error::other)).unwrap();
+            assert!(not_built(&reply,&[]).is_none(),"{reply}");let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1);let b=&bodies[0];assert_eq!(b["closed"],true);
+            assert!((b["volume_mm3"].as_f64().unwrap()-std::f64::consts::PI*radius*radius*depth).abs()<1e-6,"{reply}");
+            assert!((b["center_of_mass"][2].as_f64().unwrap()-offset-depth/2.).abs()<1e-6,"{reply}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

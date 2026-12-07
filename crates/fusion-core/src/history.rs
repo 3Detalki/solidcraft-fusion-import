@@ -200,6 +200,7 @@ pub enum Feature {
     CornerAnchor {name:String,anchor:crate::compound::Anchor},
     CornerTool {name:String,anchors:[usize;3],radius:String,value:f64},
     CornerTrim {name:String,sketch:usize,body:u64,positive:bool},
+    SketchBoundary {name:String,source:usize,curves:Vec<String>},
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -261,7 +262,7 @@ pub(crate) struct ParameterNames {
 
 impl History {
     pub fn sketches(&self) -> usize {
-        let is = |f: &&Feature| matches!(f, Feature::Sketch { .. }|Feature::FaceProfile {..}|Feature::CornerAnchor {..}|Feature::CornerTool {..});
+        let is = |f: &&Feature| matches!(f, Feature::Sketch { .. }|Feature::FaceProfile {..}|Feature::CornerAnchor {..}|Feature::CornerTool {..}|Feature::SketchBoundary {..});
         self.features.iter().filter(is).count()
     }
 
@@ -403,10 +404,13 @@ impl History {
     /// The features as the design document holds them, with the ids `first`, `first` + 1,
     /// ... and in the component `component`.
     pub fn written(&self, first: u64, component: u64) -> Vec<Value> {
-        let mut out = Vec::with_capacity(self.features.len());
+        let mut out:Vec<Value> = Vec::with_capacity(self.features.len());
         for (k, feature) in self.features.iter().enumerate() {
             let id = first + k as u64;
             out.push(match feature {
+                Feature::SketchBoundary {name,source,curves}=>json!({"type":"sketch","id":id,"name":name,"component":component,
+                    "plane":out[*source]["plane"].clone(),"sketch":{"points":[{"id":"origin","pos":[0.,0.],"fixed":true}],"curves":[],"constraints":[],
+                        "links":curves.iter().enumerate().map(|(i,c)|json!({"id":format!("b{i}"),"kind":"project","source":{"type":"sketch_curve","sketch":first+*source as u64,"curve":c}})).collect::<Vec<_>>()}}),
                 Feature::CornerAnchor {name,anchor}=>{
                     let mut value=anchor.sketch(first);
                     for (key,v) in [("type",json!("sketch")),("id",json!(id)),("name",json!(name)),("component",json!(component))]{value[key]=v;}
@@ -446,7 +450,8 @@ impl History {
                 Feature::Extrude { name, sketch, points, distance, positive, symmetric, operation } => {
                     let mut value=json!({
                     "type": "extrude", "id": id, "name": name, "sketch": first + *sketch as u64,
-                    "profiles":if matches!(self.features.get(*sketch),Some(Feature::FaceProfile {..})) {
+                    "profiles":if matches!(self.features.get(*sketch),Some(Feature::SketchBoundary {..})) {json!({"type":"all"})}
+                    else if matches!(self.features.get(*sketch),Some(Feature::FaceProfile {..})) {
                         json!({"type":"linked_faces","links":["j1"]})
                     }else{self.extrude_profiles.get(&k).cloned().unwrap_or_else(||json!({ "type": "points", "points": points }))},
                     "extent": { "distance": distance, "convention": "total_distance",
@@ -1446,7 +1451,8 @@ fn loops_at(c: &mut Cursor) -> Option<Vec<(bool, Vec<Record>)>> {
 }
 
 /// The outlines of a pieces object, one for each entry.
-fn outlines(design: &Design, id: u64) -> Option<Vec<Vec<(bool, Vec<Record>)>>> {
+type ProfileLoops=Vec<(bool,Vec<Record>)>;
+fn outlines_and_regions(design: &Design, id: u64) -> Option<Vec<(ProfileLoops,Vec<ProfileLoops>)>> {
     let d = design.bytes(id);
     let (_, p) = structure::header(d, id)?;
     let mut c = Cursor { d, p };
@@ -1457,12 +1463,16 @@ fn outlines(design: &Design, id: u64) -> Option<Vec<Vec<(bool, Vec<Record>)>>> {
     let n = c.count(8)?;
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
-        out.push(loops_at(&mut c)?);
+        let outline=loops_at(&mut c)?;let mut regions=Vec::new();
         for _ in 0..c.count(4)? {
-            loops_at(&mut c)?;
+            regions.push(loops_at(&mut c)?);
         }
+        out.push((outline,regions));
     }
     (d.len() - c.p == 19).then_some(out)
+}
+fn outlines(design:&Design,id:u64)->Option<Vec<ProfileLoops>> {
+    Some(outlines_and_regions(design,id)?.into_iter().map(|(o,_)|o).collect())
 }
 
 /// The object id of the sketch a selection names: the number that ends its text of digits
@@ -1587,6 +1597,49 @@ fn curve_profiles(design:&Design<'_>,pieces:u64,sketch:&Sketch,table:&Value)->Op
         names.sort();if names.is_empty(){return None;}if !loops.contains(&names){loops.push(names);}
     }
     (!loops.is_empty()).then_some(loops)
+}
+
+fn whole_single_boundary(design:&Design<'_>,pieces:u64,sketch:&Sketch,table:&Value,names:&[String])->bool {
+    outlines(design,pieces).is_some_and(|entries| {
+        let loops:Vec<_>=entries.iter().flatten().collect();
+        if loops.len()!=1 || !loops[0].0 || loops[0].1.is_empty(){return false;}
+        let Ok(pieces)=chained(&loops[0].1,sketch,1e-6)else{return false;};
+        let selected:Vec<_>=sketch.curves.iter().enumerate().filter(|(i,_)|table["curves"][*i]["id"].as_str().is_some_and(|s|names.iter().any(|n|n==s)))
+            .map(|(_,c)|shape(&c.piece)).collect();
+        selected.len()==names.len() && regions::covers_all_regions(&selected,&[Loop {pieces,outer:true}])
+    })
+}
+
+fn sided_regions(design:&Design<'_>,pieces:u64,sketch:&Sketch,table:&Value)->Option<Vec<Vec<Value>>> {
+    let mut selections=Vec::new();
+    for (outline,regions) in outlines_and_regions(design,pieces)? {
+        let regions=if regions.is_empty(){vec![outline]}else{regions};
+        for loops in regions {for (outer,records) in loops {
+            if !outer {continue;}
+            let pieces=chained(&records,sketch,1e-6).ok()?;
+            let area:f64=pieces.iter().map(|p|match *p {
+                Piece::Line(a,b)=>(a[0]*b[1]-a[1]*b[0])/2.,
+                Piece::Arc {c,r,from,sweep}=>{let to=from+sweep;(r*r*sweep+r*c[0]*(to.sin()-from.sin())+r*c[1]*(from.cos()-to.cos()))/2.},
+                Piece::Free {..}=>f64::NAN,
+            }).sum();
+            if !area.is_finite() || area.abs()<1e-10{return None;}
+            let mut sides=BTreeMap::<String,&str>::new();
+            for r in records {
+                let mut found:Vec<_>=sketch.curves.iter().enumerate().filter(|(_,c)|c.primary==Some(r.primary)).collect();
+                if found.len()>1 {found.retain(|(_,c)|c.secondary.unwrap_or(0)==r.secondary);}
+                let [(index,curve)]=found.as_slice()else{return None;};
+                let name=table["curves"][*index]["id"].as_str()?.to_string();
+                if table["curves"][*index]["construction"]==true{return None;}
+                let left=(area>0.)==r.along;
+                let side=match curve.piece {Piece::Line(..)=>if left {"left"}else{"right"},
+                    Piece::Arc {sweep,..}=>if left==(sweep>0.) {"inside"}else{"outside"},_=>return None};
+                sides.entry(name).and_modify(|s|if *s!=side{*s="both"}).or_insert(side);
+            }
+            let boundary:Vec<_>=sides.into_iter().map(|(curve,side)|json!({"curve":curve,"side":side})).collect();
+            if !selections.contains(&boundary){selections.push(boundary);}
+        }}
+    }
+    (!selections.is_empty()).then_some(selections)
 }
 
 /// An extrude's header: (operation, sides, extent kind, direction).
@@ -1858,6 +1911,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     // feature by feature
     let mut out = History::default();
     let mut fixed_sketches=0;
+    let mut live_sketches=BTreeSet::new();
     let mut sketches: HashMap<u64, Sketch> = HashMap::new();
     let mut wanted: Vec<&Parameter> = all.iter().filter(|p| p.item.is_none()).collect();
     let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
@@ -1926,6 +1980,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             let table=match sketch_rules::read(design,object,f,&own,&all) {
                 Ok((table,parameters))=>{
                     for p in parameters {if !wanted.iter().any(|q|std::ptr::eq(*q,p)){wanted.push(p);}}
+                    live_sketches.insert(out.features.len());
                     table
                 },
                 Err(why)=>{
@@ -2157,6 +2212,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
         }
         let mut points: Vec<V2> = Vec::new();
         let mut boundary_loops=Some(Vec::new());
+        let mut region_loops=Some(Vec::new());
         for (_, q) in &found {
             let named = |mut r: Refusal| {
                 r.message = me(&format!("has a profile that is not read: {}", r.message));
@@ -2171,10 +2227,20 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                 if let Some(loops)=curve_profiles(design,*q,sketch,table) {
                     if let Some(boundaries)=&mut boundary_loops {for l in loops {if !boundaries.contains(&l){boundaries.push(l);}}}
                 }else{boundary_loops=None;}
+                if let Some(loops)=sided_regions(design,*q,sketch,table) {
+                    if let Some(boundaries)=&mut region_loops {for l in loops {if !boundaries.contains(&l){boundaries.push(l);}}}
+                }else{region_loops=None;}
             }
         }
-        if let Some(loops)=boundary_loops.filter(|ls|!ls.is_empty()) {
-            out.extrude_profiles.insert(out.features.len(),json!({"type":"curves","loops":loops}));
+        let mut extrusion_sketch=sketch.place;
+        if let Some(loops)=boundary_loops.filter(|ls|!ls.is_empty() && live_sketches.contains(&sketch.place)) {
+            let table=match &out.features[sketch.place]{Feature::Sketch {sketch,..}=>sketch,_=>unreachable!()};
+            if loops.len()==1 && found.len()==1 && whole_single_boundary(design,found[0].1,sketch,table,&loops[0]) {
+                extrusion_sketch=out.features.len();out.features.push(Feature::SketchBoundary {
+                    name:unique(format!("{} boundary",named(d,"Extrude",place))),source:sketch.place,curves:loops[0].clone()});
+            }else if let Some(regions)=region_loops {
+                out.extrude_profiles.insert(out.features.len(),json!({"type":"sided_curves","loops":regions}));
+            }else {out.losses.push(Loss {code:"profile-fixed-picks",count:1,message:format!("extrude {f}: source region sides are not decoded; its verified original point picks are retained")});}
         }
         if !wanted.iter().any(|p| std::ptr::eq(*p, distance)) {
             wanted.push(distance);
@@ -2192,7 +2258,7 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
         }
         out.features.push(Feature::Extrude {
             name: unique(named(d, "Extrude", place)),
-            sketch: sketch.place,
+            sketch: extrusion_sketch,
             points,
             distance: String::new(),
             positive: if kind==1 {along>0.}else{along * distance.value > 0.0},
@@ -2261,7 +2327,9 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
         }
     }
     out.values = values;
-    let rest = all.len() - wanted.len();
+    let own_items:BTreeSet<_>=list.iter().flat_map(|&f|design.refs(f)).filter(|&id|design.group(id)==ITEM).collect();
+    let wanted_ids:BTreeSet<_>=wanted.iter().map(|p|p.object).collect();
+    let rest=all.iter().filter(|p|p.item.is_some_and(|id|own_items.contains(&id)) && !wanted_ids.contains(&p.object)).count();
     let mut lose = |code: &'static str, count: usize, message: &str| {
         if count > 0 {
             out.losses.push(Loss { code, count, message: message.to_string() });

@@ -741,6 +741,14 @@ to its parameter item (**null = a user parameter**, 4272); s16 **the expression*
 
 #### Tracked edge selections and chamfers
 
+`0D57BD2F` stores each selected outline followed by a list of its constituent
+regions, each with the same loop/curve-piece record encoding. These are actual
+selected subregions, not additional outlines to discard: pegboard pieces 508137
+has one 9-record outer outline and two regions with 7 and 4 records. The regions
+name the dividing curve as well. Their oriented boundaries retain the sides of
+each source line/arc and distinguish the two regions when an outer curve alone
+would select only a fallback union in SolidCraft.
+
 `F757D611` version 2 is a chamfer. Its active input block is a u32 count,
 that many references to edge sets `0D383DB2`, then the same count and references
 to their profiles `2CA5A1CD`, in the same order. The later parts list repeats
@@ -1422,13 +1430,14 @@ second witness of where a body is; not decoded beyond this.
 
 ### Not decoded
 
-Of the history ("The history" has each with its leads): every feature but the extrude's
-header and profile; an extrude's extents other than one distance and the symmetric one, its
-`a` = 3, a profile of faces or of lines that overlap in part; sketch points of class
-version 10, splines, ellipses, constraints, dimensions, construction geometry;
-suppression and the marker; base features; joints. The other segments
-(`FusionACTSegmentType1`, `FusionBrowserSegmentType1`, `ACT1`) have the same two streams and
-were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
+History gaps include feature kinds without a decoder, non-planar or cross-component
+To Object targets, other chamfer modes and compound corners, variable-radius fillets,
+splines, ellipses, sketch points of class version 10, unrecognised constraint/dimension
+layouts and projection graphs, reference-dimension states, suppression, base features
+and joints. The sections above describe the supported feature and sketch-rule families.
+The other segments (`FusionACTSegmentType1`, `FusionBrowserSegmentType1`, `ACT1`)
+have the same two streams and were not read. Nothing of Inventor's `container`,
+`nodes` or `convert` applies.
 
 ## Open questions, in the order to answer them
 
@@ -1478,7 +1487,7 @@ were not read. Nothing of Inventor's `container`, `nodes` or `convert` applies.
    6. Splines, ellipses, construction geometry (the attribute `EntityGenesis` and the
       subclasses of line and point are the leads), entities with z ≠ 0, a sketch on a
       face (the 6146 sketch features with no plane selection found).
-   7. Constraints and dimensions as rules (a dimension's parameter is known through its
+   7. Remaining constraints and dimension variants (a dimension's parameter is known through its
       item), then the next kinds by count: Fillet, Chamfer, WorkPlane, Combine, Hole.
    Ruled out: the plane frame's u and v as the sketch's axes; the owner's table of kinds
    as a count of features; the u64 of `12D00AC0` as a plain marker position; a piece

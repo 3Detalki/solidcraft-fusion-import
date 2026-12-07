@@ -515,6 +515,16 @@ pub fn picks(curves: &[Shape], loops: &[Loop]) -> Result<Vec<V2>, String> {
 /// no point keeps its distance from the curves, so that it is not known whether they belong
 /// to the profile.
 pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, usize), String> {
+    selected_regions(curves,loops,false).map(|(p,s,_)|(p,s))
+}
+
+/// Every bounded region of these whole curves lies within the selected source loops.
+/// Open curve ends are harmless; extra closed regions and unresolved slivers refuse proof.
+pub fn covers_all_regions(curves:&[Shape],loops:&[Loop])->bool {
+    selected_regions(curves,loops,true).is_ok_and(|(_,slivers,outside)|slivers==0 && outside==0)
+}
+
+fn selected_regions(curves:&[Shape],loops:&[Loop],all:bool)->Result<(Vec<V2>,usize,usize),String> {
     let mut lo = [f64::INFINITY; 2];
     let mut hi = [f64::NEG_INFINITY; 2];
     for piece in loops.iter().flat_map(|l| &l.pieces) {
@@ -540,7 +550,7 @@ pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, u
     let prims: Vec<Piece> = curves
         .iter()
         .map(Piece::of)
-        .filter(|p| p.length() > tol && reach(p))
+        .filter(|p| p.length() > tol && (all || reach(p)))
         .collect();
 
     // where each curve is cut: its ends, the ends of others on it, and where it meets others
@@ -716,6 +726,7 @@ pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, u
     let mut done = vec![false; 2 * edges.len()];
     let mut out = Vec::new();
     let mut slivers = 0;
+    let mut outside=0;
     let mut hits = Vec::new();
     for start in 0..2 * edges.len() {
         if done[start] {
@@ -799,11 +810,12 @@ pub fn picks_and_slivers(curves: &[Shape], loops: &[Loop]) -> Result<(Vec<V2>, u
         if within.is_none() {
             slivers += 1;
         }
+        if within==Some(false) {outside+=1;}
     }
     if out.is_empty() {
         return Err("no region of its sketch lies in its profile".into());
     }
-    Ok((out, slivers))
+    Ok((out, slivers,outside))
 }
 
 #[cfg(test)]
@@ -822,6 +834,16 @@ mod tests {
             pieces: shapes.iter().map(Piece::of).collect(),
             outer,
         }
+    }
+
+    #[test]
+    fn whole_curve_projection_requires_no_extra_region_outside_the_selected_profile() {
+        let loops=[ring(&square(0.,0.,10.,10.),true)];
+        let mut curves=square(0.,0.,10.,10.);curves[0]=Shape::Segment([-2.,0.],[12.,0.]);
+        assert!(covers_all_regions(&curves,&loops));
+        curves.extend(square(20.,0.,30.,10.));assert!(!covers_all_regions(&curves,&loops));
+        let mut curves=square(0.,0.,10.,10.);let hole=[Shape::Circle([5.,5.],2.)];curves.extend(hole.clone());
+        assert!(!covers_all_regions(&curves,&[ring(&curves[..4],true),ring(&hole,false)]));
     }
 
     #[test]
