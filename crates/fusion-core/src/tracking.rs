@@ -17,6 +17,7 @@ pub(crate) struct Inputs<'a> {
     components: BTreeMap<u64, Vec<String>>,
     bodies:BTreeMap<(u64,u64),(String,u64)>,
     stored: BTreeMap<String, Result<Stored, String>>,
+    final_bodies:BTreeMap<(u64,u64),Result<brep::Solid,String>>,
 }
 
 impl<'a> Inputs<'a> {
@@ -43,7 +44,19 @@ impl<'a> Inputs<'a> {
                 }
             }
         }
-        Ok(Self { source, members, components,bodies, stored: BTreeMap::new() })
+        Ok(Self { source, members, components,bodies, stored: BTreeMap::new(),final_bodies:BTreeMap::new() })
+    }
+
+    pub fn final_body(&mut self,component:u64,body:u64)->Result<brep::Solid,String> {
+        if let Some(solid)=self.final_bodies.get(&(component,body)){return solid.clone();}
+        let (name,key)=self.bodies.get(&(component,body)).cloned().ok_or("source body is not in the current catalogue")?;
+        if !self.stored.contains_key(&name){let stored=self.load(&name);self.stored.insert(name.clone(),stored);}
+        let stored=self.stored.get(&name).unwrap().as_ref().map_err(Clone::clone)?;
+        let records:Vec<_>=brep::body_identifiers(&stored.parsed,&stored.bytes).into_iter()
+            .filter_map(|(record,id)|id.filter(|&id|i64::from(id)==key as i64).map(|_|record)).collect();
+        let solid=if records.len()==1 {brep::read_bodies(&stored.parsed,&stored.bytes,&records).map_err(|e|e.to_string())}
+            else {Err("source final body is missing or ambiguous".into())};
+        self.final_bodies.insert((component,body),solid.clone());solid
     }
 
     pub fn named_face(&mut self,component:u64,body:u64,names:&[brep::FusionFaceName])->Result<brep::Solid,String> {

@@ -195,6 +195,9 @@ pub enum Feature {
         base: [V3; 3],
         distance: String,
     },
+    CornerAnchor {name:String,anchor:crate::compound::Anchor},
+    CornerTool {name:String,anchors:[usize;3],radius:String,value:f64},
+    CornerTrim {name:String,sketch:usize,body:u64,positive:bool},
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -226,6 +229,9 @@ pub struct History {
     pub body_sources: BTreeMap<u64, usize>,
     /// Associative end faces of To Object extrudes, in their component's frame.
     pub extrude_ends:BTreeMap<usize,FaceEnd>,
+    pub chamfer_batches:BTreeMap<usize,usize>,
+    pub chamfer_sizes:BTreeMap<usize,f64>,
+    pub compound_corners:BTreeMap<usize,Vec<(u64,V3)>>,
     /// Each parameter's value in the file, as SolidCraft says a value (mm, radians, or the
     /// plain number): the check compares them.
     pub values: Vec<(String, f64)>,
@@ -252,7 +258,7 @@ pub(crate) struct ParameterNames {
 
 impl History {
     pub fn sketches(&self) -> usize {
-        let is = |f: &&Feature| matches!(f, Feature::Sketch { .. }|Feature::FaceProfile {..});
+        let is = |f: &&Feature| matches!(f, Feature::Sketch { .. }|Feature::FaceProfile {..}|Feature::CornerAnchor {..}|Feature::CornerTool {..});
         self.features.iter().filter(is).count()
     }
 
@@ -359,6 +365,14 @@ impl History {
         for end in self.extrude_ends.values_mut(){end.offset=swapped(&end.offset);}
         for f in &mut self.features {
             match f {
+                Feature::Sketch {sketch,..}=>{
+                    if let Some(points)=sketch["points"].as_array_mut(){for p in points {for key in ["x","y"] {
+                        if let Some(expr)=p["exprs"][key].as_str(){let expr=swapped(expr);p["exprs"][key]=json!(expr);}
+                    }}}
+                    if let Some(constraints)=sketch["constraints"].as_array_mut(){for c in constraints {
+                        if let Some(param)=c["param"].as_str(){let param=swapped(param);c["param"]=json!(param);}
+                    }}
+                },
                 Feature::Extrude { distance, .. } | Feature::Chamfer { distance, .. }
                 | Feature::WorkPlane { distance, .. } =>
                     *distance = swapped(distance),
@@ -369,6 +383,8 @@ impl History {
                     for (radius,_) in groups {*radius=swapped(radius);}
                     for radius in edge_radii {*radius=swapped(radius);}
                 },
+                Feature::CornerAnchor {anchor,..}=>{for expr in &mut anchor.offsets {*expr=swapped(expr);}},
+                Feature::CornerTool {radius,..}=>*radius=swapped(radius),
                 _ => {},
             }
         }
@@ -388,6 +404,23 @@ impl History {
         for (k, feature) in self.features.iter().enumerate() {
             let id = first + k as u64;
             out.push(match feature {
+                Feature::CornerAnchor {name,anchor}=>{
+                    let mut value=anchor.sketch(first);
+                    for (key,v) in [("type",json!("sketch")),("id",json!(id)),("name",json!(name)),("component",json!(component))]{value[key]=v;}
+                    value
+                },
+                Feature::CornerTool {name,anchors,radius,value:r}=>{
+                    let points=vec![json!({"id":"origin","pos":[0.,0.],"fixed":true})].into_iter().chain(
+                        [[-1.,-1.],[1.,-1.],[1.,1.],[-1.,1.]].iter().enumerate().map(|(i,p)|json!({"id":format!("p{}",i+1),
+                            "pos":[p[0]*r,p[1]*r],"fixed":true,"exprs":{"x":format!("{} * ({radius})",p[0]),"y":format!("{} * ({radius})",p[1])}}))).collect::<Vec<_>>();
+                    json!({"type":"sketch","id":id,"name":name,"component":component,
+                        "plane":{"type":"three_points","a":{"type":"sketch_point","sketch":first+anchors[0] as u64,"point":"p1"},
+                            "b":{"type":"sketch_point","sketch":first+anchors[1] as u64,"point":"p1"},"c":{"type":"sketch_point","sketch":first+anchors[2] as u64,"point":"p1"}},
+                        "sketch":{"points":points,"curves":(0..4).map(|i|json!({"id":format!("l{i}"),"type":"line","a":i+1,"b":(i+1)%4+1,"construction":false})).collect::<Vec<_>>(),"constraints":[]}})
+                },
+                Feature::CornerTrim {name,sketch,body,positive}=>json!({"type":"extrude","id":id,"name":name,"component":component,
+                    "sketch":first+*sketch as u64,"profiles":{"type":"points","points":[[0.,0.]]},"operation":"cut","targets":[format!("Fusion_{component}_{body}")],
+                    "extent":{"distance":"1 mm","convention":"total_distance","through_all":true,"direction":if *positive {"positive"}else{"negative"}}}),
                 Feature::Sketch { name, plane, sketch } => json!({
                     "type": "sketch", "id": id, "name": name,
                     "plane": if let Some(parent) = self.sketch_planes.get(&k) {
@@ -1807,6 +1840,8 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
     let mut distances: Vec<(usize, &Parameter, u32)> = Vec::new();
     let mut end_offsets:Vec<(usize,&Parameter)>=Vec::new();
     let mut chamfer_distances: Vec<(usize, &Parameter)> = Vec::new();
+    let mut corner_offsets:Vec<(usize,[&Parameter;2])>=Vec::new();
+    let mut corner_tools:Vec<(usize,[&Parameter;3])>=Vec::new();
     let mut fillet_radii:Vec<(usize,usize,&Parameter)>=Vec::new();
     let mut plane_distances: Vec<(usize, &Parameter)> = Vec::new();
     let mut planes: HashMap<u64,(usize,[V3;3])> = HashMap::new();
@@ -1898,28 +1933,55 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             continue;
         }
         if design.group(f) == CHAMFER {
-            let name = named(d, "Chamfer", place);
-            let unread = |why: &str| refusal("chamfer-input", "", format!("the chamfer {name} (object {f}): {why}"));
-            let edge_sets = chamfer_inputs(design, f).ok_or_else(|| unread("its active edge sets are not read"))?;
-            let first = out.features.len();
-            for (set, input) in edge_sets.into_iter().enumerate() {
-                if input.mode != 1 || input.second.is_some() || input.edges.is_some() == input.faces.is_some() {
+            let name=named(d,"Chamfer",place);
+            let unread=|why:&str|refusal("chamfer-input","",format!("the chamfer {name} (object {f}): {why}"));
+            let edge_sets=chamfer_inputs(design,f).ok_or_else(||unread("its active edge sets are not read"))?;
+            let mut sets=Vec::new();
+            for input in edge_sets {
+                if input.mode!=1 || input.second.is_some() || input.edges.is_some()==input.faces.is_some() {
                     return Err(unread("only equal-distance edge/face selections are decoded; other distance modes are not read"));
                 }
-                let parameter = by_item.get(&input.item).copied().filter(|p| p.role == "Distance" && p.value > 0.0)
-                    .filter(|_| all.iter().filter(|p| p.item == Some(input.item)).count() == 1)
-                    .filter(|_| design.refs_of(input.item, CHAMFER) == [f])
-                    .ok_or_else(|| unread("the distance parameter does not resolve uniquely to this feature"))?;
-                let profile = input.edges.or(input.faces).ok_or_else(|| unread("no selection profile"))?;
-                let (edges,selections) = chamfer_edges(design, profile, f, input.faces.is_some(), inputs)
-                    .ok_or_else(|| unread("its exact tracked edge geometry or body ownership is not read"))?;
-                if !wanted.iter().any(|p| std::ptr::eq(*p, parameter)) { wanted.push(parameter); }
-                chamfer_distances.push((out.features.len(), parameter));
-                out.features.push(Feature::Chamfer { name: unique(if set == 0 { name.clone() } else { format!("{name} set {}", set + 1) }),
-                    edges, distance: String::new(),selections,edge_names:vec![],names_first:0 });
+                let parameter=by_item.get(&input.item).copied().filter(|p|p.role=="Distance" && p.value>0.)
+                    .filter(|_|all.iter().filter(|p|p.item==Some(input.item)).count()==1)
+                    .filter(|_|design.refs_of(input.item,CHAMFER)==[f]).ok_or_else(||unread("the distance parameter does not resolve uniquely to this feature"))?;
+                let (edges,selections)=chamfer_edges(design,input.edges.or(input.faces).unwrap(),f,input.faces.is_some(),inputs)
+                    .ok_or_else(||unread("its exact tracked edge geometry or body ownership is not read"))?;
+                if !wanted.iter().any(|p|std::ptr::eq(*p,parameter)){wanted.push(parameter);}
+                sets.push((parameter,edges,selections));
             }
-            built.insert(f,(first..out.features.len()).collect());
-            continue;
+            let groups:Vec<_>=sets.iter().map(|(p,_,es)|(p.value*MM,es.clone())).collect();
+            let component=design.component_of(f).ok_or_else(||unread("component missing"))?;
+            let plans=if groups.len()>1 {
+                crate::compound::plans(&groups).into_iter().filter(|plan| {
+                    inputs.and_then(|input|input.borrow_mut().final_body(component,plan.body).ok()).is_some_and(|solid|plan.proved(&solid))
+                }).collect::<Vec<_>>()
+            }else{vec![]};
+            let mut corners=Vec::new();
+            for (n,plan) in plans.into_iter().enumerate() {
+                let [u,v,w]=plan.far;let [su,sv,sw]=plan.sets;let [du,dv,dw]=plan.sizes;
+                let mut anchors=Vec::new();
+                for (a,b,x,y,vx,vy) in [(v,w,sw,sv,dw,dv),(u,w,sw,su,dw,du),(u,v,sv,su,dv,du)] {
+                    let index=out.features.len();anchors.push(index);
+                    corner_offsets.push((index,[sets[x].0,sets[y].0]));
+                    out.features.push(Feature::CornerAnchor {name:unique(format!("{name} corner {} anchor {}",n+1,anchors.len())),
+                        anchor:crate::compound::Anchor {body:plan.body,vertices:[plan.at,a,b],offsets:Default::default(),values:[vx,vy],edge_names:Default::default(),names_first:0}});
+                }
+                corners.push((plan,[anchors[0],anchors[1],anchors[2]]));
+            }
+            let first=out.features.len();let mut mapped=Vec::new();
+            if !corners.is_empty(){out.compound_corners.insert(first,corners.iter().map(|(p,_)|(p.body,p.at)).collect());}
+            for (set,(parameter,edges,selections)) in sets.iter().enumerate() {
+                let index=out.features.len();mapped.push(index);chamfer_distances.push((index,*parameter));
+                if !corners.is_empty(){out.chamfer_batches.insert(index,first);out.chamfer_sizes.insert(index,parameter.value*MM);}
+                out.features.push(Feature::Chamfer {name:unique(if set==0 {name.clone()}else{format!("{name} set {}",set+1)}),edges:edges.clone(),distance:String::new(),selections:selections.clone(),edge_names:vec![],names_first:0});
+            }
+            for (n,(plan,anchors)) in corners.into_iter().enumerate() {
+                let sketch=out.features.len();corner_tools.push((sketch,plan.sets.map(|set|sets[set].0)));
+                out.features.push(Feature::CornerTool {name:unique(format!("{name} corner {} profile",n+1)),anchors,radius:String::new(),value:2.*plan.sizes.iter().sum::<f64>()});
+                mapped.push(out.features.len());out.features.push(Feature::CornerTrim {name:unique(format!("{name} corner {} trim",n+1)),sketch,body:plan.body,
+                    positive:plan.axes[0][0]*plan.axes[1][1]*plan.axes[2][2]<0.});
+            }
+            built.insert(f,mapped);continue;
         }
         if design.group(f) == RECTANGULAR {
             let name = named(d,"R-Pattern",place);
@@ -2130,6 +2192,11 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             groups[index].0=if written.contains(p.name.as_str()){p.name.clone()}else{format!("{} mm",num(p.value*MM))};
         }
     }
+    let size_expression=|p:&Parameter|if written.contains(p.name.as_str()){p.name.clone()}else{format!("{} mm",num(p.value*MM))};
+    for (k,ps) in corner_offsets {if let Feature::CornerAnchor {anchor,..}=&mut out.features[k]{anchor.offsets=ps.map(size_expression);}}
+    for (k,ps) in corner_tools {if let Feature::CornerTool {radius,..}=&mut out.features[k]{
+        let [a,b,c]=ps.map(size_expression);*radius=format!("2 * (({a}) + ({b}) + ({c}))");
+    }}
     for (k, p) in chamfer_distances {
         if let Feature::Chamfer { distance, .. } = &mut out.features[k] {
             *distance = if written.contains(p.name.as_str()) { p.name.clone() }
@@ -2640,6 +2707,7 @@ mod tests {
             sketch_planes: BTreeMap::new(),
             body_sources: BTreeMap::new(),
             extrude_ends:BTreeMap::new(),
+            chamfer_batches:BTreeMap::new(),chamfer_sizes:BTreeMap::new(),compound_corners:BTreeMap::new(),
         };
         let mut taken: BTreeSet<String> = ["d1".to_string(), "width".to_string()].into();
         h.distinct(&mut taken);

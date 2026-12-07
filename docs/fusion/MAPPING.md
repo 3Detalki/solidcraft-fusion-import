@@ -443,6 +443,14 @@ component stays its solids):
   different radius expressions is ambiguous and refuses the component. Unknown
   set flags, non-unit tangency weight or unread edge geometry also refuse it.
   Automatic tangent-chain expansion and other fillet styles are not reconstructed.
+- Orthogonal convex corners shared by multiple equal-distance chamfer sets retain
+  Fusion's triangular corner face when the saved B-rep explicitly proves it.
+  Attach three support sketches to exact original named vertices before the sets;
+  their point coordinates follow the three set parameters. After the sets, cut
+  only the corner beyond the plane of these points, using a live enclosing profile.
+  Later sets bind the analytically shortened original lines at these proven
+  corners. Native and source bounding corners, incident edges, and final triangles
+  must agree; other corner types keep the usual refusal and stored-solid check.
 - Exact native edge names join their distinct incident face names. A periodic
   seam with one incident face is named by that face alone (including a pattern
   suffix); it is not a profile boundary. Repeated native edge pieces append

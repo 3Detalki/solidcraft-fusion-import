@@ -843,6 +843,21 @@ Neither variant passes the stored-solid check; do not fit a distance or relax
 the tolerance to accept it. The current mapper retains its conservative refusal
 when the original selected curves are no longer present after an earlier set.
 
+The missing material in the four-original-bottom-edge variant is four corner
+tetrahedra, 0.0006666666667 mm3 each. At an orthogonal convex vertex, write the
+three equal-distance edge offsets as a (XY), b (XZ), c (YZ). Their bevel planes
+meet at ((a+b-c)/2,(a+c-b)/2,(b+c-a)/2). The Fusion corner face joins
+(0,a,b), (a,0,c), (b,c,0), rather than retaining that intersection vertex.
+For a=b=c=0.2 this is x+y+z=0.4. Cutting these four triangular corners from
+the sequential pin gives volume 212.7493333333334, area 217.26579636825522 and
+18 faces in SolidCraft 0.57.0, matching the stored Fusion body. The construction
+uses three point-driven sketches attached to original named vertices, and a
+through-all planar-profile cut. Its coordinates are expressions of the original
+set parameters; the two sets keep independent sizes. No fitted distance is used.
+The rule applies only to three straight mutually perpendicular edges at an
+axis-aligned bounding corner, selected by different active sets, when the saved
+body explicitly contains the triangle through those three offset points.
+
 #### Constant-radius fillets
 
 `A07D5F17` v2 fillets have after the header: byte 0, byte F (0 or 1,

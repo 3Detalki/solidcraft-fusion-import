@@ -11,6 +11,7 @@ pub mod check;
 pub mod history;
 pub mod edge_binding;
 pub mod face_binding;
+pub mod compound;
 pub mod import;
 pub mod selfcheck;
 pub mod status_colors;

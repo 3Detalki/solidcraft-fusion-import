@@ -622,6 +622,20 @@ fn alone_document_at(name:&str,h:&History,first:u64,component:u64)->Value {
 fn bind_edges_at(name:&str,h:&mut History,host:&mut dyn Host,first:u64,component:u64)->Result<(),String> {
     let mut verified_seeds=BTreeSet::new();
     for index in 0..h.features.len() {
+        if let Feature::CornerAnchor {anchor,..}=&h.features[index] {
+            let mut anchor=anchor.clone();let mut prefix=alone_document_at(name,h,first,component);
+            prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
+            verify_seed(h,anchor.body,index,&prefix,component,host,&mut verified_seeds)?;
+            let inspect=host.look(&mut |out|serde_json::to_writer(out,&prefix).map_err(std::io::Error::other))?;
+            if let Some((_,why))=not_built(&inspect,&h.values){return Err(why);}
+            let expected=format!("Fusion_{component}_{}",anchor.body);
+            let body=inspect["bodies"].as_array().and_then(|bs|bs.iter().find(|b|b["name"]==expected)).ok_or("native corner body missing")?;
+            let reply=host.edges(&prefix,&expected)?;
+            anchor.bind(reply["edges"].as_array().ok_or("native corner edges missing")?,&body["bbox"])?;
+            anchor.names_first=first;
+            if let Feature::CornerAnchor {anchor:stored,..}=&mut h.features[index]{*stored=anchor;}
+            continue;
+        }
         if let Some(end)=h.extrude_ends.get(&index) {
             let selection=end.selection.clone();let mut prefix=alone_document_at(name,h,first,component);
             prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
@@ -690,7 +704,12 @@ fn bind_edges_at(name:&str,h:&mut History,host:&mut dyn Host,first:u64,component
                 if let Some((_,why))=not_built(&reply,&h.values) {return Err(why);}
                 bodies.insert(selection.body,reply["edges"].as_array().cloned().ok_or("native edges unavailable")?);
             }
-            for edge in selection.geometry.bind(&bodies[&selection.body])? {
+            let geometry=if let Some(&batch)=h.chamfer_batches.get(&index) {
+                let previous:Vec<_>=(batch..index).filter_map(|k|match &h.features[k] {
+                    Feature::Chamfer {selections,..}=>Some((*h.chamfer_sizes.get(&k)?,selections.clone())),_=>None}).collect();
+                crate::compound::trim(&selection.geometry,selection.body,h.compound_corners.get(&batch).map(Vec::as_slice).unwrap_or(&[]),&previous)
+            }else{selection.geometry.clone()};
+            for edge in geometry.bind(&bodies[&selection.body])? {
                 if !bound.iter().any(|(_,name)|*name==edge.1) {bound.push(edge);}
             }
         }
@@ -869,7 +888,7 @@ fn decide(candidate: import::Candidate, host: &mut Option<&mut dyn Host>, keep: 
         out.refuse(false, "no-solid", "", "the component stores no solid body: there is nothing to check the history against".into(), false);
         return out;
     }
-    let extrudes = h.features.iter().filter(|f| matches!(f, Feature::Extrude { .. })).count();
+    let extrudes = h.features.iter().filter(|f| matches!(f, Feature::Extrude { .. }|Feature::CornerTrim {..})).count();
     for (key, value) in [("features", h.features.len()), ("sketches", h.sketches()), ("extrudes", extrudes), ("params", h.params.len())] {
         out.about[key] = json!(value);
     }
@@ -1727,6 +1746,7 @@ mod tests {
             sketch_planes: BTreeMap::new(),
             body_sources: BTreeMap::new(),
             extrude_ends:BTreeMap::new(),
+            chamfer_batches:BTreeMap::new(),chamfer_sizes:BTreeMap::new(),compound_corners:BTreeMap::new(),
             params: vec![json!({ "name": "d2", "expr": "2 mm", "unit": "mm" })],
             values: vec![("d2".into(), 2.0)],
             features: vec![
@@ -1850,6 +1870,60 @@ mod tests {
                 {"command":"model.faces","params":{"body":body}}]))?;
             Ok(json!({"edges":r[1]["edges"],"faces":r[2]["faces"],"timeline":r[0]["timeline"],"parameters":r[0]["params"]}))
         }
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks compound corners against analytic volume and live size edits"]
+    fn compound_chamfer_tracks_both_sets_and_the_original_box_dimensions() {
+        use crate::{compound,edge_binding::{Geometry,Selection}};
+        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let folder=std::env::temp_dir().join(format!("fusion-compound-{}-{stamp}",std::process::id()));std::fs::create_dir(&folder).unwrap();
+        let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
+        let points=[[0.,0.],[5.4,0.],[5.4,4.4],[0.,4.4]];
+        let edge=|a,b|Selection {body:900,geometry:Geometry::Line {a,b}};
+        let groups=vec![(0.2,points.iter().map(|p|edge([p[0],p[1],0.],[p[0],p[1],9.])).collect()),
+            (0.2,(0..4).map(|i|edge([points[i][0],points[i][1],0.],[points[(i+1)%4][0],points[(i+1)%4][1],0.])).collect())];
+        let mut h=History {params:[("width",5.4),("height",4.4),("depth",9.),("dv",0.2),("db",0.2)].map(|(n,v)|json!({"name":n,"expr":format!("{v} mm"),"unit":"mm"})).to_vec(),
+            body_sources:[(900,1)].into(),features:vec![
+                Feature::Sketch {name:"Rectangle".into(),plane:None,sketch:json!({
+                    "points":points.iter().enumerate().map(|(i,p)|json!({"id":format!("p{i}"),"pos":p,"fixed":true,
+                        "exprs":{"x":if i==1 || i==2 {"width"}else{"0 mm"},"y":if i>=2 {"height"}else{"0 mm"}}})).collect::<Vec<_>>(),
+                    "curves":(0..4).map(|i|json!({"id":format!("l{i}"),"type":"line","a":i,"b":(i+1)%4})).collect::<Vec<_>>(),"constraints":[]})},
+                Feature::Extrude {name:"Box".into(),sketch:0,points:vec![[2.,2.]],distance:"depth".into(),positive:true,symmetric:false,operation:"new_body"}],..History::default()};
+        let plans=compound::plans(&groups);assert_eq!(plans.len(),4);let mut corners=Vec::new();
+        let names=["dv","db"];
+        for plan in plans {
+            let [u,v,w]=plan.far;let [su,sv,sw]=plan.sets;let [du,dv,dw]=plan.sizes;let mut anchors=Vec::new();
+            for (a,b,x,y,vx,vy) in [(v,w,sw,sv,dw,dv),(u,w,sw,su,dw,du),(u,v,sv,su,dv,du)] {
+                anchors.push(h.features.len());h.features.push(Feature::CornerAnchor {name:"Anchor".into(),anchor:compound::Anchor {
+                    body:900,vertices:[plan.at,a,b],offsets:[names[x].into(),names[y].into()],values:[vx,vy],edge_names:Default::default(),names_first:0}});
+            }
+            corners.push((plan,[anchors[0],anchors[1],anchors[2]]));
+        }
+        let first=h.features.len();h.compound_corners.insert(first,corners.iter().map(|(p,_)|(p.body,p.at)).collect());
+        for (set,(size,selections)) in groups.into_iter().enumerate() {
+            let index=h.features.len();h.chamfer_batches.insert(index,first);h.chamfer_sizes.insert(index,size);
+            h.features.push(Feature::Chamfer {name:"Chamfer set".into(),edges:vec![],distance:names[set].into(),selections,edge_names:vec![],names_first:0});
+        }
+        for (plan,anchors) in corners {
+            let sketch=h.features.len();h.features.push(Feature::CornerTool {name:"Corner profile".into(),anchors,radius:"2 * (dv + db + db)".into(),value:1.2});
+            h.features.push(Feature::CornerTrim {name:"Corner trim".into(),sketch,body:900,positive:plan.axes[0][0]*plan.axes[1][1]*plan.axes[2][2]<0.});
+        }
+        bind_edges("Compound",&mut h,&mut host).unwrap();
+        h.distinct(&mut ["dv".to_string(),"width".to_string()].into());
+        bind_edges_at("Compound",&mut h,&mut host,500,37).unwrap();
+        for (width,height,depth,dv,db) in [(5.4,4.4,9.,0.2,0.2),(6.,4.4,9.,0.2,0.2),(5.4,5.,9.,0.2,0.2),(5.4,4.4,10.,0.2,0.2),(5.4,4.4,9.,0.25,0.2),(5.4,4.4,9.,0.2,0.25)] {
+            for (p,v) in h.params.iter_mut().zip([width,height,depth,dv,db]) {p["expr"]=json!(format!("{v} mm"));}
+            let document=alone_document_at("Compound",&h,500,37);
+            let reply=host.look(&mut |out|serde_json::to_writer(out,&document).map_err(std::io::Error::other)).unwrap();
+            assert!(not_built(&reply,&[]).is_none(),"{reply}");let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1,"{reply}");
+            let b=&bodies[0];assert_eq!(b["closed"],true);assert_eq!(b["faces"],18);
+            // Integrate the chamfered polygon along z: the lower corner leg is dv*z/db.
+            let expected=width*height*depth-2.*dv*dv*depth-(width+height)*db*db+4.*db*db*db/3.+4.*dv*dv*db/3.;
+            assert!((b["volume_mm3"].as_f64().unwrap()-expected).abs()<1e-6,"{reply}; expected {expected}");
+            for (i,v) in [width,height,depth].iter().enumerate(){assert!((b["bbox"]["max"][i].as_f64().unwrap()-v).abs()<1e-6,"{reply}");}
+        }
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
