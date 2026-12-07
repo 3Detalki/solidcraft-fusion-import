@@ -1539,6 +1539,12 @@ example 516738 in sketch 311026 names line 516724 (`DCA267ED`) and point
 311868 (`C2CEDAE7`) after its parameter-item reference. The Fusion API calls
 this an offset dimension. The existing two-point distance rule must refuse
 this operand pair; it cannot convert it to a point-point distance by proximity.
+The same mode also names two lines: 516742 names 516662 and 516722;
+516746 names 516631/516660, 516750 names 516593/516629 and 516755 names
+311907/516691. Fusion's [addOffsetDimension](https://help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/fusion_SketchDimensions_addOffsetDimension.htm)
+requires a point or a parallel second line and measures perpendicular to the
+first line. Parallelism must survive edits; equality of saved directions alone
+is not a decoded parallel constraint.
 The same sketch has linked offset expressions (`d1300 = d1299`,
 `d1301 = d1300`, `d1302 = d1298`) and geometry that follows the earlier body.
 A controlled independent edit of the preceding chamfer's second distance moves

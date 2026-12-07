@@ -1218,6 +1218,7 @@ fn title(code: &str) -> (&'static str, &'static str) {
 fn history_title(code: &str) -> (&'static str, &'static str, &'static str) {
     match code {
         "sketch-fixed" => ("Sketches without constraints and dimensions", "sketch", "degraded"),
+        "sketch-pinned-dependencies" => ("Pinned point dependencies retained as saved coordinates", "point", "degraded"),
         "sketch-rules-unread" => ("Sketch rule graph retained as fixed geometry", "sketch", "degraded"),
         "sketch-plane-fixed" => ("Sketch support retained as a saved plane", "sketch", "degraded"),
         "profile-fixed-picks" => ("Profile selections retained as fixed points", "profile", "degraded"),

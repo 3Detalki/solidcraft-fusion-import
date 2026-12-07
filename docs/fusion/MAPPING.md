@@ -570,8 +570,24 @@ blocks the most designs (history)"); it changes no verdict.
 **Not written yet** (FORMAT.md "The history" holds the bytes or the open question):
 two different sides, cross-component/nonplanar To Object targets or through all, a start offset, a taper,
 the operation `a` = 3, nonplanar or multiple-face profiles, mixed sketch/face profiles,
-sketch constraints and dimensions, splines, ellipses and points of class version 10,
+remaining sketch constraints and dimension variants, external pinned-point dependencies,
+splines, ellipses and points of class version 10,
 other feature kinds and cross-component feature dependencies.
+
+For a decoded `8C780195` mode `0x4000` dimension whose original operands
+are one owned sketch point and one owned straight line, the native rule is
+`point_line_distance {p,l,value,param}`. Operand order is immaterial; identities
+are retained, not replaced by nearby endpoints. Validate the source value in mm
+against `abs(cross(b-a,p-a))/length(b-a)` and refuse a degenerate line or a
+disagreement. The native distance is unsigned; the saved point selects its side.
+This reads the local dimension, not the external dependency of a pinned endpoint.
+Such endpoint states remain explicit losses until their body associations are read.
+For two straight-line operands, use an original endpoint of the second line
+with the same point/line distance only when parallelism follows from the decoded
+parallel/perpendicular and horizontal/vertical constraints (including their
+transitive closure), or pinned endpoints hold an axis-aligned line. Do not add
+a parallel constraint based only on saved coordinates. If the graph does not
+prove parallelism, retain the fixed sketch and name the refusal.
 
 The rules that hold for every system (the reference is the solid stored in the file, nothing is
 dropped silently, the design SolidCraft gets) are in `CLAUDE.md` and

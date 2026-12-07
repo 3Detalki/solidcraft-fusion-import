@@ -2004,7 +2004,9 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
             }
             let normal = plane.map_or([0.0, 0.0, 1.0], |p| cross(p[1], p[2]));
             let table=match sketch_rules::read(design,object,f,&own,&all) {
-                Ok((table,parameters))=>{
+                Ok((table,parameters,pinned))=>{
+                    if pinned>0 {out.losses.push(Loss {code:"sketch-pinned-dependencies",count:pinned,
+                        message:format!("sketch {object}: non-origin pinned points retain saved coordinates; user Fix and external dependencies behind their source state are not distinguished")});}
                     for p in parameters {if !wanted.iter().any(|q|std::ptr::eq(*q,p)){wanted.push(p);}}
                     live_sketches.insert(out.features.len());
                     table
