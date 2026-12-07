@@ -2602,5 +2602,13 @@ mod tests {
         assert_eq!((&got.report["outcome"], &got.report["components_history"]), (&json!("solids"), &json!(0)));
         assert_eq!(got.report["components"][1]["what"], "placed bodies");
         assert!(got.document.is_none());
+        // Native bodies can all be right while an unrelated fallback import is
+        // wrong. The final check covers the complete delivered body multiset.
+        host.whole=Some(json!([built(9.0,[1.0;3]),built(8.0,[1.0;3]),
+            built(8.0,[11.0,1.0,1.0]),built(8.0,[-1.0,1.0,6.0])]));
+        let got=history(all(),&solids,Some(&mut host),false);
+        assert_eq!(got.report["components_history"],0);
+        assert_eq!(got.report["components"][1]["what"],"placed bodies");
+        assert!(got.document.is_none());
     }
 }

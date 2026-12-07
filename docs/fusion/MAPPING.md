@@ -548,6 +548,10 @@ rebound and checked again. When a failure cannot be attributed, every component 
 solids (`history-rebuild`, or `history-differs` with what `placed bodies`); without an
 answer `history-not-checked`.
 
+The already-confirmed exact-solid imports may retain healing notices (for
+example added periodic seam edges). Such import warnings do not reject a native
+history; import errors, native errors or warnings and parameter errors still do.
+
 The report (`history` in `NAME.report.json` and in the plugin's `details`): `outcome`
 (`history`: every component with solid bodies holds its own; `partly`: some do; `solids`),
 `checked`, the `reason`, `what` and `message` of the first component that keeps its
