@@ -622,6 +622,20 @@ fn alone_document_at(name:&str,h:&History,first:u64,component:u64)->Value {
 fn bind_edges_at(name:&str,h:&mut History,host:&mut dyn Host,first:u64,component:u64)->Result<(),String> {
     let mut verified_seeds=BTreeSet::new();
     for index in 0..h.features.len() {
+        if let Some(support)=h.sketch_faces.get(&index) {
+            let selection=support.selection.clone();let mut prefix=alone_document_at(name,h,first,component);
+            prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
+            let mut bind=||->Result<(String,autodesk_core::geom::V3),String> {
+                verify_seed(h,selection.body,index,&prefix,component,host,&mut verified_seeds)?;
+                let reply=host.edges(&prefix,&format!("Fusion_{component}_{}",selection.body))?;
+                if let Some((_,why))=not_built(&reply,&h.values){return Err(why);}
+                selection.bind_plane(reply["faces"].as_array().ok_or("native support faces unavailable")?)
+            };
+            match bind() {
+                Ok((face_name,at))=>{let stored=h.sketch_faces.get_mut(&index).unwrap();stored.face_name=face_name;stored.at=at;stored.names_first=first;},
+                Err(why)=>{h.sketch_faces.remove(&index);h.losses.push(crate::structure::Loss {code:"sketch-plane-fixed",count:1,message:format!("native sketch {}: {why}; its saved plane is retained",index+1)});},
+            }
+        }
         if let Feature::CornerAnchor {anchor,..}=&h.features[index] {
             let mut anchor=anchor.clone();let mut prefix=alone_document_at(name,h,first,component);
             prefix["features"].as_array_mut().ok_or("native timeline unavailable")?.truncate(index);
@@ -1175,6 +1189,7 @@ fn history_title(code: &str) -> (&'static str, &'static str, &'static str) {
     match code {
         "sketch-fixed" => ("Sketches without constraints and dimensions", "sketch", "degraded"),
         "sketch-rules-unread" => ("Sketch rule graph retained as fixed geometry", "sketch", "degraded"),
+        "sketch-plane-fixed" => ("Sketch support retained as a saved plane", "sketch", "degraded"),
         "profile-fixed-picks" => ("Profile selections retained as fixed points", "profile", "degraded"),
         "parameters-of-sketches" => ("Parameters of sketch dimensions not imported", "parameter", "dropped"),
         "parameter-value" => ("Parameter expression replaced by its value", "parameter", "degraded"),
@@ -1745,7 +1760,7 @@ mod tests {
     fn a_history() -> History {
         History {
             parameter_ids: BTreeMap::new(),
-            sketch_planes: BTreeMap::new(),
+            sketch_planes: BTreeMap::new(),sketch_faces:BTreeMap::new(),
             body_sources: BTreeMap::new(),
             extrude_ends:BTreeMap::new(),extrude_profiles:BTreeMap::new(),
             chamfer_batches:BTreeMap::new(),chamfer_sizes:BTreeMap::new(),compound_corners:BTreeMap::new(),
@@ -1872,6 +1887,33 @@ mod tests {
                 {"command":"model.faces","params":{"body":body}}]))?;
             Ok(json!({"edges":r[1]["edges"],"faces":r[2]["faces"],"timeline":r[0]["timeline"],"parameters":r[0]["params"]}))
         }
+    }
+
+    #[test]
+    #[ignore = "requires SOLIDCRAFT_CLI; checks supported sketch planes and their boundary helpers after upstream height edits"]
+    fn face_supported_sketch_and_projected_boundary_follow_upstream_height() {
+        use crate::{history::FaceAttachment,face_binding::Selection,edge_binding::Geometry};
+        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();let folder=std::env::temp_dir().join(format!("fusion-sketch-support-{}-{stamp}",std::process::id()));std::fs::create_dir(&folder).unwrap();
+        let mut host=Native {cli:std::env::var("SOLIDCRAFT_CLI").expect("set SOLIDCRAFT_CLI"),folder:folder.clone()};
+        let points=[[0.,0.],[10.,0.],[10.,8.],[0.,8.]];let frame=[[0.,0.,5.],[1.,0.,0.],[0.,1.,0.]];
+        let boundary=(0..4).map(|i|Geometry::Line {a:[points[i][0],points[i][1],5.],b:[points[(i+1)%4][0],points[(i+1)%4][1],5.]}).collect();
+        let mut h=History {params:vec![json!({"name":"height","expr":"5 mm","unit":"mm"})],body_sources:[(900,1)].into(),
+            sketch_faces:[(2,FaceAttachment {selection:Selection {body:900,plane:frame,boundary},face_name:String::new(),at:[0.;3],names_first:0})].into(),features:vec![
+                Feature::Sketch {name:"Base".into(),plane:None,sketch:json!({"points":points.iter().enumerate().map(|(i,p)|json!({"id":format!("p{i}"),"pos":p,"fixed":true})).collect::<Vec<_>>(),
+                    "curves":(0..4).map(|i|json!({"type":"line","id":format!("l{i}"),"a":i,"b":(i+1)%4})).collect::<Vec<_>>(),"constraints":[]})},
+                Feature::Extrude {name:"Box".into(),sketch:0,points:vec![[5.,4.]],distance:"height".into(),positive:true,symmetric:false,operation:"new_body"},
+                Feature::Sketch {name:"Pocket on top".into(),plane:Some(frame),sketch:json!({"points":[{"id":"origin","pos":[0.,0.],"fixed":true},{"id":"p1","pos":[5.,4.],"fixed":true}],
+                    "curves":[{"id":"c1","type":"circle","c":1,"r":1.}],"constraints":[]})},
+                Feature::SketchBoundary {name:"Pocket boundary".into(),source:2,curves:vec!["c1".into()]},
+                Feature::Extrude {name:"Pocket".into(),sketch:3,points:vec![],distance:"2 mm".into(),positive:false,symmetric:false,operation:"cut"}],..History::default()};
+        bind_edges_at("Sketch support",&mut h,&mut host,500,37).unwrap();assert_eq!(h.sketch_faces[&2].face_name,"F501:top");
+        for height in [5.,7.] {
+            h.params[0]["expr"]=json!(format!("{height} mm"));let doc=alone_document_at("Sketch support",&h,500,37);assert_eq!(doc["features"][2]["plane"],doc["features"][3]["plane"]);
+            let reply=host.look(&mut |out|serde_json::to_writer(out,&doc).map_err(std::io::Error::other)).unwrap();assert!(not_built(&reply,&[]).is_none(),"{reply}");
+            let bodies=reply["bodies"].as_array().unwrap();assert_eq!(bodies.len(),1);let b=&bodies[0];assert_eq!(b["closed"],true);let removed=2.*std::f64::consts::PI;let volume=80.*height-removed;
+            assert!((b["volume_mm3"].as_f64().unwrap()-volume).abs()<1e-6,"{reply}");let z=(40.*height*height-removed*(height-1.))/volume;assert!((b["center_of_mass"][2].as_f64().unwrap()-z).abs()<1e-6,"{reply}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

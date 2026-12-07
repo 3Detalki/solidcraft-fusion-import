@@ -654,6 +654,18 @@ to its parameter item (**null = a user parameter**, 4272); s16 **the expression*
   sketch `44A64366`, a reference to its placement `7B6C3C2D`, an s8 GUID, the list of its
   parts (the plane selection `5A1BF548`, the placement, the items), its name (above), its
   states, and an f64 that looks like the seconds it took to compute.
+  Its planar body-face support is a direct `5662F619` v3 selection with flags
+  `0x21`, otherwise the same recipe/query/body-record prefix as an extrude's
+  face selection. Its explicit owner ref is the sketch feature. Projected curves
+  use other selections with `0x81`; do not confuse those with the support face.
+  Pegboard router sketches 562603/562808/563055 have support selections
+  562607/562812/563059 and local planes z=11.998751387 mm. These planes must
+  follow the prior face when its height dimension changes, rather than staying
+  at the saved creation placement.
+  Their `7ACC2A03` v3 recipes have the same alias-group/key/maker/instance/root
+  layout as bounded-face recipes, with the label `face_recipe_data` (rather
+  than `bounded_face_recipe_data`). For 562610/562815 the alias is key `5`,
+  maker 4177, instance 0. Preserve uniqueness when resolving that alias.
 - **Sketch** `44A64366`: attributes; s16 an id text (`1_198`); the list of its
   constraints; the list of its dimensions; a reference to the sketch feature; the list of
   its entities (points, curves, dimensions); a reference to `5275CBA4`.

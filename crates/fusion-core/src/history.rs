@@ -1,6 +1,7 @@
 //! The history of a Fusion design as SolidCraft features (docs/fusion/FORMAT.md "The
 //! history", docs/fusion/MAPPING.md "History"): the user parameters, the sketches (lines,
-//! circles and arcs, fixed), distance/planar To Object extrudes, face profiles,
+//! circles and arcs, with decoded rules or named fixed-geometry fallback),
+//! distance/planar To Object extrudes, face profiles,
 //! equal-distance chamfers and constant-radius fillets. Component-local
 //! feature lists are checked independently. Whatever is not read by a rule of the docs is a
 //! [`Refusal`]: the design then stays its exact solids, and the refusal says why. Whether
@@ -147,7 +148,7 @@ pub enum Feature {
         name: String,
         /// (origin, x axis, y axis) in mm; none: the origin's XY plane.
         plane: Option<[[f64; 3]; 3]>,
-        /// The sketch's tables: points, curves, no constraints.
+        /// Native points, curves and decoded constraints, or a named fixed-geometry fallback.
         sketch: Value,
     },
     FaceProfile {
@@ -228,6 +229,7 @@ pub struct History {
     pub features: Vec<Feature>,
     /// Native sketch -> earlier construction plane, after rebasing its curves.
     pub sketch_planes: BTreeMap<usize, usize>,
+    pub sketch_faces:BTreeMap<usize,FaceAttachment>,
     /// Exact source body object -> native feature making its sole output body.
     pub body_sources: BTreeMap<u64, usize>,
     /// Associative end faces of To Object extrudes, in their component's frame.
@@ -251,6 +253,9 @@ pub struct FaceEnd {
     pub at:V3,
     pub names_first:u64,
 }
+
+#[derive(Debug,Clone,PartialEq)]
+pub struct FaceAttachment {pub selection:FaceSelection,pub face_name:String,pub at:V3,pub names_first:u64}
 
 /// One parameter namespace for an assembled document. A shared parameter is identified
 /// by its source design and object id, never by equal names or evaluated values.
@@ -497,6 +502,10 @@ impl History {
             });
             if let Some((&body,_)) = self.body_sources.iter().find(|(_,place)| **place == k) {
                 out.last_mut().unwrap()["body_names"] = json!([format!("Fusion_{component}_{body}")]);
+            }
+            if let Some(face)=self.sketch_faces.get(&k) {
+                let plane=out[k]["plane"]["plane"].clone();
+                if !plane.is_null(){out[k]["plane"]=json!({"type":"face","plane":plane,"at":face.at,"name":edge_binding::relocate(&face.face_name,face.names_first,first)});}
             }
         }
         out
@@ -1226,13 +1235,14 @@ fn face_recipe(design:&Design<'_>,recipe:u64)->Option<Vec<autodesk_core::brep::F
         if aliases.is_empty(){return None;}
         groups.push(aliases);
     }
-    if c.u32()?!=0 || c.s8()?!="bounded_face_recipe_data" {return None;}
+    if c.u32()?!=0 || !["bounded_face_recipe_data","face_recipe_data"].contains(&c.s8()?.as_str()) {return None;}
     let root=c.u32()? as usize;if c.u32()?!=u32::MAX{return None;}
     groups.get(root).cloned()
 }
 
 fn face_selection_input(design:&Design<'_>,selection:u64,feature:u64,flags:u32)->Option<(u64,u64)> {
-    if design.class_version(selection)!=3 || design.refs_of(selection,EXTRUDE)!=[feature]
+    let owner=design.group(feature);
+    if ![EXTRUDE,SKETCH_FEATURE].contains(&owner) || design.class_version(selection)!=3 || design.refs_of(selection,owner)!=[feature]
         || design.component_of(selection)!=design.component_of(feature) {return None;}
     let d=design.bytes(selection);let (_,p)=structure::header(d,selection)?;let mut c=Cursor {d,p};
     if c.take(4)?!=[0;4] {return None;}
@@ -1989,6 +1999,19 @@ fn read_features(design: &Design<'_>, list: Vec<u64>, inputs: Option<&RefCell<In
                     tables(&own)
                 },
             };
+            let supports:Vec<_>=design.refs_of(f,FACES_PROFILE).into_iter().filter(|&id|face_selection_input(design,id,f,33).is_some()).collect();
+            if !supports.is_empty() {
+                let support=match supports.as_slice(){[id]=>selected_face(design,f,*id,33,inputs),_=>Err("several planar support faces are not decoded".into())};
+                match support {
+                    Ok(selection) if out.body_sources.contains_key(&selection.body) && plane.is_some_and(|frame| {
+                        let n=cross(selection.plane[1],selection.plane[2]);
+                        let delta=std::array::from_fn::<_,3,_>(|i|frame[0][i]-selection.plane[0][i]);
+                        (0..3).map(|i|delta[i]*n[i]).sum::<f64>().abs()<1e-5 && ((0..3).map(|i|normal[i]*n[i]).sum::<f64>().abs()-1.).abs()<1e-8
+                    })=>{out.sketch_faces.insert(out.features.len(),FaceAttachment {at:selection.plane[0],selection,face_name:String::new(),names_first:0});},
+                    Ok(_)=>out.losses.push(Loss {code:"sketch-plane-fixed",count:1,message:format!("sketch {object}: its support face is not a coplanar earlier body in this component; its saved plane is retained")}),
+                    Err(why)=>out.losses.push(Loss {code:"sketch-plane-fixed",count:1,message:format!("sketch {object}: {why}; its saved plane is retained")}),
+                }
+            }
             out.features.push(Feature::Sketch {
                 name: unique(named(d, "Sketch", place)),
                 plane: plane.map(|p| p.map(|v| v.map(num))),
@@ -2472,6 +2495,19 @@ mod tests {
     }
 
     #[test]
+    fn ordinary_and_bounded_face_recipes_preserve_the_same_explicit_aliases() {
+        let make=|label:&str| {
+            let mut b=vec![0,0];for n in [1u32,3,1,1,1]{b.extend(n.to_le_bytes());}b.push(b'5');
+            for n in [0u32,1,4177,0,0]{b.extend(n.to_le_bytes());}b.extend((label.len() as u32).to_le_bytes());b.extend(label.as_bytes());b.extend(0u32.to_le_bytes());b.extend(u32::MAX.to_le_bytes());object(10,&b)
+        };
+        for label in ["face_recipe_data","bounded_face_recipe_data","unknown_recipe"] {
+            let b=make(label);let d=Design {version:8,objects:[(10,b.as_slice())].into(),class:[(10,("7ACC2A03",3))].into(),ids:[10].into()};
+            let names=face_recipe(&d,10);
+            if label=="unknown_recipe" {assert!(names.is_none());}else{let names=names.unwrap();assert_eq!(names.len(),1);assert_eq!(names[0].key,"5");assert_eq!(names[0].makers,[4177]);assert_eq!(names[0].instance,0);}
+        }
+    }
+
+    #[test]
     fn whole_face_extrude_selection_keeps_its_body_and_requires_its_profile_flags() {
         let guid=||{
             let mut out=36u32.to_le_bytes().to_vec();
@@ -2495,6 +2531,9 @@ mod tests {
         assert_eq!(face_selection_input(&design,10,70,65),Some((20,50)));
         assert!(face_selection_input(&design,10,60,65).is_none());
         let bad=selection(16);design.objects.insert(10,&bad);
+        assert!(face_selection_input(&design,10,70,65).is_none());
+        design.class.insert(10,(FACES_PROFILE,3));design.class.insert(70,(SKETCH_FEATURE,0));let supported=selection(33);design.objects.insert(10,&supported);
+        assert_eq!(face_selection_input(&design,10,70,33),Some((20,50)));
         assert!(face_selection_input(&design,10,70,65).is_none());
         let target=selection(17);design.objects.insert(10,&target);
         assert!(face_selection_input(&design,10,70,65).is_none());
@@ -2814,7 +2853,7 @@ mod tests {
             features: vec![Feature::Extrude { name: "Extrude1".into(), sketch: 0, points: vec![], distance: "-d1".into(), positive: true, symmetric: false, operation: "new_body" }],
             losses: Vec::new(),
             parameter_ids: BTreeMap::new(),
-            sketch_planes: BTreeMap::new(),
+            sketch_planes: BTreeMap::new(),sketch_faces:BTreeMap::new(),
             body_sources: BTreeMap::new(),
             extrude_ends:BTreeMap::new(),extrude_profiles:BTreeMap::new(),
             chamfer_batches:BTreeMap::new(),chamfer_sizes:BTreeMap::new(),compound_corners:BTreeMap::new(),

@@ -4,7 +4,7 @@
 
 For stream-8 sketch v18, decode the explicit constraint and dimension lists.
 Keep source point identity, source fixed points and construction lines. A graph
-of v2 lines and full v0 circles is transferred only when every listed rule and
+of v2 lines and v0 circles/arcs is transferred only when every listed rule and
 every dimension is decoded with operands owned by that sketch. Supported rules
 are coincidence, midpoint, horizontal/vertical, parallel/perpendicular, tangent,
 equal and concentric; lengths/diameters bind their original source parameter.
@@ -27,6 +27,11 @@ source loop's signed area and traversal, and inside/outside of arcs from their
 source orientation; no fixed pick or native fallback-union warning is needed.
 Ambiguous boundaries fail native evaluation and keep the exact solid.
 Source reference-dimension layouts remain open.
+Planar sketch supports decoded by the source's `0x21` face selection bind to an
+earlier body in the same component. Preserve the sketch's original in-plane
+origin and axes, but attach its plane to the unique native supporting face.
+The projected boundary helpers copy that live plane. Missing, external or
+ambiguous supports retain the saved plane with a named loss.
 
 The conversion rules for Fusion designs. The goal is Inventor's: the timeline as editable
 history when it gives exactly the solids the file stores, otherwise those solids; first the
